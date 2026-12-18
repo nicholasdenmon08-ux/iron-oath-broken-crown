@@ -1,0 +1,266 @@
+[
+  {
+    "id": "delmont-the-iron-oath-remix-91c62f12",
+    "title": "Delmont the IRON OATH Remix",
+    "source": "Delmont the IRON OATH Remix (1).wav",
+    "sha256": "91c62f12745b5999ec124cc3949f4c60b5158b6ce12b2ad504aad614b1ae32af",
+    "bytes": 26874618,
+    "group": "delmont-the-iron-oath-remix"
+  },
+  {
+    "id": "delmont-the-iron-oath-remix-79e302a4",
+    "title": "Delmont the IRON OATH Remix",
+    "source": "Delmont the IRON OATH Remix.wav",
+    "sha256": "79e302a4ff82e94121db011b95ea56292eaddd43b54676c01a744dbc9a0e1c7c",
+    "bytes": 28857354,
+    "group": "delmont-the-iron-oath-remix"
+  },
+  {
+    "id": "elswyth-where-my-heart-remains-iron-1f4bd7ac",
+    "title": "Elswyth_ Where My Heart Remains Iron",
+    "source": "Elswyth_ Where My Heart Remains Iron (1).wav",
+    "sha256": "1f4bd7ac61fbbd9228ec5e58dc9774ccb367a2b901e2c1bfd2172d6ca6540bda",
+    "bytes": 28109418,
+    "group": "elswyth-where-my-heart-remains-iron"
+  },
+  {
+    "id": "gold-leaf-and-cedar-remix-e0ffbf16",
+    "title": "Gold Leaf and Cedar Remix",
+    "source": "Gold Leaf and Cedar Remix (1).wav",
+    "sha256": "e0ffbf16b5c095f44e71d614fc65a869fde7871851bc86ba6ce95baa9e731d29",
+    "bytes": 33147402,
+    "group": "gold-leaf-and-cedar-remix"
+  },
+  {
+    "id": "house-halvar-sons-of-the-north-685c0ed8",
+    "title": "House Halvar_ Sons of the North",
+    "source": "House Halvar_ Sons of the North (1).wav",
+    "sha256": "685c0ed8e94827f22492f6b9ba581f3ce47f8b809e1c9c9e4559ea54c6c436a6",
+    "bytes": 33323802,
+    "group": "house-halvar-sons-of-the-north"
+  },
+  {
+    "id": "house-halvar-sons-of-the-north-e8d791ec",
+    "title": "House Halvar_ Sons of the North",
+    "source": "House Halvar_ Sons of the North.wav",
+    "sha256": "e8d791ec93c3f3eafc3f98930a56cb298345b477a58f3202367d0433c7a25916",
+    "bytes": 29732298,
+    "group": "house-halvar-sons-of-the-north"
+  },
+  {
+    "id": "house-humphreys-the-dragon-of-the-valley-ef1456b3",
+    "title": "House Humphreys_ The Dragon of the Valley",
+    "source": "House Humphreys_ The Dragon of the Valley (1).wav",
+    "sha256": "ef1456b3e55d439a2cce561582c53563918da650ba7ed5aa19873bdcf63f9cd0",
+    "bytes": 28963194,
+    "group": "house-humphreys-the-dragon-of-the-valley"
+  },
+  {
+    "id": "house-humphreys-the-dragon-of-the-valley-1f880afa",
+    "title": "House Humphreys_ The Dragon of the Valley",
+    "source": "House Humphreys_ The Dragon of the Valley.wav",
+    "sha256": "1f880afa20a5b4568b92c35d822b102f40840bc7c784288d2524d829ba6ff90f",
+    "bytes": 30409674,
+    "group": "house-humphreys-the-dragon-of-the-valley"
+  },
+  {
+    "id": "house-mccray-the-highland-oath-698e854f",
+    "title": "House McCray_ The Highland Oath",
+    "source": "House McCray_ The Highland Oath (1).wav",
+    "sha256": "698e854f9ed8d3811f6aba8d3589ab0f5ef0e3ff5bd806d20808c7f9c1eb9737",
+    "bytes": 31961994,
+    "group": "house-mccray-the-highland-oath"
+  },
+  {
+    "id": "house-mccray-the-highland-oath-e25dbf4a",
+    "title": "House McCray_ The Highland Oath",
+    "source": "House McCray_ The Highland Oath.wav",
+    "sha256": "e25dbf4a105c57c88b2371e8934430981bebd24c6b730661c951e42c64fdfa44",
+    "bytes": 27255642,
+    "group": "house-mccray-the-highland-oath"
+  },
+  {
+    "id": "house-peregrine-beyond-the-horizon-d0461fda",
+    "title": "House Peregrine_ Beyond the Horizon",
+    "source": "House Peregrine_ Beyond the Horizon (1).wav",
+    "sha256": "d0461fda53c3991973653968514cb7d8a209a285c45ea547b67745191d47dbff",
+    "bytes": 36830634,
+    "group": "house-peregrine-beyond-the-horizon"
+  },
+  {
+    "id": "house-peregrine-beyond-the-horizon-62b1172f",
+    "title": "House Peregrine_ Beyond the Horizon",
+    "source": "House Peregrine_ Beyond the Horizon.wav",
+    "sha256": "62b1172fa968f59ec314a30eae09274b10cfa3bd22837485a8a6d39e8ff03af7",
+    "bytes": 36040362,
+    "group": "house-peregrine-beyond-the-horizon"
+  },
+  {
+    "id": "house-stevenson-blood-of-the-ancestors-c796ea78",
+    "title": "House Stevenson_ Blood of the Ancestors",
+    "source": "House Stevenson_ Blood of the Ancestors (1).wav",
+    "sha256": "c796ea78f9fa3fc5c5c6a3ae55a2302ca3f4d9d496ffedd72cbd5e03060fd2b6",
+    "bytes": 29845194,
+    "group": "house-stevenson-blood-of-the-ancestors"
+  },
+  {
+    "id": "house-stevenson-blood-of-the-ancestors-b2ac321c",
+    "title": "House Stevenson_ Blood of the Ancestors",
+    "source": "House Stevenson_ Blood of the Ancestors.wav",
+    "sha256": "b2ac321ce987b0369e4d65839f4ad57669817144f93c9b32969a5fbbf476d01c",
+    "bytes": 29407722,
+    "group": "house-stevenson-blood-of-the-ancestors"
+  },
+  {
+    "id": "iron-oath-the-cradle-of-tomorrow-birth-0b104576",
+    "title": "IRON OATH — The Cradle of Tomorrow (Birth)",
+    "source": "IRON OATH — The Cradle of Tomorrow (Birth) (1).wav",
+    "sha256": "0b104576158312046ecd0c144ab37ca00fe31e7bcf7d87b88cb76ae485b6b443",
+    "bytes": 29605290,
+    "group": "iron-oath-the-cradle-of-tomorrow-birth"
+  },
+  {
+    "id": "iron-oath-the-cradle-of-tomorrow-birth-f739ce8b",
+    "title": "IRON OATH — The Cradle of Tomorrow (Birth)",
+    "source": "IRON OATH — The Cradle of Tomorrow (Birth).wav",
+    "sha256": "f739ce8bdea4274a357518bb6fdab3138b588f75698c1085586012236dafaf88",
+    "bytes": 33923562,
+    "group": "iron-oath-the-cradle-of-tomorrow-birth"
+  },
+  {
+    "id": "iron-oath-the-weight-of-a-name-coming-of-age-e2480937",
+    "title": "IRON OATH — The Weight of a Name (Coming of Age)",
+    "source": "IRON OATH — The Weight of a Name (Coming of Age) (1).wav",
+    "sha256": "e24809373dcfc6d1e3690e2c74f41ca0b3bd8bcd2e2e672ef1a7aed34b7f2ba6",
+    "bytes": 31418682,
+    "group": "iron-oath-the-weight-of-a-name-coming-of-age"
+  },
+  {
+    "id": "iron-oath-the-weight-of-a-name-coming-of-age-1a4bc6c1",
+    "title": "IRON OATH — The Weight of a Name (Coming of Age)",
+    "source": "IRON OATH — The Weight of a Name (Coming of Age).wav",
+    "sha256": "1a4bc6c10199c18c8d0c0c77eb605ec4b0bf431e92d930371632fe1c92cf472e",
+    "bytes": 29513562,
+    "group": "iron-oath-the-weight-of-a-name-coming-of-age"
+  },
+  {
+    "id": "iron-oath-two-houses-one-hearth-marriage-796b94b4",
+    "title": "IRON OATH — Two Houses_ One Hearth (Marriage)",
+    "source": "IRON OATH — Two Houses_ One Hearth (Marriage) (1).wav",
+    "sha256": "796b94b47b64fca4a96f1508e86e4c472a8f1bb5f36ce86392dcae6265b834f6",
+    "bytes": 19324698,
+    "group": "iron-oath-two-houses-one-hearth-marriage"
+  },
+  {
+    "id": "iron-oath-two-houses-one-hearth-marriage-5a78478e",
+    "title": "IRON OATH — Two Houses_ One Hearth (Marriage)",
+    "source": "IRON OATH — Two Houses_ One Hearth (Marriage) (2).wav",
+    "sha256": "5a78478e157e8de95742d226edabd5f22e0f31a111d67f96a6120a8a2e057740",
+    "bytes": 18873114,
+    "group": "iron-oath-two-houses-one-hearth-marriage"
+  },
+  {
+    "id": "iron-oath-two-houses-one-hearth-marriage-c227b524",
+    "title": "IRON OATH — Two Houses_ One Hearth (Marriage)",
+    "source": "IRON OATH — Two Houses_ One Hearth (Marriage) (3).wav",
+    "sha256": "c227b5240c352b17d5945a0c7ae7054f6162b7defb441b56c8cc59c0f815cf44",
+    "bytes": 30741306,
+    "group": "iron-oath-two-houses-one-hearth-marriage"
+  },
+  {
+    "id": "iron-oath-two-houses-one-hearth-marriage-f2f068b6",
+    "title": "IRON OATH — Two Houses_ One Hearth (Marriage)",
+    "source": "IRON OATH — Two Houses_ One Hearth (Marriage) (4).wav",
+    "sha256": "f2f068b62df85c347383e7f7ccc041f77a4efaebbba07e4c148f0eec3946f5d2",
+    "bytes": 34904346,
+    "group": "iron-oath-two-houses-one-hearth-marriage"
+  },
+  {
+    "id": "iron-oath-two-houses-one-hearth-marriage-5dffc975",
+    "title": "IRON OATH — Two Houses_ One Hearth (Marriage)",
+    "source": "IRON OATH — Two Houses_ One Hearth (Marriage).wav",
+    "sha256": "5dffc975e8961098c93450deb6b90631963e28a35b1b8dd552d48efff7f2c6f9",
+    "bytes": 33443754,
+    "group": "iron-oath-two-houses-one-hearth-marriage"
+  },
+  {
+    "id": "iron-oath-when-the-hearth-grows-cold-death-0c598ad3",
+    "title": "IRON OATH — When the Hearth Grows Cold (Death)",
+    "source": "IRON OATH — When the Hearth Grows Cold (Death) (1).wav",
+    "sha256": "0c598ad35599d6dd2a7cea0dff07eb40d1c59f84a3b3cda1b7115d01f1d2c2a8",
+    "bytes": 29915758,
+    "group": "iron-oath-when-the-hearth-grows-cold-death"
+  },
+  {
+    "id": "iron-oath-when-the-hearth-grows-cold-death-e5c8cbee",
+    "title": "IRON OATH — When the Hearth Grows Cold (Death)",
+    "source": "IRON OATH — When the Hearth Grows Cold (Death).wav",
+    "sha256": "e5c8cbee706d3f9eba1d2ac58d9f0e85f11bf5437c29a29f489694be8af489f6",
+    "bytes": 30247386,
+    "group": "iron-oath-when-the-hearth-grows-cold-death"
+  },
+  {
+    "id": "lyanne-the-unbroken-flame-1dd5fdfa",
+    "title": "Lyanne_ The Unbroken Flame",
+    "source": "Lyanne_ The Unbroken Flame (1).wav",
+    "sha256": "1dd5fdfafdc176c802a7e68cec55f1cec04e10a889a120a43186fa8f905bdca2",
+    "bytes": 33288522,
+    "group": "lyanne-the-unbroken-flame"
+  },
+  {
+    "id": "lyanne-the-unbroken-flame-a01ca4c8",
+    "title": "Lyanne_ The Unbroken Flame",
+    "source": "Lyanne_ The Unbroken Flame (2).wav",
+    "sha256": "a01ca4c8f9296b8d11f35c74d1e18fc23a96bd7b1e0d66a93c667af230c3ce2e",
+    "bytes": 29697018,
+    "group": "lyanne-the-unbroken-flame"
+  },
+  {
+    "id": "lyanne-the-unbroken-flame-41096065",
+    "title": "Lyanne_ The Unbroken Flame",
+    "source": "Lyanne_ The Unbroken Flame (4).wav",
+    "sha256": "4109606591647953f9a8dea8509ce5af11e7e349a9eec75917bb2d2b29655cc6",
+    "bytes": 29118426,
+    "group": "lyanne-the-unbroken-flame"
+  },
+  {
+    "id": "lyanne-the-unbroken-flame-0fca6123",
+    "title": "Lyanne_ The Unbroken Flame",
+    "source": "Lyanne_ The Unbroken Flame.wav",
+    "sha256": "0fca61231eba276f6de15ed69d242adabed0160340b3cd78a9d0eda66bff2aef",
+    "bytes": 32985114,
+    "group": "lyanne-the-unbroken-flame"
+  },
+  {
+    "id": "when-kingdoms-collide-919feda6",
+    "title": "When Kingdoms Collide",
+    "source": "When Kingdoms Collide (1).wav",
+    "sha256": "919feda6b3f78ebf235a5240aeeb4d66aa5d4fe12406673c9954ca0317569d61",
+    "bytes": 29802858,
+    "group": "when-kingdoms-collide"
+  },
+  {
+    "id": "when-kingdoms-collide-ffb9ab53",
+    "title": "When Kingdoms Collide",
+    "source": "When Kingdoms Collide (2).wav",
+    "sha256": "ffb9ab5380f7fbae1c39d1b2969567e8ac2fbdc296201d9aa9bb122eefe11f61",
+    "bytes": 25717434,
+    "group": "when-kingdoms-collide"
+  },
+  {
+    "id": "when-kingdoms-collide-59d01e48",
+    "title": "When Kingdoms Collide",
+    "source": "When Kingdoms Collide (3).wav",
+    "sha256": "59d01e48196d0a3d05dbb557a264f7f2eefeae782053630f9be7f3f19ec8bf04",
+    "bytes": 28737402,
+    "group": "when-kingdoms-collide"
+  },
+  {
+    "id": "when-kingdoms-collide-299d1840",
+    "title": "When Kingdoms Collide",
+    "source": "When Kingdoms Collide (4).wav",
+    "sha256": "299d1840f85b218c64ada5a3521e6047f78fd90f460b993fe57dc9426a37abc0",
+    "bytes": 27065130,
+    "group": "when-kingdoms-collide"
+  }
+]
