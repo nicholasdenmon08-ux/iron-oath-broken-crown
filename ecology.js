@@ -1,0 +1,3 @@
+export function ecology(r){return r.ecology??={forestCapacity:Math.max(1000,Math.floor(r.population*2)),forest:Math.max(1000,Math.floor(r.population*2)),fertility:100,lastDay:-1};}
+export function harvestTimber(r,n){const e=ecology(r),amount=Math.max(0,Math.min(e.forest,n));e.forest-=amount;return amount;}
+export function ecologyTick(w){for(const r of Object.values(w.regions)){const e=ecology(r);if(e.lastDay===w.day)continue;e.lastDay=w.day;if(w.day%7===0){const growth=Math.max(1,Math.floor(e.forestCapacity*.003*(r.weather?.harvest??100)/100));e.forest=Math.min(e.forestCapacity,e.forest+growth);const pressure=(r.foodSupply??0)<(r.foodDemand??0);e.fertility=Math.max(50,Math.min(100,e.fertility+(pressure?-1:1)));}}}
