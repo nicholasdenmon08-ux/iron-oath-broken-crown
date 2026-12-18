@@ -1,3 +1,4 @@
+import {ceremonialTracks} from './soundtrack.js';
 import {hospitalityAction,hospitalityView} from './hospitality.js';
 import {testBillingEvent} from './billing-webhook.js';
 import {propertyProductionAction} from './property-production.js';
@@ -8,7 +9,7 @@ import {portfolioView} from './portfolio.js';
 import {diplomacyView,diplomacyRespond} from './diplomacy.js';
 import {inbox,reportMessage,plans} from './multiplayer.js';
 import {tracks,trackFile,registeredArrangements,houseThemes,arrangements} from './soundtrack.js';
-const availableMusic=()=>Object.values(houseThemes).flatMap(theme=>arrangements.map(mood=>theme+'-'+mood)).filter(id=>existsSync(new URL('./soundtrack/'+id+'.mp3',import.meta.url)));
+const availableMusic=()=>[...ceremonialTracks.map(t=>t.id),...Object.values(houseThemes).flatMap(theme=>arrangements.map(mood=>theme+'-'+mood))].filter(id=>existsSync(new URL('./soundtrack/'+id+'.mp3',import.meta.url)));
 import {originProfile,openingStory,portraitArt} from './player-experience.js';
 import {depthAction,depthView} from './world-depth.js';
 import {completeAction,completeView} from './living-complete.js';
