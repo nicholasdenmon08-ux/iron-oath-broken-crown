@@ -17,13 +17,26 @@ function news(w,a,since){
 }
 export function tavernConversation(w,id,other){
  const a=w.actors[id],b=w.actors[other],e=w.exploration,p=w.geography?.places[e?.locations[id]];
- if(!a?.alive||!b?.alive||a.age<18||b.age<18||id===other||b.kind!=='npc'||b.accountId||b.id==='rowan'||!p||p.type!=='tavern'||a.regionId!==b.regionId||p.region!==a.regionId||e.journeys[id]||e.journeys[other]||w.travel?.[other]||w.warLedger?.captives?.[other]||!canSpendTurn(w,id))throw Error('Conversation unavailable');
+ if(!a?.alive||!b?.alive||a.age<18||b.age<18||id===other||!p||p.type!=='tavern'||e.locations[other]!==p.id||a.regionId!==b.regionId||p.region!==a.regionId||e.journeys[id]||e.journeys[other]||w.travel?.[other]||w.warLedger?.captives?.[other]||!canSpendTurn(w,id))throw Error('Conversation unavailable');
+ if((b.kind==='player'||b.accountId||b.id==='rowan')&&e.consent?.[id+':'+other]!==w.day)throw Error('Conversation requires consent');
  const previous=a.travelContacts?.[other]?.lastDay??w.day-30;
  if(a.travelContacts?.[other]?.conversationDay===w.day)throw Error('Already caught up today');
  if(socialTrust(b,id)<25)throw Error('The acquaintance declines to talk');
  spendTurn(w,id,'tavern conversation');
- const result={day:w.day,place:p.id,other,name:b.name,since:previous,news:news(w,b,previous),shared:news(w,a,previous)};
+ const result={day:w.day,place:p.id,other,name:b.name,since:previous,news:b.shareLifeNews===true?news(w,b,previous):[],shared:a.shareLifeNews===true?news(w,a,previous):[]};
  rememberMeeting(w,id,other,'tavern conversation');a.travelContacts[other].conversationDay=w.day;
+ if(e.consent)delete e.consent[id+':'+other];
+ result.dialogue=renderConversation(result);
  a.conversations??=[];a.conversations.push(result);a.conversations=a.conversations.slice(-100);
  return result;
+}
+
+export function conversationConsent(w,id,other,accept){
+ const a=w.actors[id],b=w.actors[other],e=w.exploration;
+ if(!a?.alive||!b?.alive||a.age<18||b.age<18||!e?.locations[id]||e.locations[id]!==e.locations[other]||w.geography?.places[e.locations[id]]?.type!=='tavern'||a.regionId!==b.regionId||typeof accept!=='boolean')throw Error('Consent unavailable');
+ e.consent??={};const key=other+':'+id;if(accept)e.consent[key]=w.day;else delete e.consent[key];
+}
+export function renderConversation(result){
+ const labels={birth:'A child was born',death:'There was a death in my family',marriage:'There was a marriage', 'coming-of-age':'A member of my family came of age',research:'I spent time studying',lodging:'I rested at an inn',meal:'I stopped for a meal'};
+ return [result.name+': It is good to see you again.',...result.news.map(e=>result.name+': '+(labels[e.type]??'I have news of '+String(e.type).replaceAll('-',' '))+ ' (day '+e.day+').')];
 }
