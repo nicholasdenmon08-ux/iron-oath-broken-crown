@@ -20,7 +20,7 @@ export function governanceAction(w,id,b){
  throw Error('delegated action unavailable');
 }
 export function governanceView(w,id){
- const a=w.actors[id],local=w.regions[a?.regionId];return {domains:Object.values(w.regions).filter(r=>r.owner===id).map(r=>({id:r.id,name:r.name,mode:local?.realm===r.realm&&!w.travel?.[id]?'domestic':'remote'})),appointments:Object.values(w.governance?.appointments??{}).filter(x=>(x.ruler===id||x.advisor===id)&&w.regions[x.region]?.owner===x.ruler)};
+ const a=w.actors[id],local=w.regions[a?.regionId];return {domains:Object.values(w.regions).filter(r=>r.owner===id).map(r=>({id:r.id,name:r.name,candidates:Object.values(w.actors).filter(t=>t.id!==id&&available(w,t)&&t.regionId===r.id&&!w.travel?.[t.id]).slice(0,100).map(t=>({id:t.id,name:t.name})),mode:local?.realm===r.realm&&!w.travel?.[id]?'domestic':'remote'})),appointments:Object.values(w.governance?.appointments??{}).filter(x=>(x.ruler===id||x.advisor===id)&&w.regions[x.region]?.owner===x.ruler)};
 }
 
 export function governanceTick(w){
