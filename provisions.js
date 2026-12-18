@@ -18,9 +18,5 @@ export function provisionsTick(w){
  if(n<10)continue;const cost=Math.ceil(n/10);r.treasury-=cost;q.treasury+=cost;q.foodSupply-=n;r.foodSupply+=n;
  }
  }
- if(w.day%28===0)for(const r of regions){
- if(!(r.population>=100&&r.foodDemand>0))continue;
- const rate=r.foodSupply<r.foodDemand?-.002:r.foodSupply>=3*r.foodDemand&&r.unrest<40?.001:0;
- r.population=Math.max(100,r.population+Math.trunc(r.population*rate));r.foodDemand=Math.ceil(r.population/10);
- }
+
 }
