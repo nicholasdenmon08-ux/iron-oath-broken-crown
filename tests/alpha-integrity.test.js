@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {auditWorld,migrateWorld} from '../alpha-integrity.js';
+const fixture=()=>({day:1,actors:{a:{alive:true,regionId:'r',gold:10,food:1,soldiers:0}},regions:{r:{treasury:20,population:10,foodSupply:10}}});
+test('legacy save migration preserves characters and rejects future schemas',()=>{const w=fixture();const a=w.actors.a;assert.equal(migrateWorld(w).schemaVersion,1);assert.equal(w.actors.a,a);assert.throws(()=>migrateWorld({...w,schemaVersion:99}));});
+test('audit detects negative gold and oath cycles without mutation',()=>{const w=fixture();w.actors.a.gold=-1;w.fealty={a:{lord:'a'}};const before=JSON.stringify(w);assert.equal(auditWorld(w).ok,false);assert.equal(auditWorld(w).issues.length,2);assert.equal(JSON.stringify(w),before);});
