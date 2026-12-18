@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {civilEnemies} from '../rebellion.js';
+test('only declared active opposing factions are civil enemies',()=>{const c={status:'active',war:false,lord:'l',members:{r:'rebel',s:'loyalist',n:'neutral'}};const w={rebellions:{coalitions:{1:c}}};assert.equal(civilEnemies(w,'r','l'),false);c.war=true;assert.equal(civilEnemies(w,'r','l'),true);assert.equal(civilEnemies(w,'s','r'),true);assert.equal(civilEnemies(w,'r','n'),false);c.status='settled';assert.equal(civilEnemies(w,'r','l'),false);});
