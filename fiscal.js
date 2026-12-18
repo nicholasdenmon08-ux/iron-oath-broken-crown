@@ -4,6 +4,7 @@ export function fiscalTick(w){
  const s=w.fiscal??={lastDay:-1,records:[]};if(s.lastDay===w.day)return;s.lastDay=w.day;
  for(const r of Object.values(w.regions)){
  const crown=w.actors[r.owner];if(!crown?.alive||!['npc','authority'].includes(crown.kind)||crown.id==='rowan'||crown.accountId)continue;
+ if(!Number.isFinite(crown.gold)||!Number.isFinite(r.treasury)||!Number.isFinite(r.population))continue;
  const target=Math.max(300,Math.ceil(r.population/20));const pressure=r.fiscalPressure??0;if(r.treasury>=target/2){r.fiscalPressure=Math.max(0,pressure-1);continue;}
  const crisis=r.foodSupply<r.foodDemand||r.enemyStrength>0;const severity=Math.min(3,1+Math.floor(pressure/3));
  let raised=0;const contribute=(a,n)=>{n=Math.max(0,Math.min(n,target-r.treasury,a.gold));a.gold-=n;r.treasury+=n;raised+=n;return n;};
