@@ -44,6 +44,7 @@ export function governanceTick(w){
  if(x.dispatch&&x.status==='active'&&w.day>=x.dispatch.due){if(x.interceptNext){delete x.interceptNext;(w.reports??=[]).push({day:w.day,actor:x.ruler,text:'A royal dispatch failed to reach '+r.name+'.'});}else{x.orders=x.dispatch.orders;}delete x.dispatch;}
  if(x.status==='pending'&&w.day-x.day>14){x.status='expired';continue;}
  if(a.kind!=='npc'||a.id==='rowan'||a.accountId||!available(w,a)||a.regionId!==r.id||w.travel?.[a.id])continue;
+ if(x.claim?.status==='disputed'&&w.day%7===0){x.claim.support??={};for(const [v,o] of Object.entries(w.fealty??{})){const n=w.actors[v];if(o.lord!==x.ruler||v===x.advisor||n?.kind!=='npc'||n.id==='rowan'||n.accountId||!available(w,n)||Object.hasOwn(x.claim.support,v))continue;x.claim.support[v]=(o.loyalty??50)<35&&(n.ambition==='influence'||n.ambition==='military_glory');}}
  if(x.status==='pending'){governanceAction(w,a.id,{action:'answer',region:r.id,office:x.office??'steward',accept:(w.fealty?.[a.id]?.loyalty??50)>=40});continue;}
  if(w.day%7===0){
  const loyalty=w.fealty?.[a.id]?.lord===x.ruler?w.fealty[a.id].loyalty:50;
