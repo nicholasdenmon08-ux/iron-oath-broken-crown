@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {chronicleTick,familyChronicle} from '../chronicles.js';
+test('ancestor death and birth recorded once across ticks',()=>{const w={day:1,actors:{p:{id:'p',name:'Parent',kind:'npc',alive:true,age:40}}};chronicleTick(w);w.day++;w.actors.c={id:'c',name:'Child',kind:'npc',alive:true,age:0,parentIds:['p']};w.actors.p.alive=false;chronicleTick(w);chronicleTick(w);assert.deepEqual(familyChronicle(w,'c').map(e=>e.type),['death','birth']);});
