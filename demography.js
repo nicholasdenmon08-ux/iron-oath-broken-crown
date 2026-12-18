@@ -1,3 +1,4 @@
+import {detach} from './army.js';
 // Background population only; named characters are tracked by the family engine.
 const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
 export function demographics(r){if(!r.demography){const n=Math.max(0,Math.floor(r.population));const children=Math.floor(n*.32),elders=Math.floor(n*.08);r.demography={children,adults:n-children-elders,elders,births:0,deaths:0,programs:{},lastDay:-1};}return r.demography;}
@@ -48,4 +49,13 @@ export function militaryDemographicLoss(w,a,count){
 export function veteranRecoveryTick(w){
  for(const r of Object.values(w.regions)){const d=r.demography;if(!d?.wounded)continue;
  d.wounded=d.wounded.filter(v=>{if(v.due>w.day)return true;const n=Math.min(v.count,r.mobilizedPopulation??0);r.mobilizedPopulation-=n;d.returnedVeterans=(d.returnedVeterans??0)+n;return false;});}
+}
+
+export function demobilize(w,id,count){
+ const a=w.actors[id];if(!a?.alive||a.age<18||!Number.isSafeInteger(count)||count<=0||w.travel?.[id]||w.warLedger?.captives?.[id]||Object.values(w.pledges??{}).some(p=>p.lord===id||p.vassal===id))throw Error('Demobilization unavailable');
+ const tracked=Object.entries(a.recruitOrigins??{}).filter(([region])=>region===a.regionId).reduce((s,[region,n])=>s+Math.min(n,w.regions[region]?.mobilizedPopulation??0),0);
+ if(count>tracked||count>a.soldiers)throw Error('Return to recruitment region to release troops');
+ detach(a,count);
+ const origins=a.recruitOrigins;a.recruitOrigins={[a.regionId]:origins[a.regionId]};
+ releaseMobilized(w,a,count);origins[a.regionId]=a.recruitOrigins[a.regionId];a.recruitOrigins=origins;
 }
