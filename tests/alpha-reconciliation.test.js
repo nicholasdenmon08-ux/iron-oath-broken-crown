@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {financialSnapshot,reconcileGold} from '../alpha-integrity.js';
+import {operatorAuthorized} from '../operator.js';
+import {backupWorld,readBackup,listBackups} from '../alpha-admin.js';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+test('funded escrow conserves gold through settlement',()=>{const w={actors:{a:{gold:100}},regions:{r:{treasury:50}},institutions:{records:{i:{treasury:100,politics:{loans:{}}}}}};const before=structuredClone(w);w.actors.a.gold-=20;w.missions={m:{escrow:20}};w.institutions.records.i.treasury-=30;w.institutions.records.i.politics.loans.l={status:'offered',principal:30};assert.equal(reconcileGold(before,w).ok,true);w.actors.a.gold+=30;w.institutions.records.i.politics.loans.l.status='active';assert.equal(reconcileGold(before,w).ok,true);w.actors.a.gold++;assert.equal(reconcileGold(before,w).unexplained,1);});
+test('operator rejects missing and incorrect credentials',()=>{const secret='x'.repeat(32);assert.equal(operatorAuthorized(undefined,secret),false);assert.equal(operatorAuthorized('Bearer wrong',secret),false);assert.equal(operatorAuthorized('Bearer '+secret,secret),true);});
+test('snapshot roundtrip and traversal rejection',()=>{const dir=mkdtempSync(join(tmpdir(),'iron-oath-'));try{const w={day:12,actors:{},regions:{},schemaVersion:1};const id=backupWorld(w,dir);assert.deepEqual(listBackups(dir),[id]);assert.deepEqual(readBackup(dir,id),w);assert.throws(()=>readBackup(dir,'../world'));}finally{rmSync(dir,{recursive:true,force:true});}});
