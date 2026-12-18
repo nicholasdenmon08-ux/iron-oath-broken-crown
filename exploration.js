@@ -1,3 +1,4 @@
+import {rememberMeeting} from './social-memory.js';
 import {initializeGeography} from './geography.js';
 import {transferGold,canSpendTurn,spendTurn} from './integration.js';
 import {draw} from './variation.js';
@@ -39,7 +40,7 @@ export function explorationTick(w,secret){
 export function resolveEncounter(w,id,choice){
  const a=w.actors[id],e=w.exploration,event=e?.encounters[id];
  if(!a?.alive||!event||!['listen','continue'].includes(choice))throw Error('No available encounter');
- if(choice==='listen'){const b=w.actors[event.contact];if(b?.alive&&b.regionId===a.regionId){a.travelContacts??={};const memory=a.travelContacts[b.id]??={meetings:0,trust:50};memory.meetings++;memory.trust=Math.min(100,memory.trust+3);memory.lastDay=w.day;b.travelContacts??={};const reciprocal=b.travelContacts[id]??={meetings:0,trust:50};reciprocal.meetings++;reciprocal.trust=Math.min(100,reciprocal.trust+3);reciprocal.lastDay=w.day;}a.insight=Math.min(100,(a.insight??50)+1);a.travelJournal??=[];a.travelJournal.push({...event,choice});if(a.travelJournal.length>100)a.travelJournal.shift();}
+ if(choice==='listen'){const b=w.actors[event.contact];if(b?.alive&&b.regionId===a.regionId){rememberMeeting(w,id,b.id,'road encounter');}a.insight=Math.min(100,(a.insight??50)+1);a.travelJournal??=[];a.travelJournal.push({...event,choice});if(a.travelJournal.length>100)a.travelJournal.shift();}
  delete e.encounters[id];
 }
 
