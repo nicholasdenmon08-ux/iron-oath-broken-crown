@@ -31,7 +31,7 @@ export function governanceAction(w,id,b){
  throw Error('delegated action unavailable');
 }
 export function governanceView(w,id){
- const a=w.actors[id],local=w.regions[a?.regionId];return {domains:Object.values(w.regions).filter(r=>r.owner===id).map(r=>({id:r.id,name:r.name,candidates:Object.values(w.actors).filter(t=>t.id!==id&&available(w,t)&&t.regionId===r.id&&!w.travel?.[t.id]).slice(0,100).map(t=>({id:t.id,name:t.name})),mode:local?.realm===r.realm&&!w.travel?.[id]?'domestic':'remote'})),appointments:Object.values(w.governance?.appointments??{}).filter(x=>(x.ruler===id||x.advisor===id)&&w.regions[x.region]?.owner===x.ruler)};
+ const a=w.actors[id],local=w.regions[a?.regionId];return {domains:Object.values(w.regions).filter(r=>r.owner===id).map(r=>({id:r.id,name:r.name,candidates:Object.values(w.actors).filter(t=>t.id!==id&&available(w,t)&&t.regionId===r.id&&!w.travel?.[t.id]).slice(0,100).map(t=>({id:t.id,name:t.name})),mode:local?.realm===r.realm&&!w.travel?.[id]?'domestic':'remote'})),appointments:Object.values(w.governance?.appointments??{}).filter(x=>(x.ruler===id||x.advisor===id)&&w.regions[x.region]?.owner===x.ruler).map(({risk,diverted,...x})=>({...x,concern:x.warningDay!==undefined?'Reports of independent influence':null}))};
 }
 
 export function governanceTick(w){
@@ -43,6 +43,16 @@ export function governanceTick(w){
  if(x.status==='pending'&&w.day-x.day>14){x.status='expired';continue;}
  if(a.kind!=='npc'||a.id==='rowan'||a.accountId||!available(w,a)||a.regionId!==r.id||w.travel?.[a.id])continue;
  if(x.status==='pending'){governanceAction(w,a.id,{action:'answer',region:r.id,office:x.office??'steward',accept:(w.fealty?.[a.id]?.loyalty??50)>=40});continue;}
+ if(w.day%7===0){
+ const loyalty=w.fealty?.[a.id]?.lord===x.ruler?w.fealty[a.id].loyalty:50;
+ const absent=king.regionId!==r.id||!!w.travel?.[king.id];
+ const ambition=['wealth','influence','military_glory'].includes(a.ambition)?2:0;
+ x.risk=Math.max(0,Math.min(100,(x.risk??0)+(absent?2: -4)+ambition+(loyalty<40?4:loyalty>=70?-5:0)));
+ if(x.risk>=35&&(!x.warningDay||w.day-x.warningDay>=28)){x.warningDay=w.day;(w.reports??=[]).push({day:w.day,actor:x.ruler,text:'Reports of growing independent influence in the '+(x.office??'steward')+' office of '+r.name+'.'});}
+ if(x.risk>=75&&loyalty<40&&absent&&['steward','regent'].includes(x.office??'steward')&&Number.isFinite(a.gold)){
+ const n=Math.floor(Math.min(10,Math.max(0,r.treasury-(x.orders?.reserve??100)),Math.max(0,x.limit-x.spent)));if(n>0){r.treasury-=n;a.gold+=n;x.spent+=n;x.diverted=(x.diverted??0)+n;r.unrest=Math.min(100,(r.unrest??0)+1);}
+ }
+ }
  if(x.orders?.relief===false||!['steward','regent'].includes(x.office??'steward')||w.day%7||r.foodSupply>=r.foodDemand)continue;
  const amount=Math.floor(Math.min(20,x.limit-x.spent,Math.max(0,r.treasury-(x.orders?.reserve??100)),r.market?.food??0,r.foodDemand-r.foodSupply));
  const supplier=Object.values(w.actors).find(t=>t.kind==='npc'&&t.id!==a.id&&t.id!==x.ruler&&t.regionId===r.id&&available(w,t)&&Number.isFinite(t.gold));
