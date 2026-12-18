@@ -5,3 +5,17 @@ export function populationPolicy(w,id,region,kind,budget){const r=w.regions[regi
 export function demographicTick(w){if(w.day%28)return;for(const r of Object.values(w.regions)){const d=demographics(r);if(d.lastDay===w.day)continue;d.lastDay=w.day;const shortage=r.foodSupply<r.foodDemand,plague=clamp(Number(r.plagueSeverity)||0,0,100)/100;let support=0;for(const [kind,p] of Object.entries(d.programs)){if(p.until<w.day){r.treasury+=p.remaining;delete d.programs[kind];continue;}const recipients=Object.values(w.actors).filter(a=>a.alive&&a.age>=18&&a.regionId===r.id&&a.kind==='npc'&&a.gold<300).sort((a,b)=>a.gold-b.gold||a.id.localeCompare(b.id));if(!recipients.length)continue;const pay=Math.min(p.remaining,Math.ceil(p.remaining/3));if(pay>0){recipients[0].gold+=pay;p.remaining-=pay;if(kind==='familySupport'||kind==='midwives')support+=Math.min(.2,pay/1000);}}
 const births=Math.floor(d.adults*.004*(shortage?.35:1.1)*(1-plague*.8)*(1+support));const childDeaths=Math.min(d.children,Math.floor(d.children*(.001+plague*.025+(shortage?.004:0))));const adultDeaths=Math.min(d.adults,Math.floor(d.adults*(.0005+plague*.02+(shortage?.003:0))));const elderDeaths=Math.min(d.elders,Math.floor(d.elders*(.008+plague*.04)));const mature=Math.min(d.children-childDeaths,Math.floor(d.children/234)),retire=Math.min(d.adults-adultDeaths,Math.floor(d.adults/611));d.children+=births-childDeaths-mature;d.adults+=mature-adultDeaths-retire;d.elders+=retire-elderDeaths;d.births+=births;d.deaths+=childDeaths+adultDeaths+elderDeaths;r.population=d.children+d.adults+d.elders;r.foodDemand=Math.ceil(r.population/10);}}
 export function demographicCapacity(r){const d=demographics(r);const mobilized=Math.min(d.adults,Math.max(0,r.mobilizedPopulation??0));return {workers:d.adults-mobilized,recruitable:Math.max(0,Math.floor(d.adults*.2)-mobilized),dependents:d.children+d.elders};}
+
+export function migrationTick(w){
+ if(w.day%28)return;
+ const regions=Object.values(w.regions),moves=[];
+ for(const r of regions){
+ const d=demographics(r);if(r.foodSupply>=r.foodDemand&&r.unrest<70)continue;
+ const candidates=(r.neighbors??[]).map(id=>w.regions[id]).filter(t=>t&&t.foodSupply>=t.foodDemand*3&&t.unrest<40&&t.realm===r.realm);
+ candidates.sort((a,b)=>(b.foodSupply/b.foodDemand+(b.demography?.programs?.settlement?.until>=w.day?2:0))-(a.foodSupply/a.foodDemand+(a.demography?.programs?.settlement?.until>=w.day?2:0)));
+ const t=candidates[0];if(!t)continue;
+ const adults=Math.floor(Math.max(0,d.adults-(r.mobilizedPopulation??0))*.005),children=Math.min(d.children,Math.floor(adults*.5)),elders=Math.min(d.elders,Math.floor(adults*.1));if(adults)moves.push({from:r,to:t,adults,children,elders});
+ }
+ for(const m of moves){const a=demographics(m.from),b=demographics(m.to);for(const k of ['adults','children','elders']){a[k]-=m[k];b[k]+=m[k];}const n=m.adults+m.children+m.elders;a.emigrants=(a.emigrants??0)+n;b.immigrants=(b.immigrants??0)+n;}
+ for(const r of regions){const d=demographics(r);r.population=d.adults+d.children+d.elders;r.foodDemand=Math.ceil(r.population/10);}
+}
