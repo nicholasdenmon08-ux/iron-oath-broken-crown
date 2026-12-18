@@ -15,5 +15,8 @@ export function adaptiveTrack({house,mood='peace',available=[]}={}){
 
 export function registeredArrangements(available=[]){
  const ready=new Set(available);
- return Object.entries(houseThemes).flatMap(([house,theme])=>arrangements.map(mood=>({id:theme+'-'+mood,title:theme.replaceAll('-',' ')+' — '+mood,house,mood}))).filter(t=>ready.has(t.id));
+ return [...ceremonialTracks,...Object.entries(houseThemes).flatMap(([house,theme])=>arrangements.map(mood=>({id:theme+'-'+mood,title:theme.replaceAll('-',' ')+' — '+mood,house,mood})))].filter(t=>ready.has(t.id));
 }
+
+export const ceremonialTracks=Object.freeze([{id:'the-cradle-of-tomorrow',title:'The Cradle of Tomorrow',mood:'birth'},{id:'two-houses-one-hearth',title:'Two Houses, One Hearth',mood:'marriage'},{id:'when-the-hearth-grows-cold',title:'When the Hearth Grows Cold',mood:'death'},{id:'the-weight-of-a-name',title:'The Weight of a Name',mood:'coming-of-age'}]);
+export function ceremonyTrack(event,available=[]){return ceremonialTracks.find(t=>t.mood===event&&available.includes(t.id))??null;}
