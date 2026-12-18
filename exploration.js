@@ -1,4 +1,5 @@
 import {initializeGeography} from './geography.js';
+import {transferGold,canSpendTurn,spendTurn} from './integration.js';
 import {draw} from './variation.js';
 export function explorationMap(w,id){
  const a=w.actors[id];if(!a?.alive)throw Error('Living traveler required');
@@ -31,12 +32,25 @@ export function explorationTick(w,secret){
   a.regionId=p.region;e.locations[id]=p.id;
   const options=['traveling merchant','wandering scholar','roadside pilgrim','local storyteller'];
   const roll=draw(secret,id,w.day,'road-encounter');
-  if(roll<.65)e.encounters[id]={day:w.day,place:p.id,kind:options[Math.floor(roll/.65*options.length)]};
+  const locals=Object.values(w.actors).filter(x=>x.id!==id&&x.alive&&x.kind==='npc'&&!x.accountId&&x.age>=18&&x.regionId===p.region&&!w.travel?.[x.id]&&!e.journeys[x.id]&&!w.warLedger?.captives?.[x.id]).sort((a,b)=>a.id.localeCompare(b.id));
+  if(roll<.65&&locals.length){const contact=locals[Math.floor(draw(secret,id,w.day,'road-contact')*locals.length)%locals.length];e.encounters[id]={day:w.day,place:p.id,contact:contact.id,name:contact.name,kind:options[Math.floor(roll/.65*options.length)]};}
  }
 }
 export function resolveEncounter(w,id,choice){
  const a=w.actors[id],e=w.exploration,event=e?.encounters[id];
  if(!a?.alive||!event||!['listen','continue'].includes(choice))throw Error('No available encounter');
- if(choice==='listen'){a.insight=Math.min(100,(a.insight??50)+1);a.travelJournal??=[];a.travelJournal.push({...event,choice});if(a.travelJournal.length>100)a.travelJournal.shift();}
+ if(choice==='listen'){const b=w.actors[event.contact];if(b?.alive&&b.regionId===a.regionId){a.travelContacts??={};const memory=a.travelContacts[b.id]??={meetings:0,trust:50};memory.meetings++;memory.trust=Math.min(100,memory.trust+3);memory.lastDay=w.day;b.travelContacts??={};const reciprocal=b.travelContacts[id]??={meetings:0,trust:50};reciprocal.meetings++;reciprocal.trust=Math.min(100,reciprocal.trust+3);reciprocal.lastDay=w.day;}a.insight=Math.min(100,(a.insight??50)+1);a.travelJournal??=[];a.travelJournal.push({...event,choice});if(a.travelJournal.length>100)a.travelJournal.shift();}
  delete e.encounters[id];
+}
+
+export function venueAction(w,id,action){
+ const a=w.actors[id],e=w.exploration,p=w.geography?.places[e?.locations[id]];
+ if(!a?.alive||!p||p.region!==a.regionId||e.journeys[id]||w.travel?.[id]||w.warLedger?.captives?.[id]||!canSpendTurn(w,id))throw Error('Venue unavailable');
+ const rules={meal:['tavern',3],lodging:['tavern',5],research:['library',2]};
+ const rule=rules[action];if(!rule||p.type!==rule[0]||a.gold<rule[1])throw Error('Activity unavailable');
+ spendTurn(w,id,action);transferGold(w,'actor:'+id,'region:'+a.regionId,rule[1],action);
+ if(action==='meal')a.food+=5;
+ if(action==='lodging')a.health=Math.min(100,(a.health??100)+5);
+ if(action==='research')a.learning=Math.min(100,(a.learning??50)+1);
+ a.travelJournal??=[];a.travelJournal.push({day:w.day,place:p.id,kind:action});a.travelJournal=a.travelJournal.slice(-100);
 }
