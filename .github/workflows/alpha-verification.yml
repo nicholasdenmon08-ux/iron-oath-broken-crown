@@ -20,3 +20,7 @@ jobs:
       - run: if [ -f package-lock.json ]; then npm ci; else npm install --ignore-scripts --no-audit --no-fund; fi
       - run: npm test
       - run: node scripts/alpha-soak.mjs 30
+
+      - name: Civilization laboratory (diagnostics)
+        if: ${{ !cancelled() }}
+        run: node scripts/simulation-lab.mjs 30 600 alpha-lab-1
