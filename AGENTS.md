@@ -1,0 +1,3 @@
+# Iron Oath: The Broken Crown
+
+Import the complete v0.39.7.5 baseline before development. Read README.md and continuation.json; execute remaining acceptance criteria prioritizing unfinished departments. Run npm test using Node 22 or later; preserve regression coverage and update continuation.json only with verified results. Target private alpha v0.40.0. Preserve gameplay, canon, Rowan autonomy, soundtrack and free core gameplay. No pay-to-win, voice chat, adult-minor free text or government ID uploads. Keep free text locked until age assurance is verified. No public deployment, live billing, additional expenses or committed secrets. Continue independent tasks when blocked and report exact blockers and tests.
