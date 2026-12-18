@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {tavernConversation,conversationConsent,socialTrust} from '../social-memory.js';
+function fixture(){return {day:10,actors:{a:{id:'a',name:'A',alive:true,age:30,kind:'player',regionId:'r'},b:{id:'b',name:'B',alive:true,age:30,kind:'player',regionId:'r'}},exploration:{locations:{a:'inn',b:'inn'},journeys:{}},geography:{places:{inn:{id:'inn',type:'tavern',region:'r'}}},chronicles:{events:[{day:9,type:'marriage',actor:'b',name:'B',related:[]}]}};}
+test('conversation requires co-location and explicit consent',()=>{const w=fixture();assert.throws(()=>tavernConversation(w,'a','b'));conversationConsent(w,'b','a',true);w.exploration.locations.b='elsewhere';assert.throws(()=>tavernConversation(w,'a','b'));w.exploration.locations.b='inn';const result=tavernConversation(w,'a','b');assert.deepEqual(result.news,[]);assert.ok(socialTrust(w.actors.a,'b')>50);assert.throws(()=>tavernConversation(w,'a','b'));});
+test('opt-in news renders recorded events only',()=>{const w=fixture();w.actors.b.shareLifeNews=true;conversationConsent(w,'b','a',true);const result=tavernConversation(w,'a','b');assert.equal(result.news.length,1);assert.match(result.dialogue.join(' '),/marriage/);});
