@@ -14,7 +14,8 @@ export function explorationMap(w,id){
  w.exploration??={journeys:{},locations:{},encounters:{}};
  const e=w.exploration;
  const location=g.places[e.locations[id]]?.region===a.regionId?e.locations[id]:a.regionId;
- return {location,journey:e.journeys[id]??null,encounter:e.encounters[id]??null,places:Object.values(g.places).filter(p=>p.region===a.regionId&&['village','city','tavern','library','fortress','religious','fiefdom'].includes(p.type)),neighbors:w.regions[a.regionId].neighbors??[]};
+ const here=g.places[location];const contacts=here?.type==='tavern'?Object.values(w.actors).filter(b=>b.id!==id&&b.alive&&b.age>=18&&a.age>=18&&b.regionId===a.regionId&&e.locations[b.id]===location&&!e.journeys[b.id]&&!w.travel?.[b.id]&&!w.warLedger?.captives?.[b.id]).map(b=>({id:b.id,name:b.name,requiresConsent:b.kind==='player'||!!b.accountId||b.id==='rowan'})):[];
+ return {location,venue:here?.type??null,contacts,journey:e.journeys[id]??null,encounter:e.encounters[id]??null,places:Object.values(g.places).filter(p=>p.region===a.regionId&&['village','city','tavern','library','fortress','religious','fiefdom'].includes(p.type)),neighbors:w.regions[a.regionId].neighbors??[]};
 }
 export function personalTravel(w,id,destination){
  const view=explorationMap(w,id),a=w.actors[id],e=w.exploration,p=w.geography.places[destination],r=w.regions[a.regionId];
