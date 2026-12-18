@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {redactLineage} from '../heir-privacy.js';
+test('protected heir records are hidden from outsiders but visible to guardians',()=>{const w={protectedHeirs:{h:{heir:'h',parent:'p',guardian:'g',status:'protected'}}};const records=[{actor:'h',parent:'p'},{actor:'x'}];assert.deepEqual(redactLineage(w,'x',records),[{actor:'x'}]);assert.deepEqual(redactLineage(w,'g',records),records);w.protectedHeirs.h.status='revealed';assert.deepEqual(redactLineage(w,'x',records),records);});
