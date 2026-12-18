@@ -7,24 +7,24 @@ export function governanceAction(w,id,b){
  const key=office==='steward'?r.id:r.id+':'+office,old=s.appointments[key];
  if(b.action==='appoint'){
  const t=w.actors[b.advisor];if(r.owner!==id||!available(w,t)||t.id===id||t.regionId!==r.id||w.travel?.[t.id]||!Number.isSafeInteger(b.limit)||b.limit<0||b.limit>10000)throw Error('invalid appointment');
- if(old&&['pending','active'].includes(old.status))throw Error('revoke existing appointment first');
+ if(old&&old.ruler===id&&['pending','active'].includes(old.status))throw Error('revoke existing appointment first');
  return s.appointments[key]={region:r.id,office,ruler:id,advisor:t.id,limit:b.limit,spent:0,status:'pending',day:w.day};
  }
- if(!old||old.ruler!==r.owner)throw Error('appointment unavailable');
+ if(!old||old.ruler!==r.owner||!w.actors[old.ruler]?.alive)throw Error('appointment unavailable');
  if(b.action==='support'&&old.claim?.status==='disputed'&&w.fealty?.[id]?.lord===r.owner&&id!==old.advisor){if(typeof b.accept!=='boolean')throw Error('choose allegiance');old.claim.support??={};old.claim.support[id]=b.accept;return old;}
  if(b.action==='challenge'&&id===r.owner&&old.claim?.status==='disputed'){old.claim.status='rejected';old.status='revoked';r.unrest=Math.min(100,(r.unrest??0)+5);return old;}
  if(b.action==='orders'&&id===r.owner&&old.status==='active'){
  if(!Number.isSafeInteger(b.reserve)||b.reserve<100||b.reserve>100000||typeof b.relief!=='boolean'||typeof b.defense!=='boolean')throw Error('invalid standing orders');
  const orders={reserve:b.reserve,relief:b.relief,defense:b.defense};const local=w.regions[a.regionId];if(local?.realm!==r.realm||w.travel?.[id]){old.dispatch={orders,due:w.day+3};}else{old.orders=orders;delete old.dispatch;}return old;
  }
- if(b.action==='revoke'&&id===r.owner){old.status='revoked';return old;}
+ if(b.action==='revoke'&&id===r.owner){if(old.claim?.status==='disputed')old.claim.status='rejected';delete old.dispatch;old.status='revoked';return old;}
  if(b.action==='answer'&&old.advisor===id&&old.status==='pending'&&typeof b.accept==='boolean'&&a.regionId===r.id&&!w.travel?.[id]&&w.day-old.day<=14){old.status=b.accept?'active':'declined';return old;}
  if(b.action==='defense'&&!old.defenseRefused&&['marshal','castellan','regent'].includes(office)&&old.advisor===id&&old.status==='active'&&old.orders?.defense&&a.regionId===r.id&&!w.travel?.[id]){
  const n=b.amount;if(!Number.isSafeInteger(n)||n<1||n>20||old.spent+n>old.limit||r.treasury-n<old.orders.reserve||!Number.isFinite(a.gold))throw Error('defense funds unavailable');
  // Restricted defense allowance, not a declaration of war or transfer of troops.
  r.treasury-=n;a.gold+=n;old.spent+=n;old.defenseAllowance=(old.defenseAllowance??0)+n;return old;
  }
- if(b.action==='relief'&&['steward','regent'].includes(office)&&old.advisor===id&&old.status==='active'&&a.regionId===key&&!w.travel?.[id]){
+ if(b.action==='relief'&&['steward','regent'].includes(office)&&old.advisor===id&&old.status==='active'&&a.regionId===r.id&&!w.travel?.[id]){
  const n=b.amount;if(!Number.isSafeInteger(n)||n<1||old.spent+n>old.limit||r.treasury-n<(old.orders?.reserve??0)||old.orders?.relief===false||!Number.isFinite(r.foodSupply)||!Number.isFinite(r.market?.food)||r.market.food<n)throw Error('relief unavailable');
  // Transfer existing market stock to public reserves; treasury pays local supplier.
  const t=w.actors[b.supplier];if(!available(w,t)||t.id===id||t.regionId!==r.id||!Number.isFinite(t.gold)||t.kind!=='npc')throw Error('supplier unavailable');
