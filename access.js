@@ -13,3 +13,5 @@ export function createAlphaInvite(w){const key=randomBytes(32).toString('hex');w
 export function consumeAlphaInvite(w,key){if(typeof key!=='string'||! /^[a-f0-9]{64}$/.test(key))throw Error('Valid invitation required');const hash=digest(key),invite=w.alphaInvites?.[hash];if(!invite||invite.expires<=Date.now())throw Error('Valid invitation required');delete w.alphaInvites[hash];}
 
 export function suspendAccount(w,id,suspended){const a=w.accounts[id];if(!a||typeof suspended!=='boolean')throw Error('Invalid account action');a.suspended=suspended;if(suspended)for(const [k,s] of Object.entries(w.sessions??{}))if(s.id===id)delete w.sessions[k];}
+
+export function revokeSession(w,token){if(typeof token==='string'&&/^[a-f0-9]{64}$/.test(token)&&w.sessions)delete w.sessions[digest(token)];}
