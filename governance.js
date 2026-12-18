@@ -11,13 +11,14 @@ export function governanceAction(w,id,b){
  return s.appointments[key]={region:r.id,office,ruler:id,advisor:t.id,limit:b.limit,spent:0,status:'pending',day:w.day};
  }
  if(!old||old.ruler!==r.owner)throw Error('appointment unavailable');
+ if(b.action==='challenge'&&id===r.owner&&old.claim?.status==='disputed'){old.claim.status='rejected';old.status='revoked';r.unrest=Math.min(100,(r.unrest??0)+5);return old;}
  if(b.action==='orders'&&id===r.owner&&old.status==='active'){
  if(!Number.isSafeInteger(b.reserve)||b.reserve<100||b.reserve>100000||typeof b.relief!=='boolean'||typeof b.defense!=='boolean')throw Error('invalid standing orders');
  const orders={reserve:b.reserve,relief:b.relief,defense:b.defense};const local=w.regions[a.regionId];if(local?.realm!==r.realm||w.travel?.[id]){old.dispatch={orders,due:w.day+3};}else{old.orders=orders;delete old.dispatch;}return old;
  }
  if(b.action==='revoke'&&id===r.owner){old.status='revoked';return old;}
  if(b.action==='answer'&&old.advisor===id&&old.status==='pending'&&typeof b.accept==='boolean'&&a.regionId===r.id&&!w.travel?.[id]&&w.day-old.day<=14){old.status=b.accept?'active':'declined';return old;}
- if(b.action==='defense'&&['marshal','castellan','regent'].includes(office)&&old.advisor===id&&old.status==='active'&&old.orders?.defense&&a.regionId===r.id&&!w.travel?.[id]){
+ if(b.action==='defense'&&!old.defenseRefused&&['marshal','castellan','regent'].includes(office)&&old.advisor===id&&old.status==='active'&&old.orders?.defense&&a.regionId===r.id&&!w.travel?.[id]){
  const n=b.amount;if(!Number.isSafeInteger(n)||n<1||n>20||old.spent+n>old.limit||r.treasury-n<old.orders.reserve||!Number.isFinite(a.gold))throw Error('defense funds unavailable');
  // Restricted defense allowance, not a declaration of war or transfer of troops.
  r.treasury-=n;a.gold+=n;old.spent+=n;old.defenseAllowance=(old.defenseAllowance??0)+n;return old;
@@ -39,7 +40,7 @@ export function governanceTick(w){
  const r=w.regions[x.region],a=w.actors[x.advisor],king=w.actors[x.ruler];
  if(!['pending','active'].includes(x.status))continue;
  if(r?.owner!==x.ruler||!king?.alive||!a?.alive){x.status='ended';continue;}
- if(x.dispatch&&x.status==='active'&&w.day>=x.dispatch.due){x.orders=x.dispatch.orders;delete x.dispatch;}
+ if(x.dispatch&&x.status==='active'&&w.day>=x.dispatch.due){if(x.interceptNext){delete x.interceptNext;(w.reports??=[]).push({day:w.day,actor:x.ruler,text:'A royal dispatch failed to reach '+r.name+'.'});}else{x.orders=x.dispatch.orders;}delete x.dispatch;}
  if(x.status==='pending'&&w.day-x.day>14){x.status='expired';continue;}
  if(a.kind!=='npc'||a.id==='rowan'||a.accountId||!available(w,a)||a.regionId!==r.id||w.travel?.[a.id])continue;
  if(x.status==='pending'){governanceAction(w,a.id,{action:'answer',region:r.id,office:x.office??'steward',accept:(w.fealty?.[a.id]?.loyalty??50)>=40});continue;}
@@ -49,6 +50,13 @@ export function governanceTick(w){
  const ambition=['wealth','influence','military_glory'].includes(a.ambition)?2:0;
  x.risk=Math.max(0,Math.min(100,(x.risk??0)+(absent?2: -4)+ambition+(loyalty<40?4:loyalty>=70?-5:0)));
  if(x.risk>=35&&(!x.warningDay||w.day-x.warningDay>=28)){x.warningDay=w.day;(w.reports??=[]).push({day:w.day,actor:x.ruler,text:'Reports of growing independent influence in the '+(x.office??'steward')+' office of '+r.name+'.'});}
+ if(x.risk>=75&&loyalty<40&&absent){
+ const role=x.office??'steward';
+ if(role==='marshal')x.defenseRefused=true;
+ if(role==='castellan')x.castleClosed=true;
+ if(role==='regent'&&!x.claim)x.claim={day:w.day,status:'disputed',claimant:a.id};
+ if(role==='spymaster'){for(const y of Object.values(w.governance.appointments))if(y.region===r.id&&y.ruler===x.ruler&&y.dispatch)y.interceptNext=true;}
+ }
  if(x.risk>=75&&loyalty<40&&absent&&['steward','regent'].includes(x.office??'steward')&&Number.isFinite(a.gold)){
  const n=Math.floor(Math.min(10,Math.max(0,r.treasury-(x.orders?.reserve??100)),Math.max(0,x.limit-x.spent)));if(n>0){r.treasury-=n;a.gold+=n;x.spent+=n;x.diverted=(x.diverted??0)+n;r.unrest=Math.min(100,(r.unrest??0)+1);}
  }
@@ -59,3 +67,5 @@ export function governanceTick(w){
  if(amount>0&&supplier)governanceAction(w,a.id,{action:'relief',region:r.id,office:x.office??'steward',amount,supplier:supplier.id});
  }
 }
+
+export function castleAccess(w,id,region){const r=w.regions[region],x=w.governance?.appointments?.[region+':castellan'];return !(r?.owner===id&&x?.ruler===id&&x.status==='active'&&x.castleClosed);}
