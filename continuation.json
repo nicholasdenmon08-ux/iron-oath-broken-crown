@@ -1,0 +1,175 @@
+{
+  "baseline": "0.39.7.4",
+  "release": "0.39.7.5",
+  "verified": [
+    {
+      "files": [
+        "release-notices.js",
+        "server.js",
+        "mobile.html"
+      ],
+      "test": "tests/release-notices.test.js",
+      "scope": "account-scoped notices and acknowledgement; UI syntax only"
+    },
+    {
+      "files": [
+        "moderation-admin.js",
+        "safety.js"
+      ],
+      "test": "tests/moderation-admin.test.js",
+      "scope": "operator review primitive and chat restriction"
+    },
+    {
+      "files": [
+        "risk-policy.js",
+        "enterprise.js"
+      ],
+      "test": "tests/risk-policy.test.js",
+      "scope": "NPC purchase eligibility: reserve, concentration, distress, travel and consent; full regression passed"
+    },
+    {
+      "files": [
+        "living-complete.js",
+        "world-depth.js"
+      ],
+      "test": "tests/living-complete.test.js; tests/military-aid.test.js",
+      "scope": "unanimous adult fractional inheritance and voluntary local troop aid, conservation and authorization"
+    },
+    {
+      "files": [
+        "hierarchy.js",
+        "world.js",
+        "server.js"
+      ],
+      "test": "tests/hierarchy.test.js",
+      "scope": "unanimous council election, annual term, private view, invalidation on succession; API integration only"
+    },
+    {
+      "files": [
+        "mobile.html"
+      ],
+      "scope": "fractional settlement proposal/consent/withdrawal, military aid and hierarchy voting controls; opt-in procedural environmental ambience; syntax and 185 existing regression tests pass; interactive verification blocked"
+    },
+    {
+      "files": [
+        "operator.js",
+        "server.js"
+      ],
+      "test": "tests/operator.test.js",
+      "scope": "separate fail-closed operator credential, pending report queue and restriction review; unit tests and full regression passed; HTTP integration not tested"
+    },
+    {
+      "files": [
+        "hierarchy.js",
+        "intelligence.js"
+      ],
+      "test": "tests/department-powers.test.js",
+      "scope": "elected leader funded relief; sovereign counterintelligence activation; 189 regression tests passed; UI and probability outcome test pending"
+    },
+    {
+      "files": [
+        "property-production.js",
+        "world.js",
+        "server.js",
+        "mobile.html"
+      ],
+      "test": "tests/property-production.test.js",
+      "scope": "site-linked weekly production, wages, authorization, ownership change; UI syntax only"
+    },
+    {
+      "files": [
+        "billing-webhook.js",
+        "server.js"
+      ],
+      "test": "tests/billing-webhook.test.js",
+      "scope": "signed test subscription event handling, replay and stale rejection, cosmetic entitlements; HTTP and live Stripe not verified"
+    },
+    {
+      "files": [
+        "property-production.js",
+        "mobile.html"
+      ],
+      "test": "tests/property-production.test.js",
+      "scope": "sawmill and smithy market output, input checks, wages, weekly idempotence; mobile syntax only"
+    }
+  ],
+  "remaining": [
+    {
+      "batch": 1,
+      "files": [
+        "enterprise.js",
+        "portfolio.js"
+      ],
+      "next": "test actual monthly investment transaction and cross-region opportunity selection; market valuation and exit risk"
+    },
+    {
+      "batch": 1,
+      "files": [
+        "estates.js",
+        "living-complete.js",
+        "world-depth.js"
+      ],
+      "next": "browser verify fractional inheritance and military aid controls; minor heir settlements and autonomous convoy obligations"
+    },
+    {
+      "batch": 1,
+      "files": [
+        "higher-sacred.js",
+        "intelligence.js",
+        "house-legacy.js"
+      ],
+      "next": "browser verify hierarchy voting and worksite controls; advanced espionage outcomes; physical parcel coordinates; specialized production balancing and sales revenue"
+    },
+    {
+      "batch": 1,
+      "files": [
+        "diplomacy.js",
+        "mobile.html"
+      ],
+      "next": "browser verify consent and extended NPC simulations"
+    },
+    {
+      "batch": 2,
+      "files": [
+        "presentation.js",
+        "player-experience.js",
+        "soundtrack.js",
+        "mobile.html"
+      ],
+      "next": "cinematic assets, richer environmental audio, interactive browser testing; procedural ambience implemented"
+    },
+    {
+      "batch": 3,
+      "files": [
+        "server.js",
+        "persistence.js",
+        "access.js"
+      ],
+      "next": "verify Supabase documentation and project schema, implement hosted authentication and revision-safe synchronization; test live against isolated game project"
+    },
+    {
+      "batch": 3,
+      "files": [
+        "access.js",
+        "multiplayer.js",
+        "moderation-admin.js"
+      ],
+      "next": "Configure test Stripe prices and server-owned customer mapping; implement checkout and reconciliation, HTTP webhook integration tests; operator HTTP integration tests and moderation UI, individual operator identity, retention and ID-free age assurance; keep free text locked until verified"
+    },
+    {
+      "batch": 3,
+      "files": [
+        "release-notices.js",
+        "mobile.html"
+      ],
+      "next": "browser verify online polling and offline login summaries"
+    }
+  ],
+  "blockers": [
+    {
+      "scope": "browser smoke test",
+      "error": "Chromium ERR_BLOCKED_BY_ADMINISTRATOR on local loopback navigation",
+      "next": "run browser-test in environment permitting local game navigation"
+    }
+  ]
+}

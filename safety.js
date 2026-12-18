@@ -1,0 +1,7 @@
+import {randomUUID} from 'node:crypto';
+const check=(x,m)=>{if(!x)throw Error(m)};
+export function register(w,id,ageBand,actorId){check(['adult','minor','unknown'].includes(ageBand)&&!w.accounts[id]&&w.actors[actorId]?.kind==='player'&&!Object.values(w.accounts).some(a=>a.actorId===actorId),'invalid account');w.accounts[id]={id,ageBand,actorId,blocked:[],membership:'free'};}
+export function message(w,from,to,text){const a=w.accounts[from],b=w.accounts[to];check(a&&b&&!a.chatRestricted&&!b.chatRestricted&&a.ageVerified===true&&b.ageVerified===true&&['adult','minor'].includes(a.ageBand)&&a.ageBand===b.ageBand&&!a.blocked.includes(to)&&!b.blocked.includes(from),'communication unavailable');check(typeof text==='string'&&text.length>0&&text.length<=500,'invalid message');check(!/https?:|\b\d{7,}\b|\b(?:kill yourself|send nudes)\b/i.test(text),'message rejected');w.messages.push({id:randomUUID(),from,to,text,day:w.day});}
+export function block(w,id,other){check(w.accounts[id]&&w.accounts[other],'invalid account');w.accounts[id].blocked.push(other);}
+export function membership(w,id,tier){check(w.accounts[id]&&['free','patron','royal'].includes(tier),'invalid membership');w.accounts[id].membership=tier;}
+export function chronicle(w,id){const a=w.accounts[id];check(a,'invalid account');return {actor:w.actors[a.actorId].name,events:w.journal.filter(e=>e.actor===a.actorId),tier:a.membership};}

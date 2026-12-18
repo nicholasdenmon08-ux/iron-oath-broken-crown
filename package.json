@@ -1,0 +1,13 @@
+{
+  "name": "iron-oath-master-alpha",
+  "version": "0.39.7-5",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

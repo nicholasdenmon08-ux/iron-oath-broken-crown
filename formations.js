@@ -1,0 +1,10 @@
+import {draw} from './variation.js';
+const state=w=>w.animalFormations??={};
+const check=(x,m)=>{if(!x)throw Error(m)};
+export function formationAction(w,id,b){const a=w.actors[id],p=w.companions?.pets?.[b.pet],s=state(w);check(a?.alive&&a.age>=18&&!w.warLedger?.captives?.[id]&&!w.travel?.[id]&&p?.owner===id,'commander unavailable');if(b.action==='treat'){check(p.alive&&(p.health??100)<100&&a.gold>=8&&a.food>=2&&p.lastTreatment!==w.day,'treatment unavailable');a.gold-=8;a.food-=2;w.regions[a.regionId].treasury+=8;p.health=Math.min(100,(p.health??100)+25);p.lastTreatment=w.day;return p;}if(b.action==='release'){check(s[p.id]?.owner===id,'formation unavailable');delete s[p.id];return;}check(b.action==='deploy'&&p.alive&&['elephant','wolf','lion','tiger','dog','bear'].includes(p.species)&&p.training>=30&&p.loyalty>=60&&p.lastCare>=w.day-7&&!s[p.id]&&a.soldiers>=5&&a.gold>=10,'animal not ready');a.gold-=10;w.regions[a.regionId].treasury+=10;return s[p.id]={pet:p.id,owner:id,kind:p.species==='elephant'?'war elephant':'animal guard',day:w.day,battles:0};}
+export function formationPower(w,id){return Object.values(w.animalFormations??{}).filter(f=>f.owner===id&&ready(w,f)).reduce((n,f)=>n+(f.kind==='war elephant'?12:3),0);}
+function ready(w,f){const p=w.companions?.pets?.[f.pet];return p?.alive&&(p.health??100)>=50&&p.owner===f.owner&&p.loyalty>=50&&p.lastCare>=w.day-7;}
+export function formationBattle(w,id,lost,secret="formation"){for(const f of Object.values(w.animalFormations??{})){if(f.owner!==id||!ready(w,f))continue;f.battles++;const p=w.companions.pets[f.pet];if(lost)p.loyalty=Math.max(0,p.loyalty-5);const risk=lost?.18:.04;if(draw(secret,w.day,id,p.id,f.battles)<risk){p.health=Math.max(0,(p.health??100)-(lost&&draw(secret,w.day,id,p.id,f.battles,"critical")<.15?100:lost?40:20));f.injuries=(f.injuries??0)+1;if(p.health===0){p.alive=false;p.deathDay=w.day;f.casualty=true;}}}}
+export function formationView(w,id){return Object.values(w.animalFormations??{}).filter(f=>f.owner===id);}
+
+export function siegeAnimalPower(w,id){return Object.values(w.animalFormations??{}).filter(f=>f.owner===id&&f.kind==='war elephant'&&ready(w,f)).length*2;}

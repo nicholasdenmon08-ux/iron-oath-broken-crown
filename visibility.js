@@ -1,0 +1,3 @@
+export function observedRegions(w,id){const a=w.actors[id],seen=new Set([a.regionId]);for(const r of Object.values(w.regions))if(r.owner===id)seen.add(r.id);return seen;}
+export function publicRegion(r,seen){const {id,name,realm,owner,terrain}=r;return seen.has(id)?{id,name,realm,owner,terrain,unrest:r.unrest,loyalty:r.loyalty,market:r.market,fortification:r.fortification}:{id,name,realm,owner,terrain};}
+export function visibleMap(w,id,map){const seen=observedRegions(w,id);const clean=p=>{if(!p||seen.has(p.region))return p;const {id,name,type,parent,region,x,y,terrain,kind,bounds}=p;return {id,name,type,parent,region,x,y,terrain,kind,bounds};};return {...map,parent:clean(map.parent),places:map.places.map(clean),offices:map.offices.filter(o=>seen.has(o.region))};}

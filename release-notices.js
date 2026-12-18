@@ -1,0 +1,4 @@
+// Durable account-scoped notices. No player-authored content crosses age bands.
+export const bulletin={id:'chronicle-03966',title:'A new chapter in the chronicles',text:'Your council now keeps a record of diplomatic offers and the risks facing your household fortune.'};
+export function notices(w,accountId){const a=w.accounts[accountId];if(!a)throw Error('unknown account');const out=[bulletin];for(const p of w.diplomacy?.plans??[])if(p.sovereign===a.actorId&&p.status==='active'&&p.stage==='proposal'&&w.day<p.deadline)out.push({id:'accord-'+p.id,title:'An envoy awaits your answer',text:'Sir Rowan proposes an accord to restore peace in your lands.'});return out.filter(n=>!a.readNotices?.includes(n.id));}
+export function acknowledge(w,id,noticeId){if(!notices(w,id).some(n=>n.id===noticeId))throw Error('notice unavailable');const a=w.accounts[id];a.readNotices=[...(a.readNotices??[]),noticeId].slice(-500);}

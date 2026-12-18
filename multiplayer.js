@@ -1,0 +1,6 @@
+// Server-only account verification and moderation primitives. No self-attested age grants chat.
+import {randomUUID} from 'node:crypto';
+export function verifyAge(w,id,band,reference){const a=w.accounts[id];if(!a||!['adult','minor'].includes(band)||typeof reference!=='string'||!reference.trim())throw Error('invalid verification');a.ageBand=band;a.ageVerified=true;a.ageReference=reference;}
+export function reportMessage(w,id,messageId,reason){const m=w.messages.find(m=>m.id===messageId);if(!m||![m.from,m.to].includes(id)||!['harassment','personal_information','unsafe_contact','other'].includes(reason))throw Error('invalid report');w.moderation??=[];if(w.moderation.some(r=>r.messageId===messageId&&r.reporter===id))throw Error('already reported');const r={id:randomUUID(),messageId,reporter:id,reason,status:'pending',day:w.day};w.moderation.push(r);return r.id;}
+export function inbox(w,id){if(!w.accounts[id])throw Error('unknown account');return w.messages.filter(m=>m.to===id||m.from===id).filter(m=>{const a=w.accounts[m.from],b=w.accounts[m.to];return a?.ageVerified&&b?.ageVerified&&a.ageBand===b.ageBand&&!a.blocked.includes(b.id)&&!b.blocked.includes(a.id)}).slice(-100);}
+export const plans=Object.freeze([{tier:'free',cents:0},{tier:'patron',cents:499},{tier:'royal',cents:999}]);

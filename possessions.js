@@ -1,0 +1,8 @@
+import {randomUUID} from 'node:crypto';
+export const itemTypes={riding_gear:{slot:'riding',skill:'horsemanship',bonus:5},herbal_kit:{slot:'tool',skill:'healing',bonus:5},book:{slot:'tool',skill:'scholarship',bonus:5},craft_tools:{slot:'tool',skill:'craftsmanship',bonus:5},achievement_token:{slot:'keepsake',bonus:0},service_token:{slot:'keepsake',bonus:0}};
+export function grantItem(a,type){if(!Object.hasOwn(itemTypes,type))throw Error('unknown item');a.items??={};const id=randomUUID();a.items[id]={id,type,durability:100,history:[{owner:a.id??null,event:'earned'}]};return id;}
+export function migrateItems(a){if(a.items)return;a.items={};for(const type of Object.keys(itemTypes))for(let i=0;i<(a.inventory?.[type]??0);i++)grantItem(a,type);}
+export function equip(a,id){migrateItems(a);const item=a.items[id];if(!a.alive||!item||item.durability<=0)throw Error('item unavailable');a.equipment??={};a.equipment[itemTypes[item.type].slot]=id;}
+export function equipmentBonus(a,skill){return Object.values(a.equipment??{}).reduce((sum,id)=>{const item=a.items?.[id],t=item&&itemTypes[item.type];return sum+(t?.skill===skill&&item.durability>0?t.bonus:0)},0);}
+export function wear(a){for(const id of Object.values(a.equipment??{})){const item=a.items?.[id];if(item)item.durability=Math.max(0,item.durability-1);}}
+export function inheritItems(a,b){migrateItems(a);migrateItems(b);for(const [id,item] of Object.entries(a.items)){item.history.push({owner:b.id,event:'inherited'});b.items[id]=item;b.inventory??={};b.inventory[item.type]=(b.inventory[item.type]??0)+1;a.inventory??={};a.inventory[item.type]=Math.max(0,(a.inventory[item.type]??0)-1);}a.items={};a.equipment={};}

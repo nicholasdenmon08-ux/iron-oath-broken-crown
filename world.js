@@ -1,0 +1,73 @@
+import {propertyProductionTick} from './property-production.js';
+import {hierarchyTick} from './hierarchy.js';
+import {diplomacyTick} from './diplomacy.js';
+import {depthTick} from './world-depth.js';
+import {completeTick} from './living-complete.js';
+import {bloodlineTick} from './bloodlines.js';
+import {houseLegacyTick} from "./house-legacy.js";
+import {greatHouseTick} from './great-houses.js';
+import {obligationTick} from './obligations.js';
+import {allianceTick} from "./alliances.js";
+import {livingTick} from "./living.js";
+import {networkTick} from './intelligence.js';
+import {higherTick} from './higher-sacred.js';
+import {enterpriseTick,autonomousTrade,planMerchantRoutes,investmentTick} from './enterprise.js';
+import {householdTick} from './household.js';
+import {rowanTick} from './rowan.js';
+import {fleetTick} from './maritime.js';
+import {sacredTick} from './sacred.js';
+import {navalTick} from './naval.js';
+import {economicTick,marketPrice} from './economy.js';
+import {successionTick} from './succession.js';
+import {dynasticTick} from './dynastic.js';
+import {advancementTick} from './advancement.js';
+import {careerTick} from './professions.js';
+import {serviceTick} from './service.js';
+import {estateWorldTick} from './estates.js';
+import {warPlusTick} from './warplus.js';
+import {courtTick} from './intrigue.js';
+import {campaignTick} from './campaigns.js';
+import {logisticsTick} from './logistics.js';
+import {initializeCivilization,civilizationTick} from './civilization.js';
+import {intentionTick} from './intentions.js';
+import {initializeReligion,religionTick} from './religion.js';
+import {initializeGeography,geographyTick} from './geography.js';
+import {initializePatronage,patronageTick} from './patronage.js';
+import {politicalTick} from './politics.js';
+import {initializeFealty,fealtyTick} from './fealty.js';
+import {inheritanceAmbitionTick} from './ambition.js';
+import {grantTick} from './grants.js';
+import {initializeHouses,courtshipTick} from './courtship.js';
+import {initializeMcCray,mccrayTick} from './mccray.js';
+import {initializeWestmark,westmarkTick} from './westmark.js';
+import {initializeHumphreys,humphreysTick} from './humphreys.js';
+import {inheritItems} from './possessions.js';
+import {recoveryTick} from './life.js';
+import {expandedYouth,youthOffers} from './youth.js';
+import {upbringingTick} from './upbringing.js';
+import {legacyTick,childhoodCatalog} from './legacy.js';
+import {seedPopulation,contextualOffers} from './scale.js';
+import {layerTick,recordSuccession} from './layers.js';
+import {familyTick,rowanCouncil} from './autonomy.js';
+import {strategyTick} from './strategy.js';
+import {newWorld,addActor,advance,issue,npcDecisions,decide} from './engine.js';
+import {catalog} from './catalog.js';
+import {authorities} from './expansion.js';
+import {ancestralOffer} from './ancestry.js';
+import {generateRegionalMissions} from './generation.js';
+import {draw} from './variation.js';
+catalog.push(...childhoodCatalog,...expandedYouth);
+const check=(x,m)=>{if(!x)throw Error(m)};
+const clamp=(x)=>Math.max(0,Math.min(100,x));
+const qty=x=>Number.isSafeInteger(x)&&x>0;
+export const units={levy:[10,8,1],spear:[22,30,2],sword:[35,25,3],archer:[30,10,3],crossbow:[45,15,4],lightCavalry:[40,20,5],heavyCavalry:[65,55,8],guard:[75,70,10],engineer:[15,20,6],mercenary:[45,35,9]};
+export function seedWorld(total=600){const w=newWorld();w.accounts={};w.messages=[];w.reports=[];w.orders={};w.version=1;for(let k=0;k<6;k++){const realm=['Yamamah','Ashford','Northreach','Valewood','Dunmere','Westmark'][k];const id=`region-${k}`;w.regions[id]={id,realm,name:realm,unrest:35,loyalty:65,foodSupply:5000,foodDemand:1000,infrastructure:60,enemyStrength:0,banditStrength:25,population:10000,treasury:5000,owner:`crown-${k}`,tax:5,market:{food:1000,wood:500,iron:200}};addActor(w,{id:`crown-${k}`,name:`Crown of ${realm}`,kind:'authority',realm,regionId:id,gold:10000,food:1000,soldiers:0});for(let j=0;j<(k===5?89:100);j++)addActor(w,{id:`npc-${k}-${j}`,name:`${realm} inhabitant ${j+1}`,kind:'npc',realm,regionId:id,gold:200,food:100,soldiers:0,age:20+j%45,ambition:['wealth','family','security','influence','knowledge','military_glory'][j%6],parentIds:[],army:{},skills:{},inventory:{},rank:j%4});}for(const [authority,a] of Object.entries(authorities))addActor(w,{id:authority,name:a.name,authority,kind:'authority',realm:'Yamamah',regionId:'region-0',gold:authority==='rowan'?5000:0,food:100,soldiers:0});initializeHumphreys(w);initializeWestmark(w);initializeMcCray(w);initializeHouses(w);initializeFealty(w);initializePatronage(w);initializeGeography(w);initializeCivilization(w);initializeReligion(w);return seedPopulation(w,total);}
+export function recruit(w,id,type,count){const a=w.actors[id],r=w.regions[a?.regionId],u=units[type];check(a?.alive&&a.age>=18&&r&&u&&qty(count),'invalid recruitment');const cost=count*u[2]*5;check(a.gold>=cost&&r.population-count>=100,'cannot recruit');a.gold-=cost;r.treasury+=cost;r.population-=count;a.army??={};a.army[type]=(a.army[type]??0)+count;a.soldiers+=count;}
+export function trade(w,id,good,count,buy){const a=w.actors[id],r=w.regions[a?.regionId];check(a?.alive&&r&&Object.hasOwn(r.market,good)&&qty(count),'invalid trade');a.inventory??={};const price=marketPrice(r,good,buy);const cost=price*count;check(buy?a.gold>=cost&&r.market[good]>=count:r.treasury>=cost&&(a.inventory[good]??0)>=count,'trade unavailable');a.gold+=buy?-cost:cost;r.treasury+=buy?cost:-cost;r.market[good]+=buy?-count:count;a.inventory[good]=(a.inventory[good]??0)+(buy?count:-count);return price;}
+export function taxPolicy(w,id,region,rate){const r=w.regions[region];check(r?.owner===id&&Number.isInteger(rate)&&rate>=0&&rate<=20,'invalid tax');r.tax=rate;}
+export function train(w,id,skill){const a=w.actors[id];check(a?.alive&&['leadership','diplomacy','commerce','stewardship','insight','learning'].includes(skill)&&a.gold>=5,'cannot train');a.gold-=5;w.regions[a.regionId].treasury+=5;a[skill]=clamp((a[skill]??50)+1);}
+export function marry(w,x,y){const a=w.actors[x],b=w.actors[y];check(a?.alive&&b?.alive&&x!==y&&a.age>=18&&b.age>=18&&!a.spouse&&!b.spouse&&a.realm===b.realm,'invalid marriage');const ancestors=id=>{const s=new Set(),q=[id];while(q.length){const p=q.pop();if(s.has(p))continue;s.add(p);q.push(...(w.actors[p]?.parentIds??[]));}return s;};const aa=ancestors(x),bb=ancestors(y);check(![...aa].some(p=>bb.has(p)),'related characters');a.spouse=y;b.spouse=x;}
+export function birth(w,x,y,id){const a=w.actors[x],b=w.actors[y];check(a?.alive&&b?.alive&&a.spouse===y&&b.spouse===x&&a.age>=18&&b.age>=18&&!w.actors[id],'invalid birth');addActor(w,{id,name:`Child of ${a.name}`,kind:'npc',realm:a.realm,regionId:a.regionId,gold:0,food:0,soldiers:0,age:0,born:w.day,parentIds:[x,y],ambition:a.ambition,skill:Math.round((a.skill+b.skill)/2),army:{},inventory:{}});return w.actors[id];}
+export function death(w,id){const a=w.actors[id];check(a?.alive&&['npc','player'].includes(a.kind),'invalid death');a.alive=false;a.finalWish??='Remember our family';if(a.spouse&&w.actors[a.spouse])w.actors[a.spouse].spouse=null;const heir=Object.values(w.actors).filter(b=>b.alive&&b.parentIds?.includes(id)).sort((a,b)=>b.age-a.age||a.id.localeCompare(b.id))[0];if(heir){inheritItems(a,heir);heir.gold+=a.gold;a.gold=0;for(const r of Object.values(w.regions))if(r.owner===id)recordSuccession(w,r.id,id,heir.id);}return heir?.id??null;}
+export function branch(w,id,actor,choice){const m=w.missions[id];check(m?.status==='active'&&m.assignment.actorId===actor&&m.assignment.branch?.pending&&['press','caution','aid'].includes(choice),'invalid branch');const a=w.actors[actor];if(choice==='aid'){check(a.food>=5,'need food');a.food-=5;}m.assignment.branch={pending:false,choice};m.assignment.context??={difficultyDelta:0,relationshipBonus:0,unrestAtAcceptance:w.regions[m.regionId].unrest};m.assignment.context.relationshipBonus+=choice==='press'?5:choice==='aid'?8:2;}
+export function tick(w,secret){const next=w.day+1;if(next%3===0)rowanCouncil(w);for(const r of Object.values(w.regions)){r.foodSupply=Math.max(0,r.foodSupply+Math.floor(r.population/10)-r.foodDemand);r.unrest=clamp(r.unrest+(r.foodSupply<r.foodDemand?4:-1)+(r.tax>12?2:0));r.loyalty=100-r.unrest;generateRegionalMissions(w,r.id,r.owner);}for(const a of Object.values(w.actors)){if(!a.alive||!['npc','player'].includes(a.kind))continue;const r=w.regions[a.regionId];const wage=Math.min(r.treasury,3);r.treasury-=wage;a.gold+=wage;const tax=Math.min(a.gold,Math.floor(a.gold*r.tax/1000));a.gold-=tax;r.treasury+=tax;const upkeep=Math.min(a.gold,a.soldiers);a.gold-=upkeep;r.treasury+=upkeep;if(next%365===0){a.age=(a.age??18)+1;if(a.age>75&&draw(secret,a.id,next,'death')<.15)death(w,a.id);}if(a.alive&&a.age>=18&&draw(secret,a.id,next,'ghost')<.02){const offer=ancestralOffer(w,a.id,secret);if(offer)issue(w,offer);}}for(const [authority,profile] of Object.entries(authorities)){if(next% (authority==='rowan'?3:7)!==0)continue;const pool=Object.values(w.actors).filter(a=>a.alive&&a.regionId&&['player','npc'].includes(a.kind)&&!Object.values(w.missions).some(m=>m.targetId===a.id&&m.issuerId===authority&&['available','active'].includes(m.status)));if(!pool.length)continue;const preferred=authority==='rowan'?pool.filter(a=>a.regionId===w.actors.rowan.agenda?.region):[];const candidates=preferred.length?preferred:pool;const a=candidates[Math.floor(draw(secret,authority,next)*candidates.length)];let templates=catalog.filter(t=>t.authority===authority);if(authority==='rowan'){const goal=w.actors.rowan.agenda.goal;const match=templates.filter(t=> (goal==='restore order'?/feud|truce|oath|accusation/:goal==='secure provisions'?/grain/:/council|envoy|truce/).test(t.objective));if(match.length)templates=match;}const t=templates[Math.floor(draw(secret,authority,next,'template')*templates.length)];if(w.actors[authority].gold>=t.reward.gold)issue(w,{id:`${authority}:${next}`,templateId:t.id,issuerId:authority,targetId:a.id,regionId:a.regionId});}contextualOffers(w,secret);youthOffers(w,secret);npcDecisions(w,secret);for(const m of Object.values(w.missions))if(m.status==='active'&&m.assignment.due>next&&!m.assignment.branch)m.assignment.branch={pending:true,event:m.assignment.context?.event??'unexpected news'};advance(w,next,secret);strategyTick(w);navalTick(w);fleetTick(w,secret);rowanTick(w);layerTick(w);familyTick(w,secret);legacyTick(w,secret);upbringingTick(w,secret);recoveryTick(w);humphreysTick(w);westmarkTick(w);mccrayTick(w);courtshipTick(w,secret);grantTick(w,secret);fealtyTick(w);inheritanceAmbitionTick(w);politicalTick(w);patronageTick(w);geographyTick(w);civilizationTick(w,secret);logisticsTick(w);campaignTick(w,secret);courtTick(w,secret);estateWorldTick(w);warPlusTick(w);religionTick(w);serviceTick(w);sacredTick(w);higherTick(w,secret);hierarchyTick(w);networkTick(w,secret);intentionTick(w,secret);careerTick(w,secret,issue);advancementTick(w);dynasticTick(w);successionTick(w);economicTick(w);householdTick(w,secret);livingTick(w,secret);allianceTick(w,secret);obligationTick(w,secret);depthTick(w,secret);greatHouseTick(w);houseLegacyTick(w);propertyProductionTick(w);bloodlineTick(w);completeTick(w,secret);diplomacyTick(w);enterpriseTick(w);autonomousTrade(w);planMerchantRoutes(w);investmentTick(w);w.reports.push({day:next,text:`The chronicles record another day across the six realms.`});return w;}

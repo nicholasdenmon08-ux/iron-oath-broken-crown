@@ -1,0 +1,2 @@
+// Operator-only review, never exposed to player routes.
+export function reviewReport(w,reportId,decision,operator){if(!['dismiss','restrict'].includes(decision)||typeof operator!=='string'||!operator.trim())throw Error('invalid review');const r=w.moderation?.find(r=>r.id===reportId),m=w.messages.find(m=>m.id===r?.messageId);if(!r||r.status!=='pending'||!m||!w.accounts[m.from])throw Error('report unavailable');if(decision==='restrict')w.accounts[m.from].chatRestricted=true;r.status=decision;r.reviewedBy=operator;r.reviewedDay=w.day;return r;}
