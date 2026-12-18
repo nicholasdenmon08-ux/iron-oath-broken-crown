@@ -9,7 +9,7 @@ import {once} from 'node:events';
 test('private multiplayer admission, isolation, logout and durable recovery', {timeout:90000},async()=>{
  const dir=await mkdtemp(join(tmpdir(),'iron-alpha-'));let child;
  const listener=net.createServer();listener.listen(0,'127.0.0.1');await once(listener,'listening');const port=listener.address().port;await new Promise(r=>listener.close(r));
- const base='http://127.0.0.1:'+port,operator='test-operator-secret-123456789';
+ const base='http://127.0.0.1:'+port,operator='test-operator-secret-123456789-abcdef';
  async function call(path,body,token){const res=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:res.status,data:await res.json()};}
  async function start(){child=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),HOST:'127.0.0.1',WORLD_SECRET:'test-world-secret-123456789',OPERATOR_SECRET:operator,WORLD_FILE:join(dir,'world.json'),WORLD_DB:'',NPC_COUNT:'600',RUN_CLOCK:'no',ALPHA_INVITE_ONLY:'yes'},stdio:'ignore'});for(let i=0;i<100;i++){try{if((await fetch(base)).ok)return;}catch{}await new Promise(r=>setTimeout(r,100));}throw Error('Server did not start');}
  async function stop(){if(child&&child.exitCode===null){const exit=once(child,'exit');child.kill();await exit;}child=null;}
