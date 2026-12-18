@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {ecology,ecologyTick,harvestTimber,harvestResource} from '../ecology.js';
+test('forest harvest depletes stock and recovery takes decades',()=>{const r={population:1000},w={day:7,regions:{r}};const e=ecology(r);assert.equal(harvestTimber(r,1000),1000);ecologyTick(w);assert.ok(e.forest>1000&&e.forest<1002);const n=e.forest;ecologyTick(w);assert.equal(e.forest,n);e.policy.protectedForest=true;assert.equal(harvestTimber(r,10),0);});
+test('wildlife extinction does not spontaneously regenerate',()=>{const r={population:1000},e=ecology(r);harvestResource(r,'wildlife',e.wildlife);ecologyTick({day:7,regions:{r}});assert.equal(e.wildlife,0);});
