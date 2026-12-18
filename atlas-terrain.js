@@ -3,7 +3,7 @@ export const ATLAS_VERSION=1;
 export const ATLAS_BOUNDS=Object.freeze({width:300,height:200});
 function hash(x,y){let n=Math.imul(x,374761393)+Math.imul(y,668265263)+19373;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;}
 function noise(x,y){const a=Math.floor(x),b=Math.floor(y);let u=x-a,v=y-b;u=u*u*(3-2*u);v=v*v*(3-2*v);return (hash(a,b)*(1-u)+hash(a+1,b)*u)*(1-v)+(hash(a,b+1)*(1-u)+hash(a+1,b+1)*u)*v;}
-export function elevation(x,y){const edge=Math.min(x+5+12*Math.sin(y/24),300-x+4+13*Math.sin(y/29+1),y+5+12*Math.sin(x/32),200-y+4+15*Math.sin(x/37+2));const ridge=Math.exp(-Math.pow((y-65-23*Math.sin(x/47))/19,2));return Math.round(Math.max(0,Math.min(3400,edge*65-180+240*(noise(x/13,y/13)-.5),180+1800*ridge+850*noise(x/27,y/27)+420*noise(x/9,y/9))));}
+export function elevation(x,y){const edge=Math.min(x-12+16*Math.sin(y/24),288-x+15*Math.sin(y/29+1),y-10+15*Math.sin(x/32),190-y+18*Math.sin(x/37+2));const ridge=Math.exp(-Math.pow((y-65-23*Math.sin(x/47)-7*Math.sin(x/11))/12,2));return Math.round(Math.max(0,Math.min(3400,edge*65-180+240*(noise(x/13,y/13)-.5),180+1800*ridge+850*noise(x/27,y/27)+420*noise(x/9,y/9)+180*noise(x/3,y/3))));}
 export function terrainAt(x,y){const h=elevation(x,y);const moisture=noise(x/31+40,y/31+70);return h===0?'water':h<100?'coast':h>1900?'mountains':h>1200?'highlands':moisture>.62?'forest':moisture<.25?'drylands':'plains';}
 export function buildTerrain(step=2){if(!Number.isInteger(step)||step<2||step>20)throw Error('invalid terrain resolution');const features=[];for(let y=0;y<200;y+=step)for(let x=0;x<300;x+=step){const X=Math.min(300,x+step),Y=Math.min(200,y+step),cx=(x+X)/2,cy=(y+Y)/2;const h=elevation(cx,cy);features.push({type:'Feature',properties:{elevation:h,terrain:terrainAt(cx,cy),moisture:noise(cx/31+40,cy/31+70),shade:Math.round((elevation(cx-1,cy-1)-elevation(cx+1,cy+1))/10)},geometry:{type:'Polygon',coordinates:[[[x,y],[X,y],[X,Y],[x,Y],[x,y]]]}});}return {type:'FeatureCollection',features};}
 
@@ -19,10 +19,12 @@ export function terrainRaster(width=900,height=600){
  const clamp=v=>Math.max(0,Math.min(1,v));
  for(let j=0;j<height;j++)for(let i=0;i<width;i++){
  const x=(i+.5)*300/width,y=(j+.5)*200/height,h=elevation(x,y),m=noise(x/31+40,y/31+70);
- let c=h===0?mix([55,86,100],[92,130,139],noise(x/12,y/12)):mix([190,159,104],[92,119,77],clamp((m-.2)/.6));
+ let c=h===0?mix([45,76,91],[105,146,145],clamp(.25*noise(x/12,y/12)+.75*Math.max(elevation(x-3,y),elevation(x+3,y),elevation(x,y-3),elevation(x,y+3))/250)):mix([190,159,104],[92,119,77],clamp((m-.2)/.6));
  if(h>0){c=mix(c,[210,190,145],1-clamp(h/140));c=mix(c,[143,132,113],clamp((h-900)/1000));c=mix(c,[232,228,211],clamp((h-1900)/1000));}
  const slope=h===0?0:Math.max(-38,Math.min(38,(elevation(x-.7,y-.7)-elevation(x+.7,y+.7))*.45));
  const grain=(hash(i,j)-.5)*8+(noise(x*2,y*2)-.5)*12;
  const k=(j*width+i)*3;for(let z=0;z<3;z++)pixels[k+z]=Math.max(0,Math.min(255,Math.round(c[z]+slope+grain)));
  }return pixels;
 }
+
+export function visualSettlement(x,y,id=''){let seed=0;for(const c of id)seed=Math.imul(seed,31)+c.charCodeAt(0)|0;const jx=(hash(seed,11)-.5)*5,jy=(hash(seed,23)-.5)*5;let a=Math.max(0,Math.min(300,x+jx)),b=Math.max(0,Math.min(200,y+jy));if(elevation(a,b)>35)return [a,b];for(let r=1;r<=35;r++)for(let k=0;k<16;k++){const u=a+r*Math.cos(k*Math.PI/8),v=b+r*Math.sin(k*Math.PI/8);if(u>=0&&u<=300&&v>=0&&v<=200&&elevation(u,v)>35)return [u,v];}return [x,y];}
