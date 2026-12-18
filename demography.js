@@ -19,3 +19,15 @@ export function migrationTick(w){
  for(const m of moves){const a=demographics(m.from),b=demographics(m.to);for(const k of ['adults','children','elders']){a[k]-=m[k];b[k]+=m[k];}const n=m.adults+m.children+m.elders;a.emigrants=(a.emigrants??0)+n;b.immigrants=(b.immigrants??0)+n;}
  for(const r of regions){const d=demographics(r);r.population=d.adults+d.children+d.elders;r.foodDemand=Math.ceil(r.population/10);}
 }
+
+export function releaseMobilized(w,a,count,dead=false){
+ let remaining=Math.max(0,Math.floor(count)),released=0;
+ for(const [id,n] of Object.entries(a.recruitOrigins??{})){
+ const r=w.regions[id];if(!r||remaining<=0)continue;
+ const d=demographics(r),take=Math.min(n,remaining,r.mobilizedPopulation??0,dead?d.adults:Infinity);
+ a.recruitOrigins[id]-=take;r.mobilizedPopulation-=take;remaining-=take;released+=take;
+ if(dead){d.adults-=take;d.deaths+=take;d.militaryDeaths=(d.militaryDeaths??0)+take;r.population=d.children+d.adults+d.elders;r.foodDemand=Math.ceil(r.population/10);}
+ else d.returnedVeterans=(d.returnedVeterans??0)+take;
+ }
+ return released;
+}
