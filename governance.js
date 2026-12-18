@@ -1,17 +1,19 @@
 const available=(w,a)=>a?.alive&&a.age>=18&&!w.warLedger?.captives?.[a.id];
+export const offices=['steward','marshal','chancellor','spymaster','castellan','regent'];
 const state=w=>w.governance??={appointments:{}};
 export function governanceAction(w,id,b){
  const a=w.actors[id],r=w.regions[b.region],s=state(w);if(!available(w,a)||!r)throw Error('authority unavailable');
- const key=r.id,old=s.appointments[key];
+ const office=b.office??'steward';if(!offices.includes(office))throw Error('unknown office');
+ const key=office==='steward'?r.id:r.id+':'+office,old=s.appointments[key];
  if(b.action==='appoint'){
  const t=w.actors[b.advisor];if(r.owner!==id||!available(w,t)||t.id===id||t.regionId!==key||w.travel?.[t.id]||!Number.isSafeInteger(b.limit)||b.limit<0||b.limit>10000)throw Error('invalid appointment');
  if(old&&['pending','active'].includes(old.status))throw Error('revoke existing appointment first');
- return s.appointments[key]={region:key,ruler:id,advisor:t.id,limit:b.limit,spent:0,status:'pending',day:w.day};
+ return s.appointments[key]={region:r.id,office,ruler:id,advisor:t.id,limit:b.limit,spent:0,status:'pending',day:w.day};
  }
  if(!old||old.ruler!==r.owner)throw Error('appointment unavailable');
  if(b.action==='revoke'&&id===r.owner){old.status='revoked';return old;}
  if(b.action==='answer'&&old.advisor===id&&old.status==='pending'&&typeof b.accept==='boolean'&&a.regionId===key&&!w.travel?.[id]&&w.day-old.day<=14){old.status=b.accept?'active':'declined';return old;}
- if(b.action==='relief'&&old.advisor===id&&old.status==='active'&&a.regionId===key&&!w.travel?.[id]){
+ if(b.action==='relief'&&['steward','regent'].includes(office)&&old.advisor===id&&old.status==='active'&&a.regionId===key&&!w.travel?.[id]){
  const n=b.amount;if(!Number.isSafeInteger(n)||n<1||old.spent+n>old.limit||r.treasury<n||!Number.isFinite(r.foodSupply)||!Number.isFinite(r.market?.food)||r.market.food<n)throw Error('relief unavailable');
  // Transfer existing market stock to public reserves; treasury pays local supplier.
  const t=w.actors[b.supplier];if(!available(w,t)||t.id===id||t.regionId!==key||!Number.isFinite(t.gold)||t.kind!=='npc')throw Error('supplier unavailable');
@@ -30,10 +32,10 @@ export function governanceTick(w){
  if(r?.owner!==x.ruler||!king?.alive||!a?.alive){x.status='ended';continue;}
  if(x.status==='pending'&&w.day-x.day>14){x.status='expired';continue;}
  if(a.kind!=='npc'||a.id==='rowan'||a.accountId||!available(w,a)||a.regionId!==r.id||w.travel?.[a.id])continue;
- if(x.status==='pending'){governanceAction(w,a.id,{action:'answer',region:r.id,accept:(w.fealty?.[a.id]?.loyalty??50)>=40});continue;}
- if(w.day%7||r.foodSupply>=r.foodDemand)continue;
+ if(x.status==='pending'){governanceAction(w,a.id,{action:'answer',region:r.id,office:x.office??'steward',accept:(w.fealty?.[a.id]?.loyalty??50)>=40});continue;}
+ if(!['steward','regent'].includes(x.office??'steward')||w.day%7||r.foodSupply>=r.foodDemand)continue;
  const amount=Math.floor(Math.min(20,x.limit-x.spent,Math.max(0,r.treasury-100),r.market?.food??0,r.foodDemand-r.foodSupply));
  const supplier=Object.values(w.actors).find(t=>t.kind==='npc'&&t.id!==a.id&&t.id!==x.ruler&&t.regionId===r.id&&available(w,t)&&Number.isFinite(t.gold));
- if(amount>0&&supplier)governanceAction(w,a.id,{action:'relief',region:r.id,amount,supplier:supplier.id});
+ if(amount>0&&supplier)governanceAction(w,a.id,{action:'relief',region:r.id,office:x.office??'steward',amount,supplier:supplier.id});
  }
 }
