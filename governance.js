@@ -22,3 +22,18 @@ export function governanceAction(w,id,b){
 export function governanceView(w,id){
  const a=w.actors[id],local=w.regions[a?.regionId];return {domains:Object.values(w.regions).filter(r=>r.owner===id).map(r=>({id:r.id,name:r.name,mode:local?.realm===r.realm&&!w.travel?.[id]?'domestic':'remote'})),appointments:Object.values(w.governance?.appointments??{}).filter(x=>(x.ruler===id||x.advisor===id)&&w.regions[x.region]?.owner===x.ruler)};
 }
+
+export function governanceTick(w){
+ for(const x of Object.values(w.governance?.appointments??{})){
+ const r=w.regions[x.region],a=w.actors[x.advisor],king=w.actors[x.ruler];
+ if(!['pending','active'].includes(x.status))continue;
+ if(r?.owner!==x.ruler||!king?.alive||!a?.alive){x.status='ended';continue;}
+ if(x.status==='pending'&&w.day-x.day>14){x.status='expired';continue;}
+ if(a.kind!=='npc'||a.id==='rowan'||a.accountId||!available(w,a)||a.regionId!==r.id||w.travel?.[a.id])continue;
+ if(x.status==='pending'){governanceAction(w,a.id,{action:'answer',region:r.id,accept:(w.fealty?.[a.id]?.loyalty??50)>=40});continue;}
+ if(w.day%7||r.foodSupply>=r.foodDemand)continue;
+ const amount=Math.floor(Math.min(20,x.limit-x.spent,Math.max(0,r.treasury-100),r.market?.food??0,r.foodDemand-r.foodSupply));
+ const supplier=Object.values(w.actors).find(t=>t.kind==='npc'&&t.id!==a.id&&t.id!==x.ruler&&t.regionId===r.id&&available(w,t)&&Number.isFinite(t.gold));
+ if(amount>0&&supplier)governanceAction(w,a.id,{action:'relief',region:r.id,amount,supplier:supplier.id});
+ }
+}
