@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "policy": {
+    "canonicalFallback": "neutral silhouette",
+    "randomCanonicalPortraits": false,
+    "requireApprovedSource": true,
+    "stableNpcAssignment": true
+  },
+  "characters": [
+    {
+      "name": "Delmont",
+      "portrait": null,
+      "status": "awaiting approved source",
+      "locked": true
+    },
+    {
+      "name": "Halvar",
+      "portrait": null,
+      "status": "awaiting approved source",
+      "locked": true
+    },
+    {
+      "name": "Lyanne",
+      "portrait": null,
+      "status": "awaiting approved source",
+      "locked": true
+    },
+    {
+      "name": "Elswyth",
+      "portrait": null,
+      "status": "awaiting approved source",
+      "locked": true
+    },
+    {
+      "name": "McCray",
+      "portrait": null,
+      "status": "awaiting approved source",
+      "locked": true
+    },
+    {
+      "name": "Groa",
+      "portrait": null,
+      "status": "awaiting approved source",
+      "locked": true
+    },
+    {
+      "name": "Eirik",
+      "portrait": null,
+      "status": "awaiting approved source",
+      "locked": true
+    },
+    {
+      "name": "Sir Rowan Peregrine",
+      "portrait": null,
+      "status": "awaiting approved source",
+      "locked": true
+    },
+    {
+      "name": "Sir Woodrow Wojdula",
+      "portrait": null,
+      "status": "awaiting approved source",
+      "locked": true
+    },
+    {
+      "name": "TJ Kmitch",
+      "portrait": null,
+      "status": "awaiting approved source",
+      "locked": true
+    },
+    {
+      "name": "Zach Zuhlke",
+      "portrait": null,
+      "status": "awaiting approved source",
+      "locked": true
+    }
+  ]
+}
