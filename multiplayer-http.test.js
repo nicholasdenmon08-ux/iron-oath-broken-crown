@@ -29,5 +29,12 @@ test('private multiplayer admission, isolation, logout and durable recovery', {t
  const after=await call('/state',undefined,recovered.data.token);assert.equal(after.data.actor.id,sa.data.actor.id);assert.equal(after.data.actor.gold,sa.data.actor.gold);
  assert.equal((await call('/state',undefined,b.data.token)).status,200);
  assert.notEqual((await call('/recover',{key:a.data.recoveryKey})).status,200);
+ const roster=await call('/operator/alpha/accounts',undefined,operator);assert.equal(roster.status,200);const account=roster.data.find(x=>x.name==='Alpha Two');assert.ok(account);
+ assert.equal((await call('/operator/alpha/account',{id:account.id,suspended:true},operator)).status,200);
+ assert.equal((await call('/state',undefined,b.data.token)).status,401);
+ assert.notEqual((await call('/recover',{key:b.data.recoveryKey})).status,200);
+ assert.equal((await call('/operator/alpha/account',{id:account.id,suspended:false},operator)).status,200);
+ // Recovery is rate limited per IP; restart clears the test server's limiter.
+ await stop();await start();const restored=await call('/recover',{key:b.data.recoveryKey});assert.equal(restored.status,200);assert.equal((await call('/state',undefined,restored.data.token)).data.actor.id,sb.data.actor.id);
  }finally{await stop();await rm(dir,{recursive:true,force:true});}
 });
