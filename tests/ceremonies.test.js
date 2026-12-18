@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {chronicleTick,familyChronicle} from '../chronicles.js';import {ceremonyTrack,trackFile} from '../soundtrack.js';
+test('coming of age recorded once',()=>{const w={day:1,actors:{a:{id:'a',kind:'npc',alive:true,age:17.99}}};chronicleTick(w);w.day++;w.actors.a.age=18;chronicleTick(w);chronicleTick(w);assert.equal(familyChronicle(w,'a').filter(e=>e.type==='coming-of-age').length,1);});
+test('ceremony tracks require installed assets',()=>{assert.equal(ceremonyTrack('birth'),null);assert.equal(ceremonyTrack('birth',['the-cradle-of-tomorrow']).id,'the-cradle-of-tomorrow');assert.equal(trackFile('/soundtrack/the-cradle-of-tomorrow.mp3',['the-cradle-of-tomorrow']),'the-cradle-of-tomorrow');});
