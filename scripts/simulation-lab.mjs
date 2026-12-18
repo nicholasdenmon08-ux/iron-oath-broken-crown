@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {seedWorld,tick} from '../world.js';
 import {auditWorld,financialSnapshot} from '../alpha-integrity.js';
 import {performance} from 'node:perf_hooks';
@@ -6,7 +7,7 @@ if(!Number.isSafeInteger(days)||days<1||days>36500||!Number.isSafeInteger(popula
 const w=seedWorld(population), start=performance.now(), initial=financialSnapshot(w).trackedTotal;
 let previous=initial, driftDays=0, issueDays=0, famineDays=0, maxTickMs=0, firstDrift=null, firstIssue=null;
 for(let i=0;i<days;i++){
- const t=performance.now();tick(w,seed);maxTickMs=Math.max(maxTickMs,performance.now()-t);
+ const t=performance.now();tick(w,createHash('sha256').update(seed).digest('hex'));maxTickMs=Math.max(maxTickMs,performance.now()-t);
  const audit=auditWorld(w), total=audit.financial.trackedTotal, delta=total-previous;
  if(delta!==0){driftDays++;firstDrift??={day:w.day,delta};}
  if(!audit.ok){issueDays++;firstIssue??={day:w.day,issues:audit.issues.slice(0,20)};}
