@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {regionalWeather} from '../weather.js';
+test('regional weather is replayable and seasonal',()=>{const a={day:91,regionId:'north'};assert.deepEqual(regionalWeather(a),regionalWeather(a));assert.equal(regionalWeather(a).season,'summer');assert.equal(regionalWeather({day:270}).season,'winter');assert.equal(regionalWeather({day:360}).season,'spring');assert.throws(()=>regionalWeather({day:-1}));});
+test('arid regions avoid snow and modifiers stay bounded',()=>{for(let day=0;day<360;day++){const w=regionalWeather({day,climate:'arid'});assert.notEqual(w.condition,'snow');for(const k of ['harvest','travel','trade','visibility'])assert.ok(w[k]>0&&w[k]<=115);}});
