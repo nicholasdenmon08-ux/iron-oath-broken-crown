@@ -1,5 +1,5 @@
 {
-  "id": "investment-regression-002",
+  "id": "bridge-roundtrip-003",
   "files": [
     "tests/portfolio.test.js"
   ],
@@ -7,5 +7,5 @@
     "enterprise.js",
     "portfolio.js"
   ],
-  "prompt": "Edit ONLY the existing file tests/portfolio.test.js. Use the exact filename tests/portfolio.test.js in your edit response, never path/to/ or any placeholder. Preserve its entire existing content. Append one regression test exercising a genuine monthly NPC investment, using eligibility and transaction amounts from enterprise.js. Assert buyer and seller gold conservation and ownership change. Do not edit production files. Follow Aider's requested edit format exactly."
+  "prompt": "Edit only tests/portfolio.test.js. Preserve all existing tests and code exactly. Append a single JavaScript comment on its own line: // Rowan bridge round-trip diagnostic 003. Do not make any other edits. Follow Aider edit format."
 }
