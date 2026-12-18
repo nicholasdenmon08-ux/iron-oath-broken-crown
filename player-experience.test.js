@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {originProfile,openingStory,portraitArt} from '../player-experience.js';
+test('origin and ambition personalize story without accepting arbitrary profile data',()=>{assert.deepEqual(originProfile({origin:'bad',portrait:99}),{origin:'village',portrait:0});const a={profile:{origin:'court',portrait:2},age:8,realm:'Yamamah',ambition:'knowledge'};assert.match(openingStory(a),/court corridors/);assert.match(openingStory(a),/childhood/);assert.match(openingStory(a),/chronicles conceal/);});
+test('24 distinct allowlisted portrait variants',()=>{assert.equal(new Set(Array.from({length:24},(_,i)=>portraitArt(i))).size,24);assert.throws(()=>portraitArt(-1));});

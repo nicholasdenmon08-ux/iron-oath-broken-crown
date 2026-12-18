@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {bloodlineTick,bloodlineView} from '../bloodlines.js';
+const actor=(id,gold,extra={})=>({id,gold,alive:true,age:30,kind:'npc',regionId:'r',...extra});
+test('dynastic bond aid conserves gold and is idempotent and private',()=>{const w={day:30,actors:{a:actor('a',300),b:actor('b',20),c:actor('c',0)},dynastic:{history:[{partners:['a','b'],day:1}]}};bloodlineTick(w);bloodlineTick(w);assert.equal(w.actors.a.gold,290);assert.equal(w.actors.b.gold,30);assert.equal(bloodlineView(w,'c').length,0);});
+test('dynastic bond passes to surviving child without forcing player expenditure',()=>{const w={day:30,actors:{a:actor('a',300,{alive:false}),b:actor('b',20),c:actor('c',300,{kind:'player',parentIds:['a']})},dynastic:{history:[{partners:['a','b'],day:1}]}};bloodlineTick(w);assert.deepEqual(bloodlineView(w,'c')[0].members,['c','b']);assert.equal(w.actors.c.gold,300);});

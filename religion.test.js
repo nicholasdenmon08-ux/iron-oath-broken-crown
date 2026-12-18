@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {seedWorld} from '../world.js';import {religionTick} from '../religion.js';
+test('both institutions fund optional missions and relief',()=>{const w=seedWorld(600);w.day=7;w.regions['region-0'].foodSupply=0;religionTick(w);assert.equal(Object.keys(w.institutions).length,72);assert.equal(Object.values(w.missions).filter(m=>['church','muslim'].includes(m.institution)).length,12);assert.equal(w.regions['region-0'].foodSupply,20);assert.ok(Object.values(w.missions).every(m=>m.obligation==='optional'));});

@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {tracks,trackFor,trackFile} from '../soundtrack.js';import {existsSync} from 'node:fs';
+test('soundtrack catalog uses unique local files and rejects traversal',()=>{assert.equal(new Set(tracks.map(t=>t.id)).size,3);for(const t of tracks)assert.ok(existsSync(new URL('../soundtrack/'+t.id+'.mp3',import.meta.url)));assert.equal(trackFile('/soundtrack/../server.js'),undefined);assert.equal(trackFor('war').id,'yamamah');});

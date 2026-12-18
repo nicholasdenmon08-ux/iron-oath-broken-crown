@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createHmac} from 'node:crypto';import {testBillingEvent} from '../billing-webhook.js';import {entitlements} from '../access.js';
+const now=1700000000000,t=now/1000,config={secret:'whsec_test_fixture',patron:'price_p',royal:'price_r'};
+const fixture=()=>({accounts:{a:{id:'a',billingCustomer:'cus_a'}}});
+const event=(over={})=>({id:'evt_1',created:t,livemode:false,type:'customer.subscription.updated',data:{object:{livemode:false,customer:'cus_a',status:'active',items:{data:[{quantity:1,price:{id:'price_r'},current_period_end:t+3600}]}}},...over});
+const send=(w,e,header)=>{const raw=JSON.stringify(e);return testBillingEvent(w,raw,header??`t=${t},v1=${createHmac('sha256',config.secret).update(t+'.'+raw).digest('hex')}`,config,now)};
+test('signed test subscription grants cosmetic entitlements and deduplicates',()=>{const w=fixture();assert.equal(send(w,event()),true);assert.equal(entitlements(w,'a',now).tier,'royal');assert.equal(send(w,event()),false);assert.equal(send(w,event({id:'evt_2',created:t+1,type:'customer.subscription.deleted'})),true);assert.equal(entitlements(w,'a',now).tier,'free');});
+test('rejects forged, live, unmapped and stale events',()=>{const w=fixture();assert.throws(()=>send(w,event(),'t='+t+',v1='+'0'.repeat(64)));assert.throws(()=>send(w,event({livemode:true})));const e=event();e.data.object.customer='cus_other';assert.throws(()=>send(w,e));send(w,event());assert.throws(()=>send(w,event({id:'evt_old',created:t-1})));});

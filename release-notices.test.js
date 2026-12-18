@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {notices,acknowledge} from '../release-notices.js';
+test('notices are private, persistent and expire',()=>{const w={day:1,accounts:{a:{actorId:'x'},b:{actorId:'y'}},diplomacy:{plans:[{id:1,sovereign:'x',status:'active',stage:'proposal',deadline:2}]}};assert.equal(notices(w,'a').length,2);assert.equal(notices(w,'b').length,1);assert.throws(()=>acknowledge(w,'b','accord-1'));acknowledge(w,'a','chronicle-03966');assert.equal(notices(w,'a').length,1);w.day=2;assert.equal(notices(w,'a').length,0);});

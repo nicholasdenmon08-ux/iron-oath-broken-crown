@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {formationBattle,formationPower} from '../formations.js';
+test('repeated deterministic battle injuries remove animal from combat readiness',()=>{const p={id:'p',owner:'a',alive:true,loyalty:100,lastCare:1};const f={pet:'p',owner:'a',kind:'war elephant',battles:0};const w={day:1,companions:{pets:{p}},animalFormations:{p:f}};assert.equal(formationPower(w,'a'),12);for(let i=0;i<100;i++)formationBattle(w,'a',false,'injury-test');assert.ok(f.injuries>=3);assert.equal(formationPower(w,'a'),0);});

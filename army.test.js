@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {detach,restore,casualties} from '../army.js';
+test('mixed unit detachments conserve soldiers through losses and return',()=>{const a={soldiers:20,army:{levy:10,spear:10}};const d=detach(a,15);const lost=casualties(d,3);restore(a,d);assert.equal(a.soldiers,17);assert.equal(Object.values(a.army).reduce((x,y)=>x+y),17);assert.equal(Object.values(lost).reduce((x,y)=>x+y),3);});

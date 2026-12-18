@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {seedWorld} from '../world.js';import {courtiers,initializeWestmark,westmarkTick} from '../westmark.js';
+test('Westmark courtiers persist and Adam and Eve are married',()=>{const w=seedWorld();const c=initializeWestmark(w);assert.equal(initializeWestmark(w),c);assert.equal(w.actors[courtiers[1]].spouse,courtiers[2]);assert.equal(w.actors[courtiers[2]].spouse,courtiers[1]);assert.equal(w.actors[courtiers[0]].realm,'Westmark');});
+test('court commissions are funded and not duplicated',()=>{const w=seedWorld();w.day=5;westmarkTick(w);westmarkTick(w);assert.equal(w.westmarkCourt.history.length,1);assert.equal(w.missions['westmark-court:5'].adultOnly,true);});
