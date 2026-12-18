@@ -8,3 +8,6 @@ export function applyVerifiedBilling(w,{eventId,id,tier,expires}){if(!w.accounts
 
 export function issueRecovery(w,id){if(!w.accounts[id])throw Error('unknown account');const key=randomBytes(32).toString('hex');w.accounts[id].recoveryDigest=digest(key);return key;}
 export function recoverAccount(w,key){if(typeof key!=='string'||! /^[a-f0-9]{64}$/.test(key))throw Error('Invalid recovery key');const hash=digest(key),a=Object.values(w.accounts).find(a=>a.recoveryDigest===hash);if(!a)throw Error('Invalid recovery key');for(const [k,s] of Object.entries(w.sessions??{}))if(s.id===a.id)delete w.sessions[k];return {token:createSession(w,a.id),recoveryKey:issueRecovery(w,a.id)};}
+
+export function createAlphaInvite(w){const key=randomBytes(32).toString('hex');w.alphaInvites??={};w.alphaInvites[digest(key)]={expires:Date.now()+7*86400000};return key;}
+export function consumeAlphaInvite(w,key){if(typeof key!=='string'||! /^[a-f0-9]{64}$/.test(key))throw Error('Valid invitation required');const hash=digest(key),invite=w.alphaInvites?.[hash];if(!invite||invite.expires<=Date.now())throw Error('Valid invitation required');delete w.alphaInvites[hash];}
