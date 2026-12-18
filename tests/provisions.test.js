@@ -1,0 +1,5 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {provisionsTick} from '../provisions.js';
+test('grain relief conserves public stocks and treasury gold',()=>{const w={day:7,regions:{a:{id:'a',foodDemand:100,foodSupply:0,grainReserve:50,treasury:100,neighbors:['b']},b:{id:'b',foodDemand:100,foodSupply:1000,treasury:0,neighbors:['a']}}};const sum=k=>Object.values(w.regions).reduce((n,r)=>n+(r[k]??0),0);const food=sum('foodSupply')+sum('grainReserve'),gold=sum('treasury');provisionsTick(w);assert.equal(sum('foodSupply')+sum('grainReserve'),food);assert.equal(sum('treasury'),gold);assert.ok(w.regions.a.foodSupply>50);assert.ok(w.regions.b.foodSupply>=700);const snapshot=structuredClone(w);provisionsTick(w);assert.deepEqual(w,snapshot);});
+test('prosperity increases population and food demand',()=>{const w={day:28,regions:{a:{id:'a',population:10000,foodDemand:1000,foodSupply:5000,unrest:0,treasury:0}}};provisionsTick(w);assert.equal(w.regions.a.population,10010);assert.equal(w.regions.a.foodDemand,1001);});
