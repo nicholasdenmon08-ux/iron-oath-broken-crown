@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {limiter,revokeSession,validBody} from '../hardening.js';import {createSession,sessionActor} from '../access.js';import {injure,heal,recoveryTick} from '../life.js';
 test('rate limits expire and isolate clients',()=>{const f=limiter({limit:2,windowMs:10});assert(f('a',0));assert(f('a',1));assert(!f('a',2));assert(f('b',2));assert(f('a',10));});
-test('logout revokes persistent session',()=>{const w={};const t=createSession(w,'a');assert.equal(sessionActor(w,t),'a');assert(revokeSession(w,t));assert.equal(sessionActor(w,t),null);assert(!revokeSession(w,t));});
+test('logout revokes persistent session',()=>{const w={accounts:{a:{id:'a'}}};const t=createSession(w,'a');assert.equal(sessionActor(w,t),'a');assert(revokeSession(w,t));assert.equal(sessionActor(w,t),null);assert(!revokeSession(w,t));});
 test('request bodies must be objects',()=>{assert(validBody({}));for(const x of [null,[],1,'x'])assert(!validBody(x));});
 test('fractures heal more slowly without professional care',()=>{const w={day:1,actors:{a:{alive:true,gold:20,regionId:'r'}},regions:{r:{treasury:0}}};injure(w,'a','fall',40);heal(w,'a','rest');assert.equal(w.actors.a.health,64);recoveryTick(w);assert.equal(w.actors.a.health,65);assert.equal(w.actors.a.injuries[0].remaining,35);});
