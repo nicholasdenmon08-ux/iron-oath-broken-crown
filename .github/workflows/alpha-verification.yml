@@ -1,0 +1,22 @@
+name: Alpha verification
+on:
+  push:
+    branches: [rowan-chat-development]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: alpha-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - run: node scripts/alpha-soak.mjs 30
