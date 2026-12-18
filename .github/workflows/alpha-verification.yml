@@ -24,3 +24,8 @@ jobs:
       - name: Civilization laboratory (diagnostics)
         if: ${{ !cancelled() }}
         run: node scripts/simulation-lab.mjs 30 600 alpha-lab-1
+
+      - name: Annual civilization verification
+        env:
+          STRICT_LAB: '1'
+        run: node scripts/simulation-lab.mjs 365 600 alpha-lab-1
