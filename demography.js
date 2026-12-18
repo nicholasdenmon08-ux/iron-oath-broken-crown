@@ -31,3 +31,21 @@ export function releaseMobilized(w,a,count,dead=false){
  }
  return released;
 }
+
+export function militaryDemographicLoss(w,a,count){
+ const dead=Math.ceil(count*.4),wounded=count-dead;
+ const killed=releaseMobilized(w,a,dead,true);
+ let remaining=wounded;
+ for(const [id,n] of Object.entries(a.recruitOrigins??{})){
+ const r=w.regions[id];if(!r||remaining<=0)continue;
+ const take=Math.min(n,remaining,r.mobilizedPopulation??0);
+ if(!take)continue;
+ a.recruitOrigins[id]-=take;remaining-=take;
+ const d=demographics(r);d.wounded??=[];d.wounded.push({count:take,due:w.day+90});
+ }
+ return {trackedDeaths:killed,trackedWounded:wounded-remaining};
+}
+export function veteranRecoveryTick(w){
+ for(const r of Object.values(w.regions)){const d=r.demography;if(!d?.wounded)continue;
+ d.wounded=d.wounded.filter(v=>{if(v.due>w.day)return true;const n=Math.min(v.count,r.mobilizedPopulation??0);r.mobilizedPopulation-=n;d.returnedVeterans=(d.returnedVeterans??0)+n;return false;});}
+}
