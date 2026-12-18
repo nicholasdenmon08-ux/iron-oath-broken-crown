@@ -12,3 +12,17 @@ export function atlasCoordinate(x,y){return [(x-150)*.12,(100-y)*.12];}
 export function atlasGeoJSON(collection){return {...collection,features:collection.features.map(f=>({...f,geometry:{...f.geometry,coordinates:f.geometry.type==='Polygon'?f.geometry.coordinates.map(r=>r.map(p=>atlasCoordinate(...p))):f.geometry.type==='LineString'?f.geometry.coordinates.map(p=>atlasCoordinate(...p)):atlasCoordinate(...f.geometry.coordinates)}}))};}
 export function buildRivers(){const features=[];for(let x=20;x<290;x+=23){let p=[x,65+23*Math.sin(x/47)],points=[p],seen=new Set();for(let i=0;i<180;i++){const [a,b]=p;if(elevation(a,b)===0)break;const options=[];for(const dx of [-2,0,2])for(const dy of [-2,0,2])if(dx||dy){const q=[a+dx,b+dy];if(q[0]>=0&&q[0]<=300&&q[1]>=0&&q[1]<=200&&!seen.has(q.join(',')))options.push(q);}options.sort((q,r)=>elevation(...q)-elevation(...r));if(!options.length||elevation(...options[0])>=elevation(a,b))break;p=options[0];seen.add(p.join(','));points.push(p);}if(points.length>8)features.push({type:'Feature',properties:{kind:'river'},geometry:{type:'LineString',coordinates:points}});}return {type:'FeatureCollection',features};}
 export function settlementFeatures(places){return {type:'FeatureCollection',features:places.map(p=>({type:'Feature',properties:{id:p.id,name:p.name,type:p.type,owner:p.owner??'',terrain:p.terrain},geometry:{type:'Point',coordinates:[p.x,p.y]}}))};}
+
+export function terrainRaster(width=900,height=600){
+ const pixels=new Uint8Array(width*height*3);
+ const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+ const clamp=v=>Math.max(0,Math.min(1,v));
+ for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+ const x=(i+.5)*300/width,y=(j+.5)*200/height,h=elevation(x,y),m=noise(x/31+40,y/31+70);
+ let c=h===0?mix([55,86,100],[92,130,139],noise(x/12,y/12)):mix([190,159,104],[92,119,77],clamp((m-.2)/.6));
+ if(h>0){c=mix(c,[210,190,145],1-clamp(h/140));c=mix(c,[143,132,113],clamp((h-900)/1000));c=mix(c,[232,228,211],clamp((h-1900)/1000));}
+ const slope=h===0?0:Math.max(-38,Math.min(38,(elevation(x-.7,y-.7)-elevation(x+.7,y+.7))*.45));
+ const grain=(hash(i,j)-.5)*8+(noise(x*2,y*2)-.5)*12;
+ const k=(j*width+i)*3;for(let z=0;z<3;z++)pixels[k+z]=Math.max(0,Math.min(255,Math.round(c[z]+slope+grain)));
+ }return pixels;
+}
