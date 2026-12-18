@@ -6,17 +6,26 @@ export function governanceAction(w,id,b){
  const office=b.office??'steward';if(!offices.includes(office))throw Error('unknown office');
  const key=office==='steward'?r.id:r.id+':'+office,old=s.appointments[key];
  if(b.action==='appoint'){
- const t=w.actors[b.advisor];if(r.owner!==id||!available(w,t)||t.id===id||t.regionId!==key||w.travel?.[t.id]||!Number.isSafeInteger(b.limit)||b.limit<0||b.limit>10000)throw Error('invalid appointment');
+ const t=w.actors[b.advisor];if(r.owner!==id||!available(w,t)||t.id===id||t.regionId!==r.id||w.travel?.[t.id]||!Number.isSafeInteger(b.limit)||b.limit<0||b.limit>10000)throw Error('invalid appointment');
  if(old&&['pending','active'].includes(old.status))throw Error('revoke existing appointment first');
  return s.appointments[key]={region:r.id,office,ruler:id,advisor:t.id,limit:b.limit,spent:0,status:'pending',day:w.day};
  }
  if(!old||old.ruler!==r.owner)throw Error('appointment unavailable');
+ if(b.action==='orders'&&id===r.owner&&old.status==='active'){
+ if(!Number.isSafeInteger(b.reserve)||b.reserve<100||b.reserve>100000||typeof b.relief!=='boolean'||typeof b.defense!=='boolean')throw Error('invalid standing orders');
+ const orders={reserve:b.reserve,relief:b.relief,defense:b.defense};const local=w.regions[a.regionId];if(local?.realm!==r.realm||w.travel?.[id]){old.dispatch={orders,due:w.day+3};}else{old.orders=orders;delete old.dispatch;}return old;
+ }
  if(b.action==='revoke'&&id===r.owner){old.status='revoked';return old;}
- if(b.action==='answer'&&old.advisor===id&&old.status==='pending'&&typeof b.accept==='boolean'&&a.regionId===key&&!w.travel?.[id]&&w.day-old.day<=14){old.status=b.accept?'active':'declined';return old;}
+ if(b.action==='answer'&&old.advisor===id&&old.status==='pending'&&typeof b.accept==='boolean'&&a.regionId===r.id&&!w.travel?.[id]&&w.day-old.day<=14){old.status=b.accept?'active':'declined';return old;}
+ if(b.action==='defense'&&['marshal','castellan','regent'].includes(office)&&old.advisor===id&&old.status==='active'&&old.orders?.defense&&a.regionId===r.id&&!w.travel?.[id]){
+ const n=b.amount;if(!Number.isSafeInteger(n)||n<1||n>20||old.spent+n>old.limit||r.treasury-n<old.orders.reserve||!Number.isFinite(a.gold))throw Error('defense funds unavailable');
+ // Restricted defense allowance, not a declaration of war or transfer of troops.
+ r.treasury-=n;a.gold+=n;old.spent+=n;old.defenseAllowance=(old.defenseAllowance??0)+n;return old;
+ }
  if(b.action==='relief'&&['steward','regent'].includes(office)&&old.advisor===id&&old.status==='active'&&a.regionId===key&&!w.travel?.[id]){
- const n=b.amount;if(!Number.isSafeInteger(n)||n<1||old.spent+n>old.limit||r.treasury<n||!Number.isFinite(r.foodSupply)||!Number.isFinite(r.market?.food)||r.market.food<n)throw Error('relief unavailable');
+ const n=b.amount;if(!Number.isSafeInteger(n)||n<1||old.spent+n>old.limit||r.treasury-n<(old.orders?.reserve??0)||old.orders?.relief===false||!Number.isFinite(r.foodSupply)||!Number.isFinite(r.market?.food)||r.market.food<n)throw Error('relief unavailable');
  // Transfer existing market stock to public reserves; treasury pays local supplier.
- const t=w.actors[b.supplier];if(!available(w,t)||t.id===id||t.regionId!==key||!Number.isFinite(t.gold)||t.kind!=='npc')throw Error('supplier unavailable');
+ const t=w.actors[b.supplier];if(!available(w,t)||t.id===id||t.regionId!==r.id||!Number.isFinite(t.gold)||t.kind!=='npc')throw Error('supplier unavailable');
  r.treasury-=n;t.gold+=n;r.market.food-=n;r.foodSupply+=n;old.spent+=n;return old;
  }
  throw Error('delegated action unavailable');
@@ -30,11 +39,12 @@ export function governanceTick(w){
  const r=w.regions[x.region],a=w.actors[x.advisor],king=w.actors[x.ruler];
  if(!['pending','active'].includes(x.status))continue;
  if(r?.owner!==x.ruler||!king?.alive||!a?.alive){x.status='ended';continue;}
+ if(x.dispatch&&x.status==='active'&&w.day>=x.dispatch.due){x.orders=x.dispatch.orders;delete x.dispatch;}
  if(x.status==='pending'&&w.day-x.day>14){x.status='expired';continue;}
  if(a.kind!=='npc'||a.id==='rowan'||a.accountId||!available(w,a)||a.regionId!==r.id||w.travel?.[a.id])continue;
  if(x.status==='pending'){governanceAction(w,a.id,{action:'answer',region:r.id,office:x.office??'steward',accept:(w.fealty?.[a.id]?.loyalty??50)>=40});continue;}
- if(!['steward','regent'].includes(x.office??'steward')||w.day%7||r.foodSupply>=r.foodDemand)continue;
- const amount=Math.floor(Math.min(20,x.limit-x.spent,Math.max(0,r.treasury-100),r.market?.food??0,r.foodDemand-r.foodSupply));
+ if(x.orders?.relief===false||!['steward','regent'].includes(x.office??'steward')||w.day%7||r.foodSupply>=r.foodDemand)continue;
+ const amount=Math.floor(Math.min(20,x.limit-x.spent,Math.max(0,r.treasury-(x.orders?.reserve??100)),r.market?.food??0,r.foodDemand-r.foodSupply));
  const supplier=Object.values(w.actors).find(t=>t.kind==='npc'&&t.id!==a.id&&t.id!==x.ruler&&t.regionId===r.id&&available(w,t)&&Number.isFinite(t.gold));
  if(amount>0&&supplier)governanceAction(w,a.id,{action:'relief',region:r.id,office:x.office??'steward',amount,supplier:supplier.id});
  }
