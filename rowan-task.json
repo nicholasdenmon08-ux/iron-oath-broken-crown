@@ -1,12 +1,11 @@
 {
-  "id": "investment-regression-001",
+  "id": "investment-regression-002",
   "files": [
     "tests/portfolio.test.js"
   ],
   "reference": [
     "enterprise.js",
-    "portfolio.js",
-    "AGENTS.md"
+    "portfolio.js"
   ],
-  "prompt": "Preserve all baseline tests. Add genuine monthly NPC investment transaction tests for gold conservation, reserve protection and concentration limits. Inspect actual eligibility and ownership rules; assert real transfers and ownership changes. Do not change production code or weaken assertions."
+  "prompt": "Edit ONLY the existing file tests/portfolio.test.js. Use the exact filename tests/portfolio.test.js in your edit response, never path/to/ or any placeholder. Preserve its entire existing content. Append one regression test exercising a genuine monthly NPC investment, using eligibility and transaction amounts from enterprise.js. Assert buyer and seller gold conservation and ownership change. Do not edit production files. Follow Aider's requested edit format exactly."
 }
