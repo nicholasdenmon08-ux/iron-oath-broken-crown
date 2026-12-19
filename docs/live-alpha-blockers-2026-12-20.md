@@ -17,6 +17,24 @@ McCray cannot enter taverns because the game considers him marching.
    the production process either decided the clock is off or every tick fails. Until this release neither was
    visible without dashboard logs.
 
+## Root cause of the frozen day (verified live, 2026-12-19 22:58 UTC)
+
+`/world-clock` on production after deploying 3942527 reports:
+
+```
+day 0 · clock.enabled false · reason "RUN_CLOCK=no"
+environment production · service iron-oath-broken-crown · publicDomain = the alpha domain
+volume true · worldOnVolume true · store sqlite · runClock "no"
+```
+
+The alpha service has the Railway variable **`RUN_CLOCK=no`**. An explicit `RUN_CLOCK` always wins over every
+other rule (deliberately: it is the operator's off switch), so the clock never started. Every other condition for
+the clock to run is met. The fix is a configuration change only Nicholas or Rowan can make: in Railway, service
+*iron-oath-broken-crown* (project endearing-benevolence), Variables, **delete `RUN_CLOCK`, or set it to `yes`**.
+The service redeploys; within about a minute `/world-clock` should show `enabled: true` and
+`lastResult: "ticked to day 1"`, and a day every hour after that. Do not set it on the secondary service.
+The code does not override an explicit `RUN_CLOCK=no`, because someone may have set it on purpose.
+
 ## What changed
 
 - **Local exploration (owner-approved rule).** Moving between a town and its buildings is immediate: no world
