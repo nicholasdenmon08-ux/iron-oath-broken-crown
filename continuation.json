@@ -91,9 +91,51 @@
       ],
       "test": "tests/property-production.test.js",
       "scope": "sawmill and smithy market output, input checks, wages, weekly idempotence; mobile syntax only"
+    },
+    {
+      "files": [
+        "atlas-live.js",
+        "atlas-cache.js",
+        "atlas-client.js",
+        "geography.js",
+        "server.js"
+      ],
+      "test": "tests/atlas-live.test.js; tests/atlas-http.test.js; scripts/browser-playtest.mjs",
+      "scope": "interactive terrain atlas is the default map: ownership-driven borders, live armies/caravans/sieges under fog of war, settlement search and contextual actions, PNG raster, gzip and cached /map; read-only and canonical coordinates unchanged; browser-verified at 390x844 and 1280x800"
+    },
+    {
+      "files": [
+        "integration-ui.js",
+        "mobile.html",
+        "scale.js",
+        "server.js"
+      ],
+      "test": "tests/atlas-live.test.js; scripts/browser-playtest.mjs (32 pass, 3 refused, 0 fail)",
+      "scope": "browser playthrough of onboarding, market, caravans, production stock, professions, property, missions (accept to resolution), recruit and march, descendant, training, faith, crafting; players now receive contextual missions; static assets no longer exhaust the API rate limit; id inputs replaced by pickers; consequences feed"
     }
   ],
   "remaining": [
+    {
+      "batch": 1,
+      "files": [
+        "autonomy.js",
+        "campaigns.js",
+        "layers.js",
+        "strategy.js"
+      ],
+      "next": "DECISION NEEDED: NPCs never recruit, march, trade or besiege (30-day 600-NPC soak: 0 soldiers, 0 routes, 0 sieges, 0 wars), so battles, sieges, NPC caravans and border changes never occur without players"
+    },
+    {
+      "batch": 1,
+      "files": [
+        "integration-ui.js",
+        "dynastic.js",
+        "succession.js",
+        "intrigue.js",
+        "livelihood.js"
+      ],
+      "next": "expose eligibility (marriage partners, claim basis, NPC professions) so refused controls are hidden or explained; replace remaining prompt() id entry for inheritance settlement and workshops; verify feasts, companions and patronage effects in browser"
+    },
     {
       "batch": 1,
       "files": [
@@ -168,8 +210,8 @@
   "blockers": [
     {
       "scope": "browser smoke test",
-      "error": "Chromium ERR_BLOCKED_BY_ADMINISTRATOR on local loopback navigation",
-      "next": "run browser-test in environment permitting local game navigation"
+      "error": "resolved on the 2026-12-18 workstation: headless Chrome reached the local server; ERR_BLOCKED_BY_ADMINISTRATOR may still apply on the previous environment",
+      "next": "run node scripts/browser-playtest.mjs where Chrome is available"
     }
   ]
 }

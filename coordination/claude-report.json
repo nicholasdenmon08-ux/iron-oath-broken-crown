@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "branch": "atlas-interactive-v0.40",
+  "updated": "2026-12-18",
+  "tasks": [
+    {
+      "id": "atlas-001",
+      "status": "completed",
+      "commits": [
+        "f1d00b9",
+        "7b0f61d",
+        "1458c56"
+      ],
+      "tests": {
+        "npm_test": "262 pass, 0 fail (Node 26.15; CI workflow runs Node 22)",
+        "browser_playtest_phone_390x844": "35 steps: 32 pass, 3 refused by game rules, 0 fail (re-run after atlas-003 changes)",
+        "browser_playtest_desktop_1280x800": "27 steps (earlier build): 24 pass, 3 refused, 0 fail",
+        "soak_30_days_600_npcs": "passed in 7 s"
+      },
+      "delivered": [
+        "Interactive terrain atlas is the default map with classic fallback; loads only when the Map page is opened",
+        "Ownership-driven realm/region/province borders; live armies, caravans, ships, sieges, campaigns and weather under fog of war",
+        "Settlement search; contextual actions: travel, caravan, buy property, march, siege, attack (eligibility gated)",
+        "Controls for routes that had no UI: battle, demobilize, production chain, crafting, institutions, livelihood, family grants, population policy, weather ritual",
+        "Players receive contextual missions (previously ~3.5% of days); NPC offers unchanged",
+        "Static assets use a separate rate-limit bucket; API limit unchanged at 60/min",
+        "Pickers replace internal-id text inputs; missions page explains approaches and troops",
+        "Consequences feed, empty-page guidance, readable values, long lists collapsed",
+        "Mobile: PNG raster 632 KB at phone width (was 4.5 MB raw), rivers-only terrain 10 KB (was 3.7 MB), gzip /map 370 KB (was 1.29 MB), warm /map 15 ms (was 272 ms)",
+        "Operator-only QA clock for isolated playtests (ALPHA_QA_CLOCK=yes)",
+        "scripts/browser-playtest.mjs and docs/integration-audit.md"
+      ],
+      "blockers": [
+        "Decision needed: NPCs never recruit, march, trade or besiege (30-day soak: 0 soldiers, 0 routes, 0 sieges, 0 wars). Battles, sieges, NPC convoys and border changes cannot occur without players. Not changed because it alters NPC autonomy and balance.",
+        "Refused for a new player by game rules: succession claims, court appointments, marriage proposals (eligibility not exposed to the client)",
+        "Remaining prompt()-based id entry: inheritance settlement and workshop establishment",
+        "Feasts, companion adoption and library patronage raised no error but no state change was confirmed"
+      ],
+      "not_done": [
+        "No deployment, billing, secrets or production data were touched"
+      ]
+    },
+    {
+      "id": "auth-002",
+      "status": "not started",
+      "note": "Sequenced after atlas-001; requires coordination with Rowan before integration."
+    },
+    {
+      "id": "atlas-003",
+      "status": "partially completed",
+      "note": "Partly addressed by atlas-001: stale 'Day 0' legend fixed; 'no observed armies or convoys' is the NPC inactivity finding, not fog of war.",
+      "commits": [
+        "45db3a1"
+      ],
+      "delivered": [
+        "Seamless ocean: map background matches the raster's open sea and the raster's outer sea is feathered into it; land pixels unchanged (tested)",
+        "Whole continent visible on phones (camera bounds no longer force zoom-in in portrait)",
+        "Compact phone toolbar: layer toggles behind a Layers button; search, legend and controls no longer clipped",
+        "Less gridlike borders: large-scale meander, de-staired segments, tiny holding loops dropped; every holding stays inside its own realm (576/576, tested)",
+        "Smoothed rivers; village/holding roads only at local zoom",
+        "Day 0: legend showed a stale day because the atlas mounted on hidden pages; it now mounts when shown and refreshes on view",
+        "Fog of war vs inactivity: legend says 'the realms are quiet' when no army or caravan exists anywhere, without revealing locations"
+      ],
+      "clock_audit": "Local isolated audit only: the world advances one day per hourly tick when RUN_CLOCK=yes; QA clock is operator-only and disabled unless ALPHA_QA_CLOCK=yes. No live world advanced or reset. The deployed clock configuration could not be inspected from here (no production access by design).",
+      "evidence": "docs/screenshots/atlas-003/*.jpg (before/after, phone 390x844 and desktop 1280x800)",
+      "blockers": [
+        "No observed armies or convoys is real inactivity, not fog of war: NPCs never recruit or trade (decision needed, see atlas-001)",
+        "Repetitive forest texture and raster softness at high zoom are properties of the procedural raster; addressed by art-004 (registered artwork), not done",
+        "The art-004 artwork candidate was not downloaded or registered in this pass"
+      ]
+    },
+    {
+      "id": "art-004",
+      "status": "not started"
+    },
+    {
+      "id": "assets-005",
+      "status": "not started"
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 // systems that had no controls, makes the terrain atlas the default world map, explains empty
 // pages, and adds a "What can I do now?" guide. It adds no mechanics: every control calls an
 // existing route with the payload that route already accepts.
+import {hospitalityOptions, institutionOptions, familyOptions, claimOptions, rivalryOptions, rulerOptions, factionOptions, journalLines, installIdPrompt, renderOptions} from './journeys.js?v=0.40.1';
 
 const HINTS = {
   'Generational ambitions': 'Ambitions appear once your house has heirs and holdings. Start a family (Household → Family) or acquire property (Realm affairs → Campaigns → Buy property).',
@@ -81,6 +82,8 @@ function controls(ctx) {
 function militaryControls(ctx, section) {
   const {s, api} = ctx, c = controls(ctx), a = s.actor;
   if ((a.age ?? 0) < 18) return;
+  const onMission = (s.missions ?? []).some(m => m.status === 'active' && m.assignment?.actorId === a.id);
+  if (onMission && a.soldiers > 0) { const n = c.el('p', 'You are on an active mission: your army cannot march until it ends (see Missions).', section); n.className = 'ioCard ioNote'; section.querySelector('.pageHero')?.after(n); }
   const box = c.el('div', '', section); box.className = 'ioCard';
   c.heading(box, 'Battle');
   const opponents = s.opponents ?? [];
@@ -220,6 +223,136 @@ function ritualControls(ctx, section) {
   c.button(box, 'Perform ritual', () => api('/weather-ritual', {region: s.region?.id, condition: cond.value}));
 }
 
+// --- Places instead of internal ids --------------------------------------------------------------
+let placesCache = null;
+async function localPlaces(api, s) {
+  const key = s.day + ':' + (s.region?.id ?? '');
+  if (placesCache?.key !== key) placesCache = {key, places: (await api('/exploration')).places ?? []};
+  return placesCache.places;
+}
+const PRICES = {home: 60, farm: 120, shop: 180, estate: 400};
+function propertyControls(ctx, section) {
+  const {s, api} = ctx, c = controls(ctx);
+  if ((s.actor.age ?? 0) < 18) return;
+  const box = c.el('div', '', section); box.className = 'ioCard';
+  c.heading(box, 'Buy property');
+  c.note(box, 'Choose a village or holding in ' + (s.region?.name ?? 'your region') + '. Homes 60, farms 120, shops 180, estates 400 gold. You can also buy from the map: tap a settlement.');
+  const place = c.select(box, [['', 'Find property for sale…']]);
+  place.onfocus = place.onpointerdown = async () => {
+    if (place.options.length > 1) return;
+    try { for (const q of (await localPlaces(api, s)).filter(q => ['village', 'fiefdom'].includes(q.type) && !q.owner)) { const o = document.createElement('option'); o.value = q.id; o.textContent = q.name + ' — ' + q.type; place.append(o); } }
+    catch (e) { c.note(box, e.message); }
+  };
+  const kind = c.select(box, Object.entries(PRICES).map(([k, v]) => [k, PRETTY(k) + ' — ' + v + ' gold']));
+  c.button(box, 'Buy selected property', () => { if (!place.value) throw Error('Choose a place first.'); return api('/property', {action: 'buy', place: place.value, kind: kind.value}); });
+}
+// Older controls ask players to type internal ids. Offer a picker that fills the same input.
+function idPickers(ctx, main) {
+  const {s, api} = ctx;
+  const people = [...(s.characters ?? []).filter(x => x.id !== s.actor.id), ...(s.localContacts ?? [])];
+  for (const input of main.querySelectorAll('input[placeholder]')) {
+    const ph = input.placeholder;
+    if (!/\bID\b/.test(ph) || input.dataset.ioPicker) continue;
+    input.dataset.ioPicker = '1';
+    const pick = document.createElement('select');
+    pick.setAttribute('aria-label', ph.replace(/\s*ID\b/, ''));
+    const first = document.createElement('option'); first.value = ''; first.textContent = 'Choose ' + ph.replace(/\s*ID\b/, '').toLowerCase() + '…'; pick.append(first);
+    const fill = list => { for (const [v, label] of list) { const o = document.createElement('option'); o.value = v; o.textContent = label; pick.append(o); } };
+    if (/character|heir|other/i.test(ph)) fill(people.map(p => [p.id, p.name]));
+    else pick.onfocus = pick.onpointerdown = async () => { if (pick.options.length > 1) return; try { fill((await localPlaces(api, s)).filter(q => !['tavern', 'library'].includes(q.type)).map(q => [q.id, q.name + ' — ' + q.type])); } catch {} };
+    pick.onchange = () => { input.value = pick.value; };
+    input.hidden = true;
+    input.after(pick);
+  }
+}
+// Very long runs of plain paragraphs (hundreds of places or inhabitants) become one summary.
+function collapseLongLists(main) {
+  for (const section of main.children) {
+    let run = [];
+    const flush = () => {
+      if (run.length > 25) {
+        const d = document.createElement('details'); d.className = 'ioLongList';
+        const sum = document.createElement('summary'); sum.textContent = 'Show all ' + run.length + ' entries';
+        run[0].before(d); d.append(sum, ...run);
+      }
+      run = [];
+    };
+    for (const node of [...section.children]) { if (node.tagName === 'P' && !node.querySelector('button')) run.push(node); else flush(); }
+    flush();
+  }
+}
+
+// --- Visible consequences --------------------------------------------------------------------------
+// Compares the previous and current /state so players see what their choices and the passing
+// days changed. Pure; the snapshot is kept in sessionStorage for this browser tab only.
+export function snapshot(s) {
+  return {day: s.day, gold: s.actor?.gold, food: s.actor?.food, soldiers: s.actor?.soldiers, region: s.region?.name, renown: s.actor?.renown,
+    routes: Object.fromEntries((s.routes ?? []).map((r, i) => [r.id ?? r.to + ':' + r.good + ':' + r.due + ':' + i, {status: r.status, good: r.good, quantity: r.quantity, to: r.to}])),
+    missions: Object.fromEntries((s.missions ?? []).filter(m => m.assignment?.actorId === s.actor?.id || m.status === 'available').map(m => [m.id, {title: m.title, status: m.status}])),
+    properties: (s.properties ?? []).length, travel: s.travel?.destination ?? null};
+}
+export function consequences(prev, s) {
+  if (!prev) return [];
+  const now = snapshot(s), out = [], name = id => (s.regions ?? []).find(r => r.id === id)?.name ?? id;
+  if (now.day > prev.day) out.push(`${now.day - prev.day} day${now.day - prev.day === 1 ? '' : 's'} passed (now day ${now.day}).`);
+  const delta = (k, label) => { const d = (now[k] ?? 0) - (prev[k] ?? 0); if (d) out.push(`${label} ${d > 0 ? '+' : ''}${d} (now ${now[k]}).`); };
+  delta('gold', 'Gold'); delta('food', 'Provisions'); delta('soldiers', 'Soldiers'); delta('renown', 'Renown');
+  if (prev.region && now.region !== prev.region) out.push(`You are now in ${now.region}.`);
+  if (prev.travel && !now.travel) out.push('Your army completed its march.');
+  if (!prev.travel && now.travel) out.push(`Your army is marching to ${name(now.travel)}.`);
+  for (const [id, r] of Object.entries(now.routes)) { const p = prev.routes[id]; if (!p) out.push(`Caravan of ${r.quantity} ${r.good} set out for ${name(r.to)}.`); else if (p.status !== r.status) out.push(`Caravan of ${r.quantity} ${r.good} to ${name(r.to)}: ${r.status}.`); }
+  for (const [id, m] of Object.entries(now.missions)) { const p = prev.missions[id]; if (!p && m.status === 'available') out.push(`New dispatch: ${m.title}.`); else if (p && p.status !== m.status) out.push(`${m.title}: ${m.status}.`); }
+  if (now.properties > prev.properties) out.push(`You acquired ${now.properties - prev.properties} propert${now.properties - prev.properties === 1 ? 'y' : 'ies'}.`);
+  return out;
+}
+const SNAP_KEY = 'io.lastSnapshot';
+function consequenceCard(ctx, overview) {
+  const {s, el} = ctx;
+  let prev = null;
+  try { prev = JSON.parse(sessionStorage.getItem(SNAP_KEY) ?? 'null'); } catch {}
+  if (prev && prev.actor !== s.actor.id) prev = null;
+  const fresh = consequences(prev?.data, s);
+  let history = [];
+  try { history = JSON.parse(sessionStorage.getItem(SNAP_KEY + '.feed') ?? '[]'); } catch {}
+  if (fresh.length) history = [...fresh.map(t => ({day: s.day, t})), ...history].slice(0, 12);
+  try { sessionStorage.setItem(SNAP_KEY, JSON.stringify({actor: s.actor.id, data: snapshot(s)})); sessionStorage.setItem(SNAP_KEY + '.feed', JSON.stringify(history)); } catch {}
+  const reports = (s.reports ?? []).map(r => ({day: r.day, t: r.text})).filter(r => r.t);
+  if (!history.length && !reports.length) return;
+  const box = el('div', '', overview); box.className = 'ioCard ioConsequences';
+  const h = el('h3', 'Since your last look', box); h.className = 'ioHeading';
+  for (const e of history) el('p', (e.day != null ? 'Day ' + e.day + ' · ' : '') + e.t, box).className = 'ioNote';
+  if (reports.length) { const r = el('h3', 'Regional reports', box); r.className = 'ioHeading'; for (const e of reports.slice(-5)) el('p', 'Day ' + e.day + ' · ' + e.t, box).className = 'ioNote'; }
+}
+
+// --- Missions: explain approaches, label troops, preselect an attemptable approach --------------
+const TROOP_APPROACHES = ['assault', 'defend'];
+function missionHelp(ctx, section) {
+  const {s} = ctx;
+  const articles = [...section.querySelectorAll('article')];
+  articles.forEach((art, i) => {
+    const m = s.missions?.[i];
+    if (!m) return;
+    if (m.description && !art.querySelector('.ioMissionText')) { const d = document.createElement('p'); d.className = 'ioMissionText ioNote'; d.textContent = m.description; art.querySelector('h3')?.after(d); }
+    const cost = m.cost ?? {}, short = [];
+    if ((cost.gold ?? 0) > (s.actor.gold ?? 0)) short.push((cost.gold - s.actor.gold) + ' more gold');
+    if ((cost.food ?? 0) > (s.actor.food ?? 0)) short.push((cost.food - s.actor.food) + ' more provisions');
+    if ((cost.gold || cost.food) && !art.querySelector('.ioMissionCost')) {
+      const c = document.createElement('p'); c.className = 'ioMissionCost ioNote';
+      c.textContent = 'Accepting costs ' + (cost.gold ?? 0) + ' gold and ' + (cost.food ?? 0) + ' provisions.' + (short.length ? ' You need ' + short.join(' and ') + '.' : '');
+      art.querySelector('h3')?.after(c);
+    }
+    const sel = art.querySelector('select'), troops = art.querySelector('input[type=number]');
+    if (!sel || !troops) return;
+    const options = [...sel.options].map(o => o.value);
+    if (!(s.actor.soldiers > 0)) { const solo = options.find(o => !TROOP_APPROACHES.includes(o)); if (solo) sel.value = solo; }
+    for (const o of sel.options) if (TROOP_APPROACHES.includes(o.value)) o.textContent = o.value + ' (needs soldiers)';
+    sel.setAttribute('aria-label', 'Approach');
+    const label = document.createElement('label'); label.textContent = 'Soldiers committed (you have ' + (s.actor.soldiers ?? 0) + ') ';
+    troops.before(label); label.append(troops);
+    if (options.every(o => TROOP_APPROACHES.includes(o)) && !(s.actor.soldiers > 0)) { const n = document.createElement('p'); n.className = 'ioNote'; n.textContent = 'Every approach to this dispatch needs soldiers. Recruit a levy under Military first.'; label.after(n); }
+  });
+}
+
 // --- Default atlas -----------------------------------------------------------------------------
 let atlasModule = null;
 function mountDefaultAtlas(ctx, section) {
@@ -247,14 +380,39 @@ function mountDefaultAtlas(ctx, section) {
     }
   };
   // Mount only when the Map page is actually visible, so MapLibre measures a real size.
-  if (!section.hidden) start();
-  else {
-    const mo = new MutationObserver(() => { if (!section.hidden) { mo.disconnect(); start(); } });
+  // enhance() runs before navigate() hides inactive pages, so decide after this task completes.
+  setTimeout(() => {
+    if (!section.isConnected) return;
+    if (!section.hidden) { start(); return; }
+    const mo = new MutationObserver(() => { if (!section.isConnected) mo.disconnect(); else if (!section.hidden) { mo.disconnect(); start(); } });
     mo.observe(section, {attributes: true, attributeFilter: ['hidden']});
-  }
+  }, 0);
 }
 
 // --- Entry point -------------------------------------------------------------------------------
+let latestState = null;
+// gameplay-006: contextual journeys computed from /state (journeys.js); the server enforces every rule.
+function journeys(ctx, main, s) {
+  latestState = s; installIdPrompt(() => latestState);
+  const on = (page, title, options) => { const sec = sectionOf(main, page); if (sec && options.length) renderOptions(ctx, sec, title, options); };
+  const guild = sectionOf(main, 'Guilds & contracts') ? 'Guilds & contracts' : 'Professions';
+  for (const i of s.institutions ?? []) on(guild, i.name, institutionOptions(i, s).filter(o => o.note || !['apply', 'leave', 'patronize'].includes(o.body?.action)));
+  on('Dynastic marriage', 'Marriage and regency', familyOptions(s));
+  on('Feasts and hospitality', 'Host a gathering', hospitalityOptions(s));
+  on('Dynastic marriage', 'Win their trust', hospitalityOptions(s));
+  on('Succession and councils', 'Your claims', claimOptions(s));
+  on('Professions', 'Professional rivals', rivalryOptions(s));
+  on(sectionOf(main, 'Governance') ? 'Governance' : 'Realm', 'Ruler\u2019s orders', rulerOptions(s));
+  on('Court', 'Your factions', factionOptions(s));
+  const lines = journalLines(s);
+  const chron = sectionOf(main, 'Chronicle') ?? sectionOf(main, 'Overview');
+  if (chron && lines.length) {
+    const box = document.createElement('div'); box.className = 'ioCard ioJournal';
+    const h = document.createElement('h3'); h.textContent = 'Your deeds'; box.append(h);
+    for (const t of lines) { const p = document.createElement('p'); p.textContent = t; box.append(p); }
+    chron.append(box);
+  }
+}
 export function enhance(ctx) {
   const {main, s, el, navigate} = ctx;
   if (!s?.actor) return;
@@ -262,6 +420,7 @@ export function enhance(ctx) {
   // Guide on the Overview page.
   const overview = sectionOf(main, 'Overview');
   if (overview) {
+    consequenceCard(ctx, overview);
     const box = el('div', '', overview); box.className = 'ioCard ioGuide';
     const h = el('h3', 'What can I do now?', box); h.className = 'ioHeading';
     for (const step of nextSteps(s)) {
@@ -274,7 +433,15 @@ export function enhance(ctx) {
   const guilds = sectionOf(main, 'Guilds & contracts') ?? sectionOf(main, 'Professions'); if (guilds) { institutionControls(wrapped, guilds); livelihoodControls(wrapped, guilds); }
   const family = sectionOf(main, 'Family'); if (family) familyGrantControls(wrapped, family);
   const realm = sectionOf(main, 'Governance') ?? sectionOf(main, 'Realm'); if (realm) rulerControls(wrapped, realm);
+  const notes = {'Succession and councils': 'Claims need a bloodline tie to a realm’s ruling house; allegiance requests need a lord who will accept you. Unavailable choices explain why when pressed.',
+    'Court': 'Appointing officers and diplomacy require holding a lordship or office. Swear fealty and rise in rank to unlock them.'};
+  for (const [pageName, text] of Object.entries(notes)) { const sec = sectionOf(main, pageName); if (sec && !(s.regions ?? []).some(r => r.owner === s.actor.id)) { const n = el('p', text, sec); n.className = 'ioCard ioNote'; sec.querySelector('.pageHero')?.after(n); } }
+  const missionsPage = sectionOf(main, 'Missions'); if (missionsPage) missionHelp(wrapped, missionsPage);
   const beliefs = sectionOf(main, 'Beliefs'); if (beliefs) ritualControls(wrapped, beliefs);
+  const estatesPage = sectionOf(main, 'Campaigns') ?? sectionOf(main, 'Estates'); if (estatesPage) propertyControls(wrapped, estatesPage);
+  journeys(wrapped, main, s);
+  idPickers(wrapped, main);
+  collapseLongLists(main);
   tidy(main, s);
   for (const section of main.children) if (isEmpty(section)) {
     const p = el('p', HINTS[section.dataset.page] ?? 'Nothing to show here yet. This part of your story opens as your character gains family, holdings, offices or a calling.', section);

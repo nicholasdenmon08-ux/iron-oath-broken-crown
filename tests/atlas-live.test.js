@@ -5,7 +5,7 @@ import {seedWorld} from '../world.js';
 import {initializeGeography, geographyView} from '../geography.js';
 import {visualSettlement, routeTerrain, elevation} from '../atlas-terrain.js';
 import {territory, politicalAtlas, liveActivity, encodePNG, rasterPNG, strengthLabel, REALM_COLORS} from '../atlas-live.js';
-import {searchPlaces, settlementActions, armyActions, decodeGrid, rasterWidthFor, describeActivity} from '../atlas-client.js';
+import {searchPlaces, settlementActions, armyActions, decodeGrid, rasterWidthFor, describeActivity, smoothLine} from '../atlas-client.js';
 import {nextSteps} from '../integration-ui.js';
 
 test('territory assigns every land cell and keeps fiefdom seats inside their own region', () => {
@@ -21,7 +21,7 @@ test('territory assigns every land cell and keeps fiefdom seats inside their own
     const c = t.cells[Math.min(t.rows - 1, Math.floor(s.y / t.step)) * t.cols + Math.min(t.cols - 1, Math.floor(s.x / t.step))];
     if (c >= 0 && t.seats[c].region === s.region) inside++;
   }
-  assert.ok(inside / t.seats.length > .95, 'seats inside own territory: ' + inside + '/' + t.seats.length);
+  assert.equal(inside, t.seats.length, 'every holding lies inside its own realm territory');
   assert.equal(territory(g), t, 'territory is cached per geography');
 });
 
@@ -154,4 +154,60 @@ test('player guide links real pages and reflects the character', () => {
   assert.ok(fresh.some(s => /A royal dispatch awaits/.test(s.text)));
   const child = nextSteps({day: 4, actor: {id: 'me', age: 10, soldiers: 0}, missions: []});
   assert.ok(!child.some(s => ['Military', 'Professions', 'Campaigns'].includes(s.page)), 'children are not steered to adult systems');
+});
+
+test('consequences feed reports what changed between two states', async () => {
+  const {consequences} = await import('../integration-ui.js');
+  const {snapshot} = await import('../integration-ui.js');
+  const regions = [{id: 'region-0', name: 'Yamamah'}, {id: 'region-1', name: 'Ashford'}];
+  const before = {day: 2, actor: {id: 'me', gold: 300, food: 100, soldiers: 5, renown: 0}, region: {name: 'Ashford'}, regions, travel: {destination: 'region-0'},
+    routes: [{to: 'region-0', good: 'food', quantity: 10, due: 4, status: 'traveling'}], missions: [{id: 'm1', title: 'Find a courier', status: 'available'}], properties: []};
+  const after = {...before, day: 5, actor: {...before.actor, gold: 340, food: 92}, region: {name: 'Yamamah'}, travel: null,
+    routes: [{to: 'region-0', good: 'food', quantity: 10, due: 4, status: 'sold'}], missions: [{id: 'm1', title: 'Find a courier', status: 'success', assignment: {actorId: 'me'}}], properties: [{}]};
+  const lines = consequences(snapshot(before), after);
+  for (const expected of ['3 days passed (now day 5).', 'Gold +40 (now 340).', 'Provisions -8 (now 92).', 'You are now in Yamamah.', 'Your army completed its march.', 'Caravan of 10 food to Yamamah: sold.', 'Find a courier: success.', 'You acquired 1 property.'])
+    assert.ok(lines.includes(expected), expected + ' in ' + JSON.stringify(lines));
+  assert.deepEqual(consequences(null, after), []);
+  assert.deepEqual(consequences(snapshot(after), after), []);
+});
+
+test('player characters receive contextual missions without changing NPC offers', async () => {
+  const W = await import('../world.js');
+  const run = withPlayer => {
+    const w = W.seedWorld();
+    if (withPlayer) w.actors.probe = {...structuredClone(w.actors['npc-1-0']), id: 'probe', name: 'Probe', kind: 'player', age: 20, regionId: 'region-1', realm: 'Ashford', professions: {}, gold: 300, food: 100, soldiers: 0};
+    for (let d = 0; d < 3; d++) W.tick(w, 'secret-0123456789abcdef0123');
+    return w;
+  };
+  const w = run(true);
+  assert.ok(Object.values(w.missions).some(m => m.targetId === 'probe' && m.status === 'available'), 'a player receives a dispatch within three days');
+  const npcOffers = x => Object.values(x.missions).filter(m => m.id.startsWith('context:') && m.targetId !== 'probe').map(m => m.id).sort();
+  assert.ok(npcOffers(w).length > 0);
+});
+
+test('live feed distinguishes a quiet world from fog of war; rivers are smoothed', () => {
+  const w = seedWorld();
+  assert.equal(liveActivity(w, 'mccray').quiet, true, 'seed world has no armies or caravans anywhere');
+  const far = Object.values(w.actors).find(a => a.alive && a.kind === 'npc' && a.regionId === 'region-0');
+  far.soldiers = 30;
+  const live = liveActivity(w, 'mccray');
+  assert.equal(live.quiet, false);
+  assert.ok(!live.items.some(i => i.actorId === far.id), 'quiet flag reveals existence only, not location');
+  const line = [[0, 0], [2, 0], [2, 2]], smooth = smoothLine(line);
+  assert.deepEqual(smooth[0], [0, 0]); assert.deepEqual(smooth.at(-1), [2, 2]);
+  assert.ok(smooth.length > line.length);
+});
+
+test('raster edge feathering blends only open sea, never canonical land', async () => {
+  const {terrainRaster, elevation} = await import('../atlas-terrain.js');
+  const {featherEdges, SEA_RGB} = await import('../atlas-live.js');
+  const w = 300, h = 200, raw = terrainRaster(w, h), out = featherEdges(raw, w, h);
+  let changed = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = (y * w + x) * 3, same = raw[k] === out[k] && raw[k + 1] === out[k + 1] && raw[k + 2] === out[k + 2];
+    if (elevation(x, y) > 0) assert.ok(same, 'land pixel changed at ' + x + ',' + y);
+    else if (!same) changed++;
+  }
+  assert.ok(changed > 0);
+  assert.deepEqual([...out.slice(0, 3)], SEA_RGB, 'the corner is exactly the map background colour');
 });
