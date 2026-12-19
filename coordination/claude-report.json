@@ -1,118 +1,170 @@
 {
-  "version": 1,
-  "branch": "atlas-interactive-v0.40",
-  "updated": "2026-12-19",
-  "tasks": [
-    {
-      "id": "atlas-001",
-      "status": "completed",
-      "commits": [
-        "f1d00b9",
-        "7b0f61d",
-        "1458c56"
-      ],
-      "tests": {
-        "npm_test": "262 pass, 0 fail (Node 26.15; CI workflow runs Node 22)",
-        "browser_playtest_phone_390x844": "35 steps: 32 pass, 3 refused by game rules, 0 fail (re-run after atlas-003 changes)",
-        "browser_playtest_desktop_1280x800": "27 steps (earlier build): 24 pass, 3 refused, 0 fail",
-        "soak_30_days_600_npcs": "passed in 7 s"
-      },
-      "delivered": [
-        "Interactive terrain atlas is the default map with classic fallback; loads only when the Map page is opened",
-        "Ownership-driven realm/region/province borders; live armies, caravans, ships, sieges, campaigns and weather under fog of war",
-        "Settlement search; contextual actions: travel, caravan, buy property, march, siege, attack (eligibility gated)",
-        "Controls for routes that had no UI: battle, demobilize, production chain, crafting, institutions, livelihood, family grants, population policy, weather ritual",
-        "Players receive contextual missions (previously ~3.5% of days); NPC offers unchanged",
-        "Static assets use a separate rate-limit bucket; API limit unchanged at 60/min",
-        "Pickers replace internal-id text inputs; missions page explains approaches and troops",
-        "Consequences feed, empty-page guidance, readable values, long lists collapsed",
-        "Mobile: PNG raster 632 KB at phone width (was 4.5 MB raw), rivers-only terrain 10 KB (was 3.7 MB), gzip /map 370 KB (was 1.29 MB), warm /map 15 ms (was 272 ms)",
-        "Operator-only QA clock for isolated playtests (ALPHA_QA_CLOCK=yes)",
-        "scripts/browser-playtest.mjs and docs/integration-audit.md"
-      ],
-      "blockers": [
-        "Decision needed: NPCs never recruit, march, trade or besiege (30-day soak: 0 soldiers, 0 routes, 0 sieges, 0 wars). Battles, sieges, NPC convoys and border changes cannot occur without players. Not changed because it alters NPC autonomy and balance.",
-        "Refused for a new player by game rules: succession claims, court appointments, marriage proposals (eligibility not exposed to the client)",
-        "Remaining prompt()-based id entry: inheritance settlement and workshop establishment",
-        "Feasts, companion adoption and library patronage raised no error but no state change was confirmed"
-      ],
-      "not_done": [
-        "No deployment, billing, secrets or production data were touched"
-      ]
-    },
-    {
-      "id": "auth-002",
-      "status": "not started",
-      "note": "Sequenced after atlas-001; requires coordination with Rowan before integration."
-    },
-    {
-      "id": "atlas-003",
-      "status": "partially completed",
-      "note": "Partly addressed by atlas-001: stale 'Day 0' legend fixed; 'no observed armies or convoys' is the NPC inactivity finding, not fog of war.",
-      "commits": [
-        "45db3a1"
-      ],
-      "delivered": [
-        "Seamless ocean: map background matches the raster's open sea and the raster's outer sea is feathered into it; land pixels unchanged (tested)",
-        "Whole continent visible on phones (camera bounds no longer force zoom-in in portrait)",
-        "Compact phone toolbar: layer toggles behind a Layers button; search, legend and controls no longer clipped",
-        "Less gridlike borders: large-scale meander, de-staired segments, tiny holding loops dropped; every holding stays inside its own realm (576/576, tested)",
-        "Smoothed rivers; village/holding roads only at local zoom",
-        "Day 0: legend showed a stale day because the atlas mounted on hidden pages; it now mounts when shown and refreshes on view",
-        "Fog of war vs inactivity: legend says 'the realms are quiet' when no army or caravan exists anywhere, without revealing locations"
-      ],
-      "clock_audit": "Local isolated audit only: the world advances one day per hourly tick when RUN_CLOCK=yes; QA clock is operator-only and disabled unless ALPHA_QA_CLOCK=yes. No live world advanced or reset. The deployed clock configuration could not be inspected from here (no production access by design).",
-      "evidence": "docs/screenshots/atlas-003/*.jpg (before/after, phone 390x844 and desktop 1280x800)",
-      "blockers": [
-        "No observed armies or convoys is real inactivity, not fog of war: NPCs never recruit or trade (decision needed, see atlas-001)",
-        "Repetitive forest texture and raster softness at high zoom are properties of the procedural raster; addressed by art-004 (registered artwork), not done",
-        "The art-004 artwork candidate was not downloaded or registered in this pass"
-      ]
-    },
-    {
-      "id": "art-004",
-      "status": "not started"
-    },
-    {
-      "id": "assets-005",
-      "status": "not started"
-    },
-    {
-      "id": "gameplay-006",
-      "status": "partially completed (deployed)",
-      "commits": [
-        "50742c5",
-        "e40469d"
-      ],
-      "delivered": [
-        "docs/traceability-matrix.md (generated by scripts/traceability.mjs): 92 routes; 61 player routes with UI and tests, 13 with UI but untested, 4 unreachable by policy",
-        "Server-computed eligibility (courtship partners with trust, claims, regency, rivals, vassals); concealed heirs and minors excluded; localContacts show trust and now exclude concealed heirs",
-        "Server-side deeds journal for every player action with effects; shown as Your deeds",
-        "Institution lifecycle: 24 previously unreachable actions now have contextual controls",
-        "Hospitality guest picker builds trust toward marriage; missions show cost and shortfall; ID prompts offer numbered real choices"
-      ],
-      "tests": {
-        "npm_test": "269 pass",
-        "browser_playtest_phone": "41 steps: 36 pass, 4 refused by game rules, 1 fail (trust check after banquet reads null; under investigation)",
-        "soak_365": "passed (8.3 min); baseline metrics recorded"
-      },
-      "blockers": [
-        "365-day baseline: 0 armies, 0 trade routes, 0 sieges, 0 wars all year (war-009/economy-010)",
-        "Region treasuries drain 29,021 -> 1,181 and total gold falls ~44,000; regional food accumulates 34k -> 988k (economy-010)",
-        "world-depth council and sacred convert not separately connected (convert duplicates the faith choice; council needs a faith-institution leader no alpha path creates)",
-        "Crafting/patronage/companion adoption refused for a low-gold character; requirements not shown in UI"
-      ]
-    }
-  ],
-  "deployment": {
-    "merged": "PR #2 as e40469d into rowan-chat-development",
-    "live_commit": "c80899c (Rowan's queue-only commit on top of e40469d; identical code)",
-    "railway": "both production services (endearing-benevolence, vigilant-enjoyment) reported success",
-    "checks": [
-      "npm test 269/269",
-      "CI regression pass",
-      "save compatibility: world and account created by the previously deployed code loaded intact under the new code (same token, character, gold, food, profession, day); new actions, modules and /atlas/live respond"
-    ],
-    "not_verified": "live URL smoke test: the public game URL is not recorded in the repo and no Railway CLI/credentials are available here"
+ "version": 1,
+ "branch": "atlas-interactive-v0.40",
+ "updated": "2026-12-18",
+ "tasks": [
+  {
+   "id": "atlas-001",
+   "status": "completed",
+   "commits": [
+    "f1d00b9",
+    "7b0f61d",
+    "1458c56"
+   ],
+   "tests": {
+    "npm_test": "262 pass, 0 fail (Node 26.15; CI workflow runs Node 22)",
+    "browser_playtest_phone_390x844": "35 steps: 32 pass, 3 refused by game rules, 0 fail (re-run after atlas-003 changes)",
+    "browser_playtest_desktop_1280x800": "27 steps (earlier build): 24 pass, 3 refused, 0 fail",
+    "soak_30_days_600_npcs": "passed in 7 s"
+   },
+   "delivered": [
+    "Interactive terrain atlas is the default map with classic fallback; loads only when the Map page is opened",
+    "Ownership-driven realm/region/province borders; live armies, caravans, ships, sieges, campaigns and weather under fog of war",
+    "Settlement search; contextual actions: travel, caravan, buy property, march, siege, attack (eligibility gated)",
+    "Controls for routes that had no UI: battle, demobilize, production chain, crafting, institutions, livelihood, family grants, population policy, weather ritual",
+    "Players receive contextual missions (previously ~3.5% of days); NPC offers unchanged",
+    "Static assets use a separate rate-limit bucket; API limit unchanged at 60/min",
+    "Pickers replace internal-id text inputs; missions page explains approaches and troops",
+    "Consequences feed, empty-page guidance, readable values, long lists collapsed",
+    "Mobile: PNG raster 632 KB at phone width (was 4.5 MB raw), rivers-only terrain 10 KB (was 3.7 MB), gzip /map 370 KB (was 1.29 MB), warm /map 15 ms (was 272 ms)",
+    "Operator-only QA clock for isolated playtests (ALPHA_QA_CLOCK=yes)",
+    "scripts/browser-playtest.mjs and docs/integration-audit.md"
+   ],
+   "blockers": [
+    "Decision needed: NPCs never recruit, march, trade or besiege (30-day soak: 0 soldiers, 0 routes, 0 sieges, 0 wars). Battles, sieges, NPC convoys and border changes cannot occur without players. Not changed because it alters NPC autonomy and balance.",
+    "Refused for a new player by game rules: succession claims, court appointments, marriage proposals (eligibility not exposed to the client)",
+    "Remaining prompt()-based id entry: inheritance settlement and workshop establishment",
+    "Feasts, companion adoption and library patronage raised no error but no state change was confirmed"
+   ],
+   "not_done": [
+    "No deployment, billing, secrets or production data were touched"
+   ]
+  },
+  {
+   "id": "auth-002",
+   "status": "not started",
+   "note": "Sequenced after atlas-001; requires coordination with Rowan before integration."
+  },
+  {
+   "id": "atlas-003",
+   "status": "partially completed",
+   "note": "Partly addressed by atlas-001: stale 'Day 0' legend fixed; 'no observed armies or convoys' is the NPC inactivity finding, not fog of war.",
+   "commits": [
+    "45db3a1"
+   ],
+   "delivered": [
+    "Seamless ocean: map background matches the raster's open sea and the raster's outer sea is feathered into it; land pixels unchanged (tested)",
+    "Whole continent visible on phones (camera bounds no longer force zoom-in in portrait)",
+    "Compact phone toolbar: layer toggles behind a Layers button; search, legend and controls no longer clipped",
+    "Less gridlike borders: large-scale meander, de-staired segments, tiny holding loops dropped; every holding stays inside its own realm (576/576, tested)",
+    "Smoothed rivers; village/holding roads only at local zoom",
+    "Day 0: legend showed a stale day because the atlas mounted on hidden pages; it now mounts when shown and refreshes on view",
+    "Fog of war vs inactivity: legend says 'the realms are quiet' when no army or caravan exists anywhere, without revealing locations"
+   ],
+   "clock_audit": "Local isolated audit only: the world advances one day per hourly tick when RUN_CLOCK=yes; QA clock is operator-only and disabled unless ALPHA_QA_CLOCK=yes. No live world advanced or reset. The deployed clock configuration could not be inspected from here (no production access by design).",
+   "evidence": "docs/screenshots/atlas-003/*.jpg (before/after, phone 390x844 and desktop 1280x800)",
+   "blockers": [
+    "No observed armies or convoys is real inactivity, not fog of war: NPCs never recruit or trade (decision needed, see atlas-001)",
+    "Repetitive forest texture and raster softness at high zoom are properties of the procedural raster; addressed by art-004 (registered artwork), not done",
+    "The art-004 artwork candidate was not downloaded or registered in this pass"
+   ]
+  },
+  {
+   "id": "art-004",
+   "status": "not started"
+  },
+  {
+   "id": "assets-005",
+   "status": "not started"
+  },
+  {
+   "id": "gameplay-006",
+   "status": "defect pass completed (deploying); remaining gaps listed",
+   "commits": [
+    "50742c5",
+    "e40469d",
+    "b99f0d4",
+    "7057e15"
+   ],
+   "delivered": [
+    "docs/traceability-matrix.md (generated by scripts/traceability.mjs): 92 routes; 61 player routes with UI and tests, 13 with UI but untested, 4 unreachable by policy",
+    "Server-computed eligibility (courtship partners with trust, claims, regency, rivals, vassals); concealed heirs and minors excluded; localContacts show trust and now exclude concealed heirs",
+    "Server-side deeds journal for every player action with effects; shown as Your deeds",
+    "Institution lifecycle: 24 previously unreachable actions now have contextual controls",
+    "Hospitality guest picker builds trust toward marriage; missions show cost and shortfall; ID prompts offer numbered real choices",
+    "Every bare choice states verb, object and known effect (Rite of Becoming names the trait it raises; missions, pacts, fealty, faith, court)",
+    "Simulation refusals explained with the failed requirement and next step (property, crafting, patronage, founding, adoption, appointment, supplies, travel incl. road encounters)",
+    "Hospitality reports each guest answer and whether trust rose; deeds journal names travel destinations and equipped items"
+   ],
+   "tests": {
+    "npm_test": "288 pass",
+    "browser_playtest_phone": "50 steps: 45-49 pass depending on run; refusals are game rules (court officer needs a ruler; patronage/craft/adopt need gold); one run failed buying a home for lack of gold (economy of that run, not a regression)"
+   },
+   "blockers": [
+    "365-day baseline: 0 armies, 0 trade routes, 0 sieges, 0 wars all year (war-009/economy-010)",
+    "Region treasuries drain 29,021 -> 1,181 and total gold falls ~44,000; regional food accumulates 34k -> 988k (economy-010)",
+    "world-depth council and sacred convert not separately connected (convert duplicates the faith choice; council needs a faith-institution leader no alpha path creates)",
+    "Crafting/patronage/companion adoption refused for a low-gold character; requirements not shown in UI"
+   ],
+   "remaining": [
+    "Crafting/patronage/adoption requirements are explained on refusal but not shown before pressing",
+    "World-depth council needs a faith-institution leader",
+    "Court appointment requires being a ruler (by design)"
+   ]
+  },
+  {
+   "id": "graphics-011",
+   "status": "first milestone delivered (deploying)",
+   "commits": [
+    "7057e15"
+   ],
+   "delivered": [
+    "Phaser 4.3 (MIT) game client; PixiJS trial removed; MapLibre retained (evaluation in docs/graphics-architecture.md)",
+    "Reusable engine layer game-engine.js: camera (drag/pinch/wheel/keyboard), walkers, weather/smoke/fire particles, metrics",
+    "Interactive tilemap settlement from CC0 Kenney sheets: selectable buildings, real present people with unique portraits, player avatar, tap/keyboard walking",
+    "Authoritative flow: travel (days+food), road encounter prompt, walk into tavern/library, fade transition to interior, meal/lodging/research, conversation, hospitality, proposal, market, equipment via /equip",
+    "Licence audit docs/asset-licenses.md; screenshots docs/screenshots/graphics-011/"
+   ],
+   "metrics": {
+    "phaser_bundle": "1.56 MB (411 KB gzip), loaded only on Daily life",
+    "load_to_first_frame_ms": "209-1417 headless (phone viewport)",
+    "fps_headless": "43-60",
+    "js_heap_mb": "27-61",
+    "api_peak_per_min_in_playtest": "56 of 60 (one GET per scene refresh)"
+   },
+   "blockers": [
+    "Real-device mobile FPS not yet measured (headless Chrome only)",
+    "Provenance of the 13 embedded cinematic scenes, soundtrack and icon.svg is not recorded in the repo: Nicholas to confirm",
+    "Test worlds give each city only a few residents; streets are sparse but real (no invented NPCs)"
+   ],
+   "next": [
+    "Market, court and estate scenes on the same layer",
+    "war-009 / economy-010 visualisation of armies and caravans"
+   ]
+  },
+  {
+   "id": "engines-012",
+   "status": "evaluation delivered; prototypes pending",
+   "commits": [
+    "9b4d794"
+   ],
+   "delivered": [
+    "docs/engines-evaluation.md: inventory by domain and candidate comparison; GPL projects reading-only"
+   ],
+   "decision_needed": [
+    "Weather bug: weather.js stores an object, civilizationTick overwrites it with a string every tick, so travel/harvest modifiers fall back to defaults. Fixing changes weather outcomes in existing worlds: needs Nicholas sign-off. The settlement view now reads both shapes (display only)."
+   ]
   }
+ ],
+ "deployment": {
+  "merged": "PR #2 as e40469d into rowan-chat-development",
+  "live_commit": "c80899c (Rowan's queue-only commit on top of e40469d; identical code)",
+  "railway": "both production services (endearing-benevolence, vigilant-enjoyment) reported success",
+  "checks": [
+   "npm test 269/269",
+   "CI regression pass",
+   "save compatibility: world and account created by the previously deployed code loaded intact under the new code (same token, character, gold, food, profession, day); new actions, modules and /atlas/live respond"
+  ],
+  "not_verified": "live URL smoke test: the public game URL is not recorded in the repo and no Railway CLI/credentials are available here"
+ }
 }
