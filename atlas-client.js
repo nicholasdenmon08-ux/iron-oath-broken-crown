@@ -57,6 +57,7 @@ export function settlementActions(place, s) {
   const here = s.actor.regionId ?? s.region?.id;
   const adult = (s.actor.age ?? 0) >= 18;
   const neighbors = new Set((s.destinations ?? []).map(d => d.id));
+  if (['city', 'fiefdom', 'fortress', 'village', 'religious'].includes(place.type)) actions.push({label: 'Walk the streets of ' + place.name, open: 'settlement', place: place.id});
   if (place.type !== 'kingdom' && place.region === here) actions.push({label: 'Travel here', path: '/personal-travel', body: {destination: place.id}});
   if (place.region !== here && neighbors.has(place.region)) {
     if (adult && s.actor.soldiers > 0 && !s.travel) actions.push({label: 'March army to ' + (place.regionName ?? 'this realm'), path: '/march', body: {destination: place.region}});
@@ -225,6 +226,7 @@ export async function mountAtlas(ctx) {
     for (const a of actions) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = a.label;
       b.onclick = async () => {
+        if (a.open) { popup?.remove(); ctxRef.open?.(a); return; }
         if (a.confirm && !confirm(a.confirm)) return;
         b.disabled = true;
         try { await ctxRef.act(a.path, a.body); ctxRef.notify?.(a.label + ' — done.'); popup?.remove(); }

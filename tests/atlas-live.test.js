@@ -132,11 +132,12 @@ test('atlas client helpers rank search results and gate contextual actions', () 
   assert.deepEqual(searchPlaces(places, '  '), []);
   const s = {actor: {id: 'me', regionId: 'region-1', age: 25, soldiers: 0}, destinations: [{id: 'region-0'}], regions: [{id: 'region-1', owner: 'crown-1'}], opponents: [{id: 'foe', name: 'Foe'}]};
   const local = {id: 'region-1-p0-c0-f0-v0', type: 'village', region: 'region-1'}, abroad = {id: 'region-0-p0-c0-f0', type: 'fiefdom', region: 'region-0', regionName: 'Yamamah'};
-  assert.deepEqual(settlementActions(local, s).map(a => a.path), ['/personal-travel']);
-  assert.deepEqual(settlementActions(abroad, s).map(a => a.path), ['/route']);
+  assert.deepEqual(settlementActions(local, s).filter(a => a.path).map(a => a.path), ['/personal-travel']);
+  assert.deepEqual(settlementActions(abroad, s).filter(a => a.path).map(a => a.path), ['/route']);
   s.actor.soldiers = 30;
-  assert.deepEqual(settlementActions(abroad, s).map(a => a.path), ['/march', '/route']);
+  assert.deepEqual(settlementActions(abroad, s).filter(a => a.path).map(a => a.path), ['/march', '/route']);
   assert.ok(settlementActions(local, s).some(a => a.path === '/siege' && a.confirm));
+  if (['city', 'fiefdom', 'fortress', 'village', 'religious'].includes(local.type)) assert.ok(settlementActions(local, s).some(a => a.open === 'settlement' && a.place === local.id), 'settlements open the street view');
   s.actor.age = 12;
   assert.ok(!settlementActions(local, s).some(a => a.path === '/siege'), 'minors cannot start sieges from the atlas');
   s.actor.age = 25;

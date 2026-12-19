@@ -3,7 +3,7 @@
 // systems that had no controls, makes the terrain atlas the default world map, explains empty
 // pages, and adds a "What can I do now?" guide. It adds no mechanics: every control calls an
 // existing route with the payload that route already accepts.
-import {hospitalityOptions, institutionOptions, familyOptions, claimOptions, rivalryOptions, rulerOptions, factionOptions, journalLines, installIdPrompt, renderOptions} from './journeys.js?v=0.40.1';
+import {clarifyLabel, explainRefusal, hospitalityOptions, institutionOptions, familyOptions, claimOptions, rivalryOptions, rulerOptions, factionOptions, journalLines, installIdPrompt, renderOptions} from './journeys.js?v=0.40.4';
 
 const HINTS = {
   'Generational ambitions': 'Ambitions appear once your house has heirs and holdings. Start a family (Household → Family) or acquire property (Realm affairs → Campaigns → Buy property).',
@@ -353,6 +353,58 @@ function missionHelp(ctx, section) {
   });
 }
 
+// --- Graphical settlement (graphics-011) --------------------------------------------------------
+const SETTLEMENT_KEY = 'io.settlementPlace';
+const TOWN_TYPES = ['city', 'fiefdom', 'fortress', 'village', 'religious'];
+let townModule = null;
+export function openSettlement(ctx, placeId) {
+  try { sessionStorage.setItem(SETTLEMENT_KEY, placeId); } catch {}
+  ctx.navigate('Daily life');
+  const section = sectionOf(ctx.main, 'Daily life'); if (section) mountTown(ctx, section, true);
+}
+function mountTown(ctx, section, force = false) {
+  if (!section) return;
+  if (section.querySelector('.ioTownHost') && !force) { if (!section.hidden) townModule?.refreshSettlement(); return; } // the world moved on: re-read it
+  let host = section.querySelector('.ioTownHost');
+  if (!host) {
+    host = document.createElement('div'); host.className = 'ioCard ioTownHost';
+    const h = document.createElement('h3'); h.textContent = 'Walk the settlement'; host.append(h);
+    (section.querySelector('.pageHero') ?? section.firstElementChild)?.after(host);
+    // Keep the scene in step with the world: when the page is shown again, and every 30 s while it is visible.
+    new MutationObserver(() => { if (!section.hidden) townModule?.refreshSettlement(); }).observe(section, {attributes: true, attributeFilter: ['hidden']});
+    const tick = setInterval(() => { if (!host.isConnected) clearInterval(tick); else if (!section.hidden && !document.hidden) townModule?.refreshSettlement(); }, 30000);
+  }
+  const start = async () => {
+    try {
+      const ex = await ctx.rawApi('/exploration');
+      const towns = (ex.places ?? []).filter(p => TOWN_TYPES.includes(p.type));
+      const here = ex.places?.find(p => p.id === ex.location);
+      const current = TOWN_TYPES.includes(here?.type) ? here : ex.places?.find(p => p.id === here?.parent);
+      let chosen = null; try { chosen = sessionStorage.getItem(SETTLEMENT_KEY); } catch {}
+      const placeId = chosen ?? current?.id ?? towns.find(p => p.type === 'city')?.id ?? towns[0]?.id;
+      if (!placeId) { host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'No settlement is visible from here.'})); return; }
+      let pick = host.querySelector('select.ioTownPick');
+      if (!pick) {
+        pick = document.createElement('select'); pick.className = 'ioTownPick'; pick.setAttribute('aria-label', 'Choose a settlement to view');
+        const list = [current, ...towns.filter(p => ['city', 'fiefdom', 'fortress'].includes(p.type))].filter((p, i, a) => p && a.findIndex(q => q?.id === p.id) === i);
+        if (chosen && !list.some(p => p.id === chosen)) list.unshift({id: chosen, name: 'Selected on the atlas', type: ''});
+        for (const p of list) { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name + (p.type ? ' (' + p.type + ')' : '') + (p.id === current?.id ? ' \u2014 you are here' : ''); pick.append(o); }
+        pick.onchange = () => { try { sessionStorage.setItem(SETTLEMENT_KEY, pick.value); } catch {} render(pick.value); };
+        host.querySelector('h3').after(pick);
+      }
+      pick.value = placeId;
+      await render(placeId);
+    } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
+  };
+  const render = async placeId => {
+    townModule ??= await import('./settlement-client.js?v=13');
+    let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
+    await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
+  };
+  if (!section.hidden || force) start();
+  else { const mo = new MutationObserver(() => { if (!section.isConnected) mo.disconnect(); else if (!section.hidden) { mo.disconnect(); start(); } }); mo.observe(section, {attributes: true, attributeFilter: ['hidden']}); }
+}
+
 // --- Default atlas -----------------------------------------------------------------------------
 let atlasModule = null;
 function mountDefaultAtlas(ctx, section) {
@@ -372,7 +424,7 @@ function mountDefaultAtlas(ctx, section) {
   const start = async () => {
     try {
       atlasModule ??= await import('/atlas-client.js?v=0.40.0');
-      await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
+      await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place); }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
       status.remove();
     } catch (e) {
       status.textContent = 'The terrain atlas could not load (' + e.message + '). Showing the classic map.';
@@ -391,6 +443,45 @@ function mountDefaultAtlas(ctx, section) {
 
 // --- Entry point -------------------------------------------------------------------------------
 let latestState = null;
+// Bare choice buttons get explicit labels; the original choice is kept for screen readers.
+function clarifyChoices(main) {
+  for (const section of main.children) {
+    const page = section.dataset.page;
+    for (const b of section.querySelectorAll('button:not(.ioStep)')) {
+      if (b.closest('.ioJourney, .ioAtlas')) continue;
+      const label = clarifyLabel(page, b.dataset.ioRaw ?? b.textContent);
+      if (!label) continue;
+      b.dataset.ioRaw ??= b.textContent.trim(); b.textContent = label; b.classList.add('ioChoice');
+    }
+  }
+  const rite = [...main.querySelectorAll('h2')].find(h => h.textContent === 'Rite of Becoming');
+  if (rite && !rite.nextElementSibling?.nextElementSibling?.classList.contains('ioNote')) {
+    const n = document.createElement('p'); n.className = 'ioNote';
+    n.textContent = 'Your answer permanently shapes one of your traits. There is no wrong answer; the rite has four questions.';
+    rite.nextElementSibling?.after(n);
+  }
+}
+// Generic refusals become reasons and next steps. Records the last action request so the reason can use it.
+let lastAction = null;
+function installRefusalHelp() {
+  if (globalThis.__ioRefusalHelp || typeof document === 'undefined') return;
+  globalThis.__ioRefusalHelp = true;
+  const native = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = (input, init) => {
+    try { if (init?.method === 'POST') lastAction = {route: new URL(String(input), location.href).pathname, body: JSON.parse(init.body ?? '{}')}; } catch {}
+    return native(input, init);
+  };
+  const status = document.getElementById('status');
+  if (!status) return;
+  new MutationObserver(() => {
+    const text = status.textContent.trim();
+    if (!text || status.dataset.ioExplained === text) return;
+    const why = explainRefusal(lastAction?.route, lastAction?.body, text, latestState);
+    if (!why) return;
+    const full = text.charAt(0).toUpperCase() + text.slice(1) + '. ' + why;
+    status.dataset.ioExplained = full; status.textContent = full;
+  }).observe(status, {childList: true, characterData: true, subtree: true});
+}
 // gameplay-006: contextual journeys computed from /state (journeys.js); the server enforces every rule.
 function journeys(ctx, main, s) {
   latestState = s; installIdPrompt(() => latestState);
@@ -440,6 +531,8 @@ export function enhance(ctx) {
   const beliefs = sectionOf(main, 'Beliefs'); if (beliefs) ritualControls(wrapped, beliefs);
   const estatesPage = sectionOf(main, 'Campaigns') ?? sectionOf(main, 'Estates'); if (estatesPage) propertyControls(wrapped, estatesPage);
   journeys(wrapped, main, s);
+  clarifyChoices(main);
+  installRefusalHelp();
   idPickers(wrapped, main);
   collapseLongLists(main);
   tidy(main, s);
@@ -448,5 +541,6 @@ export function enhance(ctx) {
     p.className = 'ioEmpty';
   }
   mountDefaultAtlas(wrapped, sectionOf(main, 'Map'));
+  setTimeout(() => { const d = sectionOf(main, 'Daily life'); if (d?.isConnected) mountTown(wrapped, d); }, 0);
 }
 if (typeof window !== 'undefined') window.IronIntegration = {enhance};

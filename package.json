@@ -11,6 +11,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "maplibre-gl": "^5.0.0"
+    "maplibre-gl": "^5.0.0",
+    "phaser": "^4.3.0"
   }
 }

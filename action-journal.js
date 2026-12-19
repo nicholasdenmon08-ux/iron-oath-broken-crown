@@ -5,6 +5,7 @@
 export const JOURNAL_LIMIT = 120;
 
 const LABELS = {
+  '/road-encounter': 'Road encounter', '/venue': 'Tavern or library', '/equip': 'Equipment',
   '/trade': 'Market trade', '/route': 'Caravan', '/recruit': 'Recruitment', '/march': 'March', '/battle': 'Battle',
   '/siege': 'Siege', '/demobilize': 'Demobilization', '/property': 'Property', '/production-chain': 'Workshop',
   '/craft-item': 'Crafting', '/career': 'Profession', '/train': 'Training', '/decide': 'Mission', '/branch': 'Mission',
@@ -17,7 +18,7 @@ const LABELS = {
   '/heal': 'Healing', '/equip': 'Equipment', '/estate/tax': 'Estate tax', '/region/tax': 'Regional tax', '/rebellion': 'Rebellion',
   '/world-depth': 'Pacts and councils', '/higher-sacred': 'Sacred studies', '/formation': 'Companions', '/service': 'Service',
   '/hierarchy': 'Fealty', '/compact': 'Compact', '/venue': 'Venue', '/conservation': 'Conservation', '/advancement': 'Advancement',
-  '/settlement': 'Settlement',
+  '/settlement': 'Settlement', '/rite': 'Rite of Becoming', '/childhood': 'Childhood', '/duty': 'Duty',
 };
 // Routes that only change preferences, sessions or reading state are not gameplay events.
 const SKIP = new Set(['/logout', '/notices/read', '/report', '/character/select', '/conversation-consent', '/life-news-privacy', '/alpha-life']);
@@ -48,6 +49,10 @@ export function recordAction(w, actorId, route, body, beforeWorld) {
   if (SKIP.has(route) || !w.actors[actorId]) return null;
   const detail = [body?.action, body?.kind, body?.mode, body?.decision, body?.choice]
     .filter(x => typeof x === 'string' && SAFE.test(x)).map(pretty);
+  const place = typeof body?.destination === 'string' && w.geography?.places?.[body.destination]; // canonical names only
+  if (place) detail.push('to ' + place.name);
+  const item = typeof body?.item === 'string' && w.actors[actorId]?.items?.[body.item];
+  if (item && SAFE.test(String(item.type).replace(/_/g, ' '))) detail.push(pretty(String(item.type).replace(/_/g, ' ')));
   const entry = {day: w.day, route, label: LABELS[route] ?? pretty(route.replace(/^\//, '')),
     detail: [...new Set(detail)].join(' · '), effects: actionEffects(beforeWorld?.actors?.[actorId], w.actors[actorId])};
   const list = (w.actionJournal ??= {})[actorId] ??= [];
