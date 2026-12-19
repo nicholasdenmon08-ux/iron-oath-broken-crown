@@ -6,6 +6,12 @@
       "status": "ready",
       "title": "End-to-end gameplay integration and default atlas",
       "instructions": "Read AGENTS.md. Use isolated worktree. Audit existing gameplay modules through server, UI, persistence and browser. Make modern terrain atlas default with legacy fallback. Connect existing gameplay actions before adding mechanics. Preserve canonical geography and saves. Run npm test and browser tests where available. Push separate branch and report commit, tests and blockers in coordination/claude-report.json on your branch. No public deployment, secrets, expenses or production changes."
+    },
+    {
+      "id": "auth-002",
+      "status": "ready",
+      "title": "Persistent login and safe legacy account recovery",
+      "instructions": "After atlas-001, audit authentication and persistence. Design and implement tested email/password authentication with secure hashing or verified hosted auth, persistent revocable sessions, rate limiting, and secure password reset. Preserve existing account IDs and character state. Provide administrator-only verified migration/recovery for legacy accounts including Delmont; never authorize by character name alone. Do not reset live accounts, expose credentials, modify production databases, deploy publicly or incur expenses. Report tests and blockers. Coordinate with Rowan before integrating."
     }
   ]
 }
