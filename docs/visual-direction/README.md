@@ -1,6 +1,6 @@
 # Iron Oath — future-state visual direction
 
-**Deferred reference library.** Read after the active Phase II assignment; do not interrupt it. These are design targets, not current screenshots or claims of completed functionality. Third-party galleries are for internal study only; never ship their art, UI assets or audio. All links below point to publisher storefront screenshot galleries; individual image selection and local capture remain pending.
+**Deferred reference library.** Read after the active Phase II assignment; do not interrupt it. These are design targets, not current screenshots or claims of completed functionality. Third-party galleries are for internal study only; never ship their art, UI assets or audio. Links below include publisher galleries and third-party design references; individual image selection and local capture remain pending.
 
 ## Shared visual grammar
 
@@ -105,6 +105,20 @@ Charcoal, parchment, antique gold, restrained steel-blue accents; readable serif
 ## Soundtrack
 
 Audit existing tracks and household assignments. Use stable household IDs, regional and situational tags, shuffle without immediate repeats, crossfades, persistent playback across navigation, mute/volume/skip. Respect browser autoplay restrictions. Verify McCray, Delmont, Halvar and Rowan receive appropriate approved tracks; do not invent missing assets or spend credits.
+
+## The Hall of Arms — owner-directed heraldry workshop
+
+**Deferred refinement, not a basic dropdown generator.** Visual benchmarks: [CK3 Better Coat of Arms Designer](https://steamcommunity.com/workshop/filedetails/?id=2766055258), [Bannerlord banner editor](https://bannerlord.party/banner/), [Heraldry Studio reference](https://www.nexusmods.com/mountandblade2bannerlord/mods/12485). These are external reference links, not locally captured images; verify their availability and select screenshots before implementation.
+
+**Visual target:** A premium royal herald's workshop, with a large live shield/banner canvas, illustrated searchable emblem library, layered composition, drag/resize/rotate/mirror/duplicate, alignment guides, undo/redo, shield divisions and patterns. True color wheels with hue, saturation and brightness, accessible numeric alternatives and touch controls. Preview embroidered cloth, painted shields, surcoats, mounted knights and castle standards. Original modular artwork coordinated with Merlin; eventual target 500 elements is a proposed art goal, not a launch requirement.
+
+**Identity:** Players freely select primary/secondary interface colors during creation, preview them, then explicitly seal them permanently. Server enforces the lock; accessibility contrast and text size remain adjustable. Existing characters without chosen colors receive a one-time selection without losing their identity. Keep personal colors, personal mark, hereditary arms and political allegiance as separate persistent fields.
+
+**Earned arms:** Commoners may create a personal mark; professional achievement unlocks insignia; knighthood or recognized deeds unlock formal arms; landed nobility unlocks hereditary household standards; vassalage and sovereignty unlock appropriate political displays. Actual achievements unlock distinctions, never real-money purchases. Preserve inherited arms and chronicle changes; cadet-house variations require legitimate founding. Rank and eligibility are server-authoritative.
+
+**Fealty:** When swearing fealty, display the liege's standard above the player's own, or a combined standard with the liege's arms above and a larger personal emblem beneath. Retain personal colors and arms. Change only allegiance display when fealty changes; record oath, rebellion or independence in the chronicle. Apply consistent standards to armies, estates, clothing and relevant profiles. Use immutable dynasty IDs, not mutable surnames.
+
+**Acceptance:** Demonstrate desktop and mobile graphical editing, explicit permanent confirmation, server rejection of unauthorized color edits and locked symbols, save/relogin persistence, earned unlocks, inherited arms, and fealty changes without erasing personal identity. Show visual previews in actual world contexts. No generic form as final interface. Preserve privacy, canon and existing saves. Nicholas approves artistic quality separately.
 
 ## Review gate
 
