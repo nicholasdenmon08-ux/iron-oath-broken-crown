@@ -185,7 +185,7 @@ export async function mountAtlas(ctx) {
     fetch('/atlas/terrain?lite=1').then(r => r.ok ? r.json() : null).catch(() => null),
     rasterSource(rasterWidthFor(host.clientWidth || 400, devicePixelRatio)).catch(() => null),
   ]);
-  mapData = mapRoot;
+  mapData = mapRoot; globalThis.__ioAtlasData = mapRoot;
   let terrainFallback = null;
   if (!rasterUrl) terrainFallback = await fetch('/atlas/terrain').then(r => r.json()).catch(() => null);
 
@@ -212,6 +212,7 @@ export async function mountAtlas(ctx) {
       {id: 'flows', type: 'line', source: 'flows', layout: {'line-cap': 'round'}, paint: {'line-color': '#e0b45a', 'line-width': ['interpolate', ['linear'], ['get', 'count'], 1, 2, 10, 6], 'line-opacity': .8, 'line-dasharray': [1, 1.5]}},
     ]}});
   map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'bottom-right');
+  globalThis.__ioAtlasMap = map; // playtest hook (screenshots at fixed zoom levels)
 
   const realmLabels = [];
   const markers = new Map();

@@ -38,12 +38,12 @@ const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=' +
 let target;
 for (let i = 0; i < 80 && !target; i++) { try { target = (await (await fetch(`http://127.0.0.1:${cport}/json/list`)).json()).find(t => t.type === 'page'); } catch {} if (!target) await sleep(250); }
 const ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-let seq = 0; const pending = new Map(), consoleLog = [];
+let seq = 0, recoveryKey = null; const pending = new Map(), consoleLog = [];
 const send = (method, params = {}) => new Promise((r, j) => { const id = ++seq; pending.set(id, {r, j}); ws.send(JSON.stringify({id, method, params})); });
 ws.onmessage = e => {
   const m = JSON.parse(e.data);
   if (m.id && pending.has(m.id)) { const {r, j} = pending.get(m.id); pending.delete(m.id); m.error ? j(Error(m.error.message)) : r(m.result); return; }
-  if (m.method === 'Page.javascriptDialogOpening') { consoleLog.push('dialog: ' + m.params.message.slice(0, 80)); send('Page.handleJavaScriptDialog', {accept: true, promptText: m.params.type === 'prompt' && /name/i.test(m.params.message) ? 'Aldwin' : ''}).catch(() => {}); }
+  if (m.method === 'Page.javascriptDialogOpening') { consoleLog.push('dialog: ' + m.params.message.slice(0, 80)); if (/recovery key/i.test(m.params.message) && m.params.defaultPrompt) recoveryKey = m.params.defaultPrompt; /* kept in memory only */ send('Page.handleJavaScriptDialog', {accept: true, promptText: m.params.type === 'prompt' && /name/i.test(m.params.message) ? 'Aldwin' : ''}).catch(() => {}); }
   if (m.method === 'Runtime.exceptionThrown') consoleLog.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 300));
   if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warn'].includes(m.params.type)) consoleLog.push(m.params.type + ': ' + m.params.args.map(a => a.value ?? a.description).join(' ').slice(0, 300));
 };
@@ -94,6 +94,13 @@ try {
   await run(`await refresh();`);
   await step('atlas', 'terrain atlas is the default map', `const sec=await page('Map');for(let i=0;i<60&&!$q('.ioRealmLabel');i++)await sleep(250);const day=(await state()).day;return {day,canvas:!!$q('.ioAtlas canvas'),realms:$a('.ioRealmLabel').length,legend:$q('.ioAtlasLegend')?.textContent,classicHidden:$q('.atlasControls')?.offsetParent===null};`, {expect: v => v.canvas && v.realms >= 5 && v.classicHidden && v.legend?.startsWith('Day ' + v.day + ' ')});
   await run(`$q('.ioAtlas').scrollIntoView();window.scrollBy(0,-130);`); await shot('02-atlas');
+  // Fixed views for before/after comparisons: continental, regional (a kingdom) and local (one city)
+  for (const [name, view] of [['continent', {center: [0, 0], zoom: 2.2}], ['region', {center: 'kingdom', zoom: 4.2}], ['local', {center: 'city', zoom: 7.2}]]) {
+    await step('atlas', 'atlas view: ' + name, `const m=globalThis.__ioAtlasMap;if(!m)return {missing:true};const v=${JSON.stringify(view)};const s=(await state());const all=(globalThis.__ioAtlasData?.settlements??[]).filter(q=>q.id.startsWith(s.region.id+'-'));const pt=q=>[((q.mapX??q.x)-150)*.12,(100-(q.mapY??q.y))*.12];
+      const city=all.find(q=>q.type==='city');let c=v.center;if(c==='city'&&city)c=pt(city);if(c==='kingdom'&&all.length){const ps=all.map(pt);c=[ps.reduce((a,p)=>a+p[0],0)/ps.length,ps.reduce((a,p)=>a+p[1],0)/ps.length];}if(!Array.isArray(c))c=[0,0];
+      m.jumpTo({center:c,zoom:v.zoom});await new Promise(r=>m.once('idle',r));await sleep(1200);return {zoom:m.getZoom(),center:c};`);
+    await run(`$q('.ioAtlas').scrollIntoView();window.scrollBy(0,-130);`); await shot('atlas-' + name);
+  }
   await step('atlas', 'search a settlement and open its contextual actions', `const s=$q('.ioAtlasSearch');s.value='a';s.dispatchEvent(new Event('input'));await sleep(200);const li=$a('.ioAtlasResults li')[1];if(!li)throw Error('no search results');li.click();for(let i=0;i<30&&!$q('.ioAtlasPopup');i++)await sleep(200);return $q('.ioAtlasPopup')?.innerText;`, {expect: v => !!v});
   await shot('03-atlas-popup');
 
@@ -158,6 +165,10 @@ try {
   await step('military', 'recruit a levy', `const sec=await page('Military');const msg=await press(sec,'Recruit levy');return {msg,soldiers:(await state()).actor.soldiers};`, {expect: v => v.soldiers > 0});
   await step('military', 'march the army to a neighbouring realm', `const sec=await page('Military');const msg=await press(sec,'March to');const s=await state();return {msg,travel:s.travel};`, {expect: v => !!v.travel});
   await step('military', 'own marching army appears on the live atlas', `const live=await api('/atlas/live');return live.items.filter(i=>i.kind==='army'&&i.own).map(i=>({marching:i.marching,destination:i.destination,soldiers:i.soldiers}));`, {expect: v => v.length === 1 && v[0].marching});
+  await step('military', 'march shows destination, departure, arrival day and real-time estimate', `const sec=await page('Military');const t=[...sec.querySelectorAll('p')].map(p=>p.textContent).find(x=>/^Marching from/.test(x));return {text:t};`, {expect: v => v.text && /arrives on day \d+/.test(v.text) && /left on day/.test(v.text)});
+  await step('military', 'cancel the march: the army stays where it was, troops intact', `const s0=await state();const sec=await page('Military');const msg=await press(sec,'Cancel march');const s=await state();return {msg,travel:s.travel,region:s.actor.regionId,before:s0.actor.regionId,soldiers:s.actor.soldiers,soldiersBefore:s0.actor.soldiers};`, {expect: v => !v.travel && v.region === v.before && v.soldiers === v.soldiersBefore});
+  await step('military', 'explore independently: the army encamps and the commander may travel locally', `const sec=await page('Military');const msg=await press(sec,'Explore independently');const s=await state();const ex=await api('/exploration');const dest=(ex.places||[]).find(p=>p.type==='village'&&p.id!==ex.location);let travel=null;if(dest){const r=await fetch('/personal-travel',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+sessionStorage.getItem('token')},body:JSON.stringify({destination:dest.id})});travel=r.status;}return {msg,camp:s.army?.camp?.placeName,soldiers:s.actor.soldiers,travel};`, {expect: v => v.camp && v.soldiers > 0 && v.travel === 200});
+  await step('military', 'while the commander is away the army holds camp and cannot be marched off', `await refresh();const s=await state();const sec=await page('Military');const labels=[...sec.querySelectorAll('button')].map(b=>b.textContent);return {away:s.army?.camp?.commanderAway,camp:s.army?.camp?.placeName,soldiers:s.actor.soldiers,marchHidden:!labels.some(l=>l.startsWith('March to')),rejoinWhenArrived:s.army?.canRejoin===false&&!!s.exploration?.journey||s.army?.canRejoin};`, {expect: v => v.away && v.camp && v.soldiers > 0 && v.marchHidden});
   await step('military', 'battle controls explain availability', `const sec=await page('Military');const card=[...sec.querySelectorAll('.ioCard')].find(c=>c.textContent.includes('Battle'));return card?.innerText;`, {expect: v => !!v});
 
   // Missions
@@ -170,6 +181,17 @@ try {
 
   // Family
   await step('family', 'allow courtship; eligible partners appear with their trust', `let sec=await page('Dynastic marriage');const allow=await press(sec,'Allow courtship');sec=await page('Dynastic marriage');const card=[...sec.querySelectorAll('.ioJourney')].find(c=>c.textContent.includes('Marriage and regency'));const pick=card?.querySelector('select');return {allow,partners:pick?[...pick.options].slice(0,3).map(o=>o.textContent):[]};`, {expect: v => v.partners.length > 0 && /trust 0\/60/.test(v.partners[0])});
+  // ---- account: persistent menu, character switching, sign out and returning with the recovery key ----
+  await step('account', 'account menu is always visible with characters and sign out', `const m=$q('#accountMenu');return {visible:!!m&&!m.hidden&&m.getBoundingClientRect().height>0,name:$q('#accountMenu summary')?.textContent,signOut:!!$q('#accountMenu .ioSignOut'),fixed:getComputedStyle(m).position};`, {expect: v => v.visible && v.signOut && v.fixed === 'fixed'});
+  await step('account', 'switch character from the account menu', `const s0=await state();if(s0.actor.age<18)return {skipped:'minor characters cannot create heirs',ok:true};const tok=sessionStorage.getItem('token');const r=await fetch('/character/create',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({name:'Brannoc',parentId:s0.actor.id})});if(!r.ok)return {createRefused:(await r.json()).error,ok:true};
+    await (window.refresh?.()??0);await sleep(800);const d=$q('#accountMenu details');d.open=true;const b=[...d.querySelectorAll('button')].find(x=>/Brannoc/.test(x.textContent));if(!b)return {menu:[...d.querySelectorAll('button')].map(x=>x.textContent)};b.click();for(let i=0;i<40&&(await state()).actor.id===s0.actor.id;i++)await sleep(200);const s1=await state();
+    const back=[...$q('#accountMenu details').querySelectorAll('button')].find(x=>x.textContent.includes(s0.actor.name));$q('#accountMenu details').open=true;back?.click();for(let i=0;i<40&&(await state()).actor.id!==s0.actor.id;i++)await sleep(200);return {from:s0.actor.name,to:s1.actor.name,switched:s1.actor.id!==s0.actor.id,back:(await state()).actor.id===s0.actor.id,ok:true};`, {expect: v => v.ok && (v.skipped || v.createRefused || (v.switched && v.back))});
+  if (recoveryKey) {
+    const oldTok = await run(`const t=sessionStorage.getItem('token');$q('#accountMenu details').open=true;setTimeout(()=>$q('#accountMenu .ioSignOut').click(),50);return t;`);
+    await sleep(4000);
+    await step('account', 'sign out returns to the sign-in screen and ends the session', `return {join:!$q('#join')?.hidden,menuHidden:!!$q('#accountMenu')?.hidden,token:sessionStorage.getItem('token'),oldRejected:(await fetch('/state',{headers:{Authorization:'Bearer '+${JSON.stringify('__TOK__')}.replace('__TOK__',window.__t||'')}})).status};`.replace('window.__t', JSON.stringify(oldTok)), {expect: v => v.join && v.menuHidden && !v.token && v.oldRejected === 401});
+    await step('account', 'existing account signs back in with the recovery key', `$q('#recovery').value=${JSON.stringify(recoveryKey)};$q('#recover').click();for(let i=0;i<50&&!sessionStorage.getItem('token');i++)await sleep(200);await sleep(1500);return {signedIn:!!sessionStorage.getItem('token'),menu:$q('#accountMenu summary')?.textContent,join:!$q('#join')?.hidden};`, {expect: v => v.signedIn && v.menu && !v.join});
+  }
   await step('family', 'create a descendant', `const sec=await page('Family');const before=(await state()).characters.length;const msg=await press(sec,'Create descendant');return {msg,before,after:(await state()).characters.length};`);
 
   // Time passes: consequences become visible.

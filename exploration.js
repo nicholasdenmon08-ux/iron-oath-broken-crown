@@ -1,3 +1,4 @@
+import {mayExplore} from './army-movement.js';
 import {rememberMeeting} from './social-memory.js';
 import {initializeGeography} from './geography.js';
 import {transferGold,canSpendTurn,spendTurn} from './integration.js';
@@ -23,7 +24,7 @@ export function explorationMap(w,id){
 }
 export function personalTravel(w,id,destination){
  const view=explorationMap(w,id),a=w.actors[id],e=w.exploration,p=w.geography.places[destination],r=w.regions[a.regionId];
- if(!p||destination===view.location||view.journey||view.encounter||w.travel?.[id]||w.warLedger?.captives?.[id]||a.soldiers>0||Object.values(w.missions??{}).some(m=>m.status==='active'&&m.assignment?.actorId===id))throw Error('Travel unavailable');
+ if(!p||destination===view.location||view.journey||view.encounter||w.travel?.[id]||w.warLedger?.captives?.[id]||!mayExplore(w,id,p)||Object.values(w.missions??{}).some(m=>m.status==='active'&&m.assignment?.actorId===id))throw Error('Travel unavailable');
  if(p.region!==a.regionId&&!(r.neighbors??[]).includes(p.region))throw Error('Destination is not adjacent');
  const days=Math.max(1,Math.ceil((p.region===a.regionId?1:3)*100/Math.max(1,r.weather?.travel??100)));
  if(a.food<days)throw Error('Insufficient provisions');
