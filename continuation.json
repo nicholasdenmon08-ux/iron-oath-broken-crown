@@ -366,8 +366,8 @@
   "blockers": [
     {
       "id": "live-2026-12-20",
-      "status": "fix deployed, awaiting Nicholas's live acceptance",
-      "detail": "Production day frozen at 0, McCray stuck marching, taverns unreachable. Root cause of the frozen clock on production is not observable from here: check /world-clock after deploy (see docs/live-alpha-blockers-2026-12-20.md); if clock.enabled is false, set RUN_CLOCK=yes on the alpha service only."
+      "status": "code fix deployed (3942527); clock needs a Railway variable change by Nicholas/Rowan; live acceptance pending",
+      "detail": "Verified live via /world-clock at 2026-12-19 22:58 UTC: day 0, clock disabled, reason RUN_CLOCK=no on service iron-oath-broken-crown (production, alpha domain, world on volume, sqlite). Action: delete RUN_CLOCK or set RUN_CLOCK=yes on the alpha service only. McCray repair 2026-12-20-release-frozen-movement ran at boot; its result is visible only in /operator/alpha/diagnostics (operator secret)."
     },
     {
       "scope": "browser smoke test",
