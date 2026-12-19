@@ -1,11 +1,12 @@
 {
-  "id": "bridge-roundtrip-003",
+  "id": "investment-exit-004",
   "files": [
     "tests/portfolio.test.js"
   ],
   "reference": [
     "enterprise.js",
-    "portfolio.js"
+    "portfolio.js",
+    "risk-policy.js"
   ],
-  "prompt": "Edit only tests/portfolio.test.js. Preserve all existing tests and code exactly. Append a single JavaScript comment on its own line: // Rowan bridge round-trip diagnostic 003. Do not make any other edits. Follow Aider edit format."
+  "prompt": "Append tests only to tests/portfolio.test.js; preserve every existing assertion and import (add investmentTick import from ../enterprise.js). No production changes. Test monthly NPC minority-share exit using independent fresh fixtures: day 30; NPC owner b age 30 alive regionId r gold 500; NPC holder a age 30 alive regionId r gold 50; region r; active enterprise x owner b region r profit 500 shares {b:90,a:10}; enterprises records, cargo {}, serial 0. investmentTick should buy out a for 50, owner gold 450, holder gold 100, owner shares 100, holder absent, total gold and 100 shares conserved, no repeat on same day. Add two separate negative tests: owner starts with gold 240 (would fall below 200 reserve), and holder is kind player (no autonomous sale); both must preserve balances/shares. Use portfolioView to assert holder no longer has a holding after successful exit. Avoid broad refactors and do not change expected behavior to make a failing test pass. Run npm test under Node 22+ through existing worker gate; report actual failure if any. No other files, deployment, billing, credentials, or network services."
 }
