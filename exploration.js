@@ -2,13 +2,17 @@ import {rememberMeeting} from './social-memory.js';
 import {initializeGeography} from './geography.js';
 import {transferGold,canSpendTurn,spendTurn} from './integration.js';
 import {draw} from './variation.js';
+const innAdjectives=['Silver','Golden','Black','White','Red','Green','Grey','Copper','Iron','Ivory','Amber','Blue','Old','Royal','Wandering','Sleeping','Laughing','Dancing','Broken','Crooked','Quiet','Bold','Rusty','Lucky','Gentle','Wild','Humble','Gilded','Painted','Hollow','Hidden','Faithful'];
+const innSubjects=['Stag','Fox','Lion','Crown','Lantern','Harp','Oak','Raven','Hound','Swan','Pilgrim','Knight','Plough','Anchor','Falcon','Boar','Bear','Hare','Wolf','Ram','Bell','Shield','Spear','Rose','Thistle','Wren','Horse','Goose','Heron','Pike','Grail','Horseshoe','Sickle','Badger','Miller','Shepherd','Sailor','Archer','Abbott','Dragon','Wheel','Chalice','Cockerel','Owl','Hawk','Fisher','Merchant','Smith','Trout','Salmon','Apple','Pear','Acorn','Willow','Tower','Gate','Bridge','Barrel','Kettle','Anvil','Quill','Candle','Moon','Sun'];
+function venueName(p,type,used){if(type==='library')return p.name+' Library';let h=2166136261;for(const c of p.id)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;for(let i=0;i<2048;i++){const n=(h+i)%2048,name='The '+innAdjectives[n%32]+' '+innSubjects[Math.floor(n/32)];if(!used.has(name)){used.add(name);return name;}}return 'The '+p.name+' Lantern';}
 export function explorationMap(w,id){
  const a=w.actors[id];if(!a?.alive)throw Error('Living traveler required');
- const g=initializeGeography(w);
+ const g=initializeGeography(w);const used=new Set(Object.values(g.places).map(p=>p.name));
  for(const p of Object.values(g.places).filter(p=>p.type==='city'||p.type==='village')){
   for(const type of (p.type==='city'?['tavern','library']:['tavern'])){
    const key=p.id+'-'+type;
-   g.places[key]??={id:key,name:p.name+' '+(type==='tavern'?'Inn':'Library'),type,parent:p.id,region:p.region,x:p.x,y:p.y,terrain:p.terrain,owner:null};
+   if(type==='tavern'&&g.places[key]&&(/ Inn$/.test(g.places[key].name)||/\\d/.test(g.places[key].name))){g.places[key].name=venueName(p,type,used);}
+   g.places[key]??={id:key,name:venueName(p,type,used),type,parent:p.id,region:p.region,x:p.x,y:p.y,terrain:p.terrain,owner:null};
   }
  }
  w.exploration??={journeys:{},locations:{},encounters:{}};
