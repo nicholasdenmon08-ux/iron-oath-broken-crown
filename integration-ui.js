@@ -3,6 +3,7 @@
 // systems that had no controls, makes the terrain atlas the default world map, explains empty
 // pages, and adds a "What can I do now?" guide. It adds no mechanics: every control calls an
 // existing route with the payload that route already accepts.
+import {hospitalityOptions, institutionOptions, familyOptions, claimOptions, rivalryOptions, rulerOptions, factionOptions, journalLines, installIdPrompt, renderOptions} from './journeys.js?v=0.40.1';
 
 const HINTS = {
   'Generational ambitions': 'Ambitions appear once your house has heirs and holdings. Start a family (Household → Family) or acquire property (Realm affairs → Campaigns → Buy property).',
@@ -332,6 +333,14 @@ function missionHelp(ctx, section) {
     const m = s.missions?.[i];
     if (!m) return;
     if (m.description && !art.querySelector('.ioMissionText')) { const d = document.createElement('p'); d.className = 'ioMissionText ioNote'; d.textContent = m.description; art.querySelector('h3')?.after(d); }
+    const cost = m.cost ?? {}, short = [];
+    if ((cost.gold ?? 0) > (s.actor.gold ?? 0)) short.push((cost.gold - s.actor.gold) + ' more gold');
+    if ((cost.food ?? 0) > (s.actor.food ?? 0)) short.push((cost.food - s.actor.food) + ' more provisions');
+    if ((cost.gold || cost.food) && !art.querySelector('.ioMissionCost')) {
+      const c = document.createElement('p'); c.className = 'ioMissionCost ioNote';
+      c.textContent = 'Accepting costs ' + (cost.gold ?? 0) + ' gold and ' + (cost.food ?? 0) + ' provisions.' + (short.length ? ' You need ' + short.join(' and ') + '.' : '');
+      art.querySelector('h3')?.after(c);
+    }
     const sel = art.querySelector('select'), troops = art.querySelector('input[type=number]');
     if (!sel || !troops) return;
     const options = [...sel.options].map(o => o.value);
@@ -381,6 +390,29 @@ function mountDefaultAtlas(ctx, section) {
 }
 
 // --- Entry point -------------------------------------------------------------------------------
+let latestState = null;
+// gameplay-006: contextual journeys computed from /state (journeys.js); the server enforces every rule.
+function journeys(ctx, main, s) {
+  latestState = s; installIdPrompt(() => latestState);
+  const on = (page, title, options) => { const sec = sectionOf(main, page); if (sec && options.length) renderOptions(ctx, sec, title, options); };
+  const guild = sectionOf(main, 'Guilds & contracts') ? 'Guilds & contracts' : 'Professions';
+  for (const i of s.institutions ?? []) on(guild, i.name, institutionOptions(i, s).filter(o => o.note || !['apply', 'leave', 'patronize'].includes(o.body?.action)));
+  on('Dynastic marriage', 'Marriage and regency', familyOptions(s));
+  on('Feasts and hospitality', 'Host a gathering', hospitalityOptions(s));
+  on('Dynastic marriage', 'Win their trust', hospitalityOptions(s));
+  on('Succession and councils', 'Your claims', claimOptions(s));
+  on('Professions', 'Professional rivals', rivalryOptions(s));
+  on(sectionOf(main, 'Governance') ? 'Governance' : 'Realm', 'Ruler\u2019s orders', rulerOptions(s));
+  on('Court', 'Your factions', factionOptions(s));
+  const lines = journalLines(s);
+  const chron = sectionOf(main, 'Chronicle') ?? sectionOf(main, 'Overview');
+  if (chron && lines.length) {
+    const box = document.createElement('div'); box.className = 'ioCard ioJournal';
+    const h = document.createElement('h3'); h.textContent = 'Your deeds'; box.append(h);
+    for (const t of lines) { const p = document.createElement('p'); p.textContent = t; box.append(p); }
+    chron.append(box);
+  }
+}
 export function enhance(ctx) {
   const {main, s, el, navigate} = ctx;
   if (!s?.actor) return;
@@ -405,9 +437,9 @@ export function enhance(ctx) {
     'Court': 'Appointing officers and diplomacy require holding a lordship or office. Swear fealty and rise in rank to unlock them.'};
   for (const [pageName, text] of Object.entries(notes)) { const sec = sectionOf(main, pageName); if (sec && !(s.regions ?? []).some(r => r.owner === s.actor.id)) { const n = el('p', text, sec); n.className = 'ioCard ioNote'; sec.querySelector('.pageHero')?.after(n); } }
   const missionsPage = sectionOf(main, 'Missions'); if (missionsPage) missionHelp(wrapped, missionsPage);
-  const marriage = sectionOf(main, 'Dynastic marriage'); if (marriage) { const n = el('p', 'Courtship is opt-in. Choose “Allow courtship” before proposing; the partner must be an adult who also accepts courtship.', marriage); n.className = 'ioCard ioNote'; marriage.querySelector('.pageHero')?.after(n); }
   const beliefs = sectionOf(main, 'Beliefs'); if (beliefs) ritualControls(wrapped, beliefs);
   const estatesPage = sectionOf(main, 'Campaigns') ?? sectionOf(main, 'Estates'); if (estatesPage) propertyControls(wrapped, estatesPage);
+  journeys(wrapped, main, s);
   idPickers(wrapped, main);
   collapseLongLists(main);
   tidy(main, s);
