@@ -4,6 +4,13 @@
 //
 // Pure helpers are exported for Node regression tests; browser-only code is inside mountAtlas.
 
+// Matches the raster's open-ocean edge colour so the image has no rectangular seam.
+export const SEA = '#425f65';
+export function smoothLine(points, rounds = 3) {
+  let p = points;
+  for (let r = 0; r < rounds && p.length > 2; r++) { const out = [p[0]]; for (let i = 0; i < p.length - 1; i++) { const [x0, y0] = p[i], [x1, y1] = p[i + 1]; out.push([x0 * .75 + x1 * .25, y0 * .75 + y1 * .25], [x0 * .25 + x1 * .75, y0 * .25 + y1 * .75]); } out.push(p.at(-1)); p = out; }
+  return p;
+}
 export const ATLAS_EXTENT = [[-18, 12], [18, 12], [18, -12], [-18, -12]];
 export const coord = (x, y) => [(x - 150) * .12, (100 - y) * .12];
 
@@ -122,7 +129,7 @@ function webglAvailable() {
 }
 async function rasterSource(width) {
   // Preferred: server PNG decoded natively by the browser. Fallback: legacy raw RGB endpoint.
-  const url = '/atlas/raster.png?w=' + width;
+  const url = '/atlas/raster.png?v=2&w=' + width;
   const ok = await new Promise(resolve => { const img = new Image(); img.onload = () => resolve(true); img.onerror = () => resolve(false); img.src = url; });
   if (ok) return url;
   const rr = await fetch('/atlas/raster', {cache: 'no-store'});
@@ -184,22 +191,23 @@ export async function mountAtlas(ctx) {
   const settlements = {type: 'FeatureCollection', features: (mapData.settlements ?? []).map(q => ({type: 'Feature', properties: {id: q.id, name: q.name, type: q.type}, geometry: {type: 'Point', coordinates: coord(q.mapX ?? q.x, q.mapY ?? q.y)}}))};
   const roads = {type: 'FeatureCollection', features: (mapData.roads ?? []).map(q => ({type: 'Feature', properties: {major: q.major}, geometry: {type: 'LineString', coordinates: q.points.map(p => coord(...p))}}))};
   const empty = {type: 'FeatureCollection', features: []};
+  function smoothRivers(fc) { return {...fc, features: (fc.features ?? []).map(f => f.geometry?.type === 'LineString' ? {...f, geometry: {...f.geometry, coordinates: smoothLine(f.geometry.coordinates)}} : f)}; }
   const map = new maplibregl.Map({container: mapEl, center: [0, 0], zoom: 2, minZoom: 1, maxZoom: 9, renderWorldCopies: false, fadeDuration: 0,
-    pixelRatio: Math.min(devicePixelRatio || 1, 2), cooperativeGestures: touch, attributionControl: false, maxBounds: [[-26, -18], [26, 18]],
+    pixelRatio: Math.min(devicePixelRatio || 1, 2), cooperativeGestures: touch, attributionControl: false, maxBounds: [[-30, -40], [30, 40]],
     style: {version: 8, sources: {
-      rivers: {type: 'geojson', data: rivers?.rivers ?? terrainFallback?.rivers ?? empty},
+      rivers: {type: 'geojson', data: smoothRivers(rivers?.rivers ?? terrainFallback?.rivers ?? empty)},
       terrain: {type: 'geojson', data: terrainFallback?.terrain ?? empty},
       roads: {type: 'geojson', data: roads}, settlements: {type: 'geojson', data: settlements},
       borders: {type: 'geojson', data: empty}, flows: {type: 'geojson', data: empty}},
     layers: [
-      {id: 'sea', type: 'background', paint: {'background-color': '#526f78'}},
-      {id: 'terrain', type: 'fill', source: 'terrain', paint: {'fill-antialias': false, 'fill-color': ['match', ['get', 'terrain'], 'water', '#526f78', 'coast', '#c8b48a', 'mountains', '#aaa397', 'highlands', '#a29472', 'forest', '#657c58', 'drylands', '#c5a16c', '#b6b482']}},
+      {id: 'sea', type: 'background', paint: {'background-color': SEA}},
+      {id: 'terrain', type: 'fill', source: 'terrain', paint: {'fill-antialias': false, 'fill-color': ['match', ['get', 'terrain'], 'water', SEA, 'coast', '#c8b48a', 'mountains', '#aaa397', 'highlands', '#a29472', 'forest', '#657c58', 'drylands', '#c5a16c', '#b6b482']}},
       {id: 'provinceBorders', type: 'line', source: 'borders', minzoom: 4.5, filter: ['==', ['get', 'kind'], 'province'], paint: {'line-color': '#4a3a28', 'line-width': .6, 'line-opacity': .45, 'line-dasharray': [1, 2]}},
       {id: 'regionBorders', type: 'line', source: 'borders', filter: ['==', ['get', 'kind'], 'region'], paint: {'line-color': '#4a3a28', 'line-width': 1, 'line-opacity': .6, 'line-dasharray': [3, 2]}},
       {id: 'realmHalo', type: 'line', source: 'borders', filter: ['==', ['get', 'kind'], 'realm'], layout: {'line-join': 'round'}, paint: {'line-color': '#f1e2bb', 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 2.5, 8, 6], 'line-opacity': .35}},
       {id: 'realmBorders', type: 'line', source: 'borders', filter: ['==', ['get', 'kind'], 'realm'], layout: {'line-join': 'round'}, paint: {'line-color': '#5a2f22', 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 1.1, 8, 2.4], 'line-dasharray': [4, 2]}},
       {id: 'rivers', type: 'line', source: 'rivers', paint: {'line-color': '#527e99', 'line-width': ['match', ['get', 'kind'], 'tributary', .8, 1.4]}},
-      {id: 'roads', type: 'line', source: 'roads', minzoom: 3.5, layout: {'line-join': 'round', 'line-cap': 'round'}, paint: {'line-color': '#7b6038', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, ['case', ['get', 'major'], .8, .3], 10, ['case', ['get', 'major'], 2.6, 1.2]], 'line-opacity': .75}},
+      {id: 'roads', type: 'line', source: 'roads', minzoom: 3.5, filter: ['any', ['get', 'major'], ['>=', ['zoom'], 6]], layout: {'line-join': 'round', 'line-cap': 'round'}, paint: {'line-color': '#7b6038', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, ['case', ['get', 'major'], .8, .3], 10, ['case', ['get', 'major'], 2.6, 1.2]], 'line-opacity': .75}},
       {id: 'flows', type: 'line', source: 'flows', layout: {'line-cap': 'round'}, paint: {'line-color': '#e0b45a', 'line-width': ['interpolate', ['linear'], ['get', 'count'], 1, 2, 10, 6], 'line-opacity': .8, 'line-dasharray': [1, 1.5]}},
     ]}});
   map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'bottom-right');
@@ -313,11 +321,14 @@ export async function mountAtlas(ctx) {
     parts.push((c.army ?? 0) + ' armies', ((c.caravan ?? 0) + (c.ship ?? 0)) + ' trade convoys');
     if (c.siege) parts.push(c.siege + ' sieges');
     if (c.campaign) parts.push(c.campaign + ' campaigns');
-    legend.textContent = 'Day ' + (live?.day ?? state?.day ?? 0) + ' · ' + parts.join(' · ') + (live && !c.army && !c.caravan && !c.ship ? ' — no movements reported in lands you can observe' : '');
+    legend.textContent = 'Day ' + (live?.day ?? state?.day ?? 0) + ' · ' + parts.join(' · ') + (live && !c.army && !c.caravan && !c.ship ? (live.quiet ? ' — the realms are quiet: no armies or caravans are on the move anywhere' : ' — none in lands you can observe') : '');
   }
 
   // Layer toggles (large touch targets).
   const toggles = host.querySelector('.ioAtlasLayers');
+  const menu = document.createElement('button'); menu.type = 'button'; menu.className = 'ioLayersToggle'; menu.textContent = 'Layers'; menu.setAttribute('aria-expanded', 'false');
+  menu.onclick = () => { const open = !toggles.classList.contains('open'); toggles.classList.toggle('open', open); menu.setAttribute('aria-expanded', String(open)); };
+  toggles.append(menu);
   const layerMap = {borders: ['realmTint', 'realmBorders', 'realmHalo', 'regionBorders'], provinces: ['provinceBorders'], roads: ['roads'], trade: ['flows'], armies: [], weather: []};
   for (const [key, label] of [['borders', 'Borders'], ['provinces', 'Provinces'], ['roads', 'Roads'], ['trade', 'Trade'], ['armies', 'Armies'], ['weather', 'Weather']]) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', 'true');
@@ -367,7 +378,8 @@ export async function mountAtlas(ctx) {
   map.on('mouseenter', 'settlementArt', () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', 'settlementArt', () => { map.getCanvas().style.cursor = ''; });
   map.on('moveend', arrangeLabels); map.on('resize', arrangeLabels);
-  map.fitBounds([[-19, -12.5], [19, 12.5]], {padding: 8, duration: 0});
+  // Show the whole continent; the sea colour matches the raster edge so its rectangle does not show.
+  map.fitBounds([[-17, -11], [17, 11]], {padding: 4, duration: 0}); map.setMinZoom(Math.max(0, map.getZoom() - .5));
 
   // Live polling: only while the atlas is on screen and the tab is visible; backs off on errors.
   let signature = null, delay = 15000, timer = null, onScreen = true;

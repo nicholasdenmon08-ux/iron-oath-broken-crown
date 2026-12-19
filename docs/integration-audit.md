@@ -99,3 +99,10 @@ browser-verified. **Inaccessible**: no usable player path. Backend-only work is 
 3. Expose eligibility to the client (marriage partners, claim basis, NPC professions) so refused controls can be hidden or explained before pressing.
 4. Replace remaining `prompt()` id entry (inheritance settlement, workshops) with pickers.
 5. Journal player actions (trade, war, property) server-side so the chronicle persists across devices.
+
+## Follow-up: alpha screenshot fixes (atlas-003, partial)
+Seamless ocean (sea-only edge feathering, land pixels tested unchanged), whole continent visible on phones,
+compact phone toolbar, less gridlike borders (every holding still inside its own realm), smoothed rivers,
+minor roads only at local zoom, stale "Day 0" fixed, and a "the realms are quiet" legend that separates
+inactivity from fog of war. Before/after screenshots: `docs/screenshots/atlas-003/`. Not done: forest
+repetition and high-zoom softness (procedural raster; art-004), and the deployed clock could not be inspected.

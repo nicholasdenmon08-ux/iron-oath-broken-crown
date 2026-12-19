@@ -45,12 +45,12 @@ export function territory(g) {
   for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
     const cx = (i + .5) * TERRITORY_STEP, cy = (j + .5) * TERRITORY_STEP;
     if (elevation(cx, cy) === 0) continue;
-    const wx = cx + (noise(cx / 9, cy / 9) - .5) * 10, wy = cy + (noise(cx / 9 + 31, cy / 9 + 17) - .5) * 10;
+    const wx = cx + (noise(cx / 23, cy / 23) - .5) * 26 + (noise(cx / 7, cy / 7) - .5) * 7, wy = cy + (noise(cx / 23 + 31, cy / 23 + 17) - .5) * 26 + (noise(cx / 7 + 13, cy / 7 + 5) - .5) * 7;
     let home = null, homeD = Infinity;
     for (const k of kingdoms) { const d = Math.max(Math.abs(k.x - wx), Math.abs(k.y - wy)); if (d < homeD) { homeD = d; home = k.region; } }
     let best = -1, bestD = Infinity;
     for (let s = 0; s < seats.length; s++) {
-      const q = seats[s], d = Math.hypot(q.x - wx, q.y - wy) + (q.region === home ? 0 : 14);
+      const q = seats[s], near = Math.hypot(q.x - cx, q.y - cy), d = near < 4 ? near - 100 : Math.hypot(q.x - wx, q.y - wy) + (q.region === home ? 0 : 14);
       if (d < bestD) { bestD = d; best = s; }
     }
     cells[j * COLS + i] = best;
@@ -78,8 +78,10 @@ function chain(segments) {
   for (let e = 0; e < segments.length; e++) if (!used[e]) lines.push(walk(segments[e][0]));
   return lines.filter(l => l.length > 1);
 }
-function chaikin(points, rounds = 2) {
+function chaikin(points, rounds = 3) {
   let p = points;
+  // Midpoints turn grid staircases into diagonals; endpoints are kept so borders still meet.
+  if (p.length > 3) { const closedLoop = p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1]; const mids = []; for (let i = 0; i < p.length - 1; i++) mids.push([(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2]); p = closedLoop ? [...mids, mids[0]] : [p[0], ...mids, p.at(-1)]; }
   const closed = p.length > 3 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1];
   for (let r = 0; r < rounds; r++) {
     const out = closed ? [] : [p[0]];
@@ -165,6 +167,8 @@ export function politicalAtlas(w) {
   }
   const features = [];
   for (const [key, {kind, segments}] of groups) for (const line of chain(segments)) {
+    // A closed loop of under ~24 map units is a holding's halo, not a frontier worth drawing.
+    if (line.length < 14 && line[0] === line.at(-1)) continue;
     const pts = chaikin(line.map(p => [(p % (COLS + 1)) * TERRITORY_STEP, Math.floor(p / (COLS + 1)) * TERRITORY_STEP]));
     features.push({type: 'Feature', properties: {kind, key}, geometry: {type: 'LineString', coordinates: pts.map(toMap)}});
   }
@@ -261,7 +265,8 @@ export function liveActivity(w, viewerId, {limit = 120} = {}) {
   items.sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
   const counts = {};
   for (const i of items) counts[i.kind] = (counts[i.kind] ?? 0) + 1;
-  return {version: ATLAS_LIVE_VERSION, day: w.day, signature: political.signature, items: items.slice(0, limit), truncated: items.length > limit, counts,
+  const quiet = !Object.values(w.actors).some(a => a?.alive && a.soldiers > 0) && !Object.values(w.routes ?? {}).some(t => t.status === 'traveling');
+  return {version: ATLAS_LIVE_VERSION, day: w.day, signature: political.signature, quiet, items: items.slice(0, limit), truncated: items.length > limit, counts,
     flows: [...flows.values()].map(f => {
       const a = regionSeat(w, f.from), b = regionSeat(w, f.to);
       return {...f, coordinates: (f.sea ? [a, b] : roadPath(a, b)).map(toMap)};
@@ -292,9 +297,22 @@ export function encodePNG(rgb, width, height) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, {level: 9})), chunk('IEND', Buffer.alloc(0))]);
 }
 const pngCache = new Map();
+// Open-ocean colour the map background uses (atlas-client SEA). Blending the outer margin into it
+// hides the raster's rectangle. Only sea pixels (canonical elevation 0) are blended; land is untouched.
+export const SEA_RGB = [66, 95, 101];
+export function featherEdges(px, w, h, margin = Math.round(w * .06)) {
+  const out = Uint8Array.from(px);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const d = Math.min(x, y, w - 1 - x, h - 1 - y);
+    if (d >= margin || elevation(x * 300 / w, y * 200 / h) > 0) continue;
+    const t = (1 - d / margin) ** 1.6, k = (y * w + x) * 3;
+    for (let c = 0; c < 3; c++) out[k + c] = Math.round(px[k + c] * (1 - t) + SEA_RGB[c] * t);
+  }
+  return out;
+}
 export function rasterPNG(width = 1500) {
   const w = RASTER_WIDTHS.includes(width) ? width : 1500, h = Math.round(w * 2 / 3);
   let png = pngCache.get(w);
-  if (!png) { png = encodePNG(terrainRaster(w, h), w, h); pngCache.set(w, png); }
+  if (!png) { png = encodePNG(featherEdges(terrainRaster(w, h), w, h), w, h); pngCache.set(w, png); }
   return {png, width: w, height: h};
 }

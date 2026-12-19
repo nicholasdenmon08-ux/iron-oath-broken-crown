@@ -5,7 +5,7 @@ import {seedWorld} from '../world.js';
 import {initializeGeography, geographyView} from '../geography.js';
 import {visualSettlement, routeTerrain, elevation} from '../atlas-terrain.js';
 import {territory, politicalAtlas, liveActivity, encodePNG, rasterPNG, strengthLabel, REALM_COLORS} from '../atlas-live.js';
-import {searchPlaces, settlementActions, armyActions, decodeGrid, rasterWidthFor, describeActivity} from '../atlas-client.js';
+import {searchPlaces, settlementActions, armyActions, decodeGrid, rasterWidthFor, describeActivity, smoothLine} from '../atlas-client.js';
 import {nextSteps} from '../integration-ui.js';
 
 test('territory assigns every land cell and keeps fiefdom seats inside their own region', () => {
@@ -21,7 +21,7 @@ test('territory assigns every land cell and keeps fiefdom seats inside their own
     const c = t.cells[Math.min(t.rows - 1, Math.floor(s.y / t.step)) * t.cols + Math.min(t.cols - 1, Math.floor(s.x / t.step))];
     if (c >= 0 && t.seats[c].region === s.region) inside++;
   }
-  assert.ok(inside / t.seats.length > .95, 'seats inside own territory: ' + inside + '/' + t.seats.length);
+  assert.equal(inside, t.seats.length, 'every holding lies inside its own realm territory');
   assert.equal(territory(g), t, 'territory is cached per geography');
 });
 
@@ -183,4 +183,31 @@ test('player characters receive contextual missions without changing NPC offers'
   assert.ok(Object.values(w.missions).some(m => m.targetId === 'probe' && m.status === 'available'), 'a player receives a dispatch within three days');
   const npcOffers = x => Object.values(x.missions).filter(m => m.id.startsWith('context:') && m.targetId !== 'probe').map(m => m.id).sort();
   assert.ok(npcOffers(w).length > 0);
+});
+
+test('live feed distinguishes a quiet world from fog of war; rivers are smoothed', () => {
+  const w = seedWorld();
+  assert.equal(liveActivity(w, 'mccray').quiet, true, 'seed world has no armies or caravans anywhere');
+  const far = Object.values(w.actors).find(a => a.alive && a.kind === 'npc' && a.regionId === 'region-0');
+  far.soldiers = 30;
+  const live = liveActivity(w, 'mccray');
+  assert.equal(live.quiet, false);
+  assert.ok(!live.items.some(i => i.actorId === far.id), 'quiet flag reveals existence only, not location');
+  const line = [[0, 0], [2, 0], [2, 2]], smooth = smoothLine(line);
+  assert.deepEqual(smooth[0], [0, 0]); assert.deepEqual(smooth.at(-1), [2, 2]);
+  assert.ok(smooth.length > line.length);
+});
+
+test('raster edge feathering blends only open sea, never canonical land', async () => {
+  const {terrainRaster, elevation} = await import('../atlas-terrain.js');
+  const {featherEdges, SEA_RGB} = await import('../atlas-live.js');
+  const w = 300, h = 200, raw = terrainRaster(w, h), out = featherEdges(raw, w, h);
+  let changed = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = (y * w + x) * 3, same = raw[k] === out[k] && raw[k + 1] === out[k + 1] && raw[k + 2] === out[k + 2];
+    if (elevation(x, y) > 0) assert.ok(same, 'land pixel changed at ' + x + ',' + y);
+    else if (!same) changed++;
+  }
+  assert.ok(changed > 0);
+  assert.deepEqual([...out.slice(0, 3)], SEA_RGB, 'the corner is exactly the map background colour');
 });
