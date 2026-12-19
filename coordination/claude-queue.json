@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "atlas-001",
+      "status": "ready",
+      "title": "End-to-end gameplay integration and default atlas",
+      "instructions": "Read AGENTS.md. Use isolated worktree. Audit existing gameplay modules through server, UI, persistence and browser. Make modern terrain atlas default with legacy fallback. Connect existing gameplay actions before adding mechanics. Preserve canonical geography and saves. Run npm test and browser tests where available. Push separate branch and report commit, tests and blockers in coordination/claude-report.json on your branch. No public deployment, secrets, expenses or production changes."
+    }
+  ]
+}
