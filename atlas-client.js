@@ -349,19 +349,6 @@ export async function mountAtlas(ctx) {
     map.addLayer({id: 'continuousTerrain', type: 'raster', source: 'terrainRaster', paint: {'raster-fade-duration': 0}}, 'provinceBorders');
     map.setLayoutProperty('terrain', 'visibility', 'none');
   }
-  // Unregistered concept art is a visual preview only, never a navigable map.
-  const artButton = document.createElement('button');
-  artButton.type = 'button'; artButton.textContent = 'Illustrated atlas preview';
-  artButton.style.cssText = 'position:absolute;bottom:12px;left:12px;z-index:5;max-width:70%;';
-  const preview = document.createElement('dialog');
-  preview.style.cssText = 'max-width:95vw;max-height:90vh;background:#18232b;color:#ead9b6;border:1px solid #b88b48;padding:12px;';
-  const note = document.createElement('p'); note.textContent = 'Illustrated terrain concept — geography not yet registered. Gameplay remains on the canonical atlas.';
-  const art = document.createElement('img'); art.alt = 'Illustrated terrain concept'; art.style.cssText = 'display:block;max-width:100%;max-height:72vh;object-fit:contain';
-  art.referrerPolicy = 'no-referrer';
-  const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Return to world atlas'; close.onclick = () => preview.close();
-  preview.append(note, art, close); host.append(artButton, preview);
-  artButton.onclick = () => { art.src = 'https://d8j0ntlcm91z4.cloudfront.net/user_3Db6ieZv3nTOFKHV4oKufHcxVHZ/hf_20261218_234103_64f7bc6f-035f-44f6-81dd-5ab87530b2bd.ee9104e2cd9d18b0606b58b2523abf87cac3fd4e477a68933cf7b892052229bb.png'; preview.showModal(); };
-  art.onerror = () => { note.textContent = 'Artwork unavailable. Return to the canonical atlas.'; };
 
   for (const type of ['village', 'fiefdom', 'city', 'fortress', 'religious']) map.addImage('atlas-' + type, settlementIcon(type), {pixelRatio: 2});
   map.addLayer({id: 'settlementArt', type: 'symbol', source: 'settlements', layout: {'icon-image': ['concat', 'atlas-', ['get', 'type']], 'icon-allow-overlap': true,
