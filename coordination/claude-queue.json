@@ -32,6 +32,13 @@
       "status": "ready",
       "title": "Integrate existing game graphics library throughout gameplay",
       "instructions": "Inventory existing game graphics in repository and authorized local game asset folders; coordinate Merlin catalog. Do not indiscriminately import Downloads or private film footage. Verify provenance and game-use rights, deduplicate, classify terrain tiles, buildings, portraits, heraldry, units, items, UI and event illustrations. Build versioned asset manifest and optimized WebP/PNG sprite atlases, lazy loading and fallbacks. Replace placeholder graphics with matching assets in actual interactive map and gameplay screens, not gallery popups. Report discovered counts, integrated counts, missing categories and browser screenshots. No paid generation."
+    },
+    {
+      "id": "gameplay-006",
+      "priority": "P0",
+      "status": "ready",
+      "title": "Complete end-to-end gameplay and design coverage audit",
+      "instructions": "Inventory every gameplay module, server route, design document, continuation item and prior coordination assignment. Build traceability matrix with mechanic, prerequisites, UI entry point, authorized API, persistence, NPC interaction, consequences, visibility, mobile journey and test evidence. Mark implemented-but-unreachable, partially connected, design-only and verified separately. Connect missing player journeys across family, succession, concealed heirs, guardianship, exile, diplomacy, warfare, trade, employment, estates, faith, guilds, politics, espionage, Rowan autonomy, chronicles, notices and safety. Preserve canon, existing saves, age protections and free core. Use contextual actions and readable feedback; avoid exposing privileged routes or concealed identities. Add regression and browser journey tests, 30/365-day isolated NPC soak, and report gaps explicitly. Work in separate branch, coordinate overlapping atlas/auth tasks. No public deployment or expenses."
     }
   ]
 }
