@@ -3,6 +3,14 @@ const effects=Object.freeze({
  clear:[100,100,100,100],rain:[115,85,90,85],drought:[45,100,95,90],
  storm:[75,55,45,60],fog:[95,80,85,40],snow:[40,50,60,65]
 });
+// One weather shape everywhere: {season, condition, harvest, travel, trade, visibility}. Older saves stored a
+// bare condition string (civilizationTick used to overwrite the object daily, including 'dust' for arid
+// regions); those are normalized on load and at the start of every tick, without resetting the world.
+const ALIAS={dust:'drought'};
+export const WEATHER_CONDITIONS=Object.freeze(Object.keys(effects));
+export function weatherCondition(v){const raw=typeof v==='string'?v:v?.condition??v?.kind??v?.type;const c=ALIAS[raw]??raw;return Object.hasOwn(effects,c??'')?c:'clear';}
+export function normalizeWeather(v,{day=0}={}){if(v&&typeof v==='object'&&Object.hasOwn(effects,v.condition)&&['harvest','travel','trade','visibility'].every(k=>Number.isFinite(v[k]))&&seasons.includes(v.season))return v;const condition=weatherCondition(v),[harvest,travel,trade,visibility]=effects[condition];const season=seasons.includes(v?.season)?v.season:seasons[Math.floor(Math.max(0,day)/90)%4];return {season,condition,harvest,travel,trade,visibility};}
+export function normalizeWorldWeather(w){for(const r of Object.values(w?.regions??{}))r.weather=normalizeWeather(r.weather,{day:w.day??0});return w;}
 function hash(s){let h=2166136261;for(const c of s){h=Math.imul(h^c.charCodeAt(0),16777619);}return h>>>0;}
 export function regionalWeather({day=0,regionId='',climate='temperate',seed='iron-oath'}={}){
  if(!Number.isSafeInteger(day)||day<0)throw Error('invalid weather day');
