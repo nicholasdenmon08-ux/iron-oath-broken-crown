@@ -371,11 +371,13 @@ function mountDefaultAtlas(ctx, section) {
     }
   };
   // Mount only when the Map page is actually visible, so MapLibre measures a real size.
-  if (!section.hidden) start();
-  else {
-    const mo = new MutationObserver(() => { if (!section.hidden) { mo.disconnect(); start(); } });
+  // enhance() runs before navigate() hides inactive pages, so decide after this task completes.
+  setTimeout(() => {
+    if (!section.isConnected) return;
+    if (!section.hidden) { start(); return; }
+    const mo = new MutationObserver(() => { if (!section.isConnected) mo.disconnect(); else if (!section.hidden) { mo.disconnect(); start(); } });
     mo.observe(section, {attributes: true, attributeFilter: ['hidden']});
-  }
+  }, 0);
 }
 
 // --- Entry point -------------------------------------------------------------------------------

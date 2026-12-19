@@ -85,11 +85,12 @@ try {
     for(let i=0;i<60&&!$q('nav button');i++)await sleep(250);await sleep(1500);const s=await state();return {name:s.actor.name,day:s.day,region:s.region.name,gold:s.actor.gold};`, {expect: v => v.name === 'Playtest Rider'});
   await run(`$a('button').filter(b=>b.textContent==='Acknowledge').forEach(b=>b.click());`);
   await shot('01-overview');
+  await step('performance', 'atlas is not downloaded until the Map page is opened', `await sleep(1500);return {maplibre:!!window.maplibregl,atlasHost:!!$q('.ioAtlas')};`, {expect: v => !v.maplibre && !v.atlasHost});
   await step('onboarding', 'guide offers next steps', `return $a('.ioGuide .ioStep').map(b=>b.textContent);`, {expect: v => v.length >= 3});
   await step('world', 'advance the world 2 days (QA clock)', `return 'ok'`);
   results.at(-1).detail = await advance(2);
   await run(`await refresh();`);
-  await step('atlas', 'terrain atlas is the default map', `const sec=await page('Map');for(let i=0;i<60&&!$q('.ioRealmLabel');i++)await sleep(250);return {canvas:!!$q('.ioAtlas canvas'),realms:$a('.ioRealmLabel').length,legend:$q('.ioAtlasLegend')?.textContent,classicHidden:$q('.atlasControls')?.offsetParent===null};`, {expect: v => v.canvas && v.realms >= 5 && v.classicHidden});
+  await step('atlas', 'terrain atlas is the default map', `const sec=await page('Map');for(let i=0;i<60&&!$q('.ioRealmLabel');i++)await sleep(250);const day=(await state()).day;return {day,canvas:!!$q('.ioAtlas canvas'),realms:$a('.ioRealmLabel').length,legend:$q('.ioAtlasLegend')?.textContent,classicHidden:$q('.atlasControls')?.offsetParent===null};`, {expect: v => v.canvas && v.realms >= 5 && v.classicHidden && v.legend?.startsWith('Day ' + v.day + ' ')});
   await run(`$q('.ioAtlas').scrollIntoView();window.scrollBy(0,-130);`); await shot('02-atlas');
   await step('atlas', 'search a settlement and open its contextual actions', `const s=$q('.ioAtlasSearch');s.value='a';s.dispatchEvent(new Event('input'));await sleep(200);const li=$a('.ioAtlasResults li')[1];if(!li)throw Error('no search results');li.click();for(let i=0;i<30&&!$q('.ioAtlasPopup');i++)await sleep(200);return $q('.ioAtlasPopup')?.innerText;`, {expect: v => !!v});
   await shot('03-atlas-popup');
@@ -128,6 +129,16 @@ try {
   await step('consequences', 'mission progressed', `const s=await state();return s.missions.filter(m=>m.assignment?.actorId===s.actor.id).map(m=>m.title+' — '+m.status);`);
   await step('consequences', 'consequences feed shows what changed', `return $q('.ioConsequences')?.innerText??null;`, {expect: v => !!v && /day/i.test(v)});
   await step('consequences', 'chronicle records events', `const s=await state();return s.chronicle.events.slice(-6).map(e=>'Day '+e.day+': '+e.event);`, {expect: v => v.length > 0});
+  // Breadth: other systems a new adult can reach. A fresh day restores activity turns.
+  await step('world', 'advance the world 1 day (QA clock)', `return 'ok'`);
+  results.at(-1).detail = await advance(1);
+  await run(`await refresh();`);
+  await step('breadth', 'train a skill', `const sec=await page('Training');const g0=(await state()).actor.gold;const msg=await press(sec,'leadership');return {msg,goldBefore:g0,goldAfter:(await state()).actor.gold};`, {expect: v => v.goldAfter < v.goldBefore || !!v.msg});
+  await step('breadth', 'choose a faith', `const sec=await page('Beliefs');const msg=await press(sec,'catholic',{exact:true});return {msg,faith:(await state()).actor.faith};`, {expect: v => v.faith === 'catholic' || !!v.msg});
+  await step('breadth', 'host a dinner', `const sec=await page('Feasts and hospitality');const g0=(await state()).actor.gold;const msg=await press(sec,'Host dinner');const s=await state();return {msg,goldBefore:g0,goldAfter:s.actor.gold,hospitality:s.hospitality.length};`);
+  await step('breadth', 'adopt a companion animal', `const sec=await page('Household companions and letters');const msg=await press(sec,'Adopt dog');return {msg,companions:JSON.stringify((await state()).companions).match(/"dog"/g)?.length??0};`);
+  await step('breadth', 'patronize the Grand Library', `const sec=await page('Guilds & contracts');const msg=await press(sec,'Patronize');return {msg};`);
+  await step('breadth', 'join artisan and craft an item', `let sec=await page('Professions');const join=await press(sec,'join artisan');sec=await page('Market');const card=[...sec.querySelectorAll('.ioCard')].find(c=>c.textContent.includes('Crafting'));const msg=card?await press(card,'Craft item'):'no crafting card';return {join,msg,items:Object.keys((await state()).actor.items??{}).length};`);
   await step('ui', 'no raw JSON or "undefined" visible on any page', `const bad=[];const pick=$q('nav select');for(const o of [...pick.options]){pick.value=o.value;pick.dispatchEvent(new Event('change'));await sleep(80);for(const b of $a('nav button').filter(b=>!['Character','Lordship'].includes(b.textContent))){b.click();await sleep(60);const sec=$a('main > section').find(s=>!s.hidden);const t=sec?.innerText??'';if(/\\bundefined\\b|^\\s*[{[]/m.test(t))bad.push(b.textContent);}$q('nav select').value=o.value;}return bad;`, {expect: v => v.length === 0});
   await run(`await page('Overview');`); await shot('04-after-days');
 } finally {

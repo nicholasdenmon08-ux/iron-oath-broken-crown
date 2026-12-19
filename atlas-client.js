@@ -381,7 +381,7 @@ export async function mountAtlas(ctx) {
     } catch { delay = Math.min(delay * 2, 120000); }
     timer = setTimeout(poll, delay);
   }
-  const io = new IntersectionObserver(entries => { onScreen = entries.some(e => e.isIntersecting); });
+  const io = new IntersectionObserver(entries => { const was = onScreen; onScreen = entries.some(e => e.isIntersecting); if (onScreen && !was) poll(); });
   io.observe(host);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   await poll();
@@ -389,7 +389,7 @@ export async function mountAtlas(ctx) {
   instance = {
     host, map,
     attach(next) {
-      ctxRef = next; state = next.state ?? state;
+      ctxRef = next; state = next.state ?? state; renderLegend();
       if (host.parentNode !== next.container) next.container.append(host);
       requestAnimationFrame(() => { map.resize(); arrangeLabels(); });
       poll();
