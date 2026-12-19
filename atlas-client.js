@@ -1,0 +1,396 @@
+// Iron Oath interactive atlas client (v0.40). Lazily imported by integration-ui.js when the Map
+// page is shown. One persistent MapLibre instance survives the page's full re-render on every
+// action (the host element is re-attached), so actions never rebuild the map.
+//
+// Pure helpers are exported for Node regression tests; browser-only code is inside mountAtlas.
+
+export const ATLAS_EXTENT = [[-18, 12], [18, 12], [18, -12], [-18, -12]];
+export const coord = (x, y) => [(x - 150) * .12, (100 - y) * .12];
+
+export function rasterWidthFor(cssWidth, dpr = 1) {
+  const px = cssWidth * Math.min(dpr || 1, 2);
+  return px <= 900 ? 750 : px <= 1400 ? 1125 : 1500;
+}
+
+export function decodeGrid(base64, length) {
+  const bin = typeof atob === 'function' ? atob(base64) : Buffer.from(base64, 'base64').toString('binary');
+  const out = new Uint8Array(length);
+  for (let i = 0; i < length && i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export function hexToRgb(hex) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+// Ranks settlements for the search box: exact > prefix > word prefix > substring; larger places first.
+const TYPE_RANK = {kingdom: 0, city: 1, fortress: 2, religious: 3, fiefdom: 4, village: 5};
+export function searchPlaces(places, query, limit = 8) {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const scored = [];
+  for (const p of places) {
+    const n = p.name.toLowerCase();
+    const score = n === q ? 0 : n.startsWith(q) ? 1 : n.split(/[\s.'’-]+/).some(w => w.startsWith(q)) ? 2 : n.includes(q) ? 3 : -1;
+    if (score >= 0) scored.push([score, TYPE_RANK[p.type] ?? 9, p]);
+  }
+  scored.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2].name.localeCompare(b[2].name));
+  return scored.slice(0, limit).map(s => s[2]);
+}
+
+// Contextual actions for a settlement, derived only from data the client already has (/state).
+// Each action names the existing server route and payload it calls.
+export function settlementActions(place, s) {
+  const actions = [];
+  if (!s?.actor || !place) return actions;
+  const here = s.actor.regionId ?? s.region?.id;
+  const adult = (s.actor.age ?? 0) >= 18;
+  const neighbors = new Set((s.destinations ?? []).map(d => d.id));
+  if (place.type !== 'kingdom' && place.region === here) actions.push({label: 'Travel here', path: '/personal-travel', body: {destination: place.id}});
+  if (place.region !== here && neighbors.has(place.region)) {
+    if (adult && s.actor.soldiers > 0 && !s.travel) actions.push({label: 'March army to ' + (place.regionName ?? 'this realm'), path: '/march', body: {destination: place.region}});
+    actions.push({label: 'Send caravan (10 food)', path: '/route', body: {to: place.region, good: 'food', quantity: 10}});
+  }
+  if (place.region === here && adult && s.actor.soldiers >= 20) {
+    const r = (s.regions ?? []).find(x => x.id === here);
+    if (r && r.owner !== s.actor.id) actions.push({label: 'Begin siege of this realm', path: '/siege', body: {tactic: 'standard'}, confirm: 'Begin a siege? This is an act of war and costs provisions daily.'});
+  }
+  return actions;
+}
+
+export function armyActions(item, s) {
+  const actions = [];
+  if (!s?.actor || item?.kind !== 'army' || item.own) return actions;
+  const opponent = (s.opponents ?? []).find(o => o.id === item.actorId);
+  if (opponent && s.actor.soldiers > 0 && !s.travel) actions.push({label: 'Attack ' + (opponent.name ?? 'this army'), path: '/battle', body: {defender: opponent.id}, confirm: 'Attack this army? Battle uses a daily turn and may cost lives.'});
+  return actions;
+}
+
+export function describeActivity(item, regionName = id => id) {
+  switch (item.kind) {
+    case 'army': return (item.own ? 'Your army' : (item.commander ? item.commander + '’s ' : 'A ') + item.strength) +
+      (item.own ? ' — ' + item.soldiers + ' soldiers' : '') +
+      (item.marching ? ', marching to ' + regionName(item.destination) + (item.eta != null ? ' (' + item.eta + ' days)' : '') : ', encamped in ' + regionName(item.region));
+    case 'caravan': case 'ship': return (item.own ? 'Your ' : 'A ') + (item.kind === 'ship' ? 'merchant ship' : 'caravan') + ' carrying ' + (item.quantity ? item.quantity + ' ' : '') + item.good +
+      ' from ' + regionName(item.from) + ' to ' + regionName(item.to) + ' — arrives in ' + item.eta + ' day' + (item.eta === 1 ? '' : 's');
+    case 'siege': return 'Siege of ' + regionName(item.region) + (item.besieger ? ' by ' + item.besieger : '') + ' — ' + Math.round(item.progress * 100) + '% toward breach';
+    case 'campaign': return (item.type === 'rebellion' ? 'Rebellion' : item.type === 'defense' ? 'Regional defense' : 'Campaign') + ' in ' + regionName(item.region) + ' (' + item.status + ')' + (item.leader ? ' led by ' + item.leader : '');
+    case 'weather': return item.condition + ' over ' + regionName(item.region);
+    default: return item.kind;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+const ART = {
+  caravan: '<path d="M3 21h20v-9H9l-6 9m20-4h9l5-7 5 3-3 8h-7M9 21v5m25-5v5" fill="#aa8051" stroke="#493523"/><circle cx="9" cy="24" r="4" fill="#47382a"/><circle cx="21" cy="24" r="4" fill="#47382a"/>',
+  ship: '<path d="M3 22h38l-8 8H12Z" fill="#755039"/><path d="M22 3v19M23 4l13 15H23ZM20 6L9 19h11Z" fill="#e5d5ae" stroke="#705b42"/>',
+  siege: '<path d="M3 29L12 14l9 15ZM23 29l9-15 9 15Z" fill="#b29a72" stroke="#513e2d"/><path d="M18 25l5-13 4 9 3-5 3 13Z" fill="#db7136"/><path class="atlasSmoke" d="M24 14Q13 8 24 3Q35-2 30-8" fill="none" stroke="#655e57" stroke-width="5" opacity=".65"/>',
+  weather: '<path d="M6 17Q1 9 12 9Q15 0 25 7Q39 4 40 17Z" fill="#c8d0d0" stroke="#78888a"/>',
+  campaign: '<path d="M12 30V2" stroke="#3a2c1f" stroke-width="3"/><path d="M13 3h22l-6 7 6 7H13Z" fill="#8f2f24" stroke="#3a2c1f"/>',
+};
+function armyArt(color, size) {
+  const s = {band: 1, company: 2, host: 3, 'great host': 4}[size] ?? 1;
+  const spears = Array.from({length: s}, (_, i) => `<path d="M${30 + i * 3} 30V${6 + i}" stroke="#3a2c1f" stroke-width="1.6"/><path d="M${28.5 + i * 3} ${8 + i}l1.5-4 1.5 4Z" fill="#d9d2c0"/>`).join('');
+  return `<path d="M6 2h20v18l-10 8-10-8Z" fill="${color}" stroke="#2b2117" stroke-width="2"/><path d="M11 8l5 9 5-9" fill="none" stroke="#f2e4bf" stroke-width="2"/>${spears}`;
+}
+function settlementIcon(type) {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+  const ctx = c.getContext('2d'); ctx.strokeStyle = '#3c3025'; ctx.lineWidth = 1.4;
+  const house = (x, y, w, h) => { ctx.fillStyle = '#c5a477'; ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h); ctx.fillStyle = '#694733'; ctx.beginPath(); ctx.moveTo(x - 2, y); ctx.lineTo(x + w / 2, y - 6); ctx.lineTo(x + w + 2, y); ctx.closePath(); ctx.fill(); ctx.stroke(); };
+  if (type === 'fortress') { ctx.fillStyle = '#887b68'; ctx.fillRect(5, 10, 22, 16); ctx.strokeRect(5, 10, 22, 16); for (let x = 5; x < 27; x += 7) ctx.fillRect(x, 5, 5, 8); }
+  else if (type === 'religious') { house(8, 15, 16, 12); house(13, 8, 6, 19); }
+  else { house(4, 16, 10, 10); house(17, 13, 10, 13); if (type === 'city') house(11, 7, 10, 15); }
+  return ctx.getImageData(0, 0, 32, 32);
+}
+
+async function loadMapLibre() {
+  if (window.maplibregl) return window.maplibregl;
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/vendor/maplibre-gl.css'; document.head.append(css);
+  await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = '/vendor/maplibre-gl-csp.js'; s.onload = resolve; s.onerror = () => reject(Error('MapLibre unavailable')); document.head.append(s); });
+  window.maplibregl.setWorkerUrl('/vendor/maplibre-gl-csp-worker.js');
+  return window.maplibregl;
+}
+function webglAvailable() {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
+}
+async function rasterSource(width) {
+  // Preferred: server PNG decoded natively by the browser. Fallback: legacy raw RGB endpoint.
+  const url = '/atlas/raster.png?w=' + width;
+  const ok = await new Promise(resolve => { const img = new Image(); img.onload = () => resolve(true); img.onerror = () => resolve(false); img.src = url; });
+  if (ok) return url;
+  const rr = await fetch('/atlas/raster', {cache: 'no-store'});
+  if (!rr.ok) throw Error('raster unavailable');
+  const rgb = new Uint8Array(await rr.arrayBuffer());
+  const dims = [[1500, 1000], [900, 600]].find(([w, h]) => rgb.length === w * h * 3);
+  if (!dims) throw Error('invalid raster');
+  const c = document.createElement('canvas'); [c.width, c.height] = dims;
+  const ctx = c.getContext('2d'), im = ctx.createImageData(c.width, c.height);
+  for (let i = 0, j = 0; i < rgb.length; i += 3, j += 4) { im.data[j] = rgb[i]; im.data[j + 1] = rgb[i + 1]; im.data[j + 2] = rgb[i + 2]; im.data[j + 3] = 255; }
+  ctx.putImageData(im, 0, 0);
+  return c.toDataURL('image/png');
+}
+function tintImage(political) {
+  const {cols, rows, data} = political.grid;
+  const grid = decodeGrid(data, cols * rows);
+  const colors = new Map(political.realms.map(r => [r.index, hexToRgb(r.color)]));
+  const contested = new Set(political.contested.flatMap(c => political.realms.filter(r => r.regions.includes(c.region)).map(r => r.index)));
+  const c = document.createElement('canvas'); c.width = cols; c.height = rows;
+  const ctx = c.getContext('2d'), im = ctx.createImageData(cols, rows);
+  for (let i = 0; i < grid.length; i++) {
+    const rgb = colors.get(grid[i]); if (!rgb) continue;
+    const striped = contested.has(grid[i]) && ((i % cols) + Math.floor(i / cols)) % 4 < 2;
+    im.data[i * 4] = striped ? 150 : rgb[0]; im.data[i * 4 + 1] = striped ? 40 : rgb[1]; im.data[i * 4 + 2] = striped ? 30 : rgb[2]; im.data[i * 4 + 3] = striped ? 70 : 46;
+  }
+  ctx.putImageData(im, 0, 0);
+  return c.toDataURL('image/png');
+}
+
+let instance = null;
+export function atlasInstance() { return instance; }
+
+// ctx: {container, api(path, body?), act(path, body) -> Promise (api + refresh), state, notify(msg)}
+export async function mountAtlas(ctx) {
+  if (instance && !instance.failed) { instance.attach(ctx); return instance; }
+  if (!webglAvailable()) throw Error('This device cannot display the terrain atlas (WebGL unavailable).');
+  const maplibregl = await loadMapLibre();
+  const host = document.createElement('div'); host.className = 'ioAtlas';
+  host.innerHTML = '<div class="ioAtlasMap" role="region" aria-label="Interactive world atlas"></div>' +
+    '<div class="ioAtlasBar"><input type="search" class="ioAtlasSearch" placeholder="Find a settlement or realm" aria-label="Find a settlement or realm" autocomplete="off">' +
+    '<ul class="ioAtlasResults" role="listbox" hidden></ul></div>' +
+    '<div class="ioAtlasLayers" role="group" aria-label="Map layers"></div>' +
+    '<div class="ioAtlasLegend" aria-live="polite"></div><div class="ioAtlasCompass" aria-hidden="true">✥</div>';
+  ctx.container.append(host);
+  const mapEl = host.querySelector('.ioAtlasMap');
+  let state = ctx.state, ctxRef = ctx, mapData = null, political = null, live = null;
+  const regionName = id => (state?.regions ?? []).find(r => r.id === id)?.name ?? id;
+  const touch = matchMedia('(pointer: coarse)').matches;
+
+  const [mapRoot, rivers, rasterUrl] = await Promise.all([
+    ctx.api('/map'),
+    fetch('/atlas/terrain?lite=1').then(r => r.ok ? r.json() : null).catch(() => null),
+    rasterSource(rasterWidthFor(host.clientWidth || 400, devicePixelRatio)).catch(() => null),
+  ]);
+  mapData = mapRoot;
+  let terrainFallback = null;
+  if (!rasterUrl) terrainFallback = await fetch('/atlas/terrain').then(r => r.json()).catch(() => null);
+
+  const settlements = {type: 'FeatureCollection', features: (mapData.settlements ?? []).map(q => ({type: 'Feature', properties: {id: q.id, name: q.name, type: q.type}, geometry: {type: 'Point', coordinates: coord(q.mapX ?? q.x, q.mapY ?? q.y)}}))};
+  const roads = {type: 'FeatureCollection', features: (mapData.roads ?? []).map(q => ({type: 'Feature', properties: {major: q.major}, geometry: {type: 'LineString', coordinates: q.points.map(p => coord(...p))}}))};
+  const empty = {type: 'FeatureCollection', features: []};
+  const map = new maplibregl.Map({container: mapEl, center: [0, 0], zoom: 2, minZoom: 1, maxZoom: 9, renderWorldCopies: false, fadeDuration: 0,
+    pixelRatio: Math.min(devicePixelRatio || 1, 2), cooperativeGestures: touch, attributionControl: false, maxBounds: [[-26, -18], [26, 18]],
+    style: {version: 8, sources: {
+      rivers: {type: 'geojson', data: rivers?.rivers ?? terrainFallback?.rivers ?? empty},
+      terrain: {type: 'geojson', data: terrainFallback?.terrain ?? empty},
+      roads: {type: 'geojson', data: roads}, settlements: {type: 'geojson', data: settlements},
+      borders: {type: 'geojson', data: empty}, flows: {type: 'geojson', data: empty}},
+    layers: [
+      {id: 'sea', type: 'background', paint: {'background-color': '#526f78'}},
+      {id: 'terrain', type: 'fill', source: 'terrain', paint: {'fill-antialias': false, 'fill-color': ['match', ['get', 'terrain'], 'water', '#526f78', 'coast', '#c8b48a', 'mountains', '#aaa397', 'highlands', '#a29472', 'forest', '#657c58', 'drylands', '#c5a16c', '#b6b482']}},
+      {id: 'provinceBorders', type: 'line', source: 'borders', minzoom: 4.5, filter: ['==', ['get', 'kind'], 'province'], paint: {'line-color': '#4a3a28', 'line-width': .6, 'line-opacity': .45, 'line-dasharray': [1, 2]}},
+      {id: 'regionBorders', type: 'line', source: 'borders', filter: ['==', ['get', 'kind'], 'region'], paint: {'line-color': '#4a3a28', 'line-width': 1, 'line-opacity': .6, 'line-dasharray': [3, 2]}},
+      {id: 'realmHalo', type: 'line', source: 'borders', filter: ['==', ['get', 'kind'], 'realm'], layout: {'line-join': 'round'}, paint: {'line-color': '#f1e2bb', 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 2.5, 8, 6], 'line-opacity': .35}},
+      {id: 'realmBorders', type: 'line', source: 'borders', filter: ['==', ['get', 'kind'], 'realm'], layout: {'line-join': 'round'}, paint: {'line-color': '#5a2f22', 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 1.1, 8, 2.4], 'line-dasharray': [4, 2]}},
+      {id: 'rivers', type: 'line', source: 'rivers', paint: {'line-color': '#527e99', 'line-width': ['match', ['get', 'kind'], 'tributary', .8, 1.4]}},
+      {id: 'roads', type: 'line', source: 'roads', minzoom: 3.5, layout: {'line-join': 'round', 'line-cap': 'round'}, paint: {'line-color': '#7b6038', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, ['case', ['get', 'major'], .8, .3], 10, ['case', ['get', 'major'], 2.6, 1.2]], 'line-opacity': .75}},
+      {id: 'flows', type: 'line', source: 'flows', layout: {'line-cap': 'round'}, paint: {'line-color': '#e0b45a', 'line-width': ['interpolate', ['linear'], ['get', 'count'], 1, 2, 10, 6], 'line-opacity': .8, 'line-dasharray': [1, 1.5]}},
+    ]}});
+  map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'bottom-right');
+
+  const realmLabels = [];
+  const markers = new Map();
+  let popup = null;
+  const layerState = {borders: true, provinces: true, roads: true, trade: true, armies: true, weather: true};
+
+  function openPopup(lngLat, title, lines, actions) {
+    popup?.remove();
+    const box = document.createElement('div'); box.className = 'ioAtlasPopup';
+    const h = document.createElement('strong'); h.textContent = title; box.append(h);
+    for (const line of lines) { const p = document.createElement('p'); p.textContent = line; box.append(p); }
+    for (const a of actions) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = a.label;
+      b.onclick = async () => {
+        if (a.confirm && !confirm(a.confirm)) return;
+        b.disabled = true;
+        try { await ctxRef.act(a.path, a.body); ctxRef.notify?.(a.label + ' — done.'); popup?.remove(); }
+        catch (e) { ctxRef.notify?.(e.message); b.disabled = false; }
+      };
+      box.append(b);
+    }
+    if (!actions.length && lines.length < 2) { const p = document.createElement('p'); p.className = 'ioAtlasHint'; p.textContent = 'No actions available here right now.'; box.append(p); }
+    popup = new maplibregl.Popup({maxWidth: '280px', focusAfterOpen: true}).setLngLat(lngLat).setDOMContent(box).addTo(map);
+  }
+  function placeInfo(id) {
+    const q = (mapData.settlements ?? []).find(s => s.id === id) ?? (mapData.places ?? []).find(s => s.id === id);
+    if (!q) return null;
+    const region = q.region ?? id.split('-').slice(0, 2).join('-');
+    return {...q, region, regionName: regionName(region)};
+  }
+  function showSettlement(id) {
+    const q = placeInfo(id); if (!q) return;
+    const realm = political?.realms.find(r => r.regions.includes(q.region));
+    const lines = [q.type.replace(/^./, c => c.toUpperCase()) + ' in ' + q.regionName, realm ? 'Held by ' + (realm.ownerName ?? realm.name) : ''].filter(Boolean);
+    const r = (state?.regions ?? []).find(x => x.id === q.region);
+    if (r && r.unrest != null) lines.push('Unrest ' + r.unrest + ' · Loyalty ' + r.loyalty);
+    openPopup(coord(q.mapX ?? q.x, q.mapY ?? q.y), q.name, lines, settlementActions(q, state));
+  }
+  function flyTo(q) {
+    const target = q.type === 'kingdom' ? {center: coord(q.x, q.y), zoom: 4} : {center: coord(q.mapX ?? q.x, q.mapY ?? q.y), zoom: 8};
+    map.flyTo({...target, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900});
+  }
+
+  function renderPolitical(p) {
+    if (!p) return;
+    political = p;
+    map.getSource('borders')?.setData(p.borders);
+    const url = tintImage(p);
+    if (map.getSource('realmTint')) map.getSource('realmTint').updateImage({url, coordinates: ATLAS_EXTENT});
+    else { map.addSource('realmTint', {type: 'image', url, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'realmTint', type: 'raster', source: 'realmTint', paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0}}, 'provinceBorders'); }
+    for (const m of realmLabels) m.remove();
+    realmLabels.length = 0;
+    for (const realm of p.realms) {
+      if (!realm.anchor) continue;
+      const label = document.createElement('button'); label.type = 'button'; label.className = 'ioRealmLabel';
+      label.textContent = realm.name; label.title = realm.ownerName ? 'Held by ' + realm.ownerName : realm.name;
+      label.onclick = () => { map.flyTo({center: realm.anchor, zoom: Math.max(map.getZoom(), 3.6)}); openPopup(realm.anchor, realm.name, [realm.ownerName ? 'Ruler: ' + realm.ownerName : 'Crown lands', 'Regions: ' + realm.regions.map(regionName).join(', ')], []); };
+      realmLabels.push(new maplibregl.Marker({element: label}).setLngLat(realm.anchor).addTo(map));
+    }
+    arrangeLabels();
+    renderLegend();
+  }
+  function arrangeLabels() {
+    const used = [];
+    for (const m of realmLabels) {
+      const el = m.getElement(); el.style.visibility = 'visible';
+      const b = el.getBoundingClientRect();
+      if (used.some(a => a.left < b.right + 4 && a.right > b.left - 4 && a.top < b.bottom + 4 && a.bottom > b.top - 4)) el.style.visibility = 'hidden'; else used.push(b);
+    }
+  }
+  function tween(marker, to) {
+    const from = marker.getLngLat(), start = performance.now();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || Math.hypot(from.lng - to[0], from.lat - to[1]) < 1e-6) { marker.setLngLat(to); return; }
+    const step = now => { const t = Math.min(1, (now - start) / 1200), e = t * (2 - t); marker.setLngLat([from.lng + (to[0] - from.lng) * e, from.lat + (to[1] - from.lat) * e]); if (t < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  function renderActivity(data) {
+    if (!data) return;
+    live = data;
+    map.getSource('flows')?.setData({type: 'FeatureCollection', features: (data.flows ?? []).map(f => ({type: 'Feature', properties: {count: f.count, goods: f.goods.join(', ')}, geometry: {type: 'LineString', coordinates: f.coordinates}}))});
+    const keep = new Set();
+    for (const item of data.items ?? []) {
+      const visible = item.kind === 'army' ? layerState.armies : ['caravan', 'ship'].includes(item.kind) ? layerState.trade : item.kind === 'weather' ? layerState.weather : true;
+      if (!visible) continue;
+      keep.add(item.id);
+      let entry = markers.get(item.id);
+      const svg = item.kind === 'army' ? armyArt(item.own ? '#c9a24a' : item.color, item.strength) : ART[item.kind] ?? '';
+      if (!entry) {
+        const node = document.createElement('button'); node.type = 'button';
+        node.className = 'ioActivity ioActivity-' + item.kind + (item.own ? ' ioOwn' : '');
+        entry = {node, marker: new maplibregl.Marker({element: node}).setLngLat(item.position).addTo(map), svg: null};
+        node.onclick = e => { e.stopPropagation(); const cur = entry.item; openPopup(cur.position, cur.kind === 'army' ? (cur.own ? 'Your army' : cur.commander ?? 'Army') : cur.kind.replace(/^./, c => c.toUpperCase()), [describeActivity(cur, regionName)], armyActions(cur, state)); };
+        markers.set(item.id, entry);
+      } else tween(entry.marker, item.position);
+      if (entry.svg !== svg) { entry.node.innerHTML = '<svg viewBox="0 -10 44 44" width="40" height="40" aria-hidden="true">' + svg + '</svg>'; entry.svg = svg; }
+      entry.item = item;
+      entry.node.setAttribute('aria-label', describeActivity(item, regionName));
+      entry.node.title = describeActivity(item, regionName);
+    }
+    for (const [id, entry] of markers) if (!keep.has(id)) { entry.marker.remove(); markers.delete(id); }
+    renderLegend();
+  }
+  function renderLegend() {
+    const legend = host.querySelector('.ioAtlasLegend');
+    const c = live?.counts ?? {};
+    const parts = [];
+    if (political) parts.push(political.realms.length + ' realms');
+    parts.push((c.army ?? 0) + ' armies', ((c.caravan ?? 0) + (c.ship ?? 0)) + ' trade convoys');
+    if (c.siege) parts.push(c.siege + ' sieges');
+    if (c.campaign) parts.push(c.campaign + ' campaigns');
+    legend.textContent = 'Day ' + (live?.day ?? state?.day ?? 0) + ' · ' + parts.join(' · ') + (live && !c.army && !c.caravan && !c.ship ? ' — no movements reported in lands you can observe' : '');
+  }
+
+  // Layer toggles (large touch targets).
+  const toggles = host.querySelector('.ioAtlasLayers');
+  const layerMap = {borders: ['realmTint', 'realmBorders', 'realmHalo', 'regionBorders'], provinces: ['provinceBorders'], roads: ['roads'], trade: ['flows'], armies: [], weather: []};
+  for (const [key, label] of [['borders', 'Borders'], ['provinces', 'Provinces'], ['roads', 'Roads'], ['trade', 'Trade'], ['armies', 'Armies'], ['weather', 'Weather']]) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', 'true');
+    b.onclick = () => {
+      layerState[key] = !layerState[key]; b.setAttribute('aria-pressed', String(layerState[key]));
+      for (const id of layerMap[key]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', layerState[key] ? 'visible' : 'none');
+      if (key === 'borders') for (const m of realmLabels) m.getElement().hidden = !layerState.borders;
+      renderActivity(live);
+    };
+    toggles.append(b);
+  }
+  const full = document.createElement('button'); full.type = 'button'; full.className = 'ioFull'; full.textContent = '⛶ Full screen'; full.setAttribute('aria-pressed', 'false');
+  full.onclick = () => { const on = !host.classList.contains('ioAtlasFull'); host.classList.toggle('ioAtlasFull', on); document.body.classList.toggle('atlasOpen', on); full.setAttribute('aria-pressed', String(on)); on ? map.cooperativeGestures?.disable?.() : touch && map.cooperativeGestures?.enable?.(); setTimeout(() => map.resize(), 50); };
+  toggles.append(full);
+
+  // Search with keyboard support.
+  const search = host.querySelector('.ioAtlasSearch'), results = host.querySelector('.ioAtlasResults');
+  const searchable = () => [...(mapData.places ?? []).filter(p => p.type === 'kingdom'), ...(mapData.settlements ?? [])];
+  let picks = [], cursor = -1;
+  const choose = q => { results.hidden = true; search.value = q.name; flyTo(q); if (q.type === 'kingdom') { const realm = political?.realms.find(r => r.regions.includes(q.id)); openPopup(coord(q.x, q.y), q.name, [realm ? 'Held by ' + (realm.ownerName ?? realm.name) : ''], settlementActions({...q, region: q.id, regionName: q.name}, state)); } else map.once('moveend', () => showSettlement(q.id)); };
+  search.oninput = () => {
+    picks = searchPlaces(searchable(), search.value); cursor = -1; results.replaceChildren();
+    for (const q of picks) { const li = document.createElement('li'); li.setAttribute('role', 'option'); li.textContent = q.name + ' — ' + q.type; li.onclick = () => choose(q); results.append(li); }
+    results.hidden = !picks.length;
+  };
+  search.onkeydown = e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); cursor = Math.max(0, Math.min(picks.length - 1, cursor + (e.key === 'ArrowDown' ? 1 : -1))); [...results.children].forEach((li, i) => li.setAttribute('aria-selected', String(i === cursor))); }
+    else if (e.key === 'Enter' && picks.length) choose(picks[Math.max(0, cursor)]);
+    else if (e.key === 'Escape') results.hidden = true;
+  };
+
+  await new Promise(resolve => map.once('load', resolve));
+  if (rasterUrl) {
+    map.addSource('terrainRaster', {type: 'image', url: rasterUrl, coordinates: ATLAS_EXTENT});
+    map.addLayer({id: 'continuousTerrain', type: 'raster', source: 'terrainRaster', paint: {'raster-fade-duration': 0}}, 'provinceBorders');
+    map.setLayoutProperty('terrain', 'visibility', 'none');
+  }
+  for (const type of ['village', 'fiefdom', 'city', 'fortress', 'religious']) map.addImage('atlas-' + type, settlementIcon(type), {pixelRatio: 2});
+  map.addLayer({id: 'settlementArt', type: 'symbol', source: 'settlements', layout: {'icon-image': ['concat', 'atlas-', ['get', 'type']], 'icon-allow-overlap': true,
+    'icon-size': ['interpolate', ['linear'], ['zoom'], 1, ['match', ['get', 'type'], ['city', 'fortress'], .16, .05], 4, ['match', ['get', 'type'], ['city', 'fortress'], .4, ['village'], .12, .25], 7, .65, 10, 1.2]}});
+  // Generous touch hit area around settlements.
+  map.on('click', e => {
+    const pad = touch ? 14 : 6;
+    const hit = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], {layers: ['settlementArt']});
+    if (hit.length) { hit.sort((a, b) => (TYPE_RANK[a.properties.type] ?? 9) - (TYPE_RANK[b.properties.type] ?? 9)); showSettlement(hit[0].properties.id); }
+  });
+  map.on('mouseenter', 'settlementArt', () => { map.getCanvas().style.cursor = 'pointer'; });
+  map.on('mouseleave', 'settlementArt', () => { map.getCanvas().style.cursor = ''; });
+  map.on('moveend', arrangeLabels); map.on('resize', arrangeLabels);
+  map.fitBounds([[-19, -12.5], [19, 12.5]], {padding: 8, duration: 0});
+
+  // Live polling: only while the atlas is on screen and the tab is visible; backs off on errors.
+  let signature = null, delay = 15000, timer = null, onScreen = true;
+  async function poll() {
+    clearTimeout(timer);
+    if (!host.isConnected || document.hidden || !onScreen) { timer = setTimeout(poll, 5000); return; }
+    try {
+      const data = await ctxRef.api('/atlas/live' + (signature ? '?signature=' + signature : ''));
+      if (data.political) { renderPolitical(data.political); signature = data.political.signature; }
+      renderActivity(data); delay = 15000;
+    } catch { delay = Math.min(delay * 2, 120000); }
+    timer = setTimeout(poll, delay);
+  }
+  const io = new IntersectionObserver(entries => { onScreen = entries.some(e => e.isIntersecting); });
+  io.observe(host);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  await poll();
+
+  instance = {
+    host, map,
+    attach(next) {
+      ctxRef = next; state = next.state ?? state;
+      if (host.parentNode !== next.container) next.container.append(host);
+      requestAnimationFrame(() => { map.resize(); arrangeLabels(); });
+      poll();
+    },
+    refreshState(s) { state = s; },
+    focusPlace(id) { const q = placeInfo(id); if (q) { flyTo(q); map.once('moveend', () => showSettlement(id)); } },
+  };
+  instance.attach(ctx);
+  return instance;
+}
