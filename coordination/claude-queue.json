@@ -60,6 +60,13 @@
       "status": "ready",
       "title": "End-to-end warfare engine and living military atlas",
       "instructions": "Audit existing military engine, routes, NPC decisions and tests before extending. Connect recruitment, command hierarchy, levies, equipment, supply, morale, movement, terrain/weather, reconnaissance, battle resolution, sieges, occupation, prisoners, peace and demobilization where supported. Ensure actual player and NPC armies appear on shared illustrated atlas according to authorized visibility; use existing unit, siege and battlefield graphics. Connect war consequences to economy, population, estates, succession, diplomacy and chronicles. Verify UI actions and persistence, mobile controls, isolated deterministic battle/siege scenarios and 30/365-day NPC soak. Distinguish existing verified mechanics from missing or design-only; do not advance live clock, reset saves, or invent activity. Coordinate gameplay-006, atlas art-004 and Rowan-008; report branch, tests, screenshots and unresolved issues."
+    },
+    {
+      "id": "economy-010",
+      "priority": "P0",
+      "status": "ready",
+      "title": "Playable economic engine and observable commerce",
+      "instructions": "Audit economy.js, enterprise.js and production/worksite systems. Connect existing business founding, cargo purchase/sale, share offers/exits, capitalization, dividends, inheritance disputes, merchant routes and NPC investment to contextual player UI. Verify actual travel and market transactions, regional prices, supply chains, wages, taxation, war disruption and visible authorized caravans. Investigate stranded unprofitable cargo and gold/stock conservation; add deterministic tests and isolated 30/365-day economic soak with metrics. Use existing artwork for goods, shops, workshops and caravans. Preserve saves, free core and privacy. Report verified routes, screenshots and remaining gaps; coordinate other P0 tasks."
     }
   ]
 }
