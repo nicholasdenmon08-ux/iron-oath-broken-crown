@@ -50,7 +50,7 @@
       "status": "partially completed",
       "note": "Partly addressed by atlas-001: stale 'Day 0' legend fixed; 'no observed armies or convoys' is the NPC inactivity finding, not fog of war.",
       "commits": [
-        "PENDING_FINAL"
+        "45db3a1"
       ],
       "delivered": [
         "Seamless ocean: map background matches the raster's open sea and the raster's outer sea is feathered into it; land pixels unchanged (tested)",
