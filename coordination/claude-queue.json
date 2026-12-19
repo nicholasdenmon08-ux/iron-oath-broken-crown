@@ -12,6 +12,12 @@
       "status": "ready",
       "title": "Persistent login and safe legacy account recovery",
       "instructions": "After atlas-001, audit authentication and persistence. Design and implement tested email/password authentication with secure hashing or verified hosted auth, persistent revocable sessions, rate limiting, and secure password reset. Preserve existing account IDs and character state. Provide administrator-only verified migration/recovery for legacy accounts including Delmont; never authorize by character name alone. Do not reset live accounts, expose credentials, modify production databases, deploy publicly or incur expenses. Report tests and blockers. Coordinate with Rowan before integrating."
+    },
+    {
+      "id": "atlas-003",
+      "status": "ready",
+      "title": "Private alpha screenshot fixes and world clock verification",
+      "instructions": "Inspect deployed alpha screenshot findings: clipped search/status/toolbar, rectangular raster ocean seam, gridlike borders, repetitive forests, angular rivers, Day 0 and no observed armies or convoys. Fix responsive layout and ocean blending, preserve canonical geography. Audit clock configuration and autonomous activity in isolated tests; distinguish fog of war from inactivity. Do not advance or reset live world. Align existing artwork candidate with canonical land mask before use; no paid generation. Report browser screenshots, tests and blockers on separate branch."
     }
   ]
 }
