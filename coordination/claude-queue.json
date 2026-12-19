@@ -46,6 +46,13 @@
       "status": "ready",
       "title": "Living settlement visits and interactive NPCs",
       "instructions": "Audit existing settlement, NPC, dialogue, travel and relationship APIs; implement actual arrival/location screen with region-specific existing artwork, stable local identity, prosperity/weather/war state, districts and available establishments. Show actual locally present and visible NPCs with stable portraits, names, occupations, relevant relationship and availability. Provide contextual talk choices and authorized actions (greetings, local news, work, trade, introductions, diplomacy, recruitment, quests where supported), persistent consequences and NPC memory through existing systems. Do not invent population or expose hidden identities; enforce age protections and location permissions server-side. Connect travel/map selection to arrival, distinguish remote inspection from physical presence. Add mobile UI, empty-state explanations, tests for distinct towns, NPC presence, action persistence and privacy. Coordinate with assets-005 and gameplay-006; report exact implemented routes and screenshots."
+    },
+    {
+      "id": "rowan-008",
+      "priority": "P0",
+      "status": "ready",
+      "title": "Rowan persistent character and player-perspective QA",
+      "instructions": "Locate existing canonical Rowan identity and autonomy implementation before creating anything; reuse identity, never duplicate or reset. Implement or verify authorized persistent Rowan player/NPC control and ordinary player-perspective browser QA in private alpha. Walk signup/login, arrival, local NPC conversations, travel, work, trade, family, politics, military and atlas; capture actual defects, screenshots and reproducible steps, then fix on isolated branch. No admin bypass, hidden knowledge, live clock changes, spending or secrets in logs. Use isolated test world for destructive actions. Report whether Rowan exists and is actually playable, and whether ongoing autonomous simulation is running."
     }
   ]
 }
