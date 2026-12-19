@@ -228,7 +228,7 @@ export async function mountAtlas(ctx) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = a.label;
       b.onclick = async () => {
         if (a.open) { popup?.remove(); ctxRef.open?.(a); return; }
-        if (a.travel) { popup?.remove(); const m = await import('/travel-ui.js?v=1'); return m.confirmTravel({...a.travel, api: ctxRef.api, done: async () => { ctxRef.notify?.(a.label.replace('…', '') + ' — on the way.'); await ctxRef.refresh?.(); }}); }
+        if (a.travel) { popup?.remove(); const m = await import('/travel-ui.js?v=2'); return m.confirmTravel({...a.travel, api: ctxRef.api, done: async () => { ctxRef.notify?.(a.label.replace('…', '') + ' — on the way.'); await ctxRef.refresh?.(); }}); }
         if (a.confirm && !confirm(a.confirm)) return;
         b.disabled = true;
         try { await ctxRef.act(a.path, a.body); ctxRef.notify?.(a.label + ' — done.'); popup?.remove(); }

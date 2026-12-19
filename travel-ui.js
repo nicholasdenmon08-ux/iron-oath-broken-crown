@@ -5,6 +5,7 @@ import {sheet, consequence, chip, stateBox} from './ui-kit.js';
 
 const plural = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many);
 export function routeChips(r) {
+  if (r.local) return [chip('road', 'A short walk', 'no time or food')];
   const c = r.crossings ?? {};
   return [chip('day', plural(r.days, 'day'), 'on the road'), chip('food', r.food, 'food'), r.toll ? chip('gold', r.toll, 'gold toll') : null,
     chip('distance', r.mainRoad, 'mostly'), c.bridge ? chip('bridge', c.bridge, c.bridge === 1 ? 'bridge' : 'bridges') : null,
@@ -25,9 +26,9 @@ export async function confirmTravel({to, name, mode = 'foot', api, done}) {
   box.setBody(consequence({
     chips: r ? routeChips(r) : [],
     notes: r ? ['From ' + r.from + ' to ' + r.to + (r.kingdoms?.length > 1 ? ', through ' + r.kingdoms.join(' and ') : '') + '.',
-      mode === 'army' ? 'Your soldiers march with you; provisions are taken when you set out.' : 'Provisions are taken when you set out; you arrive in ' + plural(r.days, 'day') + ' if nothing delays you.'] : [],
+      r.local ? 'Inside the same settlement: you are there at once, the day does not pass.' : mode === 'army' ? 'Your soldiers march with you; provisions are taken when you set out.' : 'Provisions are taken when you set out; you arrive in ' + plural(r.days, 'day') + ' if nothing delays you.'] : [],
     risks: r?.risks ?? [], why: p.ok ? null : p.why}));
-  box.setActions([{label: 'Cancel', close: true}, {label: mode === 'army' ? 'Give the order' : 'Set out', primary: true, disabled: !p.ok, why: p.why,
+  box.setActions([{label: 'Cancel', close: true}, {label: mode === 'army' ? 'Give the order' : r?.local ? 'Walk there' : 'Set out', primary: true, disabled: !p.ok, why: p.why,
     run: async () => {
       if (mode === 'army') await call('/march', {destination: to}); else await call('/personal-travel', {destination: to});
       box.close(); window.dispatchEvent(new CustomEvent('io:travel-changed')); await done?.();

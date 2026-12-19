@@ -86,12 +86,14 @@ async function createInstance(host, ctx) {
     if (j) {
       const to = view.establishments.find(e => e.id === j.destination)?.name ?? (j.destination === view.place.id ? view.place.name : 'your destination');
       head.append(el('p', {className: 'ioTownAway', textContent: 'You are on the way to ' + to + ', arriving on day ' + j.due + ' (today is day ' + view.day + ').'}));
+      actionButton(head, 'Turn back and stay here', () => api('/army', {action: 'turn-back'}));
     } else if (v.marching) {
-      head.append(el('p', {className: 'ioTownAway', textContent: 'You are travelling with your soldiers or caravan. Walk the streets once the march ends (see Military or Market).'}));
+      head.append(el('p', {className: 'ioTownAway', textContent: 'Your army is on the march. Halt it to make camp where the column stands; you can then walk the streets and enter buildings while it holds camp.'}));
+      actionButton(head, 'Halt the march and make camp', async () => { await api('/army', {action: 'cancel'}); await api('/army', {action: 'encamp'}).catch(() => {}); });
     } else if (!v.present) {
       const t = view.travel, days = n => n + (n === 1 ? ' day' : ' days');
       head.append(el('p', {className: 'ioTownAway', textContent: remote ? 'You see what is publicly known of ' + view.place.name + ' and what you saw yourself. Travel here to meet its people and use its buildings.' : 'Travel here to meet people and use its buildings.'}));
-      if (t?.reachable && t.direct) { const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '') + (t.weatherSlowed ? ', slowed by weather' : '') + ') …'}); b.onclick = () => import('/travel-ui.js?v=1').then(m => m.confirmTravel({to: view.place.id, name: view.place.name, api, done: async () => { await load(); ctx.onChanged?.(); }})); head.append(b); }
+      if (t?.reachable && t.direct) { const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '') + (t.weatherSlowed ? ', slowed by weather' : '') + ') …'}); b.onclick = () => import('/travel-ui.js?v=2').then(m => m.confirmTravel({to: view.place.id, name: view.place.name, api, done: async () => { await load(); ctx.onChanged?.(); }})); head.append(b); }
       else if (t?.reachable) head.append(el('p', {className: 'ioNote', textContent: 'About ' + days(t.days) + ' away over ' + t.hops + ' borders. The road leads through ' + t.via + ' first.'}));
       else if (t?.reason) head.append(el('p', {className: 'ioNote', textContent: t.reason}));
     }
@@ -153,7 +155,7 @@ async function createInstance(host, ctx) {
       panel.append(el('div', {className: 'ioTownWho'}, Object.assign(el('div', {className: 'ioTownPortrait'}), {innerHTML: portraitSVG({id: ref.id, name: ref.name, age: 40})}), el('div', {}, el('h4', {textContent: ref.name}), el('p', {textContent: 'Publicly known as ' + ref.role + '. Their whereabouts, company and private affairs are not known from afar.'}))));
       scene()?.events.emit('io-select', selected, fromList); return;
     }
-    if (kind === 'exit') actionButton(panel, 'Step back out into ' + view.place.name + ' (takes the rest of the day)', () => api('/personal-travel', {destination: view.place.id}));
+    if (kind === 'exit') actionButton(panel, 'Step back out into ' + view.place.name, () => api('/personal-travel', {destination: view.place.id}));
     else if (kind === 'person' || kind === 'patron') {
       const p = view.people.find(x => x.id === ref.id) ?? {...ref, age: null, professions: [], resident: false, present: true, trust: 0};
       const card = el('div', {className: 'ioTownPerson'}); card.innerHTML = portraitSVG(p.id, {age: p.age ?? 30, name: p.name, size: 88});
@@ -173,7 +175,7 @@ async function createInstance(host, ctx) {
       panel.append(el('h4', {textContent: b.name}), note);
       const here = v.present && !venue;
       if (b.placeId && VENUES.includes(b.kind)) {
-        note.textContent = (b.kind === 'tavern' ? 'Meals, a bed and the people of ' + view.place.name + '. Conversations happen inside.' : 'Books and scholars. Study and patronage are on the Guilds page.') + (here ? ' Going in takes the rest of the day and a little food.' : ' Travel to ' + view.place.name + ' first.');
+        note.textContent = (b.kind === 'tavern' ? 'Meals, a bed and the people of ' + view.place.name + '. Conversations happen inside.' : 'Books and scholars. Study and patronage are on the Guilds page.') + (here ? ' Going in is a short walk: no time passes.' : ' Travel to ' + view.place.name + ' first.');
         if (here && ex?.encounter) panel.append(el('p', {className: 'ioTownAway', textContent: 'Answer ' + ex.encounter.name + ' (above) before going anywhere.'}));
         else if (here) actionButton(panel, 'Go into ' + b.name, () => api('/personal-travel', {destination: b.placeId}));
       } else if (b.site) {

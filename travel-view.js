@@ -3,7 +3,7 @@
 // copy stored on the journey or march at departure, so what the atlas draws is what the simulation follows.
 // Privacy: bandit and weather warnings are named only for kingdoms the viewer observes (visibility.js);
 // seasonal crossings, passes, tolls and declared wars are public knowledge.
-import {travelPlan} from './exploration.js';
+import {travelPlan, localMove, localBlock} from './exploration.js';
 import {marchPlan} from './strategy.js';
 import {routeGeometry} from './travel-network.js';
 import {observedRegions} from './visibility.js';
@@ -29,6 +29,8 @@ export function travelPreview(w, viewerId, to, mode = 'foot') {
     return {mode, ok: !why && !!plan && !lacks, why: why ?? (plan ? lacks : 'No road reaches that kingdom'), route: present(w, viewerId, plan)};
   }
   if (!w.geography?.places?.[to]) throw Error('Unknown destination');
+  const step = localMove(w, viewerId, to);
+  if (step) { const why = localBlock(w, viewerId), p = w.geography.places; return {mode: 'foot', ok: !why, why, local: true, route: {from: p[step.from]?.name, to: p[to]?.name, days: 0, food: 0, toll: 0, local: true, length: 0, crossings: {}, passes: 0, risks: [], kingdoms: [], geometry: null}}; }
   const plan = travelPlan(w, viewerId, to);
   return {mode: 'foot', ok: plan.ok, why: plan.why ?? null, route: present(w, viewerId, plan.route)};
 }

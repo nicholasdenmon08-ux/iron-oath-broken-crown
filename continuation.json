@@ -236,6 +236,21 @@
       ],
       "test": "tests/wardrobe.test.js (6, incl. HTTP persistence across restart); browser wardrobe group desktop and phone",
       "scope": "visible equipment with TEMPORARY DEVELOPMENT ART (not artistically approved): 12 slots, 30 items bought with in-game gold, two-handed/shield, weight and age rules; appearance model sharing portrait identity, house heraldry by lineage; shared-rig paper doll with idle/walk/run/talk/work/gesture/draw/sheathe/attack/block/mounted; illustrated inventory with comparison, drag-and-drop and tap; player's settlement figure wears server-confirmed equipment; persists across sign-out and restart. Spine excluded (paid licence), DragonBones excluded (unmaintained)"
+    },
+    {
+      "files": [
+        "exploration.js",
+        "social-memory.js",
+        "army-movement.js",
+        "world-clock.js",
+        "server.js",
+        "travel-view.js",
+        "travel-ui.js",
+        "settlement-client.js",
+        "mobile.html"
+      ],
+      "test": "tests/live-blockers.test.js (7) and updated tests/army-movement.test.js; npm test 345/345; browser atlas,military,settlement,wardrobe,account desktop 1440x900 39/39 and phone 390x844 (38/39, the one failure was the harness hitting the 60/min rate limit; rerun 16/16)",
+      "scope": "2026-12-20 live blockers (isolated server only, live acceptance pending): entering buildings in your own settlement is immediate (was a journey of 1+ day, which never completed while the clock was frozen); tavern activities no longer spend daily turns, with per-day limits against exploits; halt march makes camp where the column stands; turn back from a journey; rejoin in the same town immediate; resume campaign; clock authority with stable service config (RUN_CLOCK, WORLD_CLOCK_SERVICE_ID, world claim, alpha domain, world volume) and reasons; stale running flag cannot freeze the clock; lease released after each tick; public /world-clock diagnostics; operator diagnostics with McCray movement; one-time idempotent repair 2026-12-20-release-frozen-movement for id mccray"
     }
   ],
   "remaining": [
@@ -350,16 +365,27 @@
   ],
   "blockers": [
     {
+      "id": "live-2026-12-20",
+      "status": "fix deployed, awaiting Nicholas's live acceptance",
+      "detail": "Production day frozen at 0, McCray stuck marching, taverns unreachable. Root cause of the frozen clock on production is not observable from here: check /world-clock after deploy (see docs/live-alpha-blockers-2026-12-20.md); if clock.enabled is false, set RUN_CLOCK=yes on the alpha service only."
+    },
+    {
       "scope": "browser smoke test",
       "error": "resolved on the 2026-12-18 workstation: headless Chrome reached the local server; ERR_BLOCKED_BY_ADMINISTRATOR may still apply on the previous environment",
       "next": "run node scripts/browser-playtest.mjs where Chrome is available"
     },
-    "vigilant-enjoyment domain returns 'Application not found' (deploy succeeds; domain mapping is a Railway setting)"
+    "vigilant-enjoyment domain returns 'Application not found' (deploy succeeds; domain mapping is a Railway setting)",
+    {
+      "id": "railway-secondary-service",
+      "status": "needs dashboard access",
+      "detail": "Railway project vigilant-enjoyment fails ~60 s after every deploy; purpose unknown; not changed. Its deploy log is only on the Railway dashboard."
+    }
   ],
   "known_defects": [
     "settlement stage canvas is wider than its column on desktop (pre-existing, seen in tours before Phase II)",
     "other characters in settlements still use the older generated figures; profiles and conversations show portraits only",
     "logistics.js shipments and maritime.js fleets still use their own timing, not the road network",
     "armour protection and weight are displayed but do not yet affect combat"
-  ]
+  ],
+  "current": "Live blockers 2026-12-20 deployed for acceptance; then resume Phase II B (atlas inspection panel)"
 }

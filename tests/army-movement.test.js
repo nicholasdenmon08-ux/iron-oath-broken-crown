@@ -140,6 +140,11 @@ test('cross-process lease and persisted schedule prevent a second process from t
   } finally { await rm(dir, {recursive: true, force: true}); }
 });
 
+// Wait for the first day (up to 10 s on a busy machine) instead of a fixed pause; /world-clock reports it.
+async function untilTicked(servers) {
+  for (let i = 0; i < 100; i++) { for (const s of servers) if ((await s.call('/world-clock')).data?.clock?.daysAdvanced > 0) return; await new Promise(r => setTimeout(r, 100)); }
+}
+
 test('two server processes sharing one world advance it by exactly one day; the repair spares new marches', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'iron-dual-')), file = join(dir, 'world.json');
   try {
@@ -151,13 +156,17 @@ test('two server processes sharing one world advance it by exactly one day; the 
     const started = await Promise.allSettled([startServer(env), startServer(env)]);
     try {
       for (const s of started) assert.equal(s.status, 'fulfilled', 'both processes run: ' + (s.reason?.message ?? ''));
-      await new Promise(r => setTimeout(r, 1500));
+      await untilTicked(started.map(s => s.value)); await new Promise(r => setTimeout(r, 1000)); // then give a second day every chance to (wrongly) happen
     } finally { await Promise.all(started.filter(s => s.status === 'fulfilled').map(s => s.value.stop().catch(() => {}))); }
     const after = JSON.parse(await readFile(file, 'utf8'));
     assert.equal(after.day, day0 + 1, 'one day, not two');
     assert.ok(after.travel[m.id] || after.actors[m.id].regionId !== m.regionId, 'a legitimate march is never cancelled by the repair');
-    if (w.actors.mccray) assert.ok(after.travel.mccray || after.actors.mccray.regionId !== w.actors.mccray.regionId, 'marches recorded after the fix are left alone');
-    assert.equal(Object.keys(after.encampments ?? {}).length, 0);
+    if (w.actors.mccray) { // the 2026-12-20 repair halts McCray's march only because it never moved (the clock was frozen)
+      const r = after.repairs['2026-12-20-release-frozen-movement']?.result?.find(x => x.actor === 'mccray');
+      assert.ok(r?.changed, 'frozen march released'); assert.equal(after.travel.mccray, undefined); assert.equal(after.actors.mccray.soldiers, 25, 'no soldier lost');
+      assert.ok(after.encampments.mccray, 'army holds camp'); assert.ok(after.lastMarch.mccray, 'campaign can be resumed');
+    }
+    assert.deepEqual(Object.keys(after.encampments ?? {}).filter(id => id !== 'mccray'), [], 'nobody else is touched');
   } finally { await rm(dir, {recursive: true, force: true}); }
 });
 
@@ -172,7 +181,7 @@ test('server: overdue day runs once after a restart, repair is backed up and app
     const day0 = w.day; await writeFile(file, JSON.stringify(w));
     const srv = await startServer({WORLD_FILE: file, RUN_CLOCK: 'yes', WORLD_CLOCK_CHECK_MS: '150'});
     try {
-      await new Promise(r => setTimeout(r, 1500));
+      await untilTicked([srv]); await new Promise(r => setTimeout(r, 1000));
     } finally { await srv.stop().catch(() => {}); }
     const after = JSON.parse(await readFile(file, 'utf8'));
     assert.equal(after.day, day0 + 1, 'exactly one day despite five hours overdue');

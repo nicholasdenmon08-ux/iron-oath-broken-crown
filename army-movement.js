@@ -28,10 +28,16 @@ export function cancelMarch(w, id, {reason = 'player'} = {}) {
   const total = Math.max(1, t.due - (t.departed ?? t.due - 1)), left = Math.max(0, t.due - w.day);
   const refund = Number.isSafeInteger(t.cost) ? Math.floor(t.cost * Math.min(1, left / total)) : 0; // unspent provisions come back
   a.food = (a.food ?? 0) + refund;
+  // Halt where the column actually is: the furthest place on its road reached so far, without crossing a
+  // border (the kingdom only changes on arrival, so the army stays in the kingdom it is in).
+  const via = t.route?.via ?? [], places = w.geography?.places ?? {}, done = Math.min(1, Math.max(0, (w.day - (t.departed ?? w.day)) / total));
+  let halt = null;
+  for (let k = Math.floor(done * (via.length - 1)); k >= 0 && !halt; k--) if (places[via[k]]?.region === a.regionId) halt = via[k];
+  if (halt) (w.exploration ??= {journeys: {}, locations: {}, encounters: {}}).locations[id] = halt;
   delete w.travel[id];
   (w.lastMarch ??= {})[id] = {destination: t.destination, cancelledDay: w.day};
-  log(w, {actor: id, event: 'march cancelled', at: a.regionId, destination: t.destination, refund, reason});
-  return {at: a.regionId, refund};
+  log(w, {actor: id, event: 'march halted', at: halt ?? a.regionId, destination: t.destination, refund, reason});
+  return {at: halt ?? a.regionId, refund};
 }
 
 export function encamp(w, id, {reason = 'player'} = {}) {
@@ -77,7 +83,8 @@ export function rejoinArmy(w, id, travel) {
   need(!w.exploration?.journeys?.[id], 'Finish your current journey first');
   if (a.regionId === c.region && placeOf(w, id) === c.place) { const back = reclaim(w, id); c.rejoin = false; return {rejoined: true, soldiers: a.soldiers, reclaimed: back}; }
   need(a.regionId === c.region || !(a.soldiers > 0), 'The camp is out of reach');
-  travel(w, id, c.place); // an ordinary journey with its usual time and provisions
+  const step = travel(w, id, c.place); // a walk inside the same town is immediate; otherwise an ordinary journey
+  if (step?.local) { const back = reclaim(w, id); c.rejoin = false; return {rejoined: true, soldiers: a.soldiers, reclaimed: back}; }
   c.rejoin = true;
   return {rejoined: false, travelling: true, to: c.place};
 }
@@ -103,8 +110,9 @@ export function armyMovementTick(w) {
   }
 }
 
-export function armyAction(w, id, b, {travel} = {}) {
+export function armyAction(w, id, b, {travel, turnBack} = {}) {
   switch (b?.action) {
+    case 'turn-back': return turnBack(w, id);
     case 'cancel': return cancelMarch(w, id);
     case 'encamp': return encamp(w, id);
     case 'explore': { const c = encamp(w, id); return {encamped: true, place: c.place, note: 'You may travel within ' + (w.regions[c.region]?.name ?? c.region) + ' while the army holds camp.'}; }
@@ -125,7 +133,8 @@ export function armyMovementView(w, id) {
     commanderAway: placeOf(w, id) !== c.place || Boolean(w.exploration?.journeys?.[id]), rejoining: Boolean(c.rejoin)} : null;
   const officers = Object.values(w.battleCommand?.officers ?? {}).filter(o => o.lord === id && o.status === 'active' && w.actors[o.officer]?.alive && w.actors[o.officer].regionId === a.regionId)
     .map(o => ({id: o.officer, name: w.actors[o.officer].name}));
-  return {march, camp, soldiers: a.soldiers ?? 0, nextDayAt: w.clock?.nextTickAt ? new Date(w.clock.nextTickAt).toISOString() : null,
+  const j = w.exploration?.journeys?.[id], journey = j ? {destination: j.destination, destinationName: w.geography?.places?.[j.destination]?.name ?? j.destination, arrivalDay: j.due, daysRemaining: Math.max(0, j.due - w.day), arrivesAt: realTimeOfDay(w, j.due)} : null;
+  return {march, camp, journey, canTurnBack: Boolean(j), soldiers: a.soldiers ?? 0, nextDayAt: w.clock?.nextTickAt ? new Date(w.clock.nextTickAt).toISOString() : null,
     canCancel: Boolean(t), canEncamp: !t && !c && a.soldiers > 0, canExplore: !t && a.soldiers > 0, canRejoin: Boolean(c && !w.exploration?.journeys?.[id] && (camp.commanderAway || c.delegate)),
     canDelegate: Boolean(c && !c.delegate && officers.length), officers, canResume: Boolean(!t && w.lastMarch?.[id] && (!c || (!c.delegate && !camp.commanderAway))),
     resumeTo: w.lastMarch?.[id] ? {id: w.lastMarch[id].destination, name: name(w.lastMarch[id].destination)} : null};
@@ -139,5 +148,30 @@ export function releaseStalledMarch(w, id, reason) {
   if (w.travel?.[id]) out.cancelled = cancelMarch(w, id, {reason});
   if (a.soldiers > 0) out.camp = encamp(w, id, {reason});
   out.soldiersAfter = a.soldiers ?? 0; out.goldAfter = a.gold;
+  return out;
+}
+
+// Operator diagnostics (never shown to players): the persisted movement state of the named characters.
+export function movementDiagnostics(w, ids) {
+  const e = w.exploration ?? {};
+  return ids.filter(id => w.actors[id]).map(id => { const a = w.actors[id]; return {id, name: a.name, alive: a.alive, account: !!a.accountId, kind: a.kind, regionId: a.regionId, location: e.locations?.[id] ?? null,
+    soldiers: a.soldiers ?? 0, army: a.army ?? {}, gold: a.gold, food: a.food, march: w.travel?.[id] ?? null, journey: e.journeys?.[id] ?? null, encounter: e.encounters?.[id] ?? null,
+    camp: w.encampments?.[id] ?? null, lastMarch: w.lastMarch?.[id] ?? null, captive: !!w.warLedger?.captives?.[id], turnBudget: a.turnBudget ?? null,
+    missions: Object.values(w.missions ?? {}).filter(m => m.status === 'active' && m.assignment?.actorId === id).map(m => m.id), recent: (w.armyMovements ?? []).filter(m => m.actor === id).slice(-10)}; });
+}
+
+// Repair for movement frozen by a stopped world clock: a march or journey that has not advanced since it set out
+// (the day never moved) is halted where it began, the army keeps everything and holds camp, and the campaign
+// stays resumable. Anything that has made real progress is left alone. Safe to run again: it finds nothing.
+export function releaseFrozenMovement(w, id, reason) {
+  const a = w.actors[id];
+  if (!a?.alive) return null;
+  const t = w.travel?.[id], j = w.exploration?.journeys?.[id];
+  const frozenMarch = t && (t.departed === undefined || t.departed >= w.day), frozenJourney = j && (j.departed === undefined || j.departed >= w.day);
+  if (!frozenMarch && !frozenJourney) return {actor: id, changed: false};
+  const out = {actor: id, name: a.name, changed: true, soldiersBefore: a.soldiers ?? 0, goldBefore: a.gold, foodBefore: a.food, armyBefore: structuredClone(a.army ?? {})};
+  if (frozenMarch) { out.march = cancelMarch(w, id, {reason}); if (a.soldiers > 0) out.camp = encamp(w, id, {reason}); }
+  if (frozenJourney) { const refund = j.food ?? 0; a.food = (a.food ?? 0) + refund; delete w.exploration.journeys[id]; out.journey = {destination: j.destination, refund}; }
+  out.soldiersAfter = a.soldiers ?? 0; out.goldAfter = a.gold; out.foodAfter = a.food;
   return out;
 }

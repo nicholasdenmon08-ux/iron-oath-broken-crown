@@ -17,12 +17,11 @@ function news(w,a,since){
 }
 export function tavernConversation(w,id,other){
  const a=w.actors[id],b=w.actors[other],e=w.exploration,p=w.geography?.places[e?.locations[id]];
- if(!a?.alive||!b?.alive||a.age<18||b.age<18||id===other||!p||p.type!=='tavern'||e.locations[other]!==p.id||a.regionId!==b.regionId||p.region!==a.regionId||e.journeys[id]||e.journeys[other]||w.travel?.[other]||w.warLedger?.captives?.[other]||!canSpendTurn(w,id))throw Error('Conversation unavailable');
+ if(!a?.alive||!b?.alive||a.age<18||b.age<18||id===other||!p||p.type!=='tavern'||e.locations[other]!==p.id||a.regionId!==b.regionId||p.region!==a.regionId||e.journeys[id]||e.journeys[other]||w.travel?.[other]||w.travel?.[id]||w.warLedger?.captives?.[id]||w.warLedger?.captives?.[other])throw Error('Conversation unavailable');
  if((b.kind==='player'||b.accountId||b.id==='rowan')&&e.consent?.[id+':'+other]!==w.day)throw Error('Conversation requires consent');
  const previous=a.travelContacts?.[other]?.lastDay??w.day-30;
  if(a.travelContacts?.[other]?.conversationDay===w.day)throw Error('Already caught up today');
  if(socialTrust(b,id)<25)throw Error('The acquaintance declines to talk');
- spendTurn(w,id,'tavern conversation');
  const result={day:w.day,place:p.id,other,name:b.name,since:previous,news:b.shareLifeNews===true?news(w,b,previous):[],shared:a.shareLifeNews===true?news(w,a,previous):[]};
  rememberMeeting(w,id,other,'tavern conversation');a.travelContacts[other].conversationDay=w.day;
  if(e.consent)delete e.consent[id+':'+other];
