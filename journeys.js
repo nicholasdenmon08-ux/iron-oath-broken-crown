@@ -114,12 +114,19 @@ export function hospitalityOptions(s) {
   if (!s.options?.adult) return [];
   if (s.travel) return [{note: 'You are on the march. Gatherings need the host at home; leaving cancels any you have planned.'}];
   const recent = (s.hospitality?.events ?? s.hospitality ?? []);
-  const hosted = (Array.isArray(recent) ? recent : Object.values(recent)).find(e => e?.host === s.actor.id && s.day - e.day < 7);
-  if (hosted) return [{note: 'You hosted a ' + hosted.kind + ' on day ' + hosted.day + '. You can host again on day ' + (hosted.day + 7) + '.'}];
+  const mine = (Array.isArray(recent) ? recent : Object.values(recent)).filter(e => e?.host === s.actor.id).sort((a, b) => b.day - a.day);
+  const out = [];
+  const held = mine.find(e => e.status === 'held');
+  if (held) {
+    const words = {attended: 'attended (trust rose)', accepted: 'accepted but was not there when it was held', declined: 'declined', pending: 'never answered'};
+    out.push({note: 'Your ' + held.kind + ' on day ' + held.day + ': ' + Object.entries(held.guests ?? {}).map(([id, st]) => nameOf(s, id) + ' ' + (words[st] ?? st)).join('; ') + '.'});
+  }
+  const hosted = mine.find(e => s.day - e.day < 7);
+  if (hosted) return [...out, {note: 'You hosted a ' + hosted.kind + ' on day ' + hosted.day + '. You can host again on day ' + (hosted.day + 7) + '.'}];
   const partners = new Set((s.options.courtship?.partners ?? []).map(p => p.id));
   const guests = [...(s.options.courtship?.partners ?? []), ...(s.localContacts ?? []).filter(c => !partners.has(c.id))].slice(0, 40);
-  if (!guests.length) return [{note: 'Nobody is nearby to invite.'}];
-  return [{label: 'Host a gathering', route: '/hospitality', body: {action: 'host'},
+  if (!guests.length) return [...out, {note: 'Nobody is nearby to invite.'}];
+  return [...out, {label: 'Host a gathering', route: '/hospitality', body: {action: 'host'},
     input: {kind: 'select', key: 'kind', options: Object.entries(GATHERINGS).map(([k, [g, f, b]]) => ({value: k, label: k + ' (' + g + ' gold, ' + f + ' food, +' + b + ' trust)'}))},
     input2: {kind: 'multi', key: 'guests', options: guests.map(c => ({value: c.id, label: c.name + (c.trust != null ? ' \u00b7 trust ' + c.trust : '')}))},
     after: body => ({...body, honored: body.guests?.[0] ?? null})}];
@@ -219,3 +226,71 @@ export function renderOptions(ctx, parent, title, options) {
   parent.append(box);
   return box;
 }
+
+// --- Choice clarity (gameplay-006, owner screenshot) ---------------------------------------------
+// Bare enum buttons become explicit verb + object labels. Effects are stated only where verified in
+// the engine source (rite traits, patronage, mission branches, expeditions); otherwise the label only
+// says what the action is. Keyed by page, then by the button's exact text.
+const RITE = {
+  plan: 'Plan a careful route across (+4 insight)', persevere: 'Push straight through the crossing (+4 courage)', cooperate: 'Lead the group across together (+4 leadership)',
+  share: 'Share your scarce supplies with the stranger (+4 empathy)', organize: 'Organize others to help the stranger (+4 stewardship)', continue: 'Keep your supplies and continue on your way (+4 independence)',
+  mediate: 'Mediate between the two companions (+4 diplomacy)', uphold: 'Hold them to the promise as it was made (+4 loyalty)', investigate: 'Find out what was really promised (+4 learning)',
+  warrior: 'Pursue the calling of a warrior (+4 martial)', scholar: 'Pursue the calling of a scholar (+4 learning)', merchant: 'Pursue the calling of a merchant (+4 commerce)',
+  steward: 'Pursue the calling of a steward (+4 stewardship)', diplomat: 'Pursue the calling of a diplomat (+4 diplomacy)'};
+export const CHOICE_TEXT = {
+  Overview: RITE,
+  Missions: {press: 'Press on with the dispatch (+5 standing with the giver)', caution: 'Proceed with caution (+2 standing)', aid: 'Send provisions to aid the effort (costs 5 food, +8 standing)'},
+  'Pacts and sacred journeys': {explore: 'Explore deeper (a spring heals; a crypt may injure you, with more learning and influence)', retreat: 'Turn back safely (no reward, no risk)'},
+  'Religious authority and relics': {deny: 'Plead innocent before the tribunal', admit: 'Admit the charge before the tribunal', ward: 'Perform a warding rite', relic: 'Venerate a relic', invoke: 'Invoke divine favour',
+    explore: 'Explore deeper (more learning, possible injury)', retreat: 'Turn back safely (no reward, no risk)',
+    acquit: 'Acquit the accused', censure: 'Censure the accused', dismiss: 'Dismiss the case'},
+  Beliefs: {'sunni with Sufi tradition': 'Embrace Sunni Islam with the Sufi tradition', 'shia with Sufi tradition': 'Embrace Shia Islam with the Sufi tradition'},
+  Court: {accept: 'Accept this offer', decline: 'Decline this offer', peace: 'Propose peace to the chosen ruler', alliance: 'Propose an alliance to the chosen ruler', scout: 'Send scouts to report on them', persuade: 'Try to persuade them', faction: 'Invite them to your faction'},
+  Campaigns: {garrison: 'Station soldiers at the chosen place', withdraw: 'Withdraw your garrison', equipment: 'Equip your soldiers', ship: 'Ship soldiers by sea', surrender: 'Surrender the chosen place', ransom: 'Ransom the chosen captive', release: 'Release the chosen captive',
+    transfer: 'Transfer this property to the chosen person', divide: 'Divide shares of this property with them', grant: 'Grant this property to them for service', service: 'Set the service owed for this grant', revoke: 'Revoke this grant', tax: 'Set the rent or tax on this property', regent: 'Appoint them regent of this property'},
+  Service: {seek: 'Ask the chosen patron to take you into service', accept: 'Accept the offer of service', decline: 'Decline the offer of service', leave: 'Leave your current service', mentor: 'Mentor the chosen person',
+    join: 'Join the chosen institution', study: 'Study at the chosen institution', donate: 'Donate the amount to the institution', pilgrimage: 'Make a pilgrimage', craft: 'Craft a sacred object', spell: 'Practise a sacred rite'},
+  Military: {balanced: 'Order a balanced battle line', assault: 'Order an all-out assault', defensive: 'Order a defensive stand', withdraw: 'Order a fighting withdrawal'},
+  Fealty: {gift: 'Give a gift of gold (+2 loyalty and trust, more for larger gifts, up to +8)', visit: 'Pay a visit in person (+4 loyalty and trust)', advice: 'Offer counsel (+3 loyalty and trust)', praise: 'Offer public praise (+3 loyalty and trust)',
+    accept: 'Accept the request', decline: 'Decline the request', grant: 'Grant the settlement', withhold: 'Withhold the settlement', defer: 'Defer the decision'},
+  'Intelligence and household': {'doubleAccept covert offer': 'Accept the covert offer as a double agent', 'doubleDecline covert offer': 'Refuse the covert offer and stay loyal', 'accept agent offer': 'Accept the agent\u2019s offer', 'decline agent offer': 'Decline the agent\u2019s offer'},
+  'Feudal obligations': {'accept accord': 'Accept the proposed accord', 'decline accord': 'Decline the proposed accord'},
+  Life: {'accept guardian duty': 'Accept the duty of guardian', 'decline guardian duty': 'Decline the duty of guardian'},
+};
+export function clarifyLabel(page, text) {
+  const t = String(text ?? '').trim();
+  return CHOICE_TEXT[page]?.[t] ?? null;
+}
+
+// --- Actionable refusals -----------------------------------------------------------------------
+// The engine's generic refusals ("property unavailable") become reasons and next steps, computed from
+// the player's own state and the rules in the engine source. Unknown refusals are left unchanged.
+export function explainRefusal(route, body, message, s) {
+  const m = String(message ?? ''), a = s?.actor ?? {}, gold = a.gold ?? 0;
+  const need = list => list.filter(Boolean).join(' ');
+  switch (m) {
+    case 'property unavailable': return need(['You can buy property only at a village, holding or site in the region you are in, if nobody else owns it.',
+      PRICE[body?.kind] && gold < PRICE[body.kind] ? 'A ' + body.kind + ' costs ' + PRICE[body.kind] + ' gold; you have ' + gold + '.' : '',
+      'Use \u201cBuy a home here\u201d on a nearby settlement in the atlas, or the property list on the Campaigns page.']);
+    case 'materials unavailable': return 'Crafting costs 10 gold' + (gold < 10 ? ' (you have ' + gold + ')' : '') + ' and needs at least 3 units of wood or iron in this region\u2019s market. Try another region or wait for supply.';
+    case 'craft unavailable': return 'Crafting needs the artisan profession, once per day, and you must not be travelling.';
+    case 'patronage unavailable': return 'Patronage is at least 10 gold' + (gold < 10 ? ' (you have ' + gold + ')' : '') + ', given in person in the institution\u2019s region (the Grand Library accepts patrons from anywhere).';
+    case 'founding unavailable': return 'Founding costs 100 gold' + (gold < 100 ? ' (you have ' + gold + ')' : '') + ', needs a matching active profession, and a name not already used in this region.';
+    case 'cannot adopt': return 'Adopting needs the animal\u2019s fee, a name, space in your household and, for rare animals, leadership 60. Unicorns cannot be adopted.';
+    case 'appointment unauthorized': return 'Only a ruler can appoint officers, and only people of your realm who have sworn fealty to you.';
+    case 'insufficient supplies': return 'This dispatch costs more gold or provisions than you carry. The cost is shown on the mission.';
+    case 'troops required': return 'Assault and defence approaches need soldiers committed. Recruit a levy on the Military page or choose another approach.';
+    case 'cannot march': return 'Marching needs soldiers, a neighbouring destination, no march already under way, and no active mission.';
+    case 'marriage unavailable': return 'Both of you must be unmarried adults in the same region, not close kin, with courtship allowed. Eligible partners are listed on the marriage page.';
+    case 'no eligible bloodline claim': return 'Claims come from descent from a ruler or from a displaced ruling family. The Succession page lists any you hold.';
+    case 'Conversation unavailable': return 'Conversations happen in person in a tavern: you both need to be at the same tavern, adults, and not travelling.';
+    case 'The acquaintance declines to talk': return 'They do not trust you enough yet (trust 25 is needed). Host them at a gathering first.';
+    case 'invalid gathering': return 'Choose 1 to 12 adult guests who are in your region; you can host once every 7 days.';
+    case 'insufficient provisions': return 'You need the gathering\u2019s gold and food, plus 2 of each per guest.';
+    case 'Travel unavailable': return 'Personal travel is not possible while someone has stopped you on the road (answer them first), while you lead soldiers (march them instead), are on an active mission or journey, or are a captive. You also cannot travel to the place you are already in.';
+    case 'Destination is not adjacent': return 'You can travel within your region or to a neighbouring one.';
+    case 'too many requests': return 'You are acting faster than the server allows. Wait a few seconds and try again.';
+    default: return null;
+  }
+}
+const PRICE = {home: 60, farm: 120, shop: 180, estate: 400};
