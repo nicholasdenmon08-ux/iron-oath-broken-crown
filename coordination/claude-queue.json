@@ -6,6 +6,81 @@
       "status": "ready",
       "title": "End-to-end gameplay integration and default atlas",
       "instructions": "Read AGENTS.md. Use isolated worktree. Audit existing gameplay modules through server, UI, persistence and browser. Make modern terrain atlas default with legacy fallback. Connect existing gameplay actions before adding mechanics. Preserve canonical geography and saves. Run npm test and browser tests where available. Push separate branch and report commit, tests and blockers in coordination/claude-report.json on your branch. No public deployment, secrets, expenses or production changes."
+    },
+    {
+      "id": "auth-002",
+      "status": "ready",
+      "title": "Persistent login and safe legacy account recovery",
+      "instructions": "After atlas-001, audit authentication and persistence. Design and implement tested email/password authentication with secure hashing or verified hosted auth, persistent revocable sessions, rate limiting, and secure password reset. Preserve existing account IDs and character state. Provide administrator-only verified migration/recovery for legacy accounts including Delmont; never authorize by character name alone. Do not reset live accounts, expose credentials, modify production databases, deploy publicly or incur expenses. Report tests and blockers. Coordinate with Rowan before integrating."
+    },
+    {
+      "id": "atlas-003",
+      "status": "ready",
+      "title": "Private alpha screenshot fixes and world clock verification",
+      "instructions": "Inspect deployed alpha screenshot findings: clipped search/status/toolbar, rectangular raster ocean seam, gridlike borders, repetitive forests, angular rivers, Day 0 and no observed armies or convoys. Fix responsive layout and ocean blending, preserve canonical geography. Audit clock configuration and autonomous activity in isolated tests; distinguish fog of war from inactivity. Do not advance or reset live world. Align existing artwork candidate with canonical land mask before use; no paid generation. Report browser screenshots, tests and blockers on separate branch."
+    },
+    {
+      "id": "art-004",
+      "status": "ready",
+      "title": "Replace procedural atlas art with registered illustrated terrain",
+      "instructions": "Use the existing artwork candidate https://d8j0ntlcm91z4.cloudfront.net/user_3Db6ieZv3nTOFKHV4oKufHcxVHZ/hf_20261218_234103_64f7bc6f-035f-44f6-81dd-5ab87530b2bd.ee9104e2cd9d18b0606b58b2523abf87cac3fd4e477a68933cf7b892052229bb.png as visual candidate only. Register to canonical 300x200 land mask, preserve all settlement IDs and positions, reject mismatched coastlines rather than stretch blindly. Implement local versioned artwork source and zoom tiles with procedural fallback, seamless ocean, organic forests and mountain relief, distinct settlement sprites, live overlays independent of artwork. Prioritize visual quality; provide side-by-side browser screenshots at continental and local zoom. No paid generation or live deployment until reviewed. Coordinate with atlas-003; separate branch. User explicitly rejects popup or static preview. Deliver actual MapLibre terrain replacement as default playable map, with registered geography, interactive overlays, zoom and fallback. Prioritize this assignment immediately alongside auth; report implementation and browser evidence, not just a plan. Apply the same illustrated atlas standard to EVERY map surface: world, kingdom, province, county, settlement, travel, military, siege, trade, diplomacy, estate and minimap wherever present. Inventory all map renderers and entry points; use shared registered terrain, visual tokens, sprites and coordinate transforms; retire legacy procedural renderers from normal gameplay only after equivalent functionality and fallback are verified. Maintain zoom continuity, stable IDs, authorized visibility, responsive controls, and region-specific detail. Provide screenshots and interaction tests for each map surface, explicitly list any remaining legacy renderer. No popup substitutes.",
+      "priority": "P0"
+    },
+    {
+      "id": "assets-005",
+      "priority": "P0",
+      "status": "ready",
+      "title": "Integrate existing game graphics library throughout gameplay",
+      "instructions": "Inventory existing game graphics in repository and authorized local game asset folders; coordinate Merlin catalog. Do not indiscriminately import Downloads or private film footage. Verify provenance and game-use rights, deduplicate, classify terrain tiles, buildings, portraits, heraldry, units, items, UI and event illustrations. Build versioned asset manifest and optimized WebP/PNG sprite atlases, lazy loading and fallbacks. Replace placeholder graphics with matching assets in actual interactive map and gameplay screens, not gallery popups. Report discovered counts, integrated counts, missing categories and browser screenshots. No paid generation. Mandatory screen-by-screen visual coverage audit: login and origin selection, character profile and family tree, court and council, diplomacy, settlement detail, tavern, market, inventory, employment, farms/workshops, religious sites, travel, military recruitment, battle/siege reports, succession, exile, chronicles and notifications. Bind artwork to actual entity/type/region/event, stable portrait identities, responsive crops, accessible alt text, reduced-motion support, lazy loading and no misleading images of hidden characters. Include screenshot evidence and asset coverage matrix per screen; use existing approved graphics first. No generic gallery or decorative images that obstruct controls."
+    },
+    {
+      "id": "gameplay-006",
+      "priority": "P0",
+      "status": "ready",
+      "title": "Complete end-to-end gameplay and design coverage audit",
+      "instructions": "Inventory every gameplay module, server route, design document, continuation item and prior coordination assignment. Build traceability matrix with mechanic, prerequisites, UI entry point, authorized API, persistence, NPC interaction, consequences, visibility, mobile journey and test evidence. Mark implemented-but-unreachable, partially connected, design-only and verified separately. Connect missing player journeys across family, succession, concealed heirs, guardianship, exile, diplomacy, warfare, trade, employment, estates, faith, guilds, politics, espionage, Rowan autonomy, chronicles, notices and safety. Preserve canon, existing saves, age protections and free core. Use contextual actions and readable feedback; avoid exposing privileged routes or concealed identities. Add regression and browser journey tests, 30/365-day isolated NPC soak, and report gaps explicitly. Work in separate branch, coordinate overlapping atlas/auth tasks. No public deployment or expenses."
+    },
+    {
+      "id": "settlements-007",
+      "priority": "P0",
+      "status": "ready",
+      "title": "Living settlement visits and interactive NPCs",
+      "instructions": "Audit existing settlement, NPC, dialogue, travel and relationship APIs; implement actual arrival/location screen with region-specific existing artwork, stable local identity, prosperity/weather/war state, districts and available establishments. Show actual locally present and visible NPCs with stable portraits, names, occupations, relevant relationship and availability. Provide contextual talk choices and authorized actions (greetings, local news, work, trade, introductions, diplomacy, recruitment, quests where supported), persistent consequences and NPC memory through existing systems. Do not invent population or expose hidden identities; enforce age protections and location permissions server-side. Connect travel/map selection to arrival, distinguish remote inspection from physical presence. Add mobile UI, empty-state explanations, tests for distinct towns, NPC presence, action persistence and privacy. Coordinate with assets-005 and gameplay-006; report exact implemented routes and screenshots."
+    },
+    {
+      "id": "rowan-008",
+      "priority": "P0",
+      "status": "ready",
+      "title": "Rowan persistent character and player-perspective QA",
+      "instructions": "Locate existing canonical Rowan identity and autonomy implementation before creating anything; reuse identity, never duplicate or reset. Implement or verify authorized persistent Rowan player/NPC control and ordinary player-perspective browser QA in private alpha. Walk signup/login, arrival, local NPC conversations, travel, work, trade, family, politics, military and atlas; capture actual defects, screenshots and reproducible steps, then fix on isolated branch. No admin bypass, hidden knowledge, live clock changes, spending or secrets in logs. Use isolated test world for destructive actions. Report whether Rowan exists and is actually playable, and whether ongoing autonomous simulation is running."
+    },
+    {
+      "id": "war-009",
+      "priority": "P0",
+      "status": "ready",
+      "title": "End-to-end warfare engine and living military atlas",
+      "instructions": "Audit existing military engine, routes, NPC decisions and tests before extending. Connect recruitment, command hierarchy, levies, equipment, supply, morale, movement, terrain/weather, reconnaissance, battle resolution, sieges, occupation, prisoners, peace and demobilization where supported. Ensure actual player and NPC armies appear on shared illustrated atlas according to authorized visibility; use existing unit, siege and battlefield graphics. Connect war consequences to economy, population, estates, succession, diplomacy and chronicles. Verify UI actions and persistence, mobile controls, isolated deterministic battle/siege scenarios and 30/365-day NPC soak. Distinguish existing verified mechanics from missing or design-only; do not advance live clock, reset saves, or invent activity. Coordinate gameplay-006, atlas art-004 and Rowan-008; report branch, tests, screenshots and unresolved issues."
+    },
+    {
+      "id": "economy-010",
+      "priority": "P0",
+      "status": "ready",
+      "title": "Playable economic engine and observable commerce",
+      "instructions": "Audit economy.js, enterprise.js and production/worksite systems. Connect existing business founding, cargo purchase/sale, share offers/exits, capitalization, dividends, inheritance disputes, merchant routes and NPC investment to contextual player UI. Verify actual travel and market transactions, regional prices, supply chains, wages, taxation, war disruption and visible authorized caravans. Investigate stranded unprofitable cargo and gold/stock conservation; add deterministic tests and isolated 30/365-day economic soak with metrics. Use existing artwork for goods, shops, workshops and caravans. Preserve saves, free core and privacy. Report verified routes, screenshots and remaining gaps; coordinate other P0 tasks."
     }
-  ]
+  ],
+  "executionPolicy": {
+    "mode": "integration-first",
+    "order": [
+      "gameplay-006",
+      "settlements-007",
+      "war-009",
+      "economy-010",
+      "auth-002",
+      "rowan-008",
+      "art-004",
+      "assets-005"
+    ],
+    "instruction": "Owner directs all existing engines connected before dramatic interface overhaul. Prioritize real player journeys, persistence, NPC consequences and regression tests. Defer cosmetic redesign until functional integration acceptance. Security and access blockers may preempt order. No new speculative mechanics. Report actual commits and test evidence."
+  }
 }

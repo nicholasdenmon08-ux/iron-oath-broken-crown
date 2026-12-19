@@ -366,6 +366,7 @@ export async function mountAtlas(ctx) {
     map.addLayer({id: 'continuousTerrain', type: 'raster', source: 'terrainRaster', paint: {'raster-fade-duration': 0}}, 'provinceBorders');
     map.setLayoutProperty('terrain', 'visibility', 'none');
   }
+
   for (const type of ['village', 'fiefdom', 'city', 'fortress', 'religious']) map.addImage('atlas-' + type, settlementIcon(type), {pixelRatio: 2});
   map.addLayer({id: 'settlementArt', type: 'symbol', source: 'settlements', layout: {'icon-image': ['concat', 'atlas-', ['get', 'type']], 'icon-allow-overlap': true,
     'icon-size': ['interpolate', ['linear'], ['zoom'], 1, ['match', ['get', 'type'], ['city', 'fortress'], .16, .05], 4, ['match', ['get', 'type'], ['city', 'fortress'], .4, ['village'], .12, .25], 7, .65, 10, 1.2]}});
