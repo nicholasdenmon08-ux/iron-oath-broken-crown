@@ -411,7 +411,7 @@ function mountTown(ctx, section, force = false) {
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
   const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=22');
+    townModule ??= await import('./settlement-client.js?v=23');
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
   };
@@ -437,8 +437,8 @@ function mountDefaultAtlas(ctx, section) {
   const status = document.createElement('p'); status.className = 'ioNote'; status.textContent = 'Loading the world atlas…'; holder.append(status);
   const start = async () => {
     try {
-      atlasModule ??= await import('/atlas-client.js?v=0.40.2');
-      await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place); }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
+      atlasModule ??= await import('/atlas-client.js?v=0.40.4');
+      await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, refresh: ctx.refresh, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place); }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
       status.remove();
     } catch (e) {
       status.textContent = 'The terrain atlas could not load (' + e.message + '). Showing the classic map.';
@@ -447,6 +447,21 @@ function mountDefaultAtlas(ctx, section) {
   };
   // Mount only when the Map page is actually visible, so MapLibre measures a real size.
   // enhance() runs before navigate() hides inactive pages, so decide after this task completes.
+  setTimeout(() => {
+    if (!section.isConnected) return;
+    if (!section.hidden) { start(); return; }
+    const mo = new MutationObserver(() => { if (!section.isConnected) mo.disconnect(); else if (!section.hidden) { mo.disconnect(); start(); } });
+    mo.observe(section, {attributes: true, attributeFilter: ['hidden']});
+  }, 0);
+}
+
+// Illustrated inventory on the Health & gear page (wardrobe-ui.js), loaded only when the page is shown. The
+// classic equipment list stays below it.
+function mountWardrobePage(ctx, section) {
+  if (!section) return;
+  const host = document.createElement('div'); host.className = 'ioWardrobeHost';
+  section.querySelector('.pageHero')?.after(host) ?? section.prepend(host);
+  const start = () => import('/wardrobe-ui.js?v=1').then(m => m.mountWardrobe(host, {api: ctx.rawApi})).catch(e => { host.textContent = 'The wardrobe could not load (' + e.message + ').'; });
   setTimeout(() => {
     if (!section.isConnected) return;
     if (!section.hidden) { start(); return; }
@@ -555,6 +570,7 @@ export function enhance(ctx) {
     p.className = 'ioEmpty';
   }
   mountDefaultAtlas(wrapped, sectionOf(main, 'Map'));
+  mountWardrobePage(wrapped, sectionOf(main, 'Health & gear'));
   setTimeout(() => { const d = sectionOf(main, 'Daily life'); if (d?.isConnected) mountTown(wrapped, d); }, 0);
 }
 if (typeof window !== 'undefined') window.IronIntegration = {enhance};

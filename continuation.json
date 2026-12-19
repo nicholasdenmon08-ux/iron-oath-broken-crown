@@ -195,17 +195,57 @@
       ],
       "test": "tests/atlas-network.test.js; browser atlas views continent/region/local desktop and mobile",
       "scope": "least-cost road network over elevation connecting all 2,832 settlements (highways/roads/tracks/trails, regional materials, bridges/fords/ferries, passes, milestones, one island sea route) and downstream-widening meandering rivers with deltas, lakes and floodplains on the canonical courses; visual only, journey times not yet affected"
+    },
+    {
+      "files": [
+        "travel-network.js",
+        "travel-view.js",
+        "exploration.js",
+        "strategy.js",
+        "enterprise.js",
+        "settlement-view.js",
+        "atlas-live.js",
+        "rowan.js",
+        "atlas-network.js"
+      ],
+      "test": "tests/travel-network.test.js (10); updated tests/logistics, strategy, enterprise; scripts/travel-balance.mjs",
+      "scope": "2026-12-19 Phase II A: road network drives personal journeys, army marches and merchant caravans (time, food, ferry tolls to treasury, swollen fords, snowbound passes, weather); stored routes drawn on the atlas; armies drawn on their road and at their camp; route preview endpoint with observed-only risk warnings. Intermittent explore refusal found and fixed: a pending road encounter blocked the next journey; refusals now give reasons. Balance (clear weather): in-kingdom median 2 days, neighbouring capitals 4, armies 5"
+    },
+    {
+      "files": [
+        "ui-kit.js",
+        "travel-ui.js",
+        "military-ui.js",
+        "layers.js",
+        "mobile.html",
+        "atlas-client.js",
+        "settlement-client.js"
+      ],
+      "test": "browser --only atlas,military,settlement,wardrobe,account desktop 1440x900 and phone 390x844",
+      "scope": "interface kit (sheet/bottom sheet, chips, consequence previews, choice cards, loading/error states); route preview before travel and marches; four siege buttons replaced by one tactic chooser fed by the siege's own table (SIEGE_TACTICS) and siegeBlock reasons; tavern interior race fixed (scene swap no longer depends on a fade finishing, waits for a visible stage)"
+    },
+    {
+      "files": [
+        "apparel.js",
+        "appearance.js",
+        "paperdoll.js",
+        "wardrobe-ui.js",
+        "iso-town.js",
+        "integration-ui.js",
+        "server.js"
+      ],
+      "test": "tests/wardrobe.test.js (6, incl. HTTP persistence across restart); browser wardrobe group desktop and phone",
+      "scope": "visible equipment with TEMPORARY DEVELOPMENT ART (not artistically approved): 12 slots, 30 items bought with in-game gold, two-handed/shield, weight and age rules; appearance model sharing portrait identity, house heraldry by lineage; shared-rig paper doll with idle/walk/run/talk/work/gesture/draw/sheathe/attack/block/mounted; illustrated inventory with comparison, drag-and-drop and tap; player's settlement figure wears server-confirmed equipment; persists across sign-out and restart. Spine excluded (paid licence), DragonBones excluded (unmaintained)"
     }
   ],
   "remaining": [
     {
       "batch": 0,
       "files": [
-        "exploration.js",
-        "strategy.js",
-        "atlas-network.js"
+        "atlas-client.js",
+        "integration-ui.js"
       ],
-      "next": "use the /atlas/network edge graph (length, class, crossings, passes) for journey time, trade cost and military logistics; needs balance review and updated travel tests"
+      "next": "Phase II B: atlas inspection panel (castle: lord, defences, institutions, actions; army: commander, strength, supplies, location, orders; character: profile) using /settlement and live activity; unit cards and portrait cards"
     },
     {
       "batch": 0,
@@ -315,5 +355,11 @@
       "next": "run node scripts/browser-playtest.mjs where Chrome is available"
     },
     "vigilant-enjoyment domain returns 'Application not found' (deploy succeeds; domain mapping is a Railway setting)"
+  ],
+  "known_defects": [
+    "settlement stage canvas is wider than its column on desktop (pre-existing, seen in tours before Phase II)",
+    "other characters in settlements still use the older generated figures; profiles and conversations show portraits only",
+    "logistics.js shipments and maritime.js fleets still use their own timing, not the road network",
+    "armour protection and weight are displayed but do not yet affect combat"
   ]
 }

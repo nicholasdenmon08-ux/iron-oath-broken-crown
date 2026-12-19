@@ -244,8 +244,9 @@ export function buildIsoTown(s, env) {
   if (!s.textures.exists('io-shadow')) { const c = canvas(32, 16), x = c.getContext('2d'); const g = x.createRadialGradient(16, 8, 1, 16, 8, 15); g.addColorStop(0, 'rgba(10,12,20,.45)'); g.addColorStop(1, 'rgba(10,12,20,0)'); x.fillStyle = g; x.scale(1, .5); x.fillRect(0, 0, 32, 32); s.textures.addCanvas('io-shadow', c); }
   const figures = [];
   const addFigure = (p, cell, self = false) => {
-    const key = 'iso-fig:' + p.id + ':' + L.style.kingdom + (self ? ':me' : '');
-    const m = texture(key, () => { const f = paintFigure(p, L.style, {res: Math.max(1.5, res), self}); return {...f, anchor: [0, 0]}; });
+    let key = 'iso-fig:' + p.id + ':' + L.style.kingdom + (self ? ':me' : '');
+    const doll = self && env.appearance && env.paperdoll; if (doll) key += ':' + env.appearanceKey; // your figure wears what the server says you wear
+    const m = texture(key, () => { const f = doll ? env.paperdoll.bakeTownStrip(env.appearance, {res: Math.max(1.5, res), self}) : paintFigure(p, L.style, {res: Math.max(1.5, res), self}); return {...f, anchor: [0, 0]}; });
     const tex = s.textures.get(key); if (!tex.has('1')) for (let f = 0; f < m.frames; f++) tex.add(String(f), 0, f * m.frameWidth, 0, m.frameWidth, m.frameHeight);
     const [x, y] = L.toWorld(cell[0] + .5, cell[1] + .5);
     const spr = s.add.sprite(x, y, key, '0').setOrigin(.5, 1).setScale(1 / m.res).setDepth(y);

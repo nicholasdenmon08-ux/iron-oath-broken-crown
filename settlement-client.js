@@ -8,7 +8,7 @@ import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, ch
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=2';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=4';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=7';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=8';
 import {styleFor} from './regional-styles.js?v=1';
 
 let instance = null, PH = null, refreshing = null;
@@ -57,6 +57,7 @@ async function createInstance(host, ctx) {
   async function load() {
     self.loadedAt = performance.now();
     view = await api('/settlement?place=' + encodeURIComponent(self.placeId)); ex = view.exploration ?? {}; // one request: the route includes your journey, encounter and company
+    if (view.viewer.present && !myLook) try { const [ap, pd] = await Promise.all([api('/appearance'), import('/paperdoll.js?v=1')]); myLook = {ap, pd}; } catch (e) { console.warn('appearance unavailable', e); } // once per visit; the wardrobe announces changes
     venue = view.establishments.find(e => e.id === view.viewer.venue && VENUES.includes(e.type)) ?? null;
     map = settlementMap(view);
     room = venue ? interiorMap(venue.type, venue.id) : null;
@@ -65,9 +66,12 @@ async function createInstance(host, ctx) {
     if (!changed && game) return; // nothing visible changed: keep the camera where the player left it
     renderHead(); renderList();
     if (!view.viewer.present && !venue && (!selected || !document.contains(panel.firstChild))) renderPublic();
+    if (venue && changed) renderInteriorPanel(); // the venue's actions do not wait for the interior scene to draw
     if (game) show();
   }
-  let lastSig = null;
+  let lastSig = null, myLook = null;
+  const lookChanged = () => { if (!root.isConnected) return window.removeEventListener('io:appearance-changed', lookChanged); myLook = null; lastSig = null; };
+  window.addEventListener('io:appearance-changed', lookChanged);
   const mode = () => venue ? 'interior' : 'town';
 
   // --- DOM: header, accessible list, selection panel, equipment ---------------------------------
@@ -87,7 +91,7 @@ async function createInstance(host, ctx) {
     } else if (!v.present) {
       const t = view.travel, days = n => n + (n === 1 ? ' day' : ' days');
       head.append(el('p', {className: 'ioTownAway', textContent: remote ? 'You see what is publicly known of ' + view.place.name + ' and what you saw yourself. Travel here to meet its people and use its buildings.' : 'Travel here to meet people and use its buildings.'}));
-      if (t?.reachable && t.direct) actionButton(head, 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ' and ' + t.food + ' food' + (t.weatherSlowed ? ', slowed by weather' : '') + ')', () => api('/personal-travel', {destination: view.place.id}));
+      if (t?.reachable && t.direct) { const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '') + (t.weatherSlowed ? ', slowed by weather' : '') + ') …'}); b.onclick = () => import('/travel-ui.js?v=1').then(m => m.confirmTravel({to: view.place.id, name: view.place.name, api, done: async () => { await load(); ctx.onChanged?.(); }})); head.append(b); }
       else if (t?.reachable) head.append(el('p', {className: 'ioNote', textContent: 'About ' + days(t.days) + ' away over ' + t.hops + ' borders. The road leads through ' + t.via + ' first.'}));
       else if (t?.reason) head.append(el('p', {className: 'ioNote', textContent: t.reason}));
     }
@@ -217,7 +221,10 @@ async function createInstance(host, ctx) {
   const scene = () => game?.scene.getScene(mode());
   function show() {
     const target = mode(), other = target === 'town' ? 'interior' : 'town';
-    if (game.scene.isActive(other)) { const cam = game.scene.getScene(other).cameras.main; cam.fadeOut(260, 0, 0, 0); cam.once('camerafadeoutcomplete', () => { game.scene.stop(other); game.scene.start(target); }); }
+    if (game.scene.isActive(other)) { // fade, but never depend on the fade finishing (a hidden page can stall it)
+      let done = false; const swap = () => { if (done || destroyed) return; if (!stage.clientWidth) return void setTimeout(swap, 250); done = true; game.scene.stop(other); game.scene.start(target); }; // scenes size themselves to the stage: wait until it is visible
+      const cam = game.scene.getScene(other).cameras.main; cam.fadeOut(260, 0, 0, 0); cam.once('camerafadeoutcomplete', swap); setTimeout(swap, 700);
+    }
     else if (game.scene.isActive(target)) game.scene.getScene(target).scene.restart();
     else game.scene.start(target);
   }
@@ -270,6 +277,7 @@ async function createInstance(host, ctx) {
       stage, select, cameraRig, weather, chimneySmoke, hearthFire, walkPath, res: coarse ? 1 : 1.5, groundScale, memory: camMemory, cache: isoCache, overrides,
       condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear'), // live weather elsewhere is intelligence
       onEncounterTap: () => { head.querySelector('.ioTownEncounter')?.scrollIntoView({block: 'nearest'}); head.querySelector('.ioTownEncounter button')?.focus(); }};
+    if (v.present && me && myLook) { env.appearance = myLook.ap; env.paperdoll = myLook.pd; env.appearanceKey = Object.values(myLook.ap.worn).map(x => x.type).join(',') || 'plain'; }
     townEnv = env;
     const t0 = performance.now();
     try { buildIsoTown(s, env); clearLoading(); globalThis.__ioLoadTrace && (globalThis.__ioLoadTrace.built = Math.round(performance.now() - started)); }
@@ -306,6 +314,10 @@ async function createInstance(host, ctx) {
     rig.cam.setZoom(fitZoom); rig.cam.centerOn(W / 2, H / 2);
     selectionMarker(s);
     s.cameras.main.fadeIn(320, 0, 0, 0);
+    renderInteriorPanel();
+  }
+  function renderInteriorPanel() {
+    if (!venue) return;
     panel.replaceChildren(el('h4', {textContent: 'Inside ' + venue.name}));
     if (venue.type === 'tavern') { actionButton(panel, 'Buy a meal (3 gold)', () => api('/venue', {action: 'meal'})); actionButton(panel, 'Take a room for the night (5 gold)', () => api('/venue', {action: 'lodging'})); }
     else { actionButton(panel, 'Research in the stacks (2 gold)', () => api('/venue', {action: 'research'})); panel.append(nav('Patronage and scholars (Guilds)', 'Guilds & contracts')); }
@@ -320,6 +332,7 @@ async function createInstance(host, ctx) {
     class Town extends Phaser.Scene { constructor() { super('town'); } create() { buildTown(this); } }
     class Interior extends Phaser.Scene { constructor() { super('interior'); } create() { buildInterior(this); } }
     game = await createGame(stage, [Boot, Town, Interior]);
+    globalThis.__ioPhaserGame = game; // test and diagnostics hook, like __ioAtlasMap
     metrics(game, started);
   }
 

@@ -5,6 +5,7 @@
 // hash of their id (computed, never stored, so saves are untouched). Minors and concealed heirs are
 // never listed. Actions are offered only to a viewer physically present; remote inspection is limited
 // to regions the viewer can observe.
+import {planRoute} from './travel-network.js';
 import {createHash} from 'node:crypto';
 import {observedRegions} from './visibility.js';
 import {hiddenHeirs} from './heir-privacy.js';
@@ -126,8 +127,12 @@ export function travelEstimate(w, viewerId, place) {
   if (!(to in prev)) return {reachable: false, reason: 'Journeys on foot stay within your own kingdom. ' + w.regions[to].name + ' is reached with a caravan (Market) or on the march (Military).'};
   const path = []; for (let r = to; r != null; r = prev[r]) path.unshift(r);
   const hops = path.length - 1, travel = Math.max(1, w.regions[from]?.weather?.travel ?? 100);
-  const days = Math.max(1, Math.ceil((hops === 0 ? 1 : hops * 3) * 100 / travel));
-  return {reachable: true, hops, days, food: days, direct: hops <= 1, via: hops > 1 ? w.regions[path[1]].name : null, weatherSlowed: travel < 100};
+  // the same road-network plan the journey would use (travel-network.js)
+  const loc = w.exploration?.locations?.[viewerId], start = w.geography.places[loc]?.region === from ? loc : from;
+  const route = planRoute(w, start, place.id, {mode: 'foot'});
+  const days = route?.days ?? Math.max(1, Math.ceil((hops === 0 ? 1 : hops * 3) * 100 / travel));
+  return {reachable: true, hops, days, food: route?.food ?? days, toll: route?.toll ?? 0, direct: hops <= 1, via: hops > 1 ? w.regions[path[1]].name : null, weatherSlowed: travel < 100,
+    road: route ? {main: route.mainRoad, length: route.length, crossings: route.crossings, passes: route.passes, highestPass: route.highestPass, risks: route.risks.map(r => r.text)} : null};
 }
 function remoteView(w, viewerId, place) {
   const region = w.regions[place.region], viewer = w.actors[viewerId], last = lastVisit(w, viewerId, place.id);

@@ -5,7 +5,7 @@
 export const JOURNAL_LIMIT = 120;
 
 const LABELS = {
-  '/road-encounter': 'Road encounter', '/venue': 'Tavern or library', '/equip': 'Equipment',
+  '/road-encounter': 'Road encounter', '/venue': 'Tavern or library', '/wardrobe': 'Wardrobe', '/equip': 'Equipment',
   '/trade': 'Market trade', '/route': 'Caravan', '/recruit': 'Recruitment', '/march': 'March', '/battle': 'Battle',
   '/siege': 'Siege', '/demobilize': 'Demobilization', '/property': 'Property', '/production-chain': 'Workshop',
   '/craft-item': 'Crafting', '/career': 'Profession', '/train': 'Training', '/decide': 'Mission', '/branch': 'Mission',

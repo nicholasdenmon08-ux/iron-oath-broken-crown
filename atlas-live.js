@@ -1,3 +1,4 @@
+import {routePoints, routeProgress} from './travel-network.js';
 // Live atlas services (v0.40): political territory, dynamic borders, live military and trade
 // activity, and a compact PNG encoding of the illustrated terrain raster.
 //
@@ -230,9 +231,15 @@ export function liveActivity(w, viewerId, {limit = 120} = {}) {
     if (!own && !(march ? seen.has(a.regionId) || seen.has(march.destination) : seen.has(a.regionId))) continue;
     const origin = regionSeat(w, a.regionId); if (!origin) continue;
     let point = origin, heading = 0, progress = null;
-    if (march && regionSeat(w, march.destination)) {
+    const camp = w.encampments?.[a.id], campAt = camp && w.geography.places[camp.place];
+    if (march?.route?.edges?.length) { // the stored road the march actually follows (travel-network.js)
+      progress = routeProgress(w, march) ?? 0;
+      ({point, heading} = along(routePoints(w, march.route), progress));
+    } else if (march && regionSeat(w, march.destination)) { // marches from older saves
       progress = clamp(1 - (march.due - w.day) / (2 + (march.weatherDelay ?? 0)), 0, 1);
       ({point, heading} = along(roadPath(origin, regionSeat(w, march.destination)), progress));
+    } else if (campAt) { // an encamped army is where its camp is, whoever is away exploring
+      point = visualPosition(campAt);
     } else {
       const h = hashString(a.id), angle = (h % 360) * Math.PI / 180, radius = 3 + (h % 5);
       point = [clamp(origin[0] + Math.cos(angle) * radius, 0, 300), clamp(origin[1] + Math.sin(angle) * radius, 0, 200)];

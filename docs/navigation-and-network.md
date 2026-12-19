@@ -57,5 +57,33 @@ ownership or saves. All 2,832 settlements are connected; one island joins by a s
 `tests/atlas-network.test.js` covers connectivity, roads staying on land, endpoints at canonical coordinates,
 crossings, regional materials, downstream widening, lakes and determinism.
 
-**Not yet done:** journey times, trade and military logistics do not use the network yet. The `edges` list carries
-length, class and crossings so travel can use it, but that changes balance and needs its own tests.
+## Functional transport (Phase II)
+
+`travel-network.js` plans every journey over the same road graph the atlas draws (built once per process,
+about 0.45 s; a route takes about 0.1 ms). It is used by:
+
+- **Personal journeys** (`exploration.js personalTravel`): time, food and ferry tolls come from the route; the
+  route is stored on the journey. Eligibility is unchanged (own kingdom or a neighbouring one). Refusals now say
+  why (`travelBlock`). A pending road encounter no longer blocks setting out (this was the intermittent
+  "explore independently" refusal: 65 % of arrivals create an encounter, which used to block the next trip).
+- **Army marches** (`strategy.js march`, `marchPlan`): from the camp or the commander's place to the
+  destination kingdom's seat at 0.8 of a rider's pace; one ration per three soldiers per day; tolls to the
+  treasury; the route is stored on the march and the atlas draws the army on it.
+- **Merchant caravans** (`enterprise.js planMerchantRoutes`): profit is net of tolls and days on the road;
+  worlds without a road route (test fixtures) keep the old three-day rule.
+- **Settlement travel estimates** and **route previews** (`GET /travel/preview?to=&mode=foot|army`) and the
+  player's own routes (`GET /travel/routes`).
+
+Time model: highway 80, road 62, track 46, trail 26, sea 100 map units a day; a quarter slower above 1,500 m;
+divided by the region's live weather factor. Fords cost 0.1 day and a full day when swollen (spring, rain,
+storm); ferries 0.25 day and a toll (2 gold on foot, 6 for a caravan, 1 per 10 soldiers); passes over 1,500 m
+add a day in winter or snow (two on trails over 2,200 m).
+
+Balance (`node scripts/travel-balance.mjs`, isolated, clear weather): two places in one kingdom median 2 days
+(p90 5); neighbouring capitals median 4 (p90 5); armies median 5 (p90 6). Winter snow roughly 1.5–2x. The old
+fixed rule was 1 day inside a kingdom, 3 to a neighbour, 2 for an army.
+
+Privacy: previews name bandit and weather risks only for kingdoms the player observes; seasonal crossings,
+passes, tolls and declared wars are public.
+
+Not yet: the logistics shipment network (`logistics.js`) and fleets (`maritime.js`) still use their own timing.

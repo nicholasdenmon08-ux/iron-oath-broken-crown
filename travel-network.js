@@ -1,0 +1,151 @@
+// Functional transport (v0.40 Phase II, workstream A). One route planner over the atlas road and waterway
+// network, used by personal journeys, army marches, merchant caravans and the route preview, so the route
+// the player is shown is the route the simulation uses. Canonical settlements and coordinates are only read.
+//
+// Time model (game days). Speeds are map units per day for a small mounted or walking party:
+//   highway 80 · road 62 · track 46 · trail 26 · sea crossing 100. Ground above 1,500 m slows a leg by a quarter.
+//   Armies move at 0.8 of that pace and caravans at 0.85. The region's live weather factor (weather.travel,
+//   100 = normal) divides speed on every leg inside that region.
+// Crossings: bridges cost nothing; fords cost a little time and become swollen (+1 day) in spring or in rain
+//   and storm; ferries cost time and a toll paid to the region's treasury. Mountain passes over 1,500 m add
+//   a day in winter or snow, two for trails over 2,200 m.
+// Balance: calibrated by scripts/travel-balance.mjs so that, in clear weather, a typical journey inside one
+//   kingdom takes 1-3 days and a journey to a neighbouring kingdom's capital about 3-5 days (the old fixed
+//   rule was 1 and 3 days regardless of distance).
+import {buildNetwork, atlasNetwork} from './atlas-network.js';
+import {visualPosition} from './atlas-cache.js';
+import {initializeGeography} from './geography.js';
+import {atlasCoordinate} from './atlas-terrain.js';
+
+export const TRAVEL_MODEL_VERSION = 1;
+export const SPEED = {highway: 80, road: 62, track: 46, trail: 26, sea: 100};
+export const PACE = {foot: 1, army: .8, caravan: .85};
+export const TOLL = {foot: 2, caravan: 6}; // ferry toll; an army pays one coin per ten soldiers (minimum 2)
+const NODE_TYPES = new Set(['village', 'city', 'fortress', 'religious', 'fiefdom']);
+
+let cache = null;
+function signature(g) { const ps = Object.values(g.places); return ps.length + ':' + ps.filter(p => NODE_TYPES.has(p.type)).length + ':' + (g.places['region-0']?.x ?? ''); }
+
+// Built once per process (about half a second) from the canonical geography.
+const perWorld = new WeakMap();
+export function transport(w) {
+  const known = perWorld.get(w); if (known && known.places === w.geography?.places) return known.t;
+  const g = initializeGeography(w), sig = signature(g);
+  if (cache?.sig === sig) { perWorld.set(w, {places: g.places, t: cache}); return cache; }
+  const nodes = Object.values(g.places).filter(p => NODE_TYPES.has(p.type)).map(p => { const [x, y] = visualPosition(p); return {id: p.id, type: p.type, x, y, region: p.region, parent: p.parent}; });
+  const built = buildNetwork(nodes);
+  const byId = new Map(nodes.map(n => [n.id, n])), adj = new Map(nodes.map(n => [n.id, []]));
+  built.roads.edges.forEach((e, i) => { e.i = i; adj.get(e.a)?.push({to: e.b, e, forward: true}); adj.get(e.b)?.push({to: e.a, e, forward: false}); });
+  cache = {sig, built, nodes, byId, adj, edges: built.roads.edges, payload: null};
+  perWorld.set(w, {places: g.places, t: cache});
+  return cache;
+}
+// The atlas GeoJSON, made from the same build the planner uses.
+export function atlasPayload(w) { const t = transport(w); return t.payload ??= atlasNetwork(null, t.built); }
+
+// Any place (tavern, library, province, county, kingdom, site) resolves to the road-network settlement it
+// belongs to, or the nearest one in its kingdom by atlas position.
+export function nodeFor(w, placeId) {
+  const t = transport(w), places = w.geography.places;
+  for (let p = places[placeId], hops = 0; p && hops < 8; p = places[p.parent], hops++) if (t.byId.has(p.id)) return p.id;
+  const p = places[placeId]; if (!p) return null;
+  const [x, y] = visualPosition(p);
+  let best = null, d = Infinity;
+  for (const n of t.nodes) if (n.region === p.region) { const e = (n.x - x) ** 2 + (n.y - y) ** 2; if (e < d) { d = e; best = n; } }
+  return best?.id ?? null;
+}
+
+function hostile(w, a, b) { return a !== b && w.treaties?.[[a, b].sort().join(':')] === 'war'; }
+function legTime(w, e, mode, notes) {
+  const t = transport(w), region = w.regions[t.byId.get(e.a)?.region] ?? {}, weather = region.weather ?? {};
+  const season = weather.season, condition = weather.condition ?? weather;
+  let days = e.length / (SPEED[e.cls] * PACE[mode]);
+  if (e.maxElevation > 1500) days *= 1.25;
+  days *= 100 / Math.max(25, weather.travel ?? 100);
+  let delay = 0;
+  for (const c of e.cross ?? []) {
+    if (c.kind === 'ford') { delay += .1; if ((season === 'spring' || condition === 'rain' || condition === 'storm') && c.w >= 1.2) { delay += 1; notes.swollen.push({...c, region: region.name}); } }
+    if (c.kind === 'ferry') { delay += .25; notes.ferries++; }
+  }
+  if (e.maxElevation > 1500 && (e.cls === 'highway' || e.cls === 'road' || e.cls === 'trail')) {
+    const snowbound = season === 'winter' || condition === 'snow';
+    if (snowbound) { delay += e.cls === 'trail' && e.maxElevation > 2200 ? 2 : 1; notes.snowbound.push({h: e.maxElevation, region: region.name}); }
+    notes.passes.push(e.maxElevation);
+  }
+  return days + delay;
+}
+
+// Least-time route between two places. Returns null when no route exists.
+export function planRoute(w, fromPlace, toPlace, {mode = 'foot', party = 1} = {}) {
+  if (!w.geography?.places) return null; // planning never creates geography as a side effect
+  const t = transport(w), start = nodeFor(w, fromPlace), goal = nodeFor(w, toPlace);
+  if (!start || !goal) return null;
+  const dist = new Map([[start, 0]]), prev = new Map(), done = new Set(), heap = [[0, start]];
+  const scratch = () => ({swollen: [], snowbound: [], passes: [], ferries: 0});
+  while (heap.length) {
+    let bi = 0; for (let i = 1; i < heap.length; i++) if (heap[i][0] < heap[bi][0]) bi = i;
+    const [d, n] = heap[bi]; heap[bi] = heap[heap.length - 1]; heap.pop();
+    if (done.has(n)) continue; done.add(n); if (n === goal) break;
+    for (const s of t.adj.get(n) ?? []) {
+      if (done.has(s.to)) continue;
+      const nd = d + legTime(w, s.e, mode, scratch());
+      if (nd < (dist.get(s.to) ?? Infinity)) { dist.set(s.to, nd); prev.set(s.to, s); heap.push([nd, s.to]); }
+    }
+  }
+  if (!dist.has(goal)) return null;
+  const steps = []; for (let n = goal; n !== start; n = prev.get(n).forward ? prev.get(n).e.a : prev.get(n).e.b) steps.unshift(prev.get(n));
+  return summarise(w, start, goal, steps, mode, party);
+}
+
+function summarise(w, start, goal, steps, mode, party) {
+  const t = transport(w), notes = {swollen: [], snowbound: [], passes: [], ferries: 0};
+  let time = 0, length = 0; const classes = {}, crossings = {bridge: 0, ford: 0, ferry: 0}, regions = [];
+  for (const s of steps) {
+    time += legTime(w, s.e, mode, notes); length += s.e.length; classes[s.e.cls] = (classes[s.e.cls] ?? 0) + s.e.length;
+    for (const c of s.e.cross ?? []) crossings[c.kind]++;
+    for (const id of [s.e.a, s.e.b]) { const r = t.byId.get(id)?.region; if (r && !regions.includes(r)) regions.push(r); }
+  }
+  const days = Math.max(1, Math.ceil(time - 1e-9));
+  const soldiers = mode === 'army' ? Math.max(1, party) : 0;
+  const food = mode === 'army' ? Math.ceil(soldiers * days / 3) : mode === 'caravan' ? Math.max(2, Math.ceil(party / 10)) * days : days;
+  const toll = notes.ferries * (mode === 'army' ? Math.max(2, Math.ceil(soldiers / 10)) : TOLL[mode] ?? 2);
+  const from = t.byId.get(start), to = t.byId.get(goal), risks = [];
+  for (const f of notes.swollen) risks.push({kind: 'swollen-ford', text: 'Swollen ford in ' + f.region + ': the crossing costs a day'});
+  for (const s of notes.snowbound) risks.push({kind: 'snowbound-pass', text: 'Snow on a ' + s.h + ' m pass in ' + s.region + ': slower going'});
+  for (const r of regions) { const q = w.regions[r]; if ((q?.banditStrength ?? 0) > 40) risks.push({kind: 'bandits', text: 'Bandits reported on the roads of ' + q.name}); if (q?.weather?.travel < 100) risks.push({kind: 'weather', text: (q.weather.condition ?? 'Weather') + ' slows travel in ' + q.name}); }
+  for (let i = 1; i < regions.length; i++) if (hostile(w, regions[i - 1], regions[i])) risks.push({kind: 'hostile-border', text: 'The border into ' + w.regions[regions[i]].name + ' is at war'});
+  const main = Object.entries(classes).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'road';
+  return {
+    model: TRAVEL_MODEL_VERSION, mode, from: start, to: goal, fromName: w.geography.places[start]?.name, toName: w.geography.places[goal]?.name,
+    days, food, toll, length: Math.round(length * 10) / 10, mainRoad: main, via: [start, ...steps.map(s => s.forward ? s.e.b : s.e.a)],
+    crossings, passes: notes.passes.length, highestPass: notes.passes.length ? Math.max(...notes.passes) : 0, regions, risks,
+    edges: steps.map(s => s.e.i), endpoints: [[from.x, from.y], [to.x, to.y]],
+  };
+}
+
+// Kingdom seat used when an army marches "to a kingdom": the place its ruler holds court, else its first city.
+export function seatOf(w, regionId) {
+  const g = w.geography ?? initializeGeography(w);
+  const cities = Object.values(g.places).filter(p => p.type === 'city' && p.region === regionId).sort((a, b) => a.id.localeCompare(b.id));
+  return (cities.find(c => /-p0-c0-f0-city$/.test(c.id)) ?? cities[0])?.id ?? regionId;
+}
+
+// GeoJSON line (atlas coordinates) of a planned or stored route, from the exact road geometry it uses.
+export function routeGeometry(w, route) {
+  const coords = routePoints(w, route);
+  return {type: 'Feature', properties: {mode: route?.mode, days: route?.days}, geometry: {type: 'LineString', coordinates: coords.map(([x, y]) => atlasCoordinate(x, y).map(v => Math.round(v * 1e4) / 1e4))}};
+}
+// The same route in world (visual) coordinates, for positions along it.
+export function routePoints(w, route) {
+  const t = transport(w), coords = [];
+  (route?.edges ?? []).forEach((i, k) => {
+    const e = t.edges[i]; if (!e) return;
+    const pts = e.a === route.via?.[k] ? e.pts : [...e.pts].reverse();
+    for (const p of pts) if (!coords.length || coords.at(-1)[0] !== p[0] || coords.at(-1)[1] !== p[1]) coords.push(p);
+  });
+  return coords;
+}
+// Share of a stored journey or march completed today (0 at departure, 1 on arrival).
+export const routeProgress = (w, t) => t?.departed == null ? null : Math.max(0, Math.min(1, (w.day - t.departed) / Math.max(1, t.due - t.departed)));
+// A compact stored copy of a route for a journey, march or caravan (old saves simply lack it).
+export const storedRoute = r => r && ({model: r.model, mode: r.mode, from: r.from, to: r.to, days: r.days, edges: r.edges, via: r.via, length: r.length});

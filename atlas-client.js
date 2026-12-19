@@ -58,9 +58,9 @@ export function settlementActions(place, s) {
   const adult = (s.actor.age ?? 0) >= 18;
   const neighbors = new Set((s.destinations ?? []).map(d => d.id));
   if (['city', 'fiefdom', 'fortress', 'village', 'religious'].includes(place.type)) actions.push({label: 'View ' + place.name + ' (walk its streets when you are there)', open: 'settlement', place: place.id});
-  if (place.type !== 'kingdom' && place.region === here) actions.push({label: 'Travel here', path: '/personal-travel', body: {destination: place.id}});
+  if (place.type !== 'kingdom' && place.region === here) actions.push({label: 'Travel here…', path: '/personal-travel', body: {destination: place.id}, travel: {to: place.id, name: place.name, mode: 'foot'}});
   if (place.region !== here && neighbors.has(place.region)) {
-    if (adult && s.actor.soldiers > 0 && !s.travel) actions.push({label: 'March army to ' + (place.regionName ?? 'this realm'), path: '/march', body: {destination: place.region}});
+    if (adult && s.actor.soldiers > 0 && !s.travel) actions.push({label: 'March army to ' + (place.regionName ?? 'this realm') + '…', path: '/march', body: {destination: place.region}, travel: {to: place.region, name: place.regionName ?? 'this realm', mode: 'army'}});
     actions.push({label: 'Send caravan (10 food)', path: '/route', body: {to: place.region, good: 'food', quantity: 10}});
   }
   if (place.region === here && adult && ['village', 'fiefdom'].includes(place.type)) {
@@ -228,6 +228,7 @@ export async function mountAtlas(ctx) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = a.label;
       b.onclick = async () => {
         if (a.open) { popup?.remove(); ctxRef.open?.(a); return; }
+        if (a.travel) { popup?.remove(); const m = await import('/travel-ui.js?v=1'); return m.confirmTravel({...a.travel, api: ctxRef.api, done: async () => { ctxRef.notify?.(a.label.replace('…', '') + ' — on the way.'); await ctxRef.refresh?.(); }}); }
         if (a.confirm && !confirm(a.confirm)) return;
         b.disabled = true;
         try { await ctxRef.act(a.path, a.body); ctxRef.notify?.(a.label + ' — done.'); popup?.remove(); }
@@ -380,7 +381,21 @@ export async function mountAtlas(ctx) {
     if (hit.length) { hit.sort((a, b) => (TYPE_RANK[a.properties.type] ?? 9) - (TYPE_RANK[b.properties.type] ?? 9)); showSettlement(hit[0].properties.id); }
   });
   // Roads and waterways: loaded after first paint; they replace the schematic lines once ready.
-  globalThis.__ioAtlasNetwork = (async () => {
+  // Travel routes: the previewed route (dashed gold) and the player's own journey or march (solid, with a
+    // marker at today's progress). Drawn from the server's planner and the route stored at departure.
+    const routeLine = (id, color, dash) => {
+      map.addSource(id, {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
+      map.addLayer({id: id + '-case', type: 'line', source: id, filter: ['==', ['geometry-type'], 'LineString'], layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': '#1b1712', 'line-opacity': .7, 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 2, 4, 8, 11]}});
+      map.addLayer({id, type: 'line', source: id, filter: ['==', ['geometry-type'], 'LineString'], layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': color, 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 2, 2.2, 8, 6], ...(dash ? {'line-dasharray': [1.4, 1]} : {})}});
+      map.addLayer({id: id + '-at', type: 'circle', source: id, filter: ['==', ['geometry-type'], 'Point'], paint: {'circle-radius': 7, 'circle-color': color, 'circle-stroke-color': '#1b1712', 'circle-stroke-width': 2.5}});
+    };
+    routeLine('io-route-active', '#e9d9a6', false); routeLine('io-route-preview', '#d9a441', true);
+    const along = (coords, f) => { const seg = coords.slice(1).map((c, i) => Math.hypot(c[0] - coords[i][0], c[1] - coords[i][1])), total = seg.reduce((a, b) => a + b, 0); let left = total * Math.max(0, Math.min(1, f)); for (let i = 0; i < seg.length; i++) { if (left <= seg[i]) { const t = seg[i] ? left / seg[i] : 0; return [coords[i][0] + (coords[i + 1][0] - coords[i][0]) * t, coords[i][1] + (coords[i + 1][1] - coords[i][1]) * t]; } left -= seg[i]; } return coords.at(-1); };
+    const showPreview = e => { if (!host.isConnected) return window.removeEventListener('io:route-preview', showPreview); const g = e.detail; map.getSource('io-route-preview')?.setData({type: 'FeatureCollection', features: g ? [g] : []}); const c = g?.geometry?.coordinates; if (c?.length > 1) { const b = c.reduce((bb, p) => bb.extend(p), new maplibregl.LngLatBounds(c[0], c[0])); const phone = innerWidth < 900, sheetH = document.querySelector('.ioSheetCard')?.getBoundingClientRect().height ?? 0, box = map.getContainer().getBoundingClientRect(); map.fitBounds(b, {padding: phone ? {top: 40, left: 30, right: 30, bottom: Math.max(40, Math.min(box.height - 120, box.bottom - (innerHeight - sheetH) + 30))} : 80, maxZoom: 7.5, duration: 600}); } };
+    const loadActive = async () => { if (!host.isConnected) return window.removeEventListener('io:travel-changed', loadActive); try { const r = await ctxRef.api('/travel/routes'); const features = []; for (const t of r.routes ?? []) { if (!t.geometry) continue; features.push({...t.geometry, properties: {kind: t.kind}}); const c = t.geometry.geometry.coordinates, f = t.departed == null ? 0 : (t.day - t.departed) / Math.max(1, t.due - t.departed); features.push({type: 'Feature', properties: {kind: t.kind, to: t.to, due: t.due}, geometry: {type: 'Point', coordinates: along(c, f)}}); } map.getSource('io-route-active')?.setData({type: 'FeatureCollection', features}); globalThis.__ioActiveRoutes = r.routes?.length ?? 0; globalThis.__ioRoutesDay = r.day; } catch (e) { console.warn('Routes unavailable', e); } };
+    window.addEventListener('io:route-preview', showPreview); window.addEventListener('io:travel-changed', loadActive);
+    globalThis.__ioRoutesLoaded = loadActive();
+    globalThis.__ioAtlasNetwork = (async () => {
     try {
       const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=1')]);
       if (!net || !host.isConnected) return false;
@@ -419,6 +434,7 @@ export async function mountAtlas(ctx) {
     host, map,
     attach(next) {
       ctxRef = next; state = next.state ?? state; renderLegend();
+      if (state?.day != null && state.day !== globalThis.__ioRoutesDay) window.dispatchEvent(new CustomEvent('io:travel-changed')); // progress moves once a day, never by polling
       if (host.parentNode !== next.container) next.container.append(host);
       requestAnimationFrame(() => { map.resize(); arrangeLabels(); });
       poll();

@@ -234,7 +234,9 @@ export function buildRoadNetwork(settlements, water = new Float32Array(N)) {
     if (run.length > 1) segments.push({cls, mat, pts: run});
     if (cls === 'highway') { let s = 0, next = 5; for (let i = 1; i < pts.length; i++) { s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (s >= next && s < lengthOf(pts) - 2) { milestones.push({x: pts[i][0], y: pts[i][1]}); next += 6; } } }
     for (const c of cross) if (!crossings.some(o => Math.hypot(o.x - c.x, o.y - c.y) < 1.2)) crossings.push(c);
-    edges.push({a: a.id, b: b.id, cls, length: Math.round(lengthOf(pts) * 10) / 10, crossings: cross.map(c => c.kind), maxElevation: Math.round(top?.h ?? 0)});
+    edges.push({a: a.id, b: b.id, cls, length: Math.round(lengthOf(pts) * 10) / 10, crossings: cross.map(c => c.kind), maxElevation: Math.round(top?.h ?? 0),
+      // server-only detail for travel planning (stripped from the atlas payload)
+      cross: cross.map(c => ({kind: c.kind, w: Math.round(c.w * 10) / 10, x: Math.round(c.x * 10) / 10, y: Math.round(c.y * 10) / 10})), pts: pts.map(p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]), climb: Math.round(pts.reduce((n, p, i) => i ? n + Math.max(0, elevation(p[0], p[1]) - elevation(pts[i - 1][0], pts[i - 1][1])) : 0, 0))});
     connected.add(a.id); connected.add(b.id);
     return true;
   }
@@ -283,7 +285,7 @@ export function buildRoadNetwork(settlements, water = new Float32Array(N)) {
     if (!port) break;
     const d = Math.hypot(port.x - seed.x, port.y - seed.y);
     sea.push({a: seed.id, b: port.id, pts: [[seed.x, seed.y], [(seed.x + port.x) / 2 + (port.y - seed.y) * .12, (seed.y + port.y) / 2 - (port.x - seed.x) * .12], [port.x, port.y]]});
-    edges.push({a: seed.id, b: port.id, cls: 'sea', length: Math.round(d * 10) / 10, crossings: [], maxElevation: 0});
+    edges.push({a: seed.id, b: port.id, cls: 'sea', length: Math.round(d * 10) / 10, crossings: [], maxElevation: 0, cross: [], pts: [[seed.x, seed.y], [port.x, port.y]], climb: 0});
     connected.add(seed.id);
     for (const v of group) if (v !== seed && add(v, seed, v.type === 'village' ? 'track' : 'road') === false) sea.push({stranded: v.id});
   }
@@ -303,9 +305,12 @@ function landComponents() {
 const nearestDist = (p, list) => list.reduce((d, q) => Math.min(d, Math.hypot(p.x - q.x, p.y - q.y)), Infinity);
 
 // GeoJSON for the atlas (atlas coordinates), plus the transport edge list.
-export function atlasNetwork(settlements) {
+export function buildNetwork(settlements) {
   const water = buildWaterways({settlements});
-  const roads = buildRoadNetwork(settlements, water.mask);
+  return {water, roads: buildRoadNetwork(settlements, water.mask)};
+}
+export function atlasNetwork(settlements, built = buildNetwork(settlements)) {
+  const {water, roads} = built;
   const F = (geometry, properties) => ({type: 'Feature', properties, geometry});
   const pt = (x, y) => ({type: 'Point', coordinates: atlasCoordinate(x, y).map(v => Math.round(v * 1e4) / 1e4)});
   const order = {trail: 0, track: 1, road: 2, highway: 3};
@@ -318,6 +323,6 @@ export function atlasNetwork(settlements) {
     milestones: {type: 'FeatureCollection', features: roads.milestones.map(m => F(pt(m.x, m.y), {kind: 'milestone'}))},
     passes: {type: 'FeatureCollection', features: roads.passes.map(p => F(pt(p.x, p.y), {kind: 'pass', h: p.h}))},
     seaRoutes: {type: 'FeatureCollection', features: roads.sea.map(r => F({type: 'LineString', coordinates: toAtlas(chaikin(r.pts, 3))}, {kind: 'sea'}))},
-    edges: roads.edges,
+    edges: roads.edges.map(({pts, cross, climb, ...e}) => e),
   };
 }
