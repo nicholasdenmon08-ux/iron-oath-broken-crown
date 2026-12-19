@@ -135,6 +135,19 @@
    ],
    "test": "tests/choices.test.js; tests/journeys.test.js",
    "scope": "gameplay-006 defect pass: explicit choice prose, refusal explanations, rite effects verified over HTTP"
+  },
+  {
+   "files": [
+    "weather.js",
+    "civilization.js",
+    "logistics.js",
+    "naval.js",
+    "ecology.js",
+    "world.js",
+    "server.js"
+   ],
+   "test": "tests/weather-standard.test.js",
+   "scope": "weather standardized; legacy string weather normalized without reset; deployed 129e393"
   }
  ],
  "remaining": [

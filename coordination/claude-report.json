@@ -114,7 +114,7 @@
   },
   {
    "id": "graphics-011",
-   "status": "first milestone delivered (deploying)",
+   "status": "milestone 1 deployed; art overhaul started (placeholder pixel tiles to be replaced)",
    "commits": [
     "7057e15"
    ],
@@ -123,7 +123,8 @@
     "Reusable engine layer game-engine.js: camera (drag/pinch/wheel/keyboard), walkers, weather/smoke/fire particles, metrics",
     "Interactive tilemap settlement from CC0 Kenney sheets: selectable buildings, real present people with unique portraits, player avatar, tap/keyboard walking",
     "Authoritative flow: travel (days+food), road encounter prompt, walk into tavern/library, fade transition to interior, meal/lodging/research, conversation, hospitality, proposal, market, equipment via /equip",
-    "Licence audit docs/asset-licenses.md; screenshots docs/screenshots/graphics-011/"
+    "Licence audit docs/asset-licenses.md; screenshots docs/screenshots/graphics-011/",
+    "Canvas follows its container (ResizeObserver); no CSS stretching; full-width stage on desktop (screenshot desktop-full-width.png)"
    ],
    "metrics": {
     "phaser_bundle": "1.56 MB (411 KB gzip), loaded only on Daily life",
@@ -140,7 +141,13 @@
    "next": [
     "Market, court and estate scenes on the same layer",
     "war-009 / economy-010 visualisation of armies and caravans"
-   ]
+   ],
+   "deployment": {
+    "commit_35d3b8b": "endearing-benevolence success; vigilant-enjoyment deployment failure",
+    "commit_129e393": "both report success",
+    "vigilant_domain": "iron-oath-broken-crown-production.up.railway.app answers Railway edge 404 \"Application not found\" (one 502 during restart); same build serves 200 on endearing-benevolence, so likely a Railway domain/service setting: needs someone with Railway access"
+   },
+   "art_direction": "docs/art-direction.md: no free, clearly licensed, human-made painterly HD isometric pack found; paid packs or AI-declared art need Nicholas decision; asset-agnostic architecture starts now"
   },
   {
    "id": "engines-012",
@@ -150,10 +157,17 @@
    ],
    "delivered": [
     "docs/engines-evaluation.md: inventory by domain and candidate comparison; GPL projects reading-only"
-   ],
-   "decision_needed": [
-    "Weather bug: weather.js stores an object, civilizationTick overwrites it with a string every tick, so travel/harvest modifiers fall back to defaults. Fixing changes weather outcomes in existing worlds: needs Nicholas sign-off. The settlement view now reads both shapes (display only)."
    ]
+  },
+  {
+   "id": "weather-standardization",
+   "status": "done, deployed (129e393)",
+   "delivered": [
+    "weather.js single source and shape; legacy strings normalized on load and per tick; no reset",
+    "civilization/logistics/naval/ecology read the condition via weatherCondition"
+   ],
+   "tests": "tests/weather-standard.test.js 5; npm test 293/293",
+   "observable_change": "Weather effects now apply: same-region walks take 2 days in rain/storm/snow (playtest updated)"
   }
  ],
  "deployment": {

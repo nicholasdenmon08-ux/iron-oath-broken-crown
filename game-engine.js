@@ -10,6 +10,14 @@ export async function loadPhaser() { return PhaserLib ??= await import('/vendor/
 
 // Boot a game into `parent`. Keyboard capture is off so the page's own inputs keep working; scenes
 // receive keys through the focused stage element instead (see cameraRig).
+// Phaser's RESIZE mode only re-measures on window resize. The stage also changes size when its tab is shown,
+// the panel reflows or the phone rotates, so follow the element itself; otherwise the canvas keeps a stale
+// width (an empty band at the right, or a stretched picture).
+export function trackParentSize(game, parent) {
+  const apply = () => { const w = Math.round(parent.clientWidth), h = Math.round(parent.clientHeight); if (w > 0 && h > 0 && (w !== game.scale.width || h !== game.scale.height)) game.scale.resize(w, h); };
+  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(apply); ro.observe(parent); game.events.once('destroy', () => ro.disconnect()); }
+  apply();
+}
 export async function createGame(parent, scenes, {background = '#3c4a2c'} = {}) {
   const Phaser = await loadPhaser();
   return new Promise((resolve, reject) => {
@@ -20,7 +28,7 @@ export async function createGame(parent, scenes, {background = '#3c4a2c'} = {}) 
         scale: {mode: Phaser.Scale.RESIZE, width: parent.clientWidth || 360, height: parent.clientHeight || 320},
         input: {keyboard: false, activePointers: 3}, audio: {noAudio: true}, banner: false,
         fps: {target: 60, smoothStep: true}, scene: scenes,
-        callbacks: {postBoot: g => resolve(g)},
+        callbacks: {postBoot: g => { trackParentSize(g, parent); resolve(g); }},
       });
     } catch (e) { reject(e); }
     setTimeout(() => reject(new Error('the game engine did not start')), 15000);
