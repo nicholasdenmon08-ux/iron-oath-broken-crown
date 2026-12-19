@@ -53,6 +53,13 @@
       "status": "ready",
       "title": "Rowan persistent character and player-perspective QA",
       "instructions": "Locate existing canonical Rowan identity and autonomy implementation before creating anything; reuse identity, never duplicate or reset. Implement or verify authorized persistent Rowan player/NPC control and ordinary player-perspective browser QA in private alpha. Walk signup/login, arrival, local NPC conversations, travel, work, trade, family, politics, military and atlas; capture actual defects, screenshots and reproducible steps, then fix on isolated branch. No admin bypass, hidden knowledge, live clock changes, spending or secrets in logs. Use isolated test world for destructive actions. Report whether Rowan exists and is actually playable, and whether ongoing autonomous simulation is running."
+    },
+    {
+      "id": "war-009",
+      "priority": "P0",
+      "status": "ready",
+      "title": "End-to-end warfare engine and living military atlas",
+      "instructions": "Audit existing military engine, routes, NPC decisions and tests before extending. Connect recruitment, command hierarchy, levies, equipment, supply, morale, movement, terrain/weather, reconnaissance, battle resolution, sieges, occupation, prisoners, peace and demobilization where supported. Ensure actual player and NPC armies appear on shared illustrated atlas according to authorized visibility; use existing unit, siege and battlefield graphics. Connect war consequences to economy, population, estates, succession, diplomacy and chronicles. Verify UI actions and persistence, mobile controls, isolated deterministic battle/siege scenarios and 30/365-day NPC soak. Distinguish existing verified mechanics from missing or design-only; do not advance live clock, reset saves, or invent activity. Coordinate gameplay-006, atlas art-004 and Rowan-008; report branch, tests, screenshots and unresolved issues."
     }
   ]
 }
