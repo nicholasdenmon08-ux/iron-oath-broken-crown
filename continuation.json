@@ -163,9 +163,59 @@
       ],
       "test": "tests/universal-settlements.test.js; tests/settlement.test.js; tests/asset-pipeline.test.js; scripts/browser-playtest.mjs --only settlement,world",
       "scope": "2026-12-19: all 2,832 settlements generated and validated; remote viewing in 6 kingdoms (server-authorised, no live people or intelligence); npm test 304/304; desktop tour 49/50 (one harness timing step, fixed) with 33 settlements drawn in 0.9-4.3 s (median 1.8 s), cached return 0.6 s, heap 113->88 MB; phone 390x844 26/26 including rapid switching (one scene) and cached return 0.24 s; v0.39 save (688 actors) loads unchanged; deployed 46d198c to the working Railway domain and served modules verified"
+    },
+    {
+      "files": [
+        "world-clock.js",
+        "army-movement.js",
+        "strategy.js",
+        "exploration.js",
+        "world.js",
+        "server.js",
+        "persistence.js",
+        "mobile.html"
+      ],
+      "test": "tests/army-movement.test.js",
+      "scope": "persisted hourly world clock (one day per check, authoritative service only, cross-process lease); one-time backed-up idempotent release of stalled pre-fix marches; cancel/encamp/explore/rejoin/delegate/resume army controls with troop conservation; deployed a0e8429 2026-12-19; live state not verifiable without Railway access"
+    },
+    {
+      "files": [
+        "nav-shell.js",
+        "mobile.html"
+      ],
+      "test": "tests/nav-shell.test.js; scripts/browser-playtest.mjs nav+account groups (desktop 1440x900 and 390x844)",
+      "scope": "five-destination navigation shell: every one of 48 pages reachable with stable hash routes, Back and deep links, per-page scroll memory across refresh, no horizontal overflow, account menu (profile, switch character, settings, sound, save and exit, log out), pending decisions from genuine state"
+    },
+    {
+      "files": [
+        "atlas-network.js",
+        "atlas-network-layers.js",
+        "atlas-client.js",
+        "server.js"
+      ],
+      "test": "tests/atlas-network.test.js; browser atlas views continent/region/local desktop and mobile",
+      "scope": "least-cost road network over elevation connecting all 2,832 settlements (highways/roads/tracks/trails, regional materials, bridges/fords/ferries, passes, milestones, one island sea route) and downstream-widening meandering rivers with deltas, lakes and floodplains on the canonical courses; visual only, journey times not yet affected"
     }
   ],
   "remaining": [
+    {
+      "batch": 0,
+      "files": [
+        "exploration.js",
+        "strategy.js",
+        "atlas-network.js"
+      ],
+      "next": "use the /atlas/network edge graph (length, class, crossings, passes) for journey time, trade cost and military logistics; needs balance review and updated travel tests"
+    },
+    {
+      "batch": 0,
+      "files": [
+        "mobile.html",
+        "integration-ui.js",
+        "nav-shell.js"
+      ],
+      "next": "navigation phase 2: consolidate long button lists inside panels into contextual action menus; atlas selection opens contextual inspection (castle lord/defences, army commander/orders, character profile)"
+    },
     {
       "batch": 1,
       "files": [

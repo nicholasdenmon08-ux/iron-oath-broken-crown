@@ -379,6 +379,19 @@ export async function mountAtlas(ctx) {
     const hit = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], {layers: ['settlementArt']});
     if (hit.length) { hit.sort((a, b) => (TYPE_RANK[a.properties.type] ?? 9) - (TYPE_RANK[b.properties.type] ?? 9)); showSettlement(hit[0].properties.id); }
   });
+  // Roads and waterways: loaded after first paint; they replace the schematic lines once ready.
+  globalThis.__ioAtlasNetwork = (async () => {
+    try {
+      const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=1')]);
+      if (!net || !host.isConnected) return false;
+      const ids = mod.addNetworkLayers(map, net, {riversBefore: 'provinceBorders', roadsBefore: 'flows'});
+      for (const id of ['rivers', 'roads']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
+      layerMap.roads = ids.roads;
+      if (!layerState.roads) for (const id of ids.roads) map.setLayoutProperty(id, 'visibility', 'none');
+      mod.animateCurrent(map, host);
+      return true;
+    } catch (e) { console.warn('Road and river network unavailable', e); return false; }
+  })();
   map.on('mouseenter', 'settlementArt', () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', 'settlementArt', () => { map.getCanvas().style.cursor = ''; });
   map.on('moveend', arrangeLabels); map.on('resize', arrangeLabels);
