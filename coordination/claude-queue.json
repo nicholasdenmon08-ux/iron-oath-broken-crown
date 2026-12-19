@@ -25,6 +25,13 @@
       "title": "Replace procedural atlas art with registered illustrated terrain",
       "instructions": "Use the existing artwork candidate https://d8j0ntlcm91z4.cloudfront.net/user_3Db6ieZv3nTOFKHV4oKufHcxVHZ/hf_20261218_234103_64f7bc6f-035f-44f6-81dd-5ab87530b2bd.ee9104e2cd9d18b0606b58b2523abf87cac3fd4e477a68933cf7b892052229bb.png as visual candidate only. Register to canonical 300x200 land mask, preserve all settlement IDs and positions, reject mismatched coastlines rather than stretch blindly. Implement local versioned artwork source and zoom tiles with procedural fallback, seamless ocean, organic forests and mountain relief, distinct settlement sprites, live overlays independent of artwork. Prioritize visual quality; provide side-by-side browser screenshots at continental and local zoom. No paid generation or live deployment until reviewed. Coordinate with atlas-003; separate branch. User explicitly rejects popup or static preview. Deliver actual MapLibre terrain replacement as default playable map, with registered geography, interactive overlays, zoom and fallback. Prioritize this assignment immediately alongside auth; report implementation and browser evidence, not just a plan.",
       "priority": "P0"
+    },
+    {
+      "id": "assets-005",
+      "priority": "P0",
+      "status": "ready",
+      "title": "Integrate existing game graphics library throughout gameplay",
+      "instructions": "Inventory existing game graphics in repository and authorized local game asset folders; coordinate Merlin catalog. Do not indiscriminately import Downloads or private film footage. Verify provenance and game-use rights, deduplicate, classify terrain tiles, buildings, portraits, heraldry, units, items, UI and event illustrations. Build versioned asset manifest and optimized WebP/PNG sprite atlases, lazy loading and fallbacks. Replace placeholder graphics with matching assets in actual interactive map and gameplay screens, not gallery popups. Report discovered counts, integrated counts, missing categories and browser screenshots. No paid generation."
     }
   ]
 }
