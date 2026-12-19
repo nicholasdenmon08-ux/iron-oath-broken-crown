@@ -70,17 +70,17 @@
     }
   ],
   "executionPolicy": {
-    "mode": "serial-delivery",
+    "mode": "integration-first",
     "order": [
       "gameplay-006",
       "settlements-007",
-      "art-004",
-      "assets-005",
       "war-009",
       "economy-010",
+      "auth-002",
       "rowan-008",
-      "auth-002"
+      "art-004",
+      "assets-005"
     ],
-    "instruction": "Stop adding speculative features. First enumerate existing engines and wire real end-to-end player actions; deliver small tested commits. One active implementation task per worker; consolidate overlapping tasks. Report actual changed files, passing/failing tests and screenshots before claiming completion. Existing security/auth blockers may preempt order. Do not mark assignments complete from plans alone."
+    "instruction": "Owner directs all existing engines connected before dramatic interface overhaul. Prioritize real player journeys, persistence, NPC consequences and regression tests. Defer cosmetic redesign until functional integration acceptance. Security and access blockers may preempt order. No new speculative mechanics. Report actual commits and test evidence."
   }
 }
