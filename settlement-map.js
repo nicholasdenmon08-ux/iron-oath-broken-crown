@@ -2,7 +2,7 @@
 // view (GET /settlement) and its town plan into tile layers drawn from two CC0 tilesheets by Kenney
 // (assets/kenney/tiny-town.png and tiny-dungeon.png, 16 px tiles, 12 columns). The Phaser client renders
 // these layers; tests check them in Node. Nothing here invents people or places.
-import {WORLD, layoutSettlement, rng} from './settlement-art.js?v=2';
+import {WORLD, layoutSettlement, rng} from './settlement-art.js?v=3';
 
 export const TILE = 16;
 export const COLS = Math.floor(WORLD.width / TILE), ROWS = Math.floor(WORLD.height / TILE);

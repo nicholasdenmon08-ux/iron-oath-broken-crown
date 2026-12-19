@@ -67,11 +67,37 @@ test('remote inspection is distinct from presence; travel makes you present', ()
   assert.equal(settlementView(w, me.id, town.id).viewer.present, true, 'inside an establishment still counts as in town');
 });
 
-test('unobserved settlements are refused; unknown places are refused', () => {
+test('remote viewing: every kingdom is viewable from afar, publicly only, and unknown places are refused', () => {
   const {w, me} = setup();
-  const far = Object.values(w.geography.places).find(p => p.type === 'city' && p.region !== me.regionId && !(w.regions[me.regionId].neighbors ?? []).includes(p.region));
-  if (far) assert.throws(() => settlementView(w, me.id, far.id), /not observed/);
+  const hidden = new Set(); // concealed heirs must never appear, even as public figures
+  for (const r of Object.values(w.regions).filter(r => r.id !== me.regionId)) {
+    const city = Object.values(w.geography.places).find(p => p.region === r.id && p.type === 'city');
+    const v = settlementView(w, me.id, city.id);
+    assert.equal(v.access, 'remote'); assert.match(v.status, /from afar/);
+    assert.deepEqual(v.people, [], 'no live people from afar'); assert.equal(v.presentCount, 0); assert.equal(v.residents, null);
+    for (const k of ['weather', 'prosperity', 'unrest', 'population', 'war', 'market']) assert.equal(v.region[k], null, k + ' is intelligence, not public');
+    assert.equal(v.viewer.present, false); assert.equal(v.viewer.location, null);
+    assert.equal(v.public.kingdom, r.name); assert.ok(v.region.season, 'the calendar season is public');
+    assert.ok(v.public.figures.every(f => w.actors[f.id]?.alive && (w.actors[f.id].kind === 'authority' || w.actors[f.id].age >= 18) && !hidden.has(f.id)), 'only ruling institutions and adult public figures');
+    assert.ok(v.public.figures.every(f => Object.keys(f).sort().join() === 'id,name,role'), 'figures carry a name and public role only');
+    assert.ok(v.travel.reachable ? v.travel.days >= 1 && v.travel.food === v.travel.days : /caravan|march/.test(v.travel.reason), 'a real estimate, or the real way to get there');
+  }
   assert.throws(() => settlementView(w, me.id, 'nowhere'), /unknown settlement/);
+});
+
+test('last known state is recorded only on a real visit and labelled as such', async () => {
+  const {recordVisit} = await import('../settlement-view.js');
+  const {w, me, towns} = setup();
+  const city = towns.find(p => p.type === 'city');
+  const watching = settlementView(w, me.id, city.id); recordVisit(w, me.id, watching);
+  assert.equal(w.settlementVisits?.[me.id]?.[city.id], undefined, 'watching from afar records nothing');
+  recordVisit(w, me.id, {...watching, access: 'present'});
+  const was = w.settlementVisits[me.id][city.id]; assert.equal(was.day, w.day);
+  w.day += 12;
+  const far = Object.values(w.regions).find(r => r.id !== me.regionId); me.regionId = far.id; // now elsewhere
+  const v = settlementView(w, me.id, city.id);
+  assert.equal(v.access, 'remote'); assert.equal(v.lastVisit.daysAgo, 12); assert.match(v.status, /Last visited 12 days ago/);
+  assert.equal(v.region.prosperity, null, 'the live value stays hidden; only the remembered one is shown');
 });
 
 test('portraits are unique per identity, stable, and safe to embed', () => {
@@ -194,4 +220,25 @@ test('weather is shown whichever shape the simulation stored', () => {
   assert.equal(settlementView(w, me.id, towns[0].id).region.weather, 'storm');
   w.regions[me.regionId].weather = {condition: 'snow', travel: 70};
   assert.equal(settlementView(w, me.id, towns[0].id).region.weather, 'snow');
+});
+
+test('HTTP: remote viewing across all six kingdoms without restricted data or physical actions', {timeout: 120000}, async () => {
+  const srv = await startServer();
+  try {
+    const t = await srv.join('Far Watcher');
+    const dir = (await srv.call('/settlements', {token: t})).data.kingdoms;
+    assert.equal(dir.length, 6); assert.deepEqual(dir.map(k => k.kingdom).sort(), ['Ashford', 'Dunmere', 'Northreach', 'Valewood', 'Westmark', 'Yamamah']);
+    const me = (await srv.call('/state', {token: t})).data.actor;
+    for (const k of dir.filter(k => k.id !== me.regionId)) {
+      const place = k.settlements.find(p => p.type === 'city');
+      const r = await srv.call('/settlement?place=' + place.id, {token: t});
+      assert.equal(r.status, 200, k.kingdom); assert.equal(r.data.access, 'remote');
+      assert.deepEqual(r.data.people, []); assert.deepEqual(r.data.exploration.contacts, [], 'no company list from afar');
+      assert.equal(r.data.region.market, null);
+      const someone = r.data.public.figures.find(f => f.role !== 'ruler of ' + k.kingdom);
+      if (someone) assert.notEqual((await srv.call('/tavern-conversation', {token: t, body: {target: someone.id}})).status, 200, 'no conversation with someone far away');
+    }
+    assert.notEqual((await srv.call('/venue', {token: t, body: {action: 'meal'}})).status, 200, 'no local purchases from afar');
+    assert.equal((await srv.call('/settlements')).status, 401, 'the directory needs a session');
+  } finally { await srv.stop(); }
 });

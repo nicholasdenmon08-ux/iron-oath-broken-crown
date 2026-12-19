@@ -8,6 +8,7 @@
 import {createHash} from 'node:crypto';
 import {observedRegions} from './visibility.js';
 import {hiddenHeirs} from './heir-privacy.js';
+import {settlementProfile} from './settlement-profile.js';
 
 export const SETTLEMENT_VIEW_VERSION = 1;
 const HOME_WEIGHT = {city: 20, fiefdom: 3, fortress: 2, village: 1, religious: 1};
@@ -57,7 +58,10 @@ export function settlementView(w, viewerId, placeId) {
   if (!viewer?.alive) throw Error('Living traveler required');
   const place = w.geography?.places?.[placeId];
   if (!place || !HOME_WEIGHT[place.type]) throw Error('unknown settlement');
-  if (!observedRegions(w, viewerId).has(place.region)) throw Error('settlement not observed');
+  // Visibility is separate from permission: every canonical settlement is public geography and can be
+  // viewed from afar; live intelligence needs observation; local interaction needs physical presence.
+  const observed = observedRegions(w, viewerId).has(place.region);
+  if (!observed) return remoteView(w, viewerId, place);
   const region = w.regions[place.region], hidden = hiddenHeirs(w, viewerId), e = w.exploration ?? {locations: {}, journeys: {}};
   const here = settlementOf(w, e.locations?.[viewerId]);
   const present = here?.id === place.id && viewer.regionId === place.region && !w.travel?.[viewerId] && !e.journeys?.[viewerId];
@@ -79,12 +83,80 @@ export function settlementView(w, viewerId, placeId) {
   people.sort((x, y) => Number(y.present) - Number(x.present) || y.renown - x.renown || x.name.localeCompare(y.name));
   const war = Object.entries(w.treaties ?? {}).some(([k, v]) => v === 'war' && k.split(':').includes(place.region)) || !!w.sieges?.[place.region];
   return {
-    version: SETTLEMENT_VIEW_VERSION, day: w.day,
+    version: SETTLEMENT_VIEW_VERSION, day: w.day, access: present ? 'present' : 'observed',
+    status: present ? 'Currently present' : lastVisitText(w, viewerId, place.id) ?? 'Watching over your own lands',
+    public: publicKnowledge(w, viewerId, place), travel: present ? null : travelEstimate(w, viewerId, place), lastVisit: lastVisit(w, viewerId, place.id),
     place: {id: place.id, name: place.name, type: place.type, terrain: place.terrain ?? null, owner: ownerName(place.owner), x: place.x, y: place.y},
+    profile: profileOf(w, place), encampment: encampmentAt(w, place),
     region: {id: region.id, name: region.name, ruler: ownerName(region.owner), season: region.season ?? null, weather: typeof region.weather === 'string' ? region.weather : region.weather?.condition ?? region.weather?.kind ?? null /* weather.js stores an object, civilizationTick a string: read both */,
       prosperity: prosperity(region), unrest: region.unrest ?? 0, population: region.population ?? null, war, market: viewer.regionId === region.id ? region.market ?? null : null},
     establishments,
     viewer: {present, marching: !!w.travel?.[viewerId], sameRegion: viewer.regionId === place.region, location: here?.id ?? null, venue: e.locations?.[viewerId] ?? null, gold: viewer.gold, food: viewer.food, soldiers: viewer.soldiers ?? 0},
     people: people.slice(0, 60), residents: people.filter(p => p.resident).length, presentCount: people.filter(p => p.present).length,
   };
+}
+
+// ---- remote viewing: public knowledge only, plus what this viewer personally saw on a past visit ----------
+const ancestors = (w, p) => { const out = []; for (let q = p, n = 0; q && n < 8; q = w.geography.places[q.parent], n++) out.push(q); return out; };
+export function publicKnowledge(w, viewerId, place) {
+  const region = w.regions[place.region], hidden = hiddenHeirs(w, viewerId);
+  const landmarks = Object.values(w.geography.places).filter(p => p.parent === place.id && !SETTLEMENT_TYPES.includes(p.type) && p.type !== 'kingdom').map(p => ({id: p.id, name: p.name, type: p.type}));
+  const specialisations = [...new Set(ancestors(w, place).flatMap(p => p.resources ?? []))];
+  const figure = (id, role) => { const a = w.actors[id]; return a?.alive && !hidden.has(id) && !(a.age < 18) ? {id, name: a.name, role} : null; };
+  const figures = [figure(region.owner, 'ruler of ' + region.name), place.owner && place.owner !== region.owner ? figure(place.owner, 'lord of ' + place.name) : null].filter(Boolean);
+  for (const a of Object.values(w.actors)) { // notable public figures: nobles and the renowned who call this place home
+    if (figures.length >= 6) break;
+    if (!a?.alive || a.age < 18 || a.provisionalAge || hidden.has(a.id) || a.id === viewerId || figures.some(f => f.id === a.id) || a.regionId !== place.region) continue;
+    if (((a.rank ?? 0) >= 3 || (a.renown ?? 0) >= 50) && residenceOf(w, a) === place.id) figures.push({id: a.id, name: a.name, role: (a.rank ?? 0) >= 3 ? 'noble household' : 'renowned resident'});
+  }
+  const history = (w.reports ?? []).filter(r => typeof r?.text === 'string' && (r.text.includes(place.name) || r.text.startsWith(region.name + ' '))).slice(-4).map(r => ({day: r.day, text: r.text}));
+  return {kingdom: region.name, culture: region.culture ?? region.name, climate: region.climate ?? null, terrain: place.terrain ?? null, ruler: w.actors[region.owner]?.name ?? null, landmarks, figures, specialisations, history};
+}
+export function lastVisit(w, viewerId, placeId) { const v = w.settlementVisits?.[viewerId]?.[placeId]; return v ? {...v, daysAgo: Math.max(0, w.day - v.day)} : null; }
+function lastVisitText(w, viewerId, placeId) { const v = lastVisit(w, viewerId, placeId); return v ? (v.daysAgo === 0 ? 'Visited today' : 'Last visited ' + v.daysAgo + (v.daysAgo === 1 ? ' day ago' : ' days ago')) : null; }
+// Persist what a present viewer saw, so later remote views can show it as last known (never live).
+export function recordVisit(w, viewerId, view) {
+  if (view?.access !== 'present') return;
+  const book = (w.settlementVisits ??= {})[viewerId] ??= {};
+  book[view.place.id] = {day: w.day, prosperity: view.region.prosperity, weather: view.region.weather, season: view.region.season, residents: view.residents, ruler: view.region.ruler};
+}
+export function travelEstimate(w, viewerId, place) {
+  const a = w.actors[viewerId], from = a.regionId, to = place.region, prev = {[from]: null}, q = [from];
+  while (q.length) { const r = q.shift(); if (r === to) break; for (const n of w.regions[r]?.neighbors ?? []) if (!(n in prev)) { prev[n] = r; q.push(n); } }
+  if (!(to in prev)) return {reachable: false, reason: 'Journeys on foot stay within your own kingdom. ' + w.regions[to].name + ' is reached with a caravan (Market) or on the march (Military).'};
+  const path = []; for (let r = to; r != null; r = prev[r]) path.unshift(r);
+  const hops = path.length - 1, travel = Math.max(1, w.regions[from]?.weather?.travel ?? 100);
+  const days = Math.max(1, Math.ceil((hops === 0 ? 1 : hops * 3) * 100 / travel));
+  return {reachable: true, hops, days, food: days, direct: hops <= 1, via: hops > 1 ? w.regions[path[1]].name : null, weatherSlowed: travel < 100};
+}
+function remoteView(w, viewerId, place) {
+  const region = w.regions[place.region], viewer = w.actors[viewerId], last = lastVisit(w, viewerId, place.id);
+  const owns = place.owner === viewerId || Object.values(w.estates?.records ?? {}).some(r => r?.owner === viewerId && (r.place === place.id || w.geography.places[r.place]?.parent === place.id));
+  return {
+    version: SETTLEMENT_VIEW_VERSION, day: w.day, access: 'remote', status: last ? lastVisitText(w, viewerId, place.id) + ' \u00b7 viewing from afar' : 'Viewing from afar',
+    place: {id: place.id, name: place.name, type: place.type, terrain: place.terrain ?? null, owner: w.actors[place.owner]?.name ?? null, x: place.x, y: place.y},
+    profile: profileOf(w, place), encampment: null, // armies and sieges are military intelligence: never shown from afar
+    // Calendar season is public; live weather, prosperity, unrest, markets and wars are intelligence, so only
+    // this viewer's own last-known observations are shown, and labelled as such.
+    region: {id: region.id, name: region.name, ruler: w.actors[region.owner]?.name ?? null, season: region.season ?? null, weather: null, prosperity: null, unrest: null, population: null, war: null, market: null, culture: region.culture ?? region.name},
+    establishments: publicKnowledge(w, viewerId, place).landmarks, public: publicKnowledge(w, viewerId, place), lastVisit: last, travel: travelEstimate(w, viewerId, place),
+    remoteActions: [owns ? {label: 'Manage your holdings here', page: 'Estates'} : null, viewer.regionId !== place.region && (region.owner === viewerId || viewer.rank >= 3) ? {label: 'Diplomacy with ' + region.name, page: 'Realm'} : null, {label: 'Trade routes to ' + region.name, page: 'Market'}].filter(Boolean),
+    viewer: {present: false, marching: !!w.travel?.[viewerId], sameRegion: viewer.regionId === place.region, location: null, venue: null, gold: viewer.gold, food: viewer.food, soldiers: viewer.soldiers ?? 0},
+    people: [], residents: null, presentCount: 0,
+  };
+}
+// Directory of every known settlement in the realm, grouped by kingdom (public geography only).
+export function settlementDirectory(w) {
+  return Object.values(w.regions).map(r => ({kingdom: r.name, id: r.id, settlements: Object.values(w.geography.places).filter(p => p.region === r.id && SETTLEMENT_TYPES.includes(p.type)).map(p => ({id: p.id, name: p.name, type: p.type, port: p.terrain === 'coast' && p.type !== 'religious' || undefined}))}));
+}
+
+// Public, canonical description of what kind of place this is (category, terrain, inherited resources).
+export function profileOf(w, place) { return settlementProfile(place, [...new Set(ancestors(w, place).flatMap(p => p.resources ?? []))]); }
+// A real siege camp, only from simulation state: w.sieges is per region, so the camp stands before the
+// region's seat (its first city), which is where the regional siege is fought.
+export function encampmentAt(w, place) {
+  const s = w.sieges?.[place.region]; if (!s) return null;
+  const seat = Object.values(w.geography.places).find(p => p.region === place.region && p.type === 'city');
+  if (seat?.id !== place.id) return null;
+  return {kind: 'siege', besieger: w.actors[s.id]?.name ?? 'an army', progress: Math.round(s.progress ?? 0), tactic: s.tactic ?? null, soldiers: w.actors[s.id]?.soldiers ?? null};
 }

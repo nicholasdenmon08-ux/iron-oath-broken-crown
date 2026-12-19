@@ -4,6 +4,7 @@
 // character's id, so distinct identities never share a picture and the same identity always looks the
 // same on every screen.
 
+import {settlementProfile} from './settlement-profile.js?v=1';
 export function hash32(s) { let h = 2166136261 >>> 0; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
 export function rng(seed) { let a = hash32(seed) || 1; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const pick = (r, list) => list[Math.floor(r() * list.length)];
@@ -66,31 +67,25 @@ export function portraitSVG(id, {age = 30, name = '', size = 96} = {}) {
 
 // --- Town plan ------------------------------------------------------------------------------------
 export const WORLD = {width: 1200, height: 820};
-const HOUSES = {city: 22, fiefdom: 12, fortress: 7, village: 9, religious: 7};
-const CIVIC = {
-  city: [['market', 'Market square'], ['hall', 'Town hall'], ['chapel', 'Chapel'], ['smithy', 'Smithy'], ['well', 'Well']],
-  fiefdom: [['hall', 'Manor hall'], ['market', 'Market'], ['chapel', 'Chapel'], ['well', 'Well']],
-  fortress: [['keep', 'Keep'], ['barracks', 'Barracks'], ['well', 'Cistern']],
-  village: [['market', 'Village green'], ['chapel', 'Chapel'], ['well', 'Well']],
-  religious: [['chapel', 'Sanctuary'], ['hall', 'Cloister'], ['well', 'Well']],
-};
-const SIZE = {tavern: [120, 84], library: [126, 92], market: [150, 110], hall: [150, 104], keep: [170, 140], chapel: [96, 120], smithy: [96, 76], barracks: [140, 80], well: [34, 34], house: [70, 56], stall: [96, 64], stable: [112, 72]};
+// Civic buildings and house counts come from the universal settlement profile (settlement-profile.js).
+const SIZE = {harbour: [150, 80], mill: [96, 80], tavern: [120, 84], library: [126, 92], market: [150, 110], hall: [150, 104], keep: [170, 140], chapel: [96, 120], smithy: [96, 76], barracks: [140, 80], well: [34, 34], house: [70, 56], stall: [96, 64], stable: [112, 72]};
 export const INTERACTIVE = new Set(['tavern', 'library', 'market', 'hall', 'keep', 'chapel']);
 
 export function layoutSettlement(view) {
   const place = view.place, r = rng('plan:' + place.id), cx = WORLD.width / 2, cy = WORLD.height / 2 + 20;
   const buildings = [], taken = [];
   const fits = (x, y, w, h) => x - w / 2 > 30 && x + w / 2 < WORLD.width - 30 && y - h > 40 && y < WORLD.height - 30 && !taken.some(t => Math.abs(t.x - x) < (t.w + w) / 2 + 14 && Math.abs((t.y - t.h / 2) - (y - h / 2)) < (t.h + h) / 2 + 34); // two tiles of street below every door
-  const place_ = (b, ring, tries = 200) => {
+  const place_ = (b, ring, tries = 200, south = false) => {
     const [w, h] = SIZE[b.kind] ?? SIZE.house;
     for (let i = 0; i < tries; i++) {
-      const a = r() * Math.PI * 2, d = ring[0] + r() * (ring[1] - ring[0]) + i * .6;
+      const a = south ? Math.PI * (.3 + r() * .4) : r() * Math.PI * 2, d = ring[0] + r() * (ring[1] - ring[0]) + i * .6;
       const x = cx + Math.cos(a) * d * 1.35, y = cy + Math.sin(a) * d * .78;
       if (fits(x, y, w, h)) { const out = {...b, x: Math.round(x), y: Math.round(y), w, h}; taken.push(out); buildings.push(out); return out; }
     }
     return null;
   };
-  const civic = CIVIC[place.type] ?? CIVIC.village;
+  const profile = view.profile ?? settlementProfile(place) ?? settlementProfile({...place, type: 'village'});
+  const civic = profile.civic, waterside = new Set(['harbour', 'mill']);
   const centre = civic[0];
   place_({id: 'civic:' + centre[0], kind: centre[0], name: centre[1], interactive: INTERACTIVE.has(centre[0])}, [0, 30]);
   const SITE = [[/market/i, 'stall'], [/stable/i, 'stable'], [/workshop|forge|mill/i, 'smithy'], [/home|house|manor/i, 'house']];
@@ -98,8 +93,8 @@ export function layoutSettlement(view) {
     const kind = e.type === 'library' ? 'library' : e.type === 'tavern' ? 'tavern' : (SITE.find(([re]) => re.test(e.name))?.[1] ?? 'house');
     place_({id: e.id, kind, site: e.type === 'site', name: e.name, interactive: true, placeId: e.id}, [140, 260]);
   }
-  for (const [kind, name] of civic.slice(1)) place_({id: 'civic:' + kind, kind, name, interactive: INTERACTIVE.has(kind)}, [120, 300]);
-  const houses = HOUSES[place.type] ?? 8;
+  for (const [kind, name] of civic.slice(1)) place_({id: 'civic:' + kind, kind, name, interactive: INTERACTIVE.has(kind)}, waterside.has(kind) ? [300, 420] : [120, 300], 200, waterside.has(kind));
+  const houses = profile.houses;
   for (let i = 0; i < houses; i++) place_({id: 'house:' + i, kind: 'house', name: 'Dwelling', interactive: false}, [220, 420], 80);
   const roads = buildings.filter(b => b.kind !== 'house' && b.kind !== 'well').map(b => ({from: [cx, cy], to: [b.x, b.y + 6]}));
   const trees = Array.from({length: 26}, (_, i) => { const a = r() * Math.PI * 2, d = 380 + r() * 160; return {x: Math.round(cx + Math.cos(a) * d * 1.3), y: Math.round(cy + Math.sin(a) * d * .7), s: .7 + r() * .6}; })

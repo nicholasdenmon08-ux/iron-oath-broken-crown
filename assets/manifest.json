@@ -1,0 +1,2146 @@
+{
+ "version": 1,
+ "note": "Machine-readable record of every rendered component family and production asset. Only approved entries with a file replace engine art (see asset-manifest.js).",
+ "projection": {
+  "kind": "2:1 dimetric isometric",
+  "tileWidth": 64,
+  "tileHeight": 32,
+  "metresPerTile": 1.5,
+  "pixelsPerMetreVertical": 22,
+  "cameraYawDegrees": 45,
+  "cameraElevationDegrees": 30,
+  "light": {
+   "from": "south-west, upper left of screen",
+   "azimuthDegrees": 225,
+   "elevationDegrees": 40,
+   "litFace": "south (lower-left)",
+   "shadeFace": "east (lower-right)"
+  },
+  "shadows": "cast by the engine, never painted into transparent assets",
+  "delivery": {
+   "desktop": "2x (128 px per tile width), WebP lossless or PNG-32",
+   "mobile": "1x (64 px per tile width), WebP",
+   "atlas": "max 4096 x 4096 per page"
+  }
+ },
+ "entries": [
+  {
+   "id": "sheet:all:kenney-tiny-town",
+   "category": "placeholder tile sheet",
+   "use": "legacy interior fallback only; not used by the isometric town",
+   "kingdom": "all",
+   "provenance": {
+    "method": "cc0-pack",
+    "author": "Kenney (kenney.nl)",
+    "url": "https://kenney.nl/assets/tiny-town"
+   },
+   "licence": {
+    "name": "CC0 1.0",
+    "commercialUse": true,
+    "attribution": "not required"
+   },
+   "approval": {
+    "status": "approved",
+    "by": "licence (CC0)",
+    "date": "2026-12-18",
+    "note": "placeholder; not the final visual identity"
+   },
+   "version": "1.1",
+   "perspective": "top-down pixel art",
+   "format": "png",
+   "sha256": "3a54d99ecde790d4fdea207a3644cf130fc56fa838f1beb1507c185a95b8e902",
+   "path": "assets/kenney/tiny-town.png"
+  },
+  {
+   "id": "sheet:all:kenney-tiny-dungeon",
+   "category": "placeholder tile sheet",
+   "use": "tavern and library interiors until interior art exists",
+   "kingdom": "all",
+   "provenance": {
+    "method": "cc0-pack",
+    "author": "Kenney (kenney.nl)",
+    "url": "https://kenney.nl/assets/tiny-dungeon"
+   },
+   "licence": {
+    "name": "CC0 1.0",
+    "commercialUse": true,
+    "attribution": "not required"
+   },
+   "approval": {
+    "status": "approved",
+    "by": "licence (CC0)",
+    "date": "2026-12-18",
+    "note": "placeholder; not the final visual identity"
+   },
+   "version": "1.0",
+   "perspective": "top-down pixel art",
+   "format": "png",
+   "sha256": "d24e60a41e4ac7a745c0304dfde121143688557f40215f23221c29cfe683825f",
+   "path": "assets/kenney/tiny-dungeon.png"
+  },
+  {
+   "id": "building:Ashford:engine-painted",
+   "category": "building",
+   "use": "interim art for every building key in Ashford that has no approved production asset",
+   "kingdom": "Ashford",
+   "style": "Prosperous royal heartland: timber-framed lime-washed houses, thatch and red clay tile, stone keep and parish church, hedged wheat fields and orchards.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "building:Yamamah:engine-painted",
+   "category": "building",
+   "use": "interim art for every building key in Yamamah that has no approved production asset",
+   "kingdom": "Yamamah",
+   "style": "Desert realm of oases and caravans: sun-baked mudbrick and sandstone, flat roofs with parapets, domes, shaded courtyards, date palms and irrigated gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "building:Northreach:engine-painted",
+   "category": "building",
+   "use": "interim art for every building key in Northreach that has no approved production asset",
+   "kingdom": "Northreach",
+   "style": "Mountain north of pine and frost: dark tarred timber on fieldstone, steep shingle and slate roofs built for snow, carved gables, spruce forests and stone longhalls.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "building:Valewood:engine-painted",
+   "category": "building",
+   "use": "interim art for every building key in Valewood that has no approved production asset",
+   "kingdom": "Valewood",
+   "style": "Forest kingdom of oak and hazel: log and plank halls, mossy wooden shingles, carved posts, woodland clearings, coppices and herb gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "building:Dunmere:engine-painted",
+   "category": "building",
+   "use": "interim art for every building key in Dunmere that has no approved production asset",
+   "kingdom": "Dunmere",
+   "style": "Fen and river country: reed-thatched cottages on raised plinths and stilts, wattle and daub, willow, watermills, boardwalks and wet meadows.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "building:Westmark:engine-painted",
+   "category": "building",
+   "use": "interim art for every building key in Westmark that has no approved production asset",
+   "kingdom": "Westmark",
+   "style": "Wind-swept maritime coast: whitewashed granite cottages, heavy slate roofs, blue shutters, harbour warehouses, lighthouse, cliffs and sea pinks.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "stall:Ashford:engine-painted",
+   "category": "stall",
+   "use": "interim art for every stall key in Ashford that has no approved production asset",
+   "kingdom": "Ashford",
+   "style": "Prosperous royal heartland: timber-framed lime-washed houses, thatch and red clay tile, stone keep and parish church, hedged wheat fields and orchards.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "stall:Yamamah:engine-painted",
+   "category": "stall",
+   "use": "interim art for every stall key in Yamamah that has no approved production asset",
+   "kingdom": "Yamamah",
+   "style": "Desert realm of oases and caravans: sun-baked mudbrick and sandstone, flat roofs with parapets, domes, shaded courtyards, date palms and irrigated gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "stall:Northreach:engine-painted",
+   "category": "stall",
+   "use": "interim art for every stall key in Northreach that has no approved production asset",
+   "kingdom": "Northreach",
+   "style": "Mountain north of pine and frost: dark tarred timber on fieldstone, steep shingle and slate roofs built for snow, carved gables, spruce forests and stone longhalls.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "stall:Valewood:engine-painted",
+   "category": "stall",
+   "use": "interim art for every stall key in Valewood that has no approved production asset",
+   "kingdom": "Valewood",
+   "style": "Forest kingdom of oak and hazel: log and plank halls, mossy wooden shingles, carved posts, woodland clearings, coppices and herb gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "stall:Dunmere:engine-painted",
+   "category": "stall",
+   "use": "interim art for every stall key in Dunmere that has no approved production asset",
+   "kingdom": "Dunmere",
+   "style": "Fen and river country: reed-thatched cottages on raised plinths and stilts, wattle and daub, willow, watermills, boardwalks and wet meadows.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "stall:Westmark:engine-painted",
+   "category": "stall",
+   "use": "interim art for every stall key in Westmark that has no approved production asset",
+   "kingdom": "Westmark",
+   "style": "Wind-swept maritime coast: whitewashed granite cottages, heavy slate roofs, blue shutters, harbour warehouses, lighthouse, cliffs and sea pinks.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "well:Ashford:engine-painted",
+   "category": "well",
+   "use": "interim art for every well key in Ashford that has no approved production asset",
+   "kingdom": "Ashford",
+   "style": "Prosperous royal heartland: timber-framed lime-washed houses, thatch and red clay tile, stone keep and parish church, hedged wheat fields and orchards.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "well:Yamamah:engine-painted",
+   "category": "well",
+   "use": "interim art for every well key in Yamamah that has no approved production asset",
+   "kingdom": "Yamamah",
+   "style": "Desert realm of oases and caravans: sun-baked mudbrick and sandstone, flat roofs with parapets, domes, shaded courtyards, date palms and irrigated gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "well:Northreach:engine-painted",
+   "category": "well",
+   "use": "interim art for every well key in Northreach that has no approved production asset",
+   "kingdom": "Northreach",
+   "style": "Mountain north of pine and frost: dark tarred timber on fieldstone, steep shingle and slate roofs built for snow, carved gables, spruce forests and stone longhalls.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "well:Valewood:engine-painted",
+   "category": "well",
+   "use": "interim art for every well key in Valewood that has no approved production asset",
+   "kingdom": "Valewood",
+   "style": "Forest kingdom of oak and hazel: log and plank halls, mossy wooden shingles, carved posts, woodland clearings, coppices and herb gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "well:Dunmere:engine-painted",
+   "category": "well",
+   "use": "interim art for every well key in Dunmere that has no approved production asset",
+   "kingdom": "Dunmere",
+   "style": "Fen and river country: reed-thatched cottages on raised plinths and stilts, wattle and daub, willow, watermills, boardwalks and wet meadows.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "well:Westmark:engine-painted",
+   "category": "well",
+   "use": "interim art for every well key in Westmark that has no approved production asset",
+   "kingdom": "Westmark",
+   "style": "Wind-swept maritime coast: whitewashed granite cottages, heavy slate roofs, blue shutters, harbour warehouses, lighthouse, cliffs and sea pinks.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "wall:Ashford:engine-painted",
+   "category": "wall",
+   "use": "interim art for every wall key in Ashford that has no approved production asset",
+   "kingdom": "Ashford",
+   "style": "Prosperous royal heartland: timber-framed lime-washed houses, thatch and red clay tile, stone keep and parish church, hedged wheat fields and orchards.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "wall:Yamamah:engine-painted",
+   "category": "wall",
+   "use": "interim art for every wall key in Yamamah that has no approved production asset",
+   "kingdom": "Yamamah",
+   "style": "Desert realm of oases and caravans: sun-baked mudbrick and sandstone, flat roofs with parapets, domes, shaded courtyards, date palms and irrigated gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "wall:Northreach:engine-painted",
+   "category": "wall",
+   "use": "interim art for every wall key in Northreach that has no approved production asset",
+   "kingdom": "Northreach",
+   "style": "Mountain north of pine and frost: dark tarred timber on fieldstone, steep shingle and slate roofs built for snow, carved gables, spruce forests and stone longhalls.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "wall:Valewood:engine-painted",
+   "category": "wall",
+   "use": "interim art for every wall key in Valewood that has no approved production asset",
+   "kingdom": "Valewood",
+   "style": "Forest kingdom of oak and hazel: log and plank halls, mossy wooden shingles, carved posts, woodland clearings, coppices and herb gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "wall:Dunmere:engine-painted",
+   "category": "wall",
+   "use": "interim art for every wall key in Dunmere that has no approved production asset",
+   "kingdom": "Dunmere",
+   "style": "Fen and river country: reed-thatched cottages on raised plinths and stilts, wattle and daub, willow, watermills, boardwalks and wet meadows.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "wall:Westmark:engine-painted",
+   "category": "wall",
+   "use": "interim art for every wall key in Westmark that has no approved production asset",
+   "kingdom": "Westmark",
+   "style": "Wind-swept maritime coast: whitewashed granite cottages, heavy slate roofs, blue shutters, harbour warehouses, lighthouse, cliffs and sea pinks.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "tree:Ashford:engine-painted",
+   "category": "tree",
+   "use": "interim art for every tree key in Ashford that has no approved production asset",
+   "kingdom": "Ashford",
+   "style": "Prosperous royal heartland: timber-framed lime-washed houses, thatch and red clay tile, stone keep and parish church, hedged wheat fields and orchards.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "tree:Yamamah:engine-painted",
+   "category": "tree",
+   "use": "interim art for every tree key in Yamamah that has no approved production asset",
+   "kingdom": "Yamamah",
+   "style": "Desert realm of oases and caravans: sun-baked mudbrick and sandstone, flat roofs with parapets, domes, shaded courtyards, date palms and irrigated gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "tree:Northreach:engine-painted",
+   "category": "tree",
+   "use": "interim art for every tree key in Northreach that has no approved production asset",
+   "kingdom": "Northreach",
+   "style": "Mountain north of pine and frost: dark tarred timber on fieldstone, steep shingle and slate roofs built for snow, carved gables, spruce forests and stone longhalls.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "tree:Valewood:engine-painted",
+   "category": "tree",
+   "use": "interim art for every tree key in Valewood that has no approved production asset",
+   "kingdom": "Valewood",
+   "style": "Forest kingdom of oak and hazel: log and plank halls, mossy wooden shingles, carved posts, woodland clearings, coppices and herb gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "tree:Dunmere:engine-painted",
+   "category": "tree",
+   "use": "interim art for every tree key in Dunmere that has no approved production asset",
+   "kingdom": "Dunmere",
+   "style": "Fen and river country: reed-thatched cottages on raised plinths and stilts, wattle and daub, willow, watermills, boardwalks and wet meadows.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "tree:Westmark:engine-painted",
+   "category": "tree",
+   "use": "interim art for every tree key in Westmark that has no approved production asset",
+   "kingdom": "Westmark",
+   "style": "Wind-swept maritime coast: whitewashed granite cottages, heavy slate roofs, blue shutters, harbour warehouses, lighthouse, cliffs and sea pinks.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "prop:Ashford:engine-painted",
+   "category": "prop",
+   "use": "interim art for every prop key in Ashford that has no approved production asset",
+   "kingdom": "Ashford",
+   "style": "Prosperous royal heartland: timber-framed lime-washed houses, thatch and red clay tile, stone keep and parish church, hedged wheat fields and orchards.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "prop:Yamamah:engine-painted",
+   "category": "prop",
+   "use": "interim art for every prop key in Yamamah that has no approved production asset",
+   "kingdom": "Yamamah",
+   "style": "Desert realm of oases and caravans: sun-baked mudbrick and sandstone, flat roofs with parapets, domes, shaded courtyards, date palms and irrigated gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "prop:Northreach:engine-painted",
+   "category": "prop",
+   "use": "interim art for every prop key in Northreach that has no approved production asset",
+   "kingdom": "Northreach",
+   "style": "Mountain north of pine and frost: dark tarred timber on fieldstone, steep shingle and slate roofs built for snow, carved gables, spruce forests and stone longhalls.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "prop:Valewood:engine-painted",
+   "category": "prop",
+   "use": "interim art for every prop key in Valewood that has no approved production asset",
+   "kingdom": "Valewood",
+   "style": "Forest kingdom of oak and hazel: log and plank halls, mossy wooden shingles, carved posts, woodland clearings, coppices and herb gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "prop:Dunmere:engine-painted",
+   "category": "prop",
+   "use": "interim art for every prop key in Dunmere that has no approved production asset",
+   "kingdom": "Dunmere",
+   "style": "Fen and river country: reed-thatched cottages on raised plinths and stilts, wattle and daub, willow, watermills, boardwalks and wet meadows.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "prop:Westmark:engine-painted",
+   "category": "prop",
+   "use": "interim art for every prop key in Westmark that has no approved production asset",
+   "kingdom": "Westmark",
+   "style": "Wind-swept maritime coast: whitewashed granite cottages, heavy slate roofs, blue shutters, harbour warehouses, lighthouse, cliffs and sea pinks.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "figure:Ashford:engine-painted",
+   "category": "figure",
+   "use": "interim art for every figure key in Ashford that has no approved production asset",
+   "kingdom": "Ashford",
+   "style": "Prosperous royal heartland: timber-framed lime-washed houses, thatch and red clay tile, stone keep and parish church, hedged wheat fields and orchards.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "figure:Yamamah:engine-painted",
+   "category": "figure",
+   "use": "interim art for every figure key in Yamamah that has no approved production asset",
+   "kingdom": "Yamamah",
+   "style": "Desert realm of oases and caravans: sun-baked mudbrick and sandstone, flat roofs with parapets, domes, shaded courtyards, date palms and irrigated gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "figure:Northreach:engine-painted",
+   "category": "figure",
+   "use": "interim art for every figure key in Northreach that has no approved production asset",
+   "kingdom": "Northreach",
+   "style": "Mountain north of pine and frost: dark tarred timber on fieldstone, steep shingle and slate roofs built for snow, carved gables, spruce forests and stone longhalls.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "figure:Valewood:engine-painted",
+   "category": "figure",
+   "use": "interim art for every figure key in Valewood that has no approved production asset",
+   "kingdom": "Valewood",
+   "style": "Forest kingdom of oak and hazel: log and plank halls, mossy wooden shingles, carved posts, woodland clearings, coppices and herb gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "figure:Dunmere:engine-painted",
+   "category": "figure",
+   "use": "interim art for every figure key in Dunmere that has no approved production asset",
+   "kingdom": "Dunmere",
+   "style": "Fen and river country: reed-thatched cottages on raised plinths and stilts, wattle and daub, willow, watermills, boardwalks and wet meadows.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "figure:Westmark:engine-painted",
+   "category": "figure",
+   "use": "interim art for every figure key in Westmark that has no approved production asset",
+   "kingdom": "Westmark",
+   "style": "Wind-swept maritime coast: whitewashed granite cottages, heavy slate roofs, blue shutters, harbour warehouses, lighthouse, cliffs and sea pinks.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "terrain:Ashford:engine-painted",
+   "category": "terrain",
+   "use": "interim art for every terrain key in Ashford that has no approved production asset",
+   "kingdom": "Ashford",
+   "style": "Prosperous royal heartland: timber-framed lime-washed houses, thatch and red clay tile, stone keep and parish church, hedged wheat fields and orchards.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "terrain:Yamamah:engine-painted",
+   "category": "terrain",
+   "use": "interim art for every terrain key in Yamamah that has no approved production asset",
+   "kingdom": "Yamamah",
+   "style": "Desert realm of oases and caravans: sun-baked mudbrick and sandstone, flat roofs with parapets, domes, shaded courtyards, date palms and irrigated gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "terrain:Northreach:engine-painted",
+   "category": "terrain",
+   "use": "interim art for every terrain key in Northreach that has no approved production asset",
+   "kingdom": "Northreach",
+   "style": "Mountain north of pine and frost: dark tarred timber on fieldstone, steep shingle and slate roofs built for snow, carved gables, spruce forests and stone longhalls.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "terrain:Valewood:engine-painted",
+   "category": "terrain",
+   "use": "interim art for every terrain key in Valewood that has no approved production asset",
+   "kingdom": "Valewood",
+   "style": "Forest kingdom of oak and hazel: log and plank halls, mossy wooden shingles, carved posts, woodland clearings, coppices and herb gardens.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "terrain:Dunmere:engine-painted",
+   "category": "terrain",
+   "use": "interim art for every terrain key in Dunmere that has no approved production asset",
+   "kingdom": "Dunmere",
+   "style": "Fen and river country: reed-thatched cottages on raised plinths and stilts, wattle and daub, willow, watermills, boardwalks and wet meadows.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  },
+  {
+   "id": "terrain:Westmark:engine-painted",
+   "category": "terrain",
+   "use": "interim art for every terrain key in Westmark that has no approved production asset",
+   "kingdom": "Westmark",
+   "style": "Wind-swept maritime coast: whitewashed granite cottages, heavy slate roofs, blue shutters, harbour warehouses, lighthouse, cliffs and sea pinks.",
+   "provenance": {
+    "method": "procedural",
+    "author": "iso-painter.js (project code)",
+    "generator": "Canvas 2D at runtime"
+   },
+   "licence": {
+    "name": "project code",
+    "commercialUse": true,
+    "attribution": "none"
+   },
+   "approval": {
+    "status": "interim",
+    "note": "functional prototype awaiting Nicholas's artistic approval"
+   },
+   "version": "1",
+   "perspective": "2:1 dimetric isometric",
+   "format": "runtime canvas",
+   "camera": {
+    "projection": "2:1 dimetric isometric",
+    "yaw": 45,
+    "elevation": 30,
+    "tile": [
+     64,
+     32
+    ],
+    "metresPerTile": 1.5,
+    "pixelsPerMetreVertical": 22
+   },
+   "lighting": {
+    "direction": "south-west, upper left of screen",
+    "litFace": "south (lower-left)",
+    "shadeFace": "east (lower-right)",
+    "castShadows": "none in the art: the engine casts them",
+    "ambientOcclusion": "soft contact darkening at wall bases is welcome",
+    "weather": "neutral daylight; rain, snow, fog and season grading are applied by the engine"
+   }
+  }
+ ]
+}

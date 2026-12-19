@@ -4,22 +4,37 @@
 // transition, weather, chimney smoke and a hearth, and an equipment interface. Every fact comes from
 // GET /settlement, /exploration and /state; every action is an existing route. The DOM list beside the
 // canvas mirrors the scene for keyboards and screen readers, and is the whole UI if WebGL fails.
-import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=5';
-import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=1';
-import {portraitSVG, describePerson, rng} from './settlement-art.js?v=2';
+import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=6';
+import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=2';
+import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
+import {isoLayout} from './iso-layout.js?v=4';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=7';
+import {styleFor} from './regional-styles.js?v=1';
 
 let instance = null, PH = null, refreshing = null;
+// Painted art outlives a settlement's scene: revisiting (or returning to the previous place) only re-uploads it.
+// iso-town.js keeps place-specific art for the current and previous settlement; shared kingdom art stays.
+const isoCache = new Map(), camMemory = {};
 // Re-read the authoritative view (after travel, a new day, an encounter). Coalesces bursts of refreshes and
-// skips any within 4 s of the last load, to stay well inside the API rate limit.
+// defers any within 4 s of the last load until that window has passed (never drops it), to stay well inside
+// the API rate limit.
 export function refreshSettlement() {
   if (!instance || refreshing) return refreshing;
-  if (performance.now() - instance.loadedAt < 4000) return null;
+  const wait = 4000 - (performance.now() - instance.loadedAt);
+  if (wait > 0) { const inst = instance; return refreshing = new Promise(r => setTimeout(r, wait)).then(() => { refreshing = null; return instance === inst ? refreshSettlement() : null; }); }
   return refreshing = instance.reload().catch(e => console.warn('settlement refresh', e)).finally(() => { refreshing = null; });
 }
+// The newest request wins: a settlement still loading when another is chosen is abandoned at its next
+// checkpoint and never starts a game, so two scenes can never run (or paint) at once.
+let mountSeq = 0;
 export async function mountSettlement(host, ctx) {
+  const seq = ++mountSeq;
   if (instance && instance.placeId === ctx.placeId) { instance.attach(host, ctx); await refreshSettlement(); return instance; }
-  instance?.destroy();
-  instance = await createInstance(host, ctx);
+  instance?.destroy(); instance = null;
+  for (const stale of host.querySelectorAll('.ioTown')) stale.remove();
+  const made = await createInstance(host, {...ctx, isCurrent: () => seq === mountSeq});
+  if (seq !== mountSeq) { made.destroy(); return instance; }
+  instance = made;
   return instance;
 }
 
@@ -27,7 +42,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const VENUES = ['tavern', 'library'];
 
 async function createInstance(host, ctx) {
-  const started = performance.now();
+  const started = performance.now(), trace = globalThis.__ioLoadTrace = {}, tr = k => { trace[k] = Math.round(performance.now() - started); };
   const root = el('section', {className: 'ioTown'}); root.setAttribute('aria-label', 'Settlement view');
   root.innerHTML = '<div class="ioTownHead"></div><div class="ioTownStage" tabindex="0" aria-label="Settlement scene. Arrow keys move you, or pan when you are not here. Plus and minus zoom. Enter uses the nearest door."></div><div class="ioTownPanel" aria-live="polite"></div><details class="ioTownList" open><summary>Places and people here</summary><div></div></details>';
   const head = root.querySelector('.ioTownHead'), stage = root.querySelector('.ioTownStage'), panel = root.querySelector('.ioTownPanel'), list = root.querySelector('.ioTownList div');
@@ -49,6 +64,7 @@ async function createInstance(host, ctx) {
     const changed = sig !== lastSig; lastSig = sig;
     if (!changed && game) return; // nothing visible changed: keep the camera where the player left it
     renderHead(); renderList();
+    if (!view.viewer.present && !venue && (!selected || !document.contains(panel.firstChild))) renderPublic();
     if (game) show();
   }
   let lastSig = null;
@@ -58,7 +74,10 @@ async function createInstance(host, ctx) {
   function renderHead() {
     const r = view.region, v = view.viewer;
     head.replaceChildren(el('h3', {textContent: view.place.name + (venue ? ' \u00b7 ' + venue.name : '')}));
-    head.append(el('p', {className: 'ioNote', textContent: [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), r.prosperity, r.season, r.weather, r.war ? 'at war' : null, view.presentCount + ' named ' + (view.presentCount === 1 ? 'person' : 'people') + ' here now, ' + view.residents + ' living here'].filter(Boolean).join(' \u00b7 ')}));
+    const remote = view.access === 'remote';
+    head.append(el('p', {className: 'ioTownStatus ioTownStatus-' + (view.access ?? 'observed'), textContent: view.status ?? (v.present ? 'Currently present' : 'Viewing from afar')}));
+    head.append(el('p', {className: 'ioNote', textContent: (remote ? [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), view.public?.terrain, r.season]
+      : [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), r.prosperity, r.season, r.weather, r.war ? 'at war' : null, view.presentCount + ' named ' + (view.presentCount === 1 ? 'person' : 'people') + ' here now, ' + view.residents + ' living here']).filter(Boolean).join(' \u00b7 ')}));
     const j = ex?.journey;
     if (j) {
       const to = view.establishments.find(e => e.id === j.destination)?.name ?? (j.destination === view.place.id ? view.place.name : 'your destination');
@@ -66,8 +85,11 @@ async function createInstance(host, ctx) {
     } else if (v.marching) {
       head.append(el('p', {className: 'ioTownAway', textContent: 'You are travelling with your soldiers or caravan. Walk the streets once the march ends (see Military or Market).'}));
     } else if (!v.present) {
-      head.append(el('p', {className: 'ioTownAway', textContent: v.sameRegion ? 'You are looking at this settlement from afar. Travel here to meet people and use its buildings.' : 'You can see this settlement, but it lies outside your region.'}));
-      if (v.sameRegion) actionButton(head, 'Travel to ' + view.place.name + ' (about a day and 1 food)', () => api('/personal-travel', {destination: view.place.id}));
+      const t = view.travel, days = n => n + (n === 1 ? ' day' : ' days');
+      head.append(el('p', {className: 'ioTownAway', textContent: remote ? 'You see what is publicly known of ' + view.place.name + ' and what you saw yourself. Travel here to meet its people and use its buildings.' : 'Travel here to meet people and use its buildings.'}));
+      if (t?.reachable && t.direct) actionButton(head, 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ' and ' + t.food + ' food' + (t.weatherSlowed ? ', slowed by weather' : '') + ')', () => api('/personal-travel', {destination: view.place.id}));
+      else if (t?.reachable) head.append(el('p', {className: 'ioNote', textContent: 'About ' + days(t.days) + ' away over ' + t.hops + ' borders. The road leads through ' + t.via + ' first.'}));
+      else if (t?.reason) head.append(el('p', {className: 'ioNote', textContent: t.reason}));
     }
     const enc = ex?.encounter;
     if (enc) { // the simulation stops you on arrival; nothing else moves until you answer
@@ -84,10 +106,26 @@ async function createInstance(host, ctx) {
     list.replaceChildren();
     const items = venue ? (ex.contacts ?? []).map(c => ({kind: 'patron', id: c.id, label: c.name + ' (inside)', ref: c}))
       : [...map.buildings.filter(b => b.interactive).map(b => ({kind: 'building', id: b.id, label: b.name, ref: b})),
-        ...view.people.map(p => ({kind: 'person', id: p.id, label: p.name + (p.present ? ' \u2014 here now' : ' \u2014 away'), ref: p}))];
+        ...view.people.map(p => ({kind: 'person', id: p.id, label: p.name + (p.present ? ' \u2014 here now' : ' \u2014 away'), ref: p})),
+        ...(view.access === 'remote' ? (view.public?.figures ?? []).map(f => ({kind: 'figure', id: f.id, label: f.name + ' \u2014 ' + f.role, ref: f})) : [])];
     if (venue) items.push({kind: 'exit', id: 'exit', label: 'Leave ' + venue.name, ref: {id: 'exit'}});
     if (!items.length) list.append(el('p', {textContent: 'No public buildings or people to show here yet.'}));
     for (const it of items) { const b = el('button', {type: 'button', textContent: it.label}); b.dataset.id = it.id; b.dataset.kind = it.kind === 'building' ? it.ref.kind : it.kind; b.onclick = () => select(it.kind, it.ref, true); list.append(b); }
+  }
+  // Public knowledge: what anyone could know about this place, plus what you yourself saw when last here.
+  function renderPublic() {
+    const k = view.public; if (!k) return;
+    panel.replaceChildren(el('h4', {textContent: view.place.name + ', ' + k.kingdom}));
+    panel.append(el('p', {textContent: [k.culture && k.culture !== k.kingdom ? k.culture + ' culture' : null, k.climate ? k.climate + ' climate' : null, k.terrain ? k.terrain + ' country' : null, k.ruler ? 'ruled by ' + k.ruler : null].filter(Boolean).join(' \u00b7 ')}));
+    if (k.specialisations?.length) panel.append(el('p', {textContent: 'Known for: ' + k.specialisations.join(', ') + '.'}));
+    if (k.landmarks?.length) panel.append(el('p', {textContent: 'Landmarks: ' + k.landmarks.map(l => l.name).join(', ') + '.'}));
+    if (k.figures?.length) panel.append(el('p', {textContent: 'Prominent figures: ' + k.figures.map(f => f.name + ' (' + f.role + ')').join('; ') + '.'}));
+    for (const h of k.history ?? []) panel.append(el('p', {className: 'ioNote', textContent: 'Day ' + h.day + ': ' + h.text}));
+    const lv = view.lastVisit;
+    if (lv && view.access === 'remote') panel.append(el('p', {className: 'ioTownLastKnown', textContent: 'Last known, from your visit ' + (lv.daysAgo ? lv.daysAgo + (lv.daysAgo === 1 ? ' day' : ' days') + ' ago' : 'today') + ': ' + [lv.prosperity, lv.season, lv.weather, lv.residents != null ? lv.residents + ' named residents' : null].filter(Boolean).join(', ') + '. It may have changed since.'}));
+    else if (view.access === 'remote') panel.append(el('p', {className: 'ioNote', textContent: 'You have not been here, so you know only what is public. Its current mood, markets and people are unknown from afar.'}));
+    if (view.access === 'remote') panel.append(el('p', {className: 'ioNote', textContent: 'Letters and correspondence are not part of the realm yet.'}));
+    for (const a of view.remoteActions ?? []) panel.append(nav(a.label, a.page));
   }
   function actionButton(parent, label, run, {confirmText} = {}) {
     const b = el('button', {type: 'button', textContent: label, className: 'ioTownAct'});
@@ -107,6 +145,10 @@ async function createInstance(host, ctx) {
     selected = {kind, id: ref.id};
     panel.replaceChildren();
     const v = view.viewer;
+    if (kind === 'figure') {
+      panel.append(el('div', {className: 'ioTownWho'}, Object.assign(el('div', {className: 'ioTownPortrait'}), {innerHTML: portraitSVG({id: ref.id, name: ref.name, age: 40})}), el('div', {}, el('h4', {textContent: ref.name}), el('p', {textContent: 'Publicly known as ' + ref.role + '. Their whereabouts, company and private affairs are not known from afar.'}))));
+      scene()?.events.emit('io-select', selected, fromList); return;
+    }
     if (kind === 'exit') actionButton(panel, 'Step back out into ' + view.place.name + ' (takes the rest of the day)', () => api('/personal-travel', {destination: view.place.id}));
     else if (kind === 'person' || kind === 'patron') {
       const p = view.people.find(x => x.id === ref.id) ?? {...ref, age: null, professions: [], resident: false, present: true, trust: 0};
@@ -201,63 +243,44 @@ async function createInstance(host, ctx) {
     s.events.on('update', () => { if (s.__follow?.active) g.setPosition(s.__follow.x, s.__follow.y); });
   }
 
-  function buildTown(s) {
-    const me = ctx.state?.actor, v = view.viewer;
-    s.__objects = new Map(); s.__follow = null;
-    const W = map.cols * TILE, H = map.rows * TILE;
-    const layer = data => { const m = s.make.tilemap({data, tileWidth: TILE, tileHeight: TILE}); return m.createLayer(0, m.addTilesetImage('town', 'town', TILE, TILE), 0, 0); };
-    layer(map.ground); layer(map.deco);
-    if (map.season === 'winter') s.add.rectangle(0, 0, W, H, 0xffffff, .28).setOrigin(0).setDepth(1);
-    for (const t of map.trees) t.frames.forEach((f, k) => s.add.image(t.x * TILE + TILE / 2, (t.y - (t.frames.length - 1 - k)) * TILE + TILE, 'town', f).setOrigin(.5, 1).setDepth(t.y * TILE + 2 + k));
-    for (const b of map.buildings) {
-      if (['tavern', 'smithy', 'house'].includes(b.kind) && (b.kind !== 'house' || rng('smoke:' + b.id)() < .4)) chimneySmoke(s, (b.tx + Math.floor(b.tw / 2)) * TILE + 8, b.ty * TILE + 2);
-      if (!b.interactive) continue;
-      const zone = s.add.zone(b.tx * TILE, b.ty * TILE, b.tw * TILE, b.th * TILE).setOrigin(0).setInteractive({useHandCursor: true});
-      zone.footprint = b; s.__objects.set(b.id, zone);
-      zone.on('pointerup', () => { if (rig.dragging) return; select('building', b); goTo(b.door); });
-      label(s, (b.tx + b.tw / 2) * TILE, (b.ty + b.th) * TILE + 1, b.name);
+  // The town is drawn by the isometric renderer (iso-town.js); gameplay handlers stay here.
+  let overrides = {};
+  const isCoarse = () => matchMedia?.('(pointer: coarse)').matches || stage.clientWidth < 700;
+  // Loading card: the settlement's name, kingdom and progress over a regional illustration, never a blank canvas.
+  function loadingCard(text) {
+    let card = stage.querySelector('.ioTownLoading');
+    if (!card) {
+      const st = styleFor(view.region), h = st.heraldry ?? {}, g = (st.ground?.[view.region.season] ?? st.ground?.summer ?? ['#6f8f44', '#7d9a4c']);
+      card = el('div', {className: 'ioTownLoading'}, el('div', {className: 'ioTownLoadingCrest'}), el('h4', {textContent: view.place.name}), el('p', {className: 'ioTownLoadingKingdom', textContent: (view.public?.kingdom ?? view.region.name) + (h.motif ? ' \u00b7 ' + h.motif : '')}), el('p', {className: 'ioTownLoadingText'}), el('div', {className: 'ioTownLoadingBar'}, el('span')));
+      card.style.background = `radial-gradient(ellipse at 50% 120%, ${g[1]}cc, transparent 60%), linear-gradient(160deg, ${g[0]}, #1d1a14 85%)`;
+      card.querySelector('.ioTownLoadingCrest').style.background = `radial-gradient(circle at 50% 40%, ${h.charge ?? '#d8b24a'} 0 18%, ${h.field ?? '#5a1f1f'} 19% 100%)`;
+      stage.append(card);
     }
-    const doors = map.buildings.filter(b => b.kind !== 'well').map(b => [b.door[0], Math.min(map.rows - 1, b.door[1])]);
-    for (const p of view.people.filter(p => p.present && p.id !== me?.id).slice(0, 40)) {
-      const r = rng('walk:' + p.id + ':' + view.day), a = doors[Math.floor(r() * doors.length)], z = doors[Math.floor(r() * doors.length)];
-      const cells = walkPath(map, a, z) ?? [a];
-      const spr = addPerson(s, p, cells[0]); s.__objects.set(p.id, spr);
-      spr.on('pointerup', () => { if (!rig.dragging) select('person', p); });
-      walker(s, spr, cells, {speed: 14 + r() * 12});
-    }
-    let avatar = null, avatarWalk = null, avatarCell = null;
-    if (v.present && me) {
-      avatarCell = [...map.spawn];
-      avatar = addPerson(s, me, avatarCell, frameFor(me)).clearTint();
-      const arrow = s.add.triangle(0, 0, 0, 0, 6, 0, 3, 4, 0xffe08a).setOrigin(0).setDepth(3e5);
-      s.events.on('update', () => arrow.setPosition(avatar.x - 3, avatar.y - TILE - 6));
-      const enc = ex?.encounter;
-      if (enc) {
-        const who = addPerson(s, {id: enc.contact}, [avatarCell[0] + (map.blocked[avatarCell[1]][avatarCell[0] + 1] ? -1 : 1), avatarCell[1]]).setFlipX(true); s.__objects.set(enc.contact, who);
-        label(s, who.x, who.y - TILE - 12, '!');
-        who.on('pointerup', () => { head.querySelector('.ioTownEncounter')?.scrollIntoView({block: 'nearest'}); head.querySelector('.ioTownEncounter button')?.focus(); });
-      }
-    }
-    function goTo(cell, then) {
-      if (!avatar) return then?.();
-      const path = walkPath(map, avatarCell, cell);
-      if (!path) return then?.();
-      avatarWalk?.stop(); avatarWalk = walker(s, avatar, path, {speed: 48, loop: false, onArrive: () => then?.()});
-      avatarCell = cell;
-    }
-    s.input.on('pointerup', (p, over) => { if (rig.dragging || over.length || !avatar) return; const c = [Math.floor(p.worldX / TILE), Math.floor(p.worldY / TILE)]; if (!map.blocked[c[1]]?.[c[0]]) goTo(c); });
-    const rig = cameraRig(s, stage, {width: W, height: H, onKey: e => {
-      if (!avatar) return false;
-      const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1]}[e.key];
-      if (d) { const c = [avatarCell[0] + d[0], avatarCell[1] + d[1]]; if (c[0] >= 0 && c[1] >= 0 && c[0] < map.cols && c[1] < map.rows && !map.blocked[c[1]][c[0]]) { goTo(c); s.cameras.main.pan(c[0] * TILE, c[1] * TILE, 150); } return true; }
-      if (e.key === 'Enter') { const b = map.buildings.filter(b => b.interactive).sort((x, y) => dist(x.door, avatarCell) - dist(y.door, avatarCell))[0]; if (b && dist(b.door, avatarCell) <= 3) select('building', b); return true; }
-      return false;
-    }});
-    rig.fit(); s.cameras.main.centerOn(...(avatar ? [avatar.x, avatar.y] : [map.centre[0] * TILE, map.centre[1] * TILE]));
-    selectionMarker(s);
-    weather(s, weatherKind());
-    s.cameras.main.fadeIn(260, 0, 0, 0);
+    card.querySelector('.ioTownLoadingText').textContent = text;
+    return card;
   }
+  const loadingProgress = (done, total) => { const c = loadingCard('Drawing ' + view.place.name + ': ' + done + ' of ' + total + ' buildings and trees'); c.querySelector('.ioTownLoadingBar span').style.width = Math.round(100 * done / Math.max(1, total)) + '%'; };
+  const clearLoading = () => stage.querySelector('.ioTownLoading')?.remove();
+  function townEnvBase() { const coarse = isCoarse(); return {L: isoLayout(view, map), view, res: coarse ? 1 : 1.5, cache: isoCache, abort: () => destroyed || (ctx.isCurrent && !ctx.isCurrent()), condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear')}; }
+  function buildTown(s) {
+    const me = ctx.state?.actor, v = view.viewer, coarse = isCoarse();
+    const gl = game?.renderer?.gl, maxTex = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 4096;
+    const L = isoLayout(view, map), groundScale = Math.min(coarse ? .42 : .6, (maxTex - 8) / L.width, (maxTex - 8) / L.height);
+    const env = {PH, L, map, view, me: v.present && me ? me : null, present: view.people.filter(p => p.present && p.id !== me?.id), encounter: v.present ? ex?.encounter : null,
+      stage, select, cameraRig, weather, chimneySmoke, hearthFire, walkPath, res: coarse ? 1 : 1.5, groundScale, memory: camMemory, cache: isoCache, overrides,
+      condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear'), // live weather elsewhere is intelligence
+      onEncounterTap: () => { head.querySelector('.ioTownEncounter')?.scrollIntoView({block: 'nearest'}); head.querySelector('.ioTownEncounter button')?.focus(); }};
+    townEnv = env;
+    const t0 = performance.now();
+    try { buildIsoTown(s, env); clearLoading(); globalThis.__ioLoadTrace && (globalThis.__ioLoadTrace.built = Math.round(performance.now() - started)); }
+    catch (e) { // never leave an empty canvas: say so and offer a retry
+      console.warn('settlement render', e);
+      const card = loadingCard('This view could not be drawn (' + e.message + '). The settlement\'s details below still work.');
+      if (!card.querySelector('button')) card.append(el('button', {type: 'button', textContent: 'Try drawing it again', onclick: () => { card.remove(); show(); }}));
+    }
+    globalThis.__ioSettlementPaintMs = Math.round(performance.now() - t0);
+  }
+  let townEnv = null;
   const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
   const weatherKind = () => { const w = String(view.region.weather ?? '') + ' ' + String(view.region.season ?? ''); return /snow|blizzard|winter/i.test(w) ? 'snow' : /rain|storm|wet/i.test(w) ? 'rain' : null; };
 
@@ -291,15 +314,23 @@ async function createInstance(host, ctx) {
 
   async function initGame() {
     const Phaser = PH = await loadPhaser();
-    class Boot extends Phaser.Scene { constructor() { super('boot'); } preload() { loadSheets(this, {town: SHEETS.town, dungeon: SHEETS.dungeon}); } create() { this.scene.start(mode()); } }
+    // Approved Merlin art for this kingdom replaces engine painting by asset key (no per-file code).
+    overrides = await fetch('/assets/overrides.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+    class Boot extends Phaser.Scene { constructor() { super('boot'); } preload() { loadSheets(this, {town: SHEETS.town, dungeon: SHEETS.dungeon}); for (const [id, o] of Object.entries(overrides)) if (id.split(':')[1] === view.region.name) this.load.image('ov:' + id, o.url); } create() { this.scene.start(mode()); } }
     class Town extends Phaser.Scene { constructor() { super('town'); } create() { buildTown(this); } }
     class Interior extends Phaser.Scene { constructor() { super('interior'); } create() { buildInterior(this); } }
     game = await createGame(stage, [Boot, Town, Interior]);
     metrics(game, started);
   }
 
-  try { await load(); } catch (e) { panel.textContent = 'This settlement cannot be shown: ' + e.message; throw e; }
-  try { await initGame(); }
+  tr('mount');
+  try { await load(); tr('fetched'); } catch (e) { panel.textContent = 'This settlement cannot be shown: ' + e.message; throw e; }
+  if (ctx.isCurrent && !ctx.isCurrent()) { destroyed = true; root.remove(); return self; }
+  // Paint the town's art in time slices before the scene starts (controls stay responsive; nearest first).
+  if (!venue) { try { const t = performance.now(); loadingCard('Drawing ' + view.place.name + '\u2026'); await prepaintTown(townEnvBase(), loadingProgress); globalThis.__ioSettlementPrepaintMs = Math.round(performance.now() - t); } catch (e) { console.warn('prepaint', e); } }
+  tr('prepainted');
+  if (destroyed || (ctx.isCurrent && !ctx.isCurrent())) { destroyed = true; root.remove(); return self; }
+  try { await initGame(); tr('game'); }
   catch (e) { stage.remove(); head.after(el('p', {className: 'ioNote', textContent: 'Graphics are unavailable on this device, so the settlement is listed below instead.'})); globalThis.__ioSettlementMetrics = {renderer: 'fallback'}; console.warn('settlement renderer unavailable', e); }
   if (destroyed) self.destroy();
   return self;

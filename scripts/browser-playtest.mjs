@@ -5,7 +5,7 @@
 // military, economic, political, family and mission loops by clicking the same controls a player
 // uses. Writes report.json, report.md and screenshots to the output directory.
 //
-//   node scripts/browser-playtest.mjs [--out DIR] [--chrome PATH] [--width 390 --height 844]
+//   node scripts/browser-playtest.mjs [--out DIR] [--chrome PATH] [--width 390 --height 844] [--only settlement]
 import {spawn} from 'node:child_process';
 import {mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -16,6 +16,7 @@ import {once} from 'node:events';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const out = arg('out', join(tmpdir(), 'iron-oath-playtest-' + Date.now()));
 const chromePath = arg('chrome', process.env.CHROME_PATH ?? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync));
+const only = arg('only', null)?.split(',');
 const width = Number(arg('width', 390)), height = Number(arg('height', 844));
 if (!chromePath) { console.error('No Chrome found; pass --chrome PATH'); process.exit(2); }
 mkdirSync(out, {recursive: true});
@@ -33,7 +34,7 @@ const advance = async days => (await fetch(base + '/operator/alpha/advance', {me
 
 // ---- Chrome via DevTools protocol ------------------------------------------------------------
 const cport = await freePort(), profile = mkdtempSync(join(tmpdir(), 'iron-playtest-chrome-'));
-const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=' + cport, '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', 'about:blank'], {stdio: 'ignore'});
+const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=' + cport, '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', ...(arg('gpu', null) ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), 'about:blank'], {stdio: 'ignore'});
 let target;
 for (let i = 0; i < 80 && !target; i++) { try { target = (await (await fetch(`http://127.0.0.1:${cport}/json/list`)).json()).find(t => t.type === 'page'); } catch {} if (!target) await sleep(250); }
 const ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
@@ -48,24 +49,25 @@ ws.onmessage = e => {
 };
 await send('Runtime.enable'); await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 2, mobile: width < 700});
-const evaluate = async (expr, ms = 45000) => {
+const evaluate = async (expr, ms = Number(arg("eval-timeout", 45000))) => {
   const r = await Promise.race([send('Runtime.evaluate', {expression: expr, awaitPromise: true, returnByValue: true}), sleep(ms).then(() => ({timeout: true}))]);
   if (r.timeout) throw Error('page did not respond');
   if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description?.split('\n')[0] ?? r.exceptionDetails.text);
   return r.result.value;
 };
 const shot = async name => { const r = await send('Page.captureScreenshot', {format: 'png'}); writeFileSync(join(out, name + '.png'), Buffer.from(r.data, 'base64')); return name + '.png'; };
-const PRELUDE = `const $q=s=>document.querySelector(s),$a=s=>[...document.querySelectorAll(s)],sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const PRELUDE = `${arg('flush', null) ? 'globalThis.__ioFlushProfile=true;' : ''}const $q=s=>document.querySelector(s),$a=s=>[...document.querySelectorAll(s)],sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function page(name){const pick=$q('nav select');for(const o of [...(pick?.options??[])]){if($a('nav button').some(b=>b.textContent===name))break;pick.value=o.value;pick.dispatchEvent(new Event('change'));await sleep(80);}const b=$a('nav button').find(b=>b.textContent===name);if(!b)throw Error('page not reachable: '+name);b.click();await sleep(200);return $a('main > section').find(s=>!s.hidden);}
 async function press(sec,text,{exact=false}={}){const btn=[...sec.querySelectorAll('button')].find(b=>exact?b.textContent.trim()===text:b.textContent.includes(text));if(!btn)throw Error('control missing: '+text);$q('#status').textContent='';btn.click();for(let i=0;i<40;i++){await sleep(150);if($q('#status').textContent)break;}await sleep(600);return $q('#status').textContent;}
 const state=()=>api('/state');`;
-const run = code => evaluate(`(async()=>{${PRELUDE}${code}})()`);
+const run = code => evaluate(`(async()=>{${PRELUDE}${code}})()`).catch(e => { if (!arg('only', null)) throw e; return null; }); // with --only, helpers for skipped loops may find nothing
 
 // ---- scenario -------------------------------------------------------------------------------
 const results = [];
 // Human pacing: the server allows 60 API requests per minute per address.
 const PACE = Number(arg('pace', 2500));
 async function step(loop, name, code, {expect} = {}) {
+  if (only && !['onboarding', ...only].includes(loop)) return null; // --only settlement,ui runs just those loops (after creating a character)
   await sleep(PACE);
   const t = Date.now();
   try {
@@ -99,6 +101,9 @@ try {
   // graphics-011: the graphical settlement (Phaser), connected to the live simulation.
   await step('settlement', 'graphical settlement renders with real buildings and people', `const sec=await page('Daily life');for(let i=0;i<80&&!document.querySelector('.ioTownStage canvas');i++)await sleep(250);await sleep(1500);for(let i=0;i<30&&!(window.__ioSettlementMetrics?.objects>0);i++)await sleep(250);const m=window.__ioSettlementMetrics??{};const list=[...sec.querySelectorAll('.ioTownList button')].map(b=>b.textContent);sec.querySelector('.ioTownHost').scrollIntoView();window.scrollBy(0,-100);return {canvas:!!sec.querySelector('.ioTownStage canvas'),engine:m.engine,renderer:m.renderer,loadMs:m.loadMs,objects:m.objects,head:sec.querySelector('.ioTownHead')?.textContent.slice(0,160),buildings:list.filter(t=>!t.includes('\u2014')).length,people:list.filter(t=>t.includes('\u2014')).length};`, {expect: v => v.canvas && /phaser/.test(v.engine) && v.buildings >= 2 && v.objects > 20});
   await shot('05-settlement');
+  await step('settlement', 'view a settlement in another kingdom from afar (public view, no live people)', `const sec=await page('Daily life');const k=sec.querySelector('select.ioTownKingdom');const mine=(await state()).region.name;window.__prevTown=sec.querySelector('select.ioTownPick').value;k.value=[...k.options].map(o=>o.value).find(v=>v!==mine&&v==='Yamamah')??[...k.options].find(o=>o.value!==mine).value;k.dispatchEvent(new Event('change'));for(let i=0;i<60&&!(document.querySelector('.ioTownStatus')?.textContent||'').includes('afar');i++)await sleep(250);for(let i=0;i<120&&(document.querySelector('.ioTownLoading')||!globalThis.__ioIsoScene?.children.list.some(x=>x.texture&&/^iso-b/.test(x.texture.key)));i++)await sleep(250);await sleep(1500);globalThis.__ioCull?.();const sc=globalThis.__ioIsoScene,im=sc?sc.children.list.filter(o=>o.texture&&/^(iso-b|ov:building|iso-tree|iso-wall)/.test(o.texture.key)):[];return {kingdom:k.value,place:sec.querySelector('select.ioTownPick').selectedOptions[0]?.textContent,status:document.querySelector('.ioTownStatus')?.textContent,sprites:im.length,visible:im.filter(o=>o.visible).length,panel:sec.querySelector('.ioTownPanel').textContent.slice(0,160),livePeople:[...sec.querySelectorAll('.ioTownList button')].filter(b=>/here now|away$/.test(b.textContent)).length,kingdoms:k.options.length};`, {expect: v => /afar/.test(v.status) && v.visible > 20 && v.livePeople === 0 && v.kingdoms === 6});
+  await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-160);`); await shot('05b-settlement-remote');
+  await run(`const sec=await page('Daily life');const t=window.__prevTown;const k=sec.querySelector('select.ioTownKingdom');const all=[...k.options].map(o=>o.value);k.value=(await state()).region.name;k.dispatchEvent(new Event('change'));await sleep(2500);const p=sec.querySelector('select.ioTownPick');if(t&&[...p.options].some(o=>o.value===t)){p.value=t;p.dispatchEvent(new Event('change'));}await sleep(4500);`);
   await step('settlement', 'travel into the settlement (takes simulated time)', `const sec=await page('Daily life');for(let i=0;i<80&&!document.querySelector('.ioTownStage canvas');i++)await sleep(250);await sleep(1500);const btn=[...document.querySelectorAll('.ioTownHead button')].find(b=>b.textContent.startsWith('Travel to'));if(!btn)return {already:true};btn.click();await sleep(2500);return {onTheWay:document.querySelector('.ioTownHead').textContent.includes('on the way'),status:$q('#status').textContent};`, {expect: v => v.already || v.onTheWay});
   await advance(2);
   await step('settlement', 'arrive: present, and answer anyone who stops you', `await page('Overview');await sleep(400);const sec=await page('Daily life');for(let i=0;i<80&&!document.querySelector('.ioTownStage canvas');i++)await sleep(250);await sleep(1500);const had=!!document.querySelector('.ioTownEncounter');const enc=document.querySelector('.ioTownEncounter');if(enc){[...enc.querySelectorAll('button')].find(b=>b.textContent.startsWith('Listen')).click();for(let i=0;i<30&&document.querySelector('.ioTownEncounter');i++)await sleep(200);await sleep(600);}const ex=await api('/exploration');const sv=await api('/settlement?place='+encodeURIComponent(ex.location));return {present:sv.viewer.present,shownAway:/from afar|outside your region/.test(document.querySelector('.ioTownHead').textContent),encounter:had,encounterLeft:!!ex.encounter,location:ex.location};`, {expect: v => v.present && !v.encounterLeft});
@@ -112,6 +117,29 @@ try {
   await advance(1);
   await step('settlement', 'equipment interface lists real possessions', `await page('Overview');await sleep(400);await page('Daily life');for(let i=0;i<80&&!document.querySelector('.ioTownStage canvas');i++)await sleep(250);await sleep(1500);const btn=document.querySelector('.ioTownGearBtn');btn.click();await sleep(1500);const box=document.querySelector('.ioGear');return {shown:!!box,text:box?.textContent.slice(0,240),items:box?.querySelectorAll('.ioGearItem').length};`, {expect: v => v.shown && /equip/i.test(v.text)});
   await step('settlement', 'renderer performance on this device', `await page('Daily life');for(let i=0;i<80&&!document.querySelector('.ioTownStage canvas');i++)await sleep(250);await sleep(1500);await sleep(4500);return window.__ioSettlementMetrics??{};`, {expect: v => v.fps === null || v.fps >= 20});
+  // ---- worldwide settlements: every kingdom x every category, plus ports, through the real picker ----
+  const KINGDOMS = ['Ashford', 'Yamamah', 'Northreach', 'Valewood', 'Dunmere', 'Westmark'], CATS = ['city', 'fortress', 'fiefdom', 'village', 'religious'];
+  await run(`window.__heap0=performance.memory?.usedJSHeapSize??0;`);
+  const TOUR = Number(arg('tour', 99)); let toured = 0; // --tour N: visit only the first N settlements
+  for (const [ki, kingdom] of KINGDOMS.entries()) for (const [ci, cat] of [...CATS, ...(ki % 2 ? [] : ['port'])].entries()) {
+    if (toured++ >= TOUR) break;
+    await step('world', `${kingdom} ${cat}`, `const sec=await page('Daily life');const k=sec.querySelector('select.ioTownKingdom'),c=sec.querySelector('select.ioTownCategory'),p=sec.querySelector('select.ioTownPick');
+      if(k.value!=='${kingdom}'){k.value='${kingdom}';k.dispatchEvent(new Event('change'));await sleep(600);}
+      const cat='${cat}'==='port'?'village':'${cat}';if(c.value!==cat){c.value=cat;c.dispatchEvent(new Event('change'));await sleep(600);}
+      const opts=[...p.options].filter(o=>!/you are here/.test(o.textContent)&&('${cat}'!=='port'||/\(port\)/.test(o.textContent)));const o=opts[(${ki * 7 + ci * 3}) % opts.length];
+      window.__prevPick=p.value;const t0=performance.now();p.value=o.value;p.dispatchEvent(new Event('change'));
+      const done=()=>(sec.querySelector('.ioTownHead h3')?.textContent||'').startsWith(o.textContent.replace(/ \(port\)$/,''))&&!sec.querySelector('.ioTownLoading')&&globalThis.__ioIsoScene?.sys.isActive()&&globalThis.__ioIsoScene.children.list.some(x=>x.texture&&/^iso-b/.test(x.texture.key));
+      while(!done()&&performance.now()-t0<25000)await sleep(50);const loadMs=Math.round(performance.now()-t0);const why={head:sec.querySelector('.ioTownHead h3')?.textContent,want:o.textContent,card:!!sec.querySelector('.ioTownLoading'),active:globalThis.__ioIsoScene?.sys.isActive(),b:globalThis.__ioIsoScene?.children.list.filter(x=>x.texture&&/^iso-b/.test(x.texture.key)).length,towns:sec.querySelectorAll('.ioTown').length,canv:sec.querySelectorAll('canvas').length,kinds:(()=>{const h={};for(const x of globalThis.__ioIsoScene?.children.list??[]){const k=(x.texture?.key??x.type).split(':')[0];h[k]=(h[k]||0)+1;}return h;})(),tweens:globalThis.__ioIsoScene?.tweens.getTweens?.().length};
+      await sleep(2500);globalThis.__ioCull?.();await sleep(300);
+      const sc=globalThis.__ioIsoScene,im=sc?sc.children.list.filter(x=>x.texture&&/^(iso-b|ov:building)/.test(x.texture.key)):[],vis=im.filter(x=>x.visible).length;
+      return {place:o.textContent,head:sec.querySelector('.ioTownHead h3')?.textContent,status:document.querySelector('.ioTownStatus')?.textContent,buildings:im.length,visible:vis,textures:sc?.textures.getTextureKeys().length,heapMB:Math.round((performance.memory?.usedJSHeapSize??0)/1048576),loadMs,why,trace:globalThis.__ioLoadTrace,prepaintMs:globalThis.__ioSettlementPrepaintMs,paintMs:globalThis.__ioSettlementPaintMs,breakdown:globalThis.__ioPaintBreakdown,ground:globalThis.__ioGroundBreakdown,fps:Math.round(sc?.game.loop.actualFps??0),livePeople:[...sec.querySelectorAll('.ioTownList button')].filter(b=>/here now|away$/.test(b.textContent)).length,harbour:im.some(x=>/harbour/.test(x.texture.key)),errors:(window.__ioErrors||[]).length};`,
+      {expect: v => v.visible >= 3 && v.head?.startsWith(v.place.replace(/ \(port\)$/, '')) && (v.status?.includes('afar') ? v.livePeople === 0 : true)});
+    await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);`); await shot(`w-${kingdom}-${cat}`);
+  }
+  await step('world', 'cached transition back to the previous settlement', `const sec=await page('Daily life');const p=sec.querySelector('select.ioTownPick'),back=window.__prevPick,name=[...p.options].find(o=>o.value===back)?.textContent||'';const t0=performance.now();p.value=back;p.dispatchEvent(new Event('change'));
+    const done=()=>!sec.querySelector('.ioTownLoading')&&globalThis.__ioIsoScene?.sys.isActive()&&globalThis.__ioIsoScene.children.list.some(x=>x.texture&&/^iso-b/.test(x.texture.key))&&(sec.querySelector('.ioTownHead h3')?.textContent||'').startsWith(name.replace(/ \(port\)$/,''));
+    for(let i=0;i<300&&!done();i++)await sleep(50);return {place:name,cachedMs:Math.round(performance.now()-t0),prepaintMs:globalThis.__ioSettlementPrepaintMs,paintMs:globalThis.__ioSettlementPaintMs};`, {expect: v => v.cachedMs < 15000});
+  await step('world', 'memory stays bounded after 33 settlement transitions', `const sc=globalThis.__ioIsoScene;return {heapMB:Math.round((performance.memory?.usedJSHeapSize??0)/1048576),startMB:Math.round(window.__heap0/1048576),textures:sc?.textures.getTextureKeys().length};`, {expect: v => v.heapMB - v.startMB < 250 && v.textures < 400});
   await step('economy', 'buy food at the regional market', `const sec=await page('Market');const g0=(await state()).actor.gold;sec.querySelector('select').value='food';const n=sec.querySelector('input[type=number]');n.value='10';const msg=await press(sec,'Buy',{exact:true});const s=await state();return {msg,goldBefore:g0,goldAfter:s.actor.gold,food:s.actor.food};`, {expect: v => v.goldAfter < v.goldBefore});
   await step('economy', 'sell food at the regional market', `const sec=await page('Market');const g0=(await state()).actor.gold;sec.querySelector('select').value='food';sec.querySelector('input[type=number]').value='5';const msg=await press(sec,'Sell',{exact:true});const s=await state();return {msg,goldBefore:g0,goldAfter:s.actor.gold};`, {expect: v => v.goldAfter > v.goldBefore});
   await step('economy', 'dispatch a caravan to a neighbouring realm', `const sec=await page('Market');sec.querySelector('input[type=number]').value='10';const msg=await press(sec,'Dispatch caravan');const s=await state();return {msg,routes:s.routes.map(r=>r.good+' '+r.quantity+' '+r.status)};`, {expect: v => v.routes.length > 0});

@@ -57,7 +57,7 @@ export function cameraRig(scene, stage, {width, height, minZoom, maxZoom = 6, on
   const fits = () => width * cam.zoom <= cam.width && height * cam.zoom <= cam.height;
   let bounded = null; // a world smaller than the view floats in its centre; a larger one is clamped
   const bound = () => { const f = fits(); if (f) cam.centerOn(width / 2, height / 2); if (f === bounded) return; bounded = f; f ? cam.removeBounds() : cam.setBounds(0, 0, width, height); };
-  bound(); cam.setRoundPixels(true); scene.events.on('update', bound);
+  bound(); cam.setRoundPixels(true); scene.events.on('update', bound); scene.events.once('shutdown', () => scene.events.off('update', bound));
   const fitZoom = () => Math.max(Math.min(cam.width / width, cam.height / height), 0.5);
   const lo = () => minZoom ?? fitZoom();
   const clampZoom = z => Math.max(lo(), Math.min(maxZoom, z));
@@ -86,7 +86,7 @@ export function cameraRig(scene, stage, {width, height, minZoom, maxZoom = 6, on
   stage.addEventListener('keydown', key);
   scene.events.once('shutdown', () => stage.removeEventListener('keydown', key));
   const rig = {cam, get dragging() { return dragging; }, fit(z) { const tiles = Math.min(48, Math.max(24, cam.width / 22)); cam.setZoom(clampZoom(z ?? cam.width / (TILE * tiles))); }, clampZoom}; // fit: ~24 tiles across a phone, up to 48 on a desktop
-  scene.scale.on('resize', () => cam.setZoom(clampZoom(cam.zoom)));
+  const onResize = () => cam.setZoom(clampZoom(cam.zoom)); scene.scale.on('resize', onResize); scene.events.once('shutdown', () => scene.scale.off('resize', onResize));
   return rig;
 }
 const Phaser2 = {dist: (a, b) => Math.hypot(a.x - b.x, a.y - b.y)};

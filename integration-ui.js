@@ -356,19 +356,20 @@ function missionHelp(ctx, section) {
 // --- Graphical settlement (graphics-011) --------------------------------------------------------
 const SETTLEMENT_KEY = 'io.settlementPlace';
 const TOWN_TYPES = ['city', 'fiefdom', 'fortress', 'village', 'religious'];
-let townModule = null;
+let townModule = null, dir = null; // the realm's settlement directory is public and static: fetched once
 export function openSettlement(ctx, placeId) {
   try { sessionStorage.setItem(SETTLEMENT_KEY, placeId); } catch {}
   ctx.navigate('Daily life');
   const section = sectionOf(ctx.main, 'Daily life'); if (section) mountTown(ctx, section, true);
 }
+const CATEGORY_ORDER = [['city', 'Cities'], ['fortress', 'Castles'], ['fiefdom', 'Manor estates'], ['village', 'Villages'], ['religious', 'Monasteries']];
 function mountTown(ctx, section, force = false) {
   if (!section) return;
   if (section.querySelector('.ioTownHost') && !force) { if (!section.hidden) townModule?.refreshSettlement(); return; } // the world moved on: re-read it
   let host = section.querySelector('.ioTownHost');
   if (!host) {
     host = document.createElement('div'); host.className = 'ioCard ioTownHost';
-    const h = document.createElement('h3'); h.textContent = 'Walk the settlement'; host.append(h);
+    const h = document.createElement('h3'); h.textContent = 'Settlements of the realm'; host.append(h);
     (section.querySelector('.pageHero') ?? section.firstElementChild)?.after(host);
     // Keep the scene in step with the world: when the page is shown again, and every 30 s while it is visible.
     new MutationObserver(() => { if (!section.hidden) townModule?.refreshSettlement(); }).observe(section, {attributes: true, attributeFilter: ['hidden']});
@@ -382,22 +383,35 @@ function mountTown(ctx, section, force = false) {
       const current = TOWN_TYPES.includes(here?.type) ? here : ex.places?.find(p => p.id === here?.parent);
       let chosen = null; try { chosen = sessionStorage.getItem(SETTLEMENT_KEY); } catch {}
       const placeId = chosen ?? current?.id ?? towns.find(p => p.type === 'city')?.id ?? towns[0]?.id;
-      if (!placeId) { host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'No settlement is visible from here.'})); return; }
-      let pick = host.querySelector('select.ioTownPick');
-      if (!pick) {
-        pick = document.createElement('select'); pick.className = 'ioTownPick'; pick.setAttribute('aria-label', 'Choose a settlement to view');
-        const list = [current, ...towns.filter(p => ['city', 'fiefdom', 'fortress'].includes(p.type))].filter((p, i, a) => p && a.findIndex(q => q?.id === p.id) === i);
-        if (chosen && !list.some(p => p.id === chosen)) list.unshift({id: chosen, name: 'Selected on the atlas', type: ''});
-        for (const p of list) { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name + (p.type ? ' (' + p.type + ')' : '') + (p.id === current?.id ? ' \u2014 you are here' : ''); pick.append(o); }
-        pick.onchange = () => { try { sessionStorage.setItem(SETTLEMENT_KEY, pick.value); } catch {} render(pick.value); };
-        host.querySelector('h3').after(pick);
+      // Every canonical settlement in the realm can be viewed: kingdom, then kind of place, then the place.
+      // Being there unlocks people and local actions; the graphics never depend on presence.
+      dir ??= (await ctx.rawApi('/settlements').catch(() => ({kingdoms: []}))).kingdoms ?? [];
+      const all = dir.flatMap(k => k.settlements.map(p => ({...p, kingdom: k.kingdom}))), byId = new Map(all.map(p => [p.id, p]));
+      const target = byId.has(placeId) ? placeId : current?.id ?? all.find(p => p.type === 'city')?.id;
+      if (!target) { host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The realm\'s settlements could not be listed just now. Try again in a moment.'})); return; }
+      let bar = host.querySelector('.ioTownPicker');
+      if (!bar) {
+        bar = document.createElement('div'); bar.className = 'ioTownPicker';
+        const sel = (cls, label) => { const s = document.createElement('select'); s.className = cls; s.setAttribute('aria-label', label); bar.append(s); return s; };
+        const kSel = sel('ioTownKingdom', 'Kingdom'), cSel = sel('ioTownCategory', 'Kind of settlement'), pick = sel('ioTownPick', 'Choose a settlement to view');
+        const opt = (value, text) => Object.assign(document.createElement('option'), {value, textContent: text});
+        for (const k of dir) kSel.append(opt(k.kingdom, k.kingdom));
+        const fillCats = () => { const have = new Set(all.filter(p => p.kingdom === kSel.value).map(p => p.type)); cSel.replaceChildren(...CATEGORY_ORDER.filter(([t]) => have.has(t)).map(([t, l]) => opt(t, l))); };
+        const fillPlaces = keep => { pick.replaceChildren(); if (current && current.id !== keep) pick.append(opt(current.id, current.name + ' \u2014 you are here'));
+          for (const p of all.filter(p => p.kingdom === kSel.value && p.type === cSel.value).sort((a, b) => a.name.localeCompare(b.name))) pick.append(opt(p.id, p.name + (p.port ? ' (port)' : '') + (p.id === current?.id ? ' \u2014 you are here' : ''))); };
+        bar.sync = id => { const p = byId.get(id); if (!p) return; kSel.value = p.kingdom; fillCats(); cSel.value = p.type; fillPlaces(id); pick.value = id; };
+        const go = id => { try { sessionStorage.setItem(SETTLEMENT_KEY, id); } catch {} bar.sync(id); render(id); };
+        kSel.onchange = () => { fillCats(); const first = all.find(p => p.kingdom === kSel.value && p.type === 'city') ?? all.find(p => p.kingdom === kSel.value); go(first.id); };
+        cSel.onchange = () => { const first = all.filter(p => p.kingdom === kSel.value && p.type === cSel.value).sort((a, b) => a.name.localeCompare(b.name))[0]; if (first) go(first.id); };
+        pick.onchange = () => go(pick.value);
+        host.querySelector('h3').after(bar);
       }
-      pick.value = placeId;
-      await render(placeId);
+      bar.sync(target);
+      await render(target);
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
   const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=14');
+    townModule ??= await import('./settlement-client.js?v=22');
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
   };
@@ -423,7 +437,7 @@ function mountDefaultAtlas(ctx, section) {
   const status = document.createElement('p'); status.className = 'ioNote'; status.textContent = 'Loading the world atlas…'; holder.append(status);
   const start = async () => {
     try {
-      atlasModule ??= await import('/atlas-client.js?v=0.40.0');
+      atlasModule ??= await import('/atlas-client.js?v=0.40.1');
       await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place); }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
       status.remove();
     } catch (e) {

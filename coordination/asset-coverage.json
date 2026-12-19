@@ -1,0 +1,2545 @@
+{
+ "version": 1,
+ "generatedBy": "scripts/merlin-catalog.mjs",
+ "settlements": 2832,
+ "kingdoms": [
+  "Ashford",
+  "Yamamah",
+  "Northreach",
+  "Valewood",
+  "Dunmere",
+  "Westmark"
+ ],
+ "summary": {
+  "families": 196,
+  "approvedProductionAssets": 0,
+  "proceduralFallback": 196,
+  "reusableFamilies": 154,
+  "P0": 45,
+  "P1": 71,
+  "P2": 52,
+  "P3": 28
+ },
+ "families": [
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:region-1-p0-c0-f0-city-tavern",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:tavern:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:region-1-p0-c0-f0-city-library",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:library:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:civic:hall",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:hall:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:civic:chapel",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:chapel:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:civic:smithy",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:smithy:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:civic:stable",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:stable:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:civic:mill",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:mill:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:civic:keep",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:keep:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:0",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:1",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:2",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:3",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:4",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:5",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:6",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:7",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:8",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:9",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:10",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:11",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:12",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:13",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:14",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:15",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:16",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:17",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:18",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:19",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:20",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:21",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:23",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:27",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:28",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "building:Ashford:region-1-p0-c0-f0-city:house:31",
+   "kingdom": "Ashford",
+   "category": "flagship benchmark building",
+   "priority": "P1",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "component:Ashford:house:kit"
+   ]
+  },
+  {
+   "id": "tree:Northreach:pine:*:*",
+   "kingdom": "Northreach",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 73050,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Yamamah:palm:*:*",
+   "kingdom": "Yamamah",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 70488,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Valewood:broadleaf:*:*",
+   "kingdom": "Valewood",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 66225,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Ashford:broadleaf:*:*",
+   "kingdom": "Ashford",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 62629,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Dunmere:willow:*:*",
+   "kingdom": "Dunmere",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 57009,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Westmark:pine:*:*",
+   "kingdom": "Westmark",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 41699,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Westmark:broadleaf:*:*",
+   "kingdom": "Westmark",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 41129,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Westmark:gorse:*:*",
+   "kingdom": "Westmark",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 35692,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Dunmere:alder:*:*",
+   "kingdom": "Dunmere",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 34265,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Yamamah:acacia:*:*",
+   "kingdom": "Yamamah",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 29113,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Northreach:spruce:*:*",
+   "kingdom": "Northreach",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 27898,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Dunmere:broadleaf:*:*",
+   "kingdom": "Dunmere",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 22788,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Ashford:apple:*:*",
+   "kingdom": "Ashford",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 22646,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Valewood:birch:*:*",
+   "kingdom": "Valewood",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 22139,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Yamamah:cypress:*:*",
+   "kingdom": "Yamamah",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 17853,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Ashford:pine:*:*",
+   "kingdom": "Ashford",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 17030,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Ashford:birch:*:*",
+   "kingdom": "Ashford",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 11528,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Northreach:birch:*:*",
+   "kingdom": "Northreach",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 11521,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Valewood:pine:*:*",
+   "kingdom": "Valewood",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 11306,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tree:Valewood:willow:*:*",
+   "kingdom": "Valewood",
+   "category": "vegetation",
+   "priority": "P0",
+   "worldwideInstances": 11205,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Yamamah:enclosure:kit",
+   "kingdom": "Yamamah",
+   "category": "defences kit",
+   "priority": "P0",
+   "worldwideInstances": 7164,
+   "settlementsUsing": 96,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Westmark:enclosure:kit",
+   "kingdom": "Westmark",
+   "category": "defences kit",
+   "priority": "P0",
+   "worldwideInstances": 7158,
+   "settlementsUsing": 96,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Ashford:enclosure:kit",
+   "kingdom": "Ashford",
+   "category": "defences kit",
+   "priority": "P0",
+   "worldwideInstances": 7136,
+   "settlementsUsing": 96,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Northreach:enclosure:kit",
+   "kingdom": "Northreach",
+   "category": "defences kit",
+   "priority": "P0",
+   "worldwideInstances": 7130,
+   "settlementsUsing": 96,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Valewood:enclosure:kit",
+   "kingdom": "Valewood",
+   "category": "defences kit",
+   "priority": "P0",
+   "worldwideInstances": 7122,
+   "settlementsUsing": 96,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Dunmere:enclosure:kit",
+   "kingdom": "Dunmere",
+   "category": "defences kit",
+   "priority": "P0",
+   "worldwideInstances": 7116,
+   "settlementsUsing": 96,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Northreach:curtain:kit",
+   "kingdom": "Northreach",
+   "category": "defences kit",
+   "priority": "P0",
+   "worldwideInstances": 5700,
+   "settlementsUsing": 64,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Yamamah:curtain:kit",
+   "kingdom": "Yamamah",
+   "category": "defences kit",
+   "priority": "P0",
+   "worldwideInstances": 5698,
+   "settlementsUsing": 64,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Ashford:curtain:kit",
+   "kingdom": "Ashford",
+   "category": "defences kit",
+   "priority": "P0",
+   "worldwideInstances": 5672,
+   "settlementsUsing": 64,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Dunmere:curtain:kit",
+   "kingdom": "Dunmere",
+   "category": "defences kit",
+   "priority": "P0",
+   "worldwideInstances": 5672,
+   "settlementsUsing": 64,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Valewood:curtain:kit",
+   "kingdom": "Valewood",
+   "category": "defences kit",
+   "priority": "P0",
+   "worldwideInstances": 5660,
+   "settlementsUsing": 64,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Westmark:curtain:kit",
+   "kingdom": "Westmark",
+   "category": "defences kit",
+   "priority": "P0",
+   "worldwideInstances": 5632,
+   "settlementsUsing": 64,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "component:Westmark:house:kit",
+   "kingdom": "Westmark",
+   "category": "modular building kit",
+   "priority": "P0",
+   "worldwideInstances": 5189,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Westmark:tileset"
+   ]
+  },
+  {
+   "id": "component:Dunmere:house:kit",
+   "kingdom": "Dunmere",
+   "category": "modular building kit",
+   "priority": "P0",
+   "worldwideInstances": 5186,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Dunmere:tileset"
+   ]
+  },
+  {
+   "id": "component:Yamamah:house:kit",
+   "kingdom": "Yamamah",
+   "category": "modular building kit",
+   "priority": "P0",
+   "worldwideInstances": 5184,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Yamamah:tileset"
+   ]
+  },
+  {
+   "id": "component:Northreach:house:kit",
+   "kingdom": "Northreach",
+   "category": "modular building kit",
+   "priority": "P0",
+   "worldwideInstances": 5181,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Northreach:tileset"
+   ]
+  },
+  {
+   "id": "component:Ashford:house:kit",
+   "kingdom": "Ashford",
+   "category": "modular building kit",
+   "priority": "P0",
+   "worldwideInstances": 5180,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Ashford:tileset"
+   ]
+  },
+  {
+   "id": "component:Valewood:house:kit",
+   "kingdom": "Valewood",
+   "category": "modular building kit",
+   "priority": "P0",
+   "worldwideInstances": 5178,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Valewood:tileset"
+   ]
+  },
+  {
+   "id": "animal:all:horses",
+   "kingdom": "all",
+   "category": "livestock",
+   "priority": "P0",
+   "worldwideInstances": 2423,
+   "settlementsUsing": 2423,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "stall:Yamamah:kit",
+   "kingdom": "Yamamah",
+   "category": "market stall kit",
+   "priority": "P0",
+   "worldwideInstances": 2400,
+   "settlementsUsing": 400,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "stall:Ashford:kit",
+   "kingdom": "Ashford",
+   "category": "market stall kit",
+   "priority": "P0",
+   "worldwideInstances": 2400,
+   "settlementsUsing": 400,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "stall:Northreach:kit",
+   "kingdom": "Northreach",
+   "category": "market stall kit",
+   "priority": "P0",
+   "worldwideInstances": 2400,
+   "settlementsUsing": 400,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "stall:Valewood:kit",
+   "kingdom": "Valewood",
+   "category": "market stall kit",
+   "priority": "P0",
+   "worldwideInstances": 2400,
+   "settlementsUsing": 400,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "stall:Dunmere:kit",
+   "kingdom": "Dunmere",
+   "category": "market stall kit",
+   "priority": "P0",
+   "worldwideInstances": 2400,
+   "settlementsUsing": 400,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "stall:Westmark:kit",
+   "kingdom": "Westmark",
+   "category": "market stall kit",
+   "priority": "P0",
+   "worldwideInstances": 2400,
+   "settlementsUsing": 400,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Ashford:precinct:kit",
+   "kingdom": "Ashford",
+   "category": "defences kit",
+   "priority": "P1",
+   "worldwideInstances": 1636,
+   "settlementsUsing": 24,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Dunmere:precinct:kit",
+   "kingdom": "Dunmere",
+   "category": "defences kit",
+   "priority": "P1",
+   "worldwideInstances": 1624,
+   "settlementsUsing": 24,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Westmark:precinct:kit",
+   "kingdom": "Westmark",
+   "category": "defences kit",
+   "priority": "P1",
+   "worldwideInstances": 1624,
+   "settlementsUsing": 24,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Valewood:precinct:kit",
+   "kingdom": "Valewood",
+   "category": "defences kit",
+   "priority": "P1",
+   "worldwideInstances": 1614,
+   "settlementsUsing": 24,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Northreach:precinct:kit",
+   "kingdom": "Northreach",
+   "category": "defences kit",
+   "priority": "P1",
+   "worldwideInstances": 1610,
+   "settlementsUsing": 24,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "wall:Yamamah:precinct:kit",
+   "kingdom": "Yamamah",
+   "category": "defences kit",
+   "priority": "P1",
+   "worldwideInstances": 1596,
+   "settlementsUsing": 24,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "component:Yamamah:smithy:kit",
+   "kingdom": "Yamamah",
+   "category": "modular building kit",
+   "priority": "P1",
+   "worldwideInstances": 544,
+   "settlementsUsing": 448,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Yamamah:tileset"
+   ]
+  },
+  {
+   "id": "component:Ashford:smithy:kit",
+   "kingdom": "Ashford",
+   "category": "modular building kit",
+   "priority": "P1",
+   "worldwideInstances": 544,
+   "settlementsUsing": 448,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Ashford:tileset"
+   ]
+  },
+  {
+   "id": "component:Northreach:smithy:kit",
+   "kingdom": "Northreach",
+   "category": "modular building kit",
+   "priority": "P1",
+   "worldwideInstances": 544,
+   "settlementsUsing": 448,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Northreach:tileset"
+   ]
+  },
+  {
+   "id": "component:Valewood:smithy:kit",
+   "kingdom": "Valewood",
+   "category": "modular building kit",
+   "priority": "P1",
+   "worldwideInstances": 544,
+   "settlementsUsing": 448,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Valewood:tileset"
+   ]
+  },
+  {
+   "id": "component:Dunmere:smithy:kit",
+   "kingdom": "Dunmere",
+   "category": "modular building kit",
+   "priority": "P1",
+   "worldwideInstances": 544,
+   "settlementsUsing": 448,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Dunmere:tileset"
+   ]
+  },
+  {
+   "id": "component:Westmark:smithy:kit",
+   "kingdom": "Westmark",
+   "category": "modular building kit",
+   "priority": "P1",
+   "worldwideInstances": 543,
+   "settlementsUsing": 448,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Westmark:tileset"
+   ]
+  },
+  {
+   "id": "well:Yamamah",
+   "kingdom": "Yamamah",
+   "category": "prop",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "terrain:Yamamah:tileset",
+   "kingdom": "Yamamah",
+   "category": "terrain",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "figure:Yamamah:body-layers",
+   "kingdom": "Yamamah",
+   "category": "character body layers",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "well:Ashford",
+   "kingdom": "Ashford",
+   "category": "prop",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "terrain:Ashford:tileset",
+   "kingdom": "Ashford",
+   "category": "terrain",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "figure:Ashford:body-layers",
+   "kingdom": "Ashford",
+   "category": "character body layers",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "well:Northreach",
+   "kingdom": "Northreach",
+   "category": "prop",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "terrain:Northreach:tileset",
+   "kingdom": "Northreach",
+   "category": "terrain",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "figure:Northreach:body-layers",
+   "kingdom": "Northreach",
+   "category": "character body layers",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "well:Valewood",
+   "kingdom": "Valewood",
+   "category": "prop",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "terrain:Valewood:tileset",
+   "kingdom": "Valewood",
+   "category": "terrain",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "figure:Valewood:body-layers",
+   "kingdom": "Valewood",
+   "category": "character body layers",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "well:Dunmere",
+   "kingdom": "Dunmere",
+   "category": "prop",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "terrain:Dunmere:tileset",
+   "kingdom": "Dunmere",
+   "category": "terrain",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "figure:Dunmere:body-layers",
+   "kingdom": "Dunmere",
+   "category": "character body layers",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "well:Westmark",
+   "kingdom": "Westmark",
+   "category": "prop",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "terrain:Westmark:tileset",
+   "kingdom": "Westmark",
+   "category": "terrain",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "figure:Westmark:body-layers",
+   "kingdom": "Westmark",
+   "category": "character body layers",
+   "priority": "P1",
+   "worldwideInstances": 472,
+   "settlementsUsing": 472,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "component:Yamamah:chapel:kit",
+   "kingdom": "Yamamah",
+   "category": "modular building kit",
+   "priority": "P1",
+   "worldwideInstances": 424,
+   "settlementsUsing": 424,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Yamamah:tileset"
+   ]
+  },
+  {
+   "id": "component:Ashford:chapel:kit",
+   "kingdom": "Ashford",
+   "category": "modular building kit",
+   "priority": "P1",
+   "worldwideInstances": 424,
+   "settlementsUsing": 424,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Ashford:tileset"
+   ]
+  },
+  {
+   "id": "component:Northreach:chapel:kit",
+   "kingdom": "Northreach",
+   "category": "modular building kit",
+   "priority": "P1",
+   "worldwideInstances": 424,
+   "settlementsUsing": 424,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Northreach:tileset"
+   ]
+  },
+  {
+   "id": "component:Valewood:chapel:kit",
+   "kingdom": "Valewood",
+   "category": "modular building kit",
+   "priority": "P1",
+   "worldwideInstances": 424,
+   "settlementsUsing": 424,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Valewood:tileset"
+   ]
+  },
+  {
+   "id": "component:Dunmere:chapel:kit",
+   "kingdom": "Dunmere",
+   "category": "modular building kit",
+   "priority": "P1",
+   "worldwideInstances": 424,
+   "settlementsUsing": 424,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Dunmere:tileset"
+   ]
+  },
+  {
+   "id": "component:Westmark:chapel:kit",
+   "kingdom": "Westmark",
+   "category": "modular building kit",
+   "priority": "P1",
+   "worldwideInstances": 424,
+   "settlementsUsing": 424,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Westmark:tileset"
+   ]
+  },
+  {
+   "id": "animal:all:sheep",
+   "kingdom": "all",
+   "category": "livestock",
+   "priority": "P1",
+   "worldwideInstances": 409,
+   "settlementsUsing": 409,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "component:Yamamah:tavern:kit",
+   "kingdom": "Yamamah",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 304,
+   "settlementsUsing": 304,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Yamamah:tileset"
+   ]
+  },
+  {
+   "id": "component:Ashford:tavern:kit",
+   "kingdom": "Ashford",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 304,
+   "settlementsUsing": 304,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Ashford:tileset"
+   ]
+  },
+  {
+   "id": "component:Northreach:tavern:kit",
+   "kingdom": "Northreach",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 304,
+   "settlementsUsing": 304,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Northreach:tileset"
+   ]
+  },
+  {
+   "id": "component:Valewood:tavern:kit",
+   "kingdom": "Valewood",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 304,
+   "settlementsUsing": 304,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Valewood:tileset"
+   ]
+  },
+  {
+   "id": "component:Dunmere:tavern:kit",
+   "kingdom": "Dunmere",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 304,
+   "settlementsUsing": 304,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Dunmere:tileset"
+   ]
+  },
+  {
+   "id": "component:Westmark:tavern:kit",
+   "kingdom": "Westmark",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 304,
+   "settlementsUsing": 304,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Westmark:tileset"
+   ]
+  },
+  {
+   "id": "component:Yamamah:stable:kit",
+   "kingdom": "Yamamah",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 280,
+   "settlementsUsing": 184,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Yamamah:tileset"
+   ]
+  },
+  {
+   "id": "component:Ashford:stable:kit",
+   "kingdom": "Ashford",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 280,
+   "settlementsUsing": 184,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Ashford:tileset"
+   ]
+  },
+  {
+   "id": "component:Northreach:stable:kit",
+   "kingdom": "Northreach",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 280,
+   "settlementsUsing": 184,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Northreach:tileset"
+   ]
+  },
+  {
+   "id": "component:Valewood:stable:kit",
+   "kingdom": "Valewood",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 280,
+   "settlementsUsing": 184,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Valewood:tileset"
+   ]
+  },
+  {
+   "id": "component:Dunmere:stable:kit",
+   "kingdom": "Dunmere",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 280,
+   "settlementsUsing": 184,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Dunmere:tileset"
+   ]
+  },
+  {
+   "id": "component:Westmark:stable:kit",
+   "kingdom": "Westmark",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 280,
+   "settlementsUsing": 184,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Westmark:tileset"
+   ]
+  },
+  {
+   "id": "boat:Yamamah:kit",
+   "kingdom": "Yamamah",
+   "category": "vessels",
+   "priority": "P2",
+   "worldwideInstances": 252,
+   "settlementsUsing": 84,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "boat:Ashford:kit",
+   "kingdom": "Ashford",
+   "category": "vessels",
+   "priority": "P2",
+   "worldwideInstances": 252,
+   "settlementsUsing": 84,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "boat:Northreach:kit",
+   "kingdom": "Northreach",
+   "category": "vessels",
+   "priority": "P2",
+   "worldwideInstances": 252,
+   "settlementsUsing": 84,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "boat:Valewood:kit",
+   "kingdom": "Valewood",
+   "category": "vessels",
+   "priority": "P2",
+   "worldwideInstances": 213,
+   "settlementsUsing": 71,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "boat:Westmark:kit",
+   "kingdom": "Westmark",
+   "category": "vessels",
+   "priority": "P2",
+   "worldwideInstances": 207,
+   "settlementsUsing": 69,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "boat:Dunmere:kit",
+   "kingdom": "Dunmere",
+   "category": "vessels",
+   "priority": "P2",
+   "worldwideInstances": 168,
+   "settlementsUsing": 56,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "terrain:Yamamah:quay",
+   "kingdom": "Yamamah",
+   "category": "terrain",
+   "priority": "P2",
+   "worldwideInstances": 164,
+   "settlementsUsing": 164,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "terrain:Ashford:quay",
+   "kingdom": "Ashford",
+   "category": "terrain",
+   "priority": "P2",
+   "worldwideInstances": 151,
+   "settlementsUsing": 151,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "terrain:Westmark:quay",
+   "kingdom": "Westmark",
+   "category": "terrain",
+   "priority": "P2",
+   "worldwideInstances": 149,
+   "settlementsUsing": 149,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "terrain:Northreach:quay",
+   "kingdom": "Northreach",
+   "category": "terrain",
+   "priority": "P2",
+   "worldwideInstances": 137,
+   "settlementsUsing": 137,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "component:Yamamah:hall:kit",
+   "kingdom": "Yamamah",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 136,
+   "settlementsUsing": 136,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Yamamah:tileset"
+   ]
+  },
+  {
+   "id": "component:Ashford:hall:kit",
+   "kingdom": "Ashford",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 136,
+   "settlementsUsing": 136,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Ashford:tileset"
+   ]
+  },
+  {
+   "id": "component:Northreach:hall:kit",
+   "kingdom": "Northreach",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 136,
+   "settlementsUsing": 136,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Northreach:tileset"
+   ]
+  },
+  {
+   "id": "component:Valewood:hall:kit",
+   "kingdom": "Valewood",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 136,
+   "settlementsUsing": 136,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Valewood:tileset"
+   ]
+  },
+  {
+   "id": "terrain:Valewood:quay",
+   "kingdom": "Valewood",
+   "category": "terrain",
+   "priority": "P2",
+   "worldwideInstances": 136,
+   "settlementsUsing": 136,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "component:Dunmere:hall:kit",
+   "kingdom": "Dunmere",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 136,
+   "settlementsUsing": 136,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Dunmere:tileset"
+   ]
+  },
+  {
+   "id": "component:Westmark:hall:kit",
+   "kingdom": "Westmark",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 136,
+   "settlementsUsing": 136,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Westmark:tileset"
+   ]
+  },
+  {
+   "id": "terrain:Dunmere:quay",
+   "kingdom": "Dunmere",
+   "category": "terrain",
+   "priority": "P2",
+   "worldwideInstances": 135,
+   "settlementsUsing": 135,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "component:Yamamah:stall:kit",
+   "kingdom": "Yamamah",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 96,
+   "settlementsUsing": 96,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Yamamah:tileset"
+   ]
+  },
+  {
+   "id": "component:Ashford:stall:kit",
+   "kingdom": "Ashford",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 96,
+   "settlementsUsing": 96,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Ashford:tileset"
+   ]
+  },
+  {
+   "id": "component:Northreach:stall:kit",
+   "kingdom": "Northreach",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 96,
+   "settlementsUsing": 96,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Northreach:tileset"
+   ]
+  },
+  {
+   "id": "component:Valewood:stall:kit",
+   "kingdom": "Valewood",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 96,
+   "settlementsUsing": 96,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Valewood:tileset"
+   ]
+  },
+  {
+   "id": "component:Dunmere:stall:kit",
+   "kingdom": "Dunmere",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 96,
+   "settlementsUsing": 96,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Dunmere:tileset"
+   ]
+  },
+  {
+   "id": "component:Westmark:stall:kit",
+   "kingdom": "Westmark",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 96,
+   "settlementsUsing": 96,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Westmark:tileset"
+   ]
+  },
+  {
+   "id": "component:Yamamah:harbour:kit",
+   "kingdom": "Yamamah",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 84,
+   "settlementsUsing": 84,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Yamamah:tileset"
+   ]
+  },
+  {
+   "id": "component:Ashford:harbour:kit",
+   "kingdom": "Ashford",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 84,
+   "settlementsUsing": 84,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Ashford:tileset"
+   ]
+  },
+  {
+   "id": "component:Northreach:harbour:kit",
+   "kingdom": "Northreach",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 84,
+   "settlementsUsing": 84,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Northreach:tileset"
+   ]
+  },
+  {
+   "id": "component:Yamamah:mill:kit",
+   "kingdom": "Yamamah",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 80,
+   "settlementsUsing": 80,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Yamamah:tileset"
+   ]
+  },
+  {
+   "id": "component:Westmark:mill:kit",
+   "kingdom": "Westmark",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 80,
+   "settlementsUsing": 80,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Westmark:tileset"
+   ]
+  },
+  {
+   "id": "component:Dunmere:mill:kit",
+   "kingdom": "Dunmere",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 79,
+   "settlementsUsing": 79,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Dunmere:tileset"
+   ]
+  },
+  {
+   "id": "component:Valewood:harbour:kit",
+   "kingdom": "Valewood",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 71,
+   "settlementsUsing": 71,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Valewood:tileset"
+   ]
+  },
+  {
+   "id": "component:Westmark:harbour:kit",
+   "kingdom": "Westmark",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 69,
+   "settlementsUsing": 69,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Westmark:tileset"
+   ]
+  },
+  {
+   "id": "component:Ashford:mill:kit",
+   "kingdom": "Ashford",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 67,
+   "settlementsUsing": 67,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Ashford:tileset"
+   ]
+  },
+  {
+   "id": "component:Valewood:mill:kit",
+   "kingdom": "Valewood",
+   "category": "modular building kit",
+   "priority": "P2",
+   "worldwideInstances": 65,
+   "settlementsUsing": 65,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Valewood:tileset"
+   ]
+  },
+  {
+   "id": "component:Dunmere:harbour:kit",
+   "kingdom": "Dunmere",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 56,
+   "settlementsUsing": 56,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Dunmere:tileset"
+   ]
+  },
+  {
+   "id": "component:Northreach:mill:kit",
+   "kingdom": "Northreach",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 53,
+   "settlementsUsing": 53,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Northreach:tileset"
+   ]
+  },
+  {
+   "id": "component:Yamamah:keep:kit",
+   "kingdom": "Yamamah",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 49,
+   "settlementsUsing": 49,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Yamamah:tileset"
+   ]
+  },
+  {
+   "id": "component:Ashford:keep:kit",
+   "kingdom": "Ashford",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 49,
+   "settlementsUsing": 49,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Ashford:tileset"
+   ]
+  },
+  {
+   "id": "component:Northreach:keep:kit",
+   "kingdom": "Northreach",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 49,
+   "settlementsUsing": 49,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Northreach:tileset"
+   ]
+  },
+  {
+   "id": "component:Valewood:keep:kit",
+   "kingdom": "Valewood",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 49,
+   "settlementsUsing": 49,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Valewood:tileset"
+   ]
+  },
+  {
+   "id": "component:Dunmere:keep:kit",
+   "kingdom": "Dunmere",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 49,
+   "settlementsUsing": 49,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Dunmere:tileset"
+   ]
+  },
+  {
+   "id": "component:Westmark:keep:kit",
+   "kingdom": "Westmark",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 49,
+   "settlementsUsing": 49,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Westmark:tileset"
+   ]
+  },
+  {
+   "id": "component:Yamamah:barracks:kit",
+   "kingdom": "Yamamah",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 48,
+   "settlementsUsing": 48,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Yamamah:tileset"
+   ]
+  },
+  {
+   "id": "component:Ashford:barracks:kit",
+   "kingdom": "Ashford",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 48,
+   "settlementsUsing": 48,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Ashford:tileset"
+   ]
+  },
+  {
+   "id": "component:Northreach:barracks:kit",
+   "kingdom": "Northreach",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 48,
+   "settlementsUsing": 48,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Northreach:tileset"
+   ]
+  },
+  {
+   "id": "component:Valewood:barracks:kit",
+   "kingdom": "Valewood",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 48,
+   "settlementsUsing": 48,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Valewood:tileset"
+   ]
+  },
+  {
+   "id": "component:Dunmere:barracks:kit",
+   "kingdom": "Dunmere",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 48,
+   "settlementsUsing": 48,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Dunmere:tileset"
+   ]
+  },
+  {
+   "id": "component:Westmark:barracks:kit",
+   "kingdom": "Westmark",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 48,
+   "settlementsUsing": 48,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Westmark:tileset"
+   ]
+  },
+  {
+   "id": "component:Yamamah:library:kit",
+   "kingdom": "Yamamah",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 40,
+   "settlementsUsing": 40,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Yamamah:tileset"
+   ]
+  },
+  {
+   "id": "component:Ashford:library:kit",
+   "kingdom": "Ashford",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 40,
+   "settlementsUsing": 40,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Ashford:tileset"
+   ]
+  },
+  {
+   "id": "component:Northreach:library:kit",
+   "kingdom": "Northreach",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 40,
+   "settlementsUsing": 40,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Northreach:tileset"
+   ]
+  },
+  {
+   "id": "component:Valewood:library:kit",
+   "kingdom": "Valewood",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 40,
+   "settlementsUsing": 40,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Valewood:tileset"
+   ]
+  },
+  {
+   "id": "component:Dunmere:library:kit",
+   "kingdom": "Dunmere",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 40,
+   "settlementsUsing": 40,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Dunmere:tileset"
+   ]
+  },
+  {
+   "id": "component:Westmark:library:kit",
+   "kingdom": "Westmark",
+   "category": "modular building kit",
+   "priority": "P3",
+   "worldwideInstances": 40,
+   "settlementsUsing": 40,
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting",
+    "terrain:Westmark:tileset"
+   ]
+  },
+  {
+   "id": "tent:Ashford:kit",
+   "kingdom": "Ashford",
+   "category": "military camp kit",
+   "priority": "P2",
+   "worldwideInstances": "dynamic (sieges)",
+   "settlementsUsing": "regional seats under siege",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tent:Yamamah:kit",
+   "kingdom": "Yamamah",
+   "category": "military camp kit",
+   "priority": "P2",
+   "worldwideInstances": "dynamic (sieges)",
+   "settlementsUsing": "regional seats under siege",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tent:Northreach:kit",
+   "kingdom": "Northreach",
+   "category": "military camp kit",
+   "priority": "P2",
+   "worldwideInstances": "dynamic (sieges)",
+   "settlementsUsing": "regional seats under siege",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tent:Valewood:kit",
+   "kingdom": "Valewood",
+   "category": "military camp kit",
+   "priority": "P2",
+   "worldwideInstances": "dynamic (sieges)",
+   "settlementsUsing": "regional seats under siege",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tent:Dunmere:kit",
+   "kingdom": "Dunmere",
+   "category": "military camp kit",
+   "priority": "P2",
+   "worldwideInstances": "dynamic (sieges)",
+   "settlementsUsing": "regional seats under siege",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "tent:Westmark:kit",
+   "kingdom": "Westmark",
+   "category": "military camp kit",
+   "priority": "P2",
+   "worldwideInstances": "dynamic (sieges)",
+   "settlementsUsing": "regional seats under siege",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": [
+    "standard:camera-and-lighting"
+   ]
+  },
+  {
+   "id": "unit:*:levy",
+   "kingdom": "all (regional variants)",
+   "category": "unit",
+   "priority": "P3",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": []
+  },
+  {
+   "id": "unit:*:cavalry",
+   "kingdom": "all (regional variants)",
+   "category": "unit",
+   "priority": "P3",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": []
+  },
+  {
+   "id": "unit:*:caravan",
+   "kingdom": "all (regional variants)",
+   "category": "unit",
+   "priority": "P3",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": []
+  },
+  {
+   "id": "unit:*:ship",
+   "kingdom": "all (regional variants)",
+   "category": "unit",
+   "priority": "P3",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": []
+  },
+  {
+   "id": "unit:*:siege",
+   "kingdom": "all (regional variants)",
+   "category": "unit",
+   "priority": "P3",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": []
+  },
+  {
+   "id": "interior:*:tavern",
+   "kingdom": "all (regional variants)",
+   "category": "interior",
+   "priority": "P3",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": []
+  },
+  {
+   "id": "interior:*:library",
+   "kingdom": "all (regional variants)",
+   "category": "interior",
+   "priority": "P3",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": []
+  },
+  {
+   "id": "item:*:equipment",
+   "kingdom": "all (regional variants)",
+   "category": "item",
+   "priority": "P3",
+   "approved": false,
+   "fallback": "iso-painter.js (painterly procedural)",
+   "dependsOn": []
+  }
+ ]
+}
