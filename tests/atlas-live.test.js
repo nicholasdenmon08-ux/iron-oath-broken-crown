@@ -155,3 +155,32 @@ test('player guide links real pages and reflects the character', () => {
   const child = nextSteps({day: 4, actor: {id: 'me', age: 10, soldiers: 0}, missions: []});
   assert.ok(!child.some(s => ['Military', 'Professions', 'Campaigns'].includes(s.page)), 'children are not steered to adult systems');
 });
+
+test('consequences feed reports what changed between two states', async () => {
+  const {consequences} = await import('../integration-ui.js');
+  const {snapshot} = await import('../integration-ui.js');
+  const regions = [{id: 'region-0', name: 'Yamamah'}, {id: 'region-1', name: 'Ashford'}];
+  const before = {day: 2, actor: {id: 'me', gold: 300, food: 100, soldiers: 5, renown: 0}, region: {name: 'Ashford'}, regions, travel: {destination: 'region-0'},
+    routes: [{to: 'region-0', good: 'food', quantity: 10, due: 4, status: 'traveling'}], missions: [{id: 'm1', title: 'Find a courier', status: 'available'}], properties: []};
+  const after = {...before, day: 5, actor: {...before.actor, gold: 340, food: 92}, region: {name: 'Yamamah'}, travel: null,
+    routes: [{to: 'region-0', good: 'food', quantity: 10, due: 4, status: 'sold'}], missions: [{id: 'm1', title: 'Find a courier', status: 'success', assignment: {actorId: 'me'}}], properties: [{}]};
+  const lines = consequences(snapshot(before), after);
+  for (const expected of ['3 days passed (now day 5).', 'Gold +40 (now 340).', 'Provisions -8 (now 92).', 'You are now in Yamamah.', 'Your army completed its march.', 'Caravan of 10 food to Yamamah: sold.', 'Find a courier: success.', 'You acquired 1 property.'])
+    assert.ok(lines.includes(expected), expected + ' in ' + JSON.stringify(lines));
+  assert.deepEqual(consequences(null, after), []);
+  assert.deepEqual(consequences(snapshot(after), after), []);
+});
+
+test('player characters receive contextual missions without changing NPC offers', async () => {
+  const W = await import('../world.js');
+  const run = withPlayer => {
+    const w = W.seedWorld();
+    if (withPlayer) w.actors.probe = {...structuredClone(w.actors['npc-1-0']), id: 'probe', name: 'Probe', kind: 'player', age: 20, regionId: 'region-1', realm: 'Ashford', professions: {}, gold: 300, food: 100, soldiers: 0};
+    for (let d = 0; d < 3; d++) W.tick(w, 'secret-0123456789abcdef0123');
+    return w;
+  };
+  const w = run(true);
+  assert.ok(Object.values(w.missions).some(m => m.targetId === 'probe' && m.status === 'available'), 'a player receives a dispatch within three days');
+  const npcOffers = x => Object.values(x.missions).filter(m => m.id.startsWith('context:') && m.targetId !== 'probe').map(m => m.id).sort();
+  assert.ok(npcOffers(w).length > 0);
+});

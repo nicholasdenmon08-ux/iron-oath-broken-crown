@@ -39,6 +39,9 @@ export function searchPlaces(places, query, limit = 8) {
   return scored.slice(0, limit).map(s => s[2]);
 }
 
+// Mirrors estates.js prices; the server remains authoritative.
+export const PROPERTY_PRICES = {home: 60, farm: 120, shop: 180, estate: 400};
+
 // Contextual actions for a settlement, derived only from data the client already has (/state).
 // Each action names the existing server route and payload it calls.
 export function settlementActions(place, s) {
@@ -51,6 +54,9 @@ export function settlementActions(place, s) {
   if (place.region !== here && neighbors.has(place.region)) {
     if (adult && s.actor.soldiers > 0 && !s.travel) actions.push({label: 'March army to ' + (place.regionName ?? 'this realm'), path: '/march', body: {destination: place.region}});
     actions.push({label: 'Send caravan (10 food)', path: '/route', body: {to: place.region, good: 'food', quantity: 10}});
+  }
+  if (place.region === here && adult && ['village', 'fiefdom'].includes(place.type)) {
+    for (const [kind, cost] of Object.entries(PROPERTY_PRICES)) if ((s.actor.gold ?? 0) >= cost) actions.push({label: 'Buy a ' + kind + ' here (' + cost + ' gold)', path: '/property', body: {action: 'buy', place: place.id, kind}});
   }
   if (place.region === here && adult && s.actor.soldiers >= 20) {
     const r = (s.regions ?? []).find(x => x.id === here);
