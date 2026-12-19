@@ -67,6 +67,12 @@
       "status": "ready",
       "title": "Playable economic engine and observable commerce",
       "instructions": "Audit economy.js, enterprise.js and production/worksite systems. Connect existing business founding, cargo purchase/sale, share offers/exits, capitalization, dividends, inheritance disputes, merchant routes and NPC investment to contextual player UI. Verify actual travel and market transactions, regional prices, supply chains, wages, taxation, war disruption and visible authorized caravans. Investigate stranded unprofitable cargo and gold/stock conservation; add deterministic tests and isolated 30/365-day economic soak with metrics. Use existing artwork for goods, shops, workshops and caravans. Preserve saves, free core and privacy. Report verified routes, screenshots and remaining gaps; coordinate other P0 tasks."
+    },
+    {
+      "id": "graphics-011",
+      "priority": "P0",
+      "status": "ready",
+      "instructions": "Foundational graphical game client project authorized by Nicholas. Begin after today's playable integration commits are deployed; coordinate remaining gameplay integration rather than replacing simulation. Audit existing approved assets and renderer, choose lightweight WebGL 2D/2.5D architecture (evaluate PixiJS, retain MapLibre atlas; Three.js only where justified). Build one end-to-end graphical settlement vertical slice with navigable/selectable buildings, actual visible NPCs, stable unique portraits, contextual interactions wired to existing authoritative APIs, interior scene transition, animated sprites, mobile touch and keyboard accessibility. No repeated identity/location artwork, no invented NPCs, no paid generation without approval. Preserve saves, geography, permissions and fallback client. Then expand to taverns, markets, estates, courts, travel and military visualization. Measure load time, memory and mobile FPS; test actual state changes and report screenshots, commits, tests and blockers. Use separate branch and staged private alpha deployment. This is a foundational client architecture project, not a photo gallery or button redesign."
     }
   ],
   "executionPolicy": {
@@ -81,6 +87,7 @@
       "art-004",
       "assets-005"
     ],
-    "instruction": "Owner directs all existing engines connected before dramatic interface overhaul. Prioritize real player journeys, persistence, NPC consequences and regression tests. Defer cosmetic redesign until functional integration acceptance. Security and access blockers may preempt order. No new speculative mechanics. Report actual commits and test evidence."
+    "instruction": "Owner directs all existing engines connected before dramatic interface overhaul. Prioritize real player journeys, persistence, NPC consequences and regression tests. Defer cosmetic redesign until functional integration acceptance. Security and access blockers may preempt order. No new speculative mechanics. Report actual commits and test evidence.",
+    "graphicsFoundation": "After today's integration deployment, graphics-011 becomes the next foundational client project; preserve ongoing gameplay and security work."
   }
 }
