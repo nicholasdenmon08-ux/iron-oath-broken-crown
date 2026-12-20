@@ -74,6 +74,15 @@ const WORK = {
   criminal: [['market', 'loitering in the square'], ['tavern', 'drinking at the inn']],
 };
 const MARTIAL = new Set(['soldier', 'swordsman']);
+// The unemployed and uncalled spend their days on what they want from life (morning, afternoon).
+const AMBITION = {
+  wealth: [['market', 'looking for work and bargains in the square'], ['market', 'haggling at the market']],
+  family: [['home', 'keeping house'], ['market', 'buying food for the household']],
+  knowledge: [['library', 'reading in the library'], ['chapel', 'listening to the readings at the chapel']],
+  military_glory: [['barracks', 'watching the garrison drill'], ['market', 'sparring in the square']],
+  influence: [['hall', 'waiting on the lord\u2019s steward at the hall'], ['tavern', 'making friends at the inn']],
+  security: [['fields', 'labouring in the fields for a day wage'], ['home', 'mending the house']],
+};
 const OUTDOOR = new Set(['market', 'fields', 'harbour', 'stable', 'street', 'gate']);
 const workplace = (calling, has) => (WORK[calling] ?? []).find(([k]) => k === 'home' || k === 'fields' || has(k)) ?? null;
 
@@ -142,6 +151,9 @@ export function townSchedules(w, place, people, {hour = hourOf(w)} = {}) {
         set(wk.place, wk.label + (teaching ? (with_.length ? ', teaching ' + with_.map(x => x.name).join(' and ') : ', with an apprentice') : ''), {calling: wk.calling}); continue;
       }
       if (hungry && has('market')) { set('market', 'queueing for bread at the market'); continue; }
+      // No calling or contract yet: the day follows their lifelong ambition (a.ambition), one errand a half-day.
+      const own = (AMBITION[a.ambition] ?? AMBITION.security)[phase === 'morning' ? 0 : 1], go = own && (own[0] === 'home' || own[0] === 'fields' || has(own[0]));
+      if (go) { set(own[0], own[1]); continue; }
       set(phase === 'morning' && has('market') ? 'market' : 'home', phase === 'morning' && has('market') ? 'seeking work in the square' : 'keeping house');
       continue;
     }
