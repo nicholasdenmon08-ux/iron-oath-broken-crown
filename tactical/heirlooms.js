@@ -72,3 +72,32 @@ export function recordBattleEquipment(item, rec, wielder, {day, outcome, place =
   check(rec && typeof rec.id === 'string', 'battle must be settled');
   return appendItemEvent(item, {id: rec.id + ':' + wielder + ':' + item.id, itemId: item.id, event: 'battle', battleId: rec.id, wielder, day, outcome, place});
 }
+
+// Verified combat statistics of one item, from its documented history only (round 2): battles by outcome,
+// confirmed single-combat victories and defeats, deeds, each wielder's own record, and the line of keepers
+// (made, bought, gifted, inherited, captured, recovered) in order. Legends are never counted here.
+export function combatRecord(item) {
+  const h = (item?.history ?? []).filter(e => e.verified !== false), battles = new Map(), wielders = new Map(), line = [];
+  const w = id => { if (!wielders.has(id)) wielders.set(id, {id, battles: 0, victories: 0, defeats: 0, kills: 0, bested: 0, deeds: 0, first: null, last: null}); return wielders.get(id); };
+  let kills = 0, bested = 0, fellOrYielded = 0, deeds = 0;
+  for (const e of h) {
+    if (['crafted', 'forged', 'bought', 'earned', 'gifted', 'inherited', 'captured', 'recovered', 'lost'].includes(e.event) && (e.owner || e.event === 'lost')) line.push({event: e.event, owner: e.owner ?? null, from: e.from ?? null, day: e.day ?? null, battleId: e.battleId ?? null});
+    if (e.event === 'battle' && e.battleId && e.wielder && !battles.has(e.battleId)) { battles.set(e.battleId, e.outcome ?? 'undecided'); const r = w(e.wielder); r.battles++; if (e.outcome === 'victory') r.victories++; if (e.outcome === 'defeat') r.defeats++; r.first ??= e.day; r.last = e.day; }
+    if (e.event === 'personal-kill' && e.source === 'personal-combat') { kills++; if (e.wielder) w(e.wielder).kills++; }
+    if (e.event === 'heroic-deed') { deeds++; if (e.wielder) w(e.wielder).deeds++; if (/^Bested /.test(e.deed ?? '')) { bested++; if (e.wielder) w(e.wielder).bested++; } }
+    if (e.event === 'personal-defeat' && e.source === 'personal-combat') fellOrYielded++;
+  }
+  const outcomes = [...battles.values()];
+  return {battles: battles.size, victories: outcomes.filter(o => o === 'victory').length, defeats: outcomes.filter(o => o === 'defeat').length, undecided: outcomes.filter(o => o !== 'victory' && o !== 'defeat').length,
+    confirmedKills: kills, bestedInSingleCombat: bested, lostSingleCombats: fellOrYielded, deeds, generations: h.filter(e => e.event === 'inherited').length,
+    wielders: [...wielders.values()], line, documented: true, legends: (item?.legends ?? []).length};
+}
+// A short, documented-only description for the battlefield and the armoury: what the record proves, never a tale.
+export function itemEpithet(item) {
+  const r = combatRecord(item), parts = [];
+  if (r.generations >= 2) parts.push('borne by ' + (r.generations + 1) + ' generations'); else if (r.generations === 1) parts.push('an inheritance');
+  if (r.confirmedKills) parts.push(r.confirmedKills + ' confirmed in single combat'); else if (r.bestedInSingleCombat) parts.push('victor of ' + r.bestedInSingleCombat + ' single combat' + (r.bestedInSingleCombat > 1 ? 's' : ''));
+  if (r.battles >= 2) parts.push('carried in ' + r.battles + ' battles' + (r.victories ? ' (' + r.victories + ' won)' : ''));
+  if (r.line.some(l => l.event === 'recovered')) parts.push('recovered from the enemy'); else if (r.line.some(l => l.event === 'captured')) parts.push('taken in war');
+  return parts.length ? parts.slice(0, 2).join(', ') : null;
+}

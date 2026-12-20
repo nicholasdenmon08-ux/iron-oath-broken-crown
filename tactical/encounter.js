@@ -6,9 +6,11 @@
 // chronicle. Battles never move the world clock: one is fought inside the current day (it costs one of the
 // day's activity turns at the server route), and a battle left unfinished is settled by standing orders when
 // the natural day turns.
-import {createBattle, deploy, aiDeployment, resolveTurn, aiOrders, tacticalView, report} from './engine.js';
+import {createBattle, deploy, aiDeployment, resolveTurn, aiOrders, tacticalView, report, setStanding, standingOrders, normalStanding, MAX_TURNS} from './engine.js';
 import {commandMoraleBonus} from '../knowledge-influence.js';
-import {appendItemEvent, recordBattleEquipment, notable, itemFame, addLegend} from './heirlooms.js';
+import {appendItemEvent, recordBattleEquipment, notable, itemFame, addLegend, itemEpithet, combatRecord} from './heirlooms.js';
+import {formationBattle} from '../formations.js';
+import {recordDisplacement} from '../succession.js';
 import {detach, restore, normalizeArmy, pledgedLosses} from '../army.js';
 import {warLedger} from '../warplus.js';
 import {civilEnemies} from '../rebellion.js';
@@ -70,13 +72,27 @@ function personSnapshot(w, id) {
   for (const [slot, itemId] of Object.entries(a.equipment ?? {})) {
     const i = a.items?.[itemId], t = WARDROBE[i?.type]; if (!i || !t || (i.durability ?? 100) <= 0) continue;
     protection += t.protection ?? 0;
-    gear.push({slot, id: i.id, type: i.type, name: i.name ?? t.name, fame: itemFame(i).tier, notable: notable(i)});
+    gear.push({slot, id: i.id, type: i.type, name: i.name ?? t.name, fame: itemFame(i).tier, notable: notable(i), epithet: notable(i) ? itemEpithet(i) : null});
   }
   const m = a.military ?? {}, deeds = Math.max(0, Number.isFinite(m.heroicDeeds) ? m.heroicDeeds : 0), main = gear.find(g => g.slot === 'main'), mount = gear.find(g => g.slot === 'mount');
   return {id, name: a.name, look, heraldry: look?.heraldry ?? null, leadership: clamp(Number.isFinite(a.leadership) ? a.leadership : 50, 0, 100), heroicDeeds: deeds, heroicRank: rankOf(deeds),
     distinctions: (m.honors ?? []).filter(v => typeof v === 'string').slice(0, 6), mounted: !!mount, mount: mount?.name ?? null, armour: gear.filter(g => ARMOUR_SLOTS.includes(g.slot)).map(g => g.name),
-    weapon: main?.id ?? null, weaponName: main?.name ?? null, protection: Math.min(20, protection), renownedItem: gear.some(g => g.notable), gear};
+    weapon: main?.id ?? null, weaponName: main?.name ?? null, protection: Math.min(20, protection), renownedItem: gear.some(g => g.notable), gear,
+    record: {victories: m.victories ?? 0, defeats: m.defeats ?? 0, battles: (m.battles ?? []).length, rank: rankOf(deeds), commission: m.commission ?? null}};
 }
+// What the soldiers of one lord look like in the field: the lord's own colours, and how well they are kitted
+// (household troops and knights best, levies worst; a wealthy lord's men better than a poor one's). Kit is drawn,
+// never bought into combat power: TYPES already prices the troop kind.
+const KIT = {guard: 'fine', heavyCavalry: 'fine', sword: 'good', crossbow: 'good', spear: 'standard', archer: 'standard', lightCavalry: 'standard', engineer: 'standard', mercenary: 'motley', levy: 'poor'};
+function kitOf(w, owner, kind) {
+  const a = w.actors[owner], look = appearanceOf(w, owner), h = look?.heraldry ?? null;
+  return {tier: KIT[kind] ?? 'standard', colours: h?.colours ?? null, division: h?.division ?? null, charge: h?.charge ?? null, owner: a?.name ?? null, veteran: (a?.military?.experience ?? 0) >= 40};
+}
+// Standing orders the actor has set for their formations (used whenever no order is given, by the defender and
+// by any battle fought headless). Defaults: auto posture, never withdraw early, pursue.
+export const standingDefaults = a => normalStanding(a?.military?.standingOrders);
+// Provisions with the army: one food feeds ten soldiers for the day of battle.
+const supplyOf = a => clamp(Math.round(100 * Math.max(0, a?.food ?? 0) / Math.max(1, Math.ceil((a?.soldiers ?? 0) / 10))), 0, 100);
 
 // Allies close enough to march to the sound of battle: sworn officers, vassals or the liege of the commander,
 // in the same kingdom with their own soldiers, not marching, captive or already fighting. At most two.
@@ -101,9 +117,9 @@ function formationsOf(w, owner, army, {commander = null, arrives = null, prefix,
   const a = w.actors[owner], kinds = Object.entries(army).filter(([, n]) => n > 0).sort(([x], [y]) => x.localeCompare(y));
   if (single && kinds.length) { const [kind] = [...kinds].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0], count = kinds.reduce((n, [, v]) => n + v, 0);
     return [{id: prefix + ':' + owner + ':column', name: (a.name ?? owner).split(' ')[0] + "'s column", type: KIND_TO_TYPE[kind] ?? 'levy', sourceType: kind, owner, count, mixed: Object.fromEntries(kinds),
-      morale: clamp(Number.isFinite(a.morale) ? a.morale : 70, 10, 100), experience: clamp(a.military?.experience ?? 0, 0, 100), arrives, commander}]; }
+      morale: clamp(Number.isFinite(a.morale) ? a.morale : 70, 10, 100), experience: clamp(a.military?.experience ?? 0, 0, 100), arrives, commander, kit: kitOf(w, owner, kind), standing: standingDefaults(a)}]; }
   return kinds.map(([kind, count]) => ({id: prefix + ':' + owner + ':' + kind, name: (a.name ?? owner).split(' ')[0] + "'s " + (KIND_NAME[kind] ?? kind), type: KIND_TO_TYPE[kind] ?? 'levy', sourceType: kind, owner, count,
-    morale: clamp(Number.isFinite(a.morale) ? a.morale : 70, 10, 100), experience: clamp(a.military?.experience ?? 0, 0, 100), arrives, commander}));
+    morale: clamp(Number.isFinite(a.morale) ? a.morale : 70, 10, 100), experience: clamp(a.military?.experience ?? 0, 0, 100), arrives, commander, kit: kitOf(w, owner, kind), standing: standingDefaults(a)}));
 }
 // The commander rides with the guard, else the horse if mounted, else the largest foot formation.
 function attachCommander(groups, snap) {
@@ -121,7 +137,7 @@ function battlePlace(w, attacker, defender, secret, id) {
 const weatherOf = r => { const c = r?.weather?.condition ?? 'clear'; return /snow|blizzard/.test(c) ? 'snow' : /fog|mist/.test(c) ? 'fog' : /rain|storm|shower/.test(c) ? 'rain' : 'clear'; };
 
 // Begin a field battle: escrow both armies (and arriving allies), build the field and the AI's deployment.
-export function engage(w, attacker, defender, secret) {
+export function engage(w, attacker, defender, secret, {headless = false} = {}) {
   need(typeof secret === 'string' && secret.length >= 8, 'server secret required');
   const why = engageBlock(w, attacker, defender); need(!why, why);
   const t = tacticalState(w), id = 'tb-' + w.day + '-' + (++t.serial), region = w.regions[w.actors[attacker].regionId];
@@ -136,12 +152,90 @@ export function engage(w, attacker, defender, secret) {
     for (const ally of allies) { sides[side].push(...take(ally.id, side, {arrives: ally.arrives, single: true})); people[ally.id] = {side, role: 'ally'}; }
     sides[side].unshift(...groups);
   });
-  let state = createBattle({seed, terrainKind: TERRAIN[place?.terrain] ?? TERRAIN[region?.terrain] ?? 'plains', weather: weatherOf(region), battleId: id, place: place ? {id: place.id, name: place.name, type: place.type} : null, sides});
+  const supply = [supplyOf({food: w.actors[attacker].food, soldiers: before[attacker] ? Object.values(before[attacker]).reduce((n, v) => n + v, 0) : 0}), supplyOf({food: w.actors[defender].food, soldiers: before[defender] ? Object.values(before[defender]).reduce((n, v) => n + v, 0) : 0})];
+  let state = createBattle({seed, terrainKind: TERRAIN[place?.terrain] ?? TERRAIN[region?.terrain] ?? 'plains', weather: weatherOf(region), battleId: id, place: place ? {id: place.id, name: place.name, type: place.type} : null, sides, supply});
   state = deploy(state, 1, aiDeployment(state, 1));
-  const rec = t.battles[id] = {id, day: w.day, attacker, defender, region: region?.id ?? null, place: place?.id ?? null, escrow, before, people, control: {0: attacker, 1: 'standing-orders'}, state, settled: false};
+  if (headless) state = deploy(state, 0, aiDeployment(state, 0));
+  const rec = t.battles[id] = {id, day: w.day, attacker, defender, region: region?.id ?? null, place: place?.id ?? null, escrow, before, people, control: {0: headless ? 'standing-orders' : attacker, 1: 'standing-orders'}, state, settled: false, headless: headless || undefined};
   for (const p of Object.keys(people)) t.active[p] = id;
   return rec;
 }
+
+// Storming the walls of a kingdom the actor is besieging (layers.js startSiege): the hostile garrisons of that
+// kingdom stand on the tactical wall. The gate is as battered as the siege has made it; the garrison is as fed as
+// the kingdom's food and the length of the siege allow; ladders need engineers or siege equipment.
+const sumOf = x => Object.values(x ?? {}).reduce((n, v) => n + v, 0);
+export function stormBlock(w, attacker) {
+  const a = w.actors[attacker]; if (!adult(a)) return 'Only an adult commander can storm walls';
+  const sg = w.sieges?.[a.regionId]; if (!sg || sg.id !== attacker) return 'You are not besieging this kingdom';
+  if (w.warLedger?.captives?.[attacker]) return 'A captive cannot give battle';
+  if (inTacticalBattle(w, attacker) || w.tactical?.active?.['siege:' + a.regionId]) return 'Already in the field';
+  if (w.travel?.[attacker]) return 'An army on the march cannot storm walls';
+  if (!(a.soldiers >= 20)) return 'An assault needs at least twenty soldiers';
+  if (!hostileGarrisons(w, attacker).length) return 'No garrison holds the walls: the siege itself will take the town';
+  return null;
+}
+function hostileGarrisons(w, attacker) {
+  const a = w.actors[attacker];
+  return Object.entries(w.warLedger?.garrisons ?? {}).filter(([pid, g]) => w.geography?.places?.[pid]?.region === a.regionId && g.owner !== attacker && (w.actors[g.owner]?.realm !== a.realm || civilEnemies(w, attacker, g.owner)) && sumOf(g.units) > 0)
+    .sort(([x], [y]) => x.localeCompare(y)).slice(0, 6);
+}
+export function storm(w, attacker, secret, {headless = false} = {}) {
+  need(typeof secret === 'string' && secret.length >= 8, 'server secret required');
+  const why = stormBlock(w, attacker); need(!why, why);
+  const t = tacticalState(w), id = 'tb-' + w.day + '-' + (++t.serial), a = w.actors[attacker], region = w.regions[a.regionId], sg = w.sieges[a.regionId], l = warLedger(w);
+  const garrisons = hostileGarrisons(w, attacker), fort = Math.max(1, region.fortification ?? 50), worn = clamp((sg.progress ?? 0) / fort, 0, 1);
+  const seed = [0, 1, 2].map(i => Math.floor(draw(secret, 'tactical-seed', id, i) * 2 ** 32).toString(36)).join('');
+  const escrow = {}, before = {}, people = {}, sides = [[], []];
+  before[attacker] = {...normalizeArmy(a)}; const army = detach(a, a.soldiers); escrow[attacker] = {side: 0, army};
+  const groups = formationsOf(w, attacker, army, {prefix: id}); attachCommander(groups, personSnapshot(w, attacker)); people[attacker] = {side: 0, role: 'commander'};
+  for (const g of groups) if (g.commander) g.morale = clamp(g.morale + commandMoraleBonus(w, attacker), 10, 100);
+  const officers = officersFor(w, attacker); groups.filter(g => !g.commander).forEach((g, i) => { const o = officers[i]; if (o) { g.officer = personSnapshot(w, o.id); people[o.id] = {side: 0, role: 'officer'}; } });
+  sides[0].push(...groups);
+  // The garrison: each post's men by kind (one mixed column per post if there are too many), under the lord who
+  // keeps the largest garrison if that lord is present and free to fight.
+  const parts = garrisons.flatMap(([pid, g]) => Object.entries(g.units).filter(([, n]) => n > 0).map(([kind, n]) => ({pid, g, kind, n})));
+  const merge = parts.length > 10;
+  for (const [pid, g] of garrisons) {
+    const key = 'garrison:' + pid, units = Object.fromEntries(Object.entries(g.units).filter(([, n]) => n > 0)); escrow[key] = {side: 1, army: units, garrison: pid, owner: g.owner}; g.units = {};
+    const lord = w.actors[g.owner], kinds = Object.entries(units).sort(([x], [y]) => x.localeCompare(y)), place = w.geography.places[pid]?.name ?? 'the walls';
+    const base = {owner: key, morale: clamp(Number.isFinite(lord?.morale) ? lord.morale : 70, 10, 100), experience: clamp(lord?.military?.experience ?? 0, 0, 100), standing: standingDefaults(lord)};
+    if (merge) { const [kind] = [...kinds].sort((x, y) => y[1] - x[1])[0]; sides[1].push({...base, id: id + ':' + key + ':column', name: 'Garrison of ' + place, type: KIND_TO_TYPE[kind] ?? 'levy', sourceType: kind, count: sumOf(units), mixed: units, kit: kitOf(w, g.owner, kind)}); }
+    else for (const [kind, n] of kinds) sides[1].push({...base, id: id + ':' + key + ':' + kind, name: place + ' ' + (KIND_NAME[kind] ?? kind), type: KIND_TO_TYPE[kind] ?? 'levy', sourceType: kind, count: n, kit: kitOf(w, g.owner, kind)});
+  }
+  const [mainPost] = [...garrisons].sort(([p1], [p2]) => sumOf(escrow['garrison:' + p2].army) - sumOf(escrow['garrison:' + p1].army) || p1.localeCompare(p2))[0];
+  const main = escrow['garrison:' + mainPost].owner, keeper = w.actors[main];
+  const castellan = adult(keeper) && keeper.regionId === a.regionId && !w.travel?.[main] && !inTacticalBattle(w, main) && !w.warLedger?.captives?.[main] ? main : null;
+  if (castellan) { const snap = personSnapshot(w, castellan), pick = [...sides[1]].sort((x, y) => y.count - x.count)[0]; pick.commander = snap; people[castellan] = {side: 1, role: 'commander'}; }
+  const food = clamp(Math.round(100 * (region.foodSupply ?? 0) / Math.max(1, region.foodDemand ?? 1)), 0, 100);
+  const supply = [supplyOf({food: a.food, soldiers: sumOf(army)}), clamp(food - (sg.tactic === 'blockade' ? 25 : 0) - Math.round(30 * worn), 0, 100)];
+  const siege = {gateHp: clamp(Math.round(100 - 85 * worn), 15, 100), ladders: (army.engineer ?? 0) > 0 || (l.equipment?.[attacker] ?? 0) > 0};
+  const placeRec = w.geography?.places?.[mainPost] ?? w.geography?.places?.[region.id] ?? null;
+  let state = createBattle({seed, siege, supply, weather: weatherOf(region), battleId: id, place: placeRec ? {id: placeRec.id, name: placeRec.name, type: placeRec.type} : {id: region.id, name: region.name, type: 'kingdom'}, sides});
+  state = deploy(state, 1, aiDeployment(state, 1)); if (headless) state = deploy(state, 0, aiDeployment(state, 0));
+  const rec = t.battles[id] = {id, kind: 'siege', day: w.day, attacker, defender: castellan ?? main, region: region.id, place: placeRec?.id ?? null, escrow, before, people, control: {0: headless ? 'standing-orders' : attacker, 1: 'standing-orders'}, state, settled: false,
+    siege: {region: region.id, gateStart: siege.gateHp, progress: sg.progress ?? 0, fortification: fort}, headless: headless || undefined};
+  for (const p of Object.keys(people)) t.active[p] = id; t.active['siege:' + region.id] = id;
+  return rec;
+}
+// The walls carried: the kingdom passes exactly as when siegeTick completes a siege. Repulsed: the siege goes on,
+// and a gate broken in the attempt counts toward it.
+function settleSiege(w, rec, s) {
+  const t = tacticalState(w); if (t.active['siege:' + rec.siege.region] === rec.id) delete t.active['siege:' + rec.siege.region];
+  const r = w.regions[rec.siege.region], a = w.actors[rec.attacker], sg = w.sieges?.[rec.siege.region];
+  if (s.winner === 0 && a?.alive && r) {
+    const successor = civilEnemies(w, a.id, r.owner) ? a.id : (w.fealty?.[a.id]?.lord ?? a.id);
+    if (r.owner !== successor) recordDisplacement(w, r, r.owner, successor);
+    r.owner = successor; r.unrest = clamp((r.unrest ?? 0) + 25, 0, 100); if (sg?.id === a.id) delete w.sieges[rec.siege.region];
+    (w.notices ??= []).push({actor: a.id, day: w.day, text: 'Your forces stormed the walls and took ' + r.name + '.'});
+    return 'carried';
+  }
+  if (sg && sg.id === rec.attacker) { sg.assaults = (sg.assaults ?? 0) + 1; if (s.siege?.breached) sg.progress = (sg.progress ?? 0) + 5; }
+  return s.winner === 1 ? 'repulsed' : 'broken off';
+}
+// NPC armies fight through the same tactical rules, headless and bounded (24 turns at most), then settle.
+export function fieldBattleHeadless(w, attacker, defender, secret) { const rec = engage(w, attacker, defender, secret, {headless: true}); autoResolve(w, rec, secret); return rec.result; }
+export function stormHeadless(w, attacker, secret) { const rec = storm(w, attacker, secret, {headless: true}); autoResolve(w, rec, secret); return rec.result; }
 
 const recordFor = (w, id) => { const t = tacticalState(w), b = t.active[id]; return b ? t.battles[b] : null; };
 // Player actions inside their battle. The defender (or any player defender) fights with server standing orders.
@@ -149,11 +243,15 @@ export function tacticalAction(w, id, body, secret) {
   if (body?.action === 'engage') return engage(w, id, body.defender, secret).id;
   if (body?.action === 'release') return releasePrisoners(w, id, body.prisoners);
   if (['ransom-offer', 'ransom-accept', 'exchange-offer', 'exchange-accept'].includes(body?.action)) return prisonerAction(w, id, body);
+  if (body?.action === 'standing-defaults') { const a = w.actors[id]; need(adult(a), 'Only an adult commander sets standing orders'); const m = a.military ??= {experience: 0, victories: 0, defeats: 0, doctrine: 'balanced'}; return m.standingOrders = normalStanding(body.standing ?? body); }
   const rec = recordFor(w, id); need(rec && !rec.settled, 'You are not in a field battle');
   need(rec.control[0] === id, 'Only the commander who gave battle issues its orders');
   if (body?.action === 'deploy') { rec.state = deploy(rec.state, 0, Array.isArray(body.placements) ? body.placements : []); return rec.state.status; }
+  // Standing orders for one formation: its officer follows them whenever it is given no order. No turn passes.
+  if (body?.action === 'standing') { rec.state = setStanding(rec.state, 0, body.unit, {posture: body.posture, withdrawAt: body.withdrawAt, pursue: body.pursue}); return rec.state.units.find(u => u.id === body.unit).standing; }
   if (['orders', 'retreat', 'surrender'].includes(body?.action)) {
-    const orders = body.action === 'orders' ? (Array.isArray(body.orders) ? body.orders : []) : [{kind: body.action}];
+    const given = body.action === 'orders' ? (Array.isArray(body.orders) ? body.orders : []) : [{kind: body.action}];
+    const orders = rec.state.status === 'active' && body.action === 'orders' ? [...given, ...standingOrders(rec.state, 0, given)] : given;
     need(rec.state.status === 'active', rec.state.status === 'deployment' ? 'Deploy your formations first' : 'The battle is over');
     need(body.turn === undefined || body.turn === rec.state.turn, 'stale turn');
     rec.state = resolveTurn(rec.state, rec.state.turn, orders, aiOrders(rec.state, 1));
@@ -212,8 +310,18 @@ export function settle(w, rec, secret) {
   }
   const people = [], sum = x => Object.values(x).reduce((n, v) => n + v, 0);
   for (const [owner, o] of Object.entries(owners)) {
-    const a = w.actors[owner], fallen = sum(o.fallen), captured = sum(o.captured), survivors = sum(o.survivors);
-    need(o.initial === survivors + fallen + captured && o.initial === sum(rec.escrow[owner].army), 'tactical conservation failed');
+    const a = w.actors[owner], fallen = sum(o.fallen), captured = sum(o.captured), survivors = sum(o.survivors), esc = rec.escrow[owner];
+    need(o.initial === survivors + fallen + captured && o.initial === sum(esc.army), 'tactical conservation failed');
+    // A garrison's men go back to its post (the fallen are lost as siegeTick counts them, without demography).
+    if (esc.garrison) {
+      const g = (l.garrisons ??= {})[esc.garrison] ??= {owner: esc.owner, units: {}}, keep = o2 => Object.fromEntries(Object.entries(o2).filter(([, n]) => n > 0));
+      for (const [k, n] of Object.entries(o.survivors)) if (n > 0) g.units[k] = (g.units[k] ?? 0) + n;
+      const captor = s.winner === null ? null : sideOf(1 - esc.side);
+      if (captured && captor) (l.prisoners ??= {})[rec.id + ':' + owner] = {battle: rec.id, captor, from: esc.owner, units: keep(o.captured), day: w.day};
+      else if (captured) for (const [k, n] of Object.entries(o.captured)) if (n > 0) g.units[k] = (g.units[k] ?? 0) + n;
+      people.push({id: esc.owner, garrison: esc.garrison, name: (w.actors[esc.owner]?.name ?? 'The garrison') + ' (garrison)', side: esc.side, initial: o.initial, survivors: survivors + (captor ? 0 : captured), dead: fallen ? Math.ceil(fallen * .4) : 0, wounded: fallen - (fallen ? Math.ceil(fallen * .4) : 0), captured: captor ? captured : 0});
+      continue;
+    }
     restore(a, Object.fromEntries(Object.entries(o.survivors).filter(([, n]) => n > 0)));
     const lost = {}; for (const k of new Set([...Object.keys(o.fallen), ...Object.keys(o.captured)])) lost[k] = (o.fallen[k] ?? 0) + (o.captured[k] ?? 0);
     pledgedLosses(w, owner, rec.before[owner], lost);
@@ -284,7 +392,7 @@ export function settle(w, rec, secret) {
   const [ra, rd] = report(s);
   (w.strategyJournal ??= []).push({day: w.day, attacker: rec.attacker, defender: rec.defender, winner: winnerId, attackerLoss: ra.losses, defenderLoss: rd.losses, terrain: s.terrainKind, place: rec.place, tactical: rec.id, outcome: s.outcome});
   const placeName = w.geography?.places?.[rec.place]?.name ?? w.regions[rec.region]?.name ?? 'the field';
-  const title = 'Battle of ' + placeName;
+  const title = (rec.kind === 'siege' ? 'Assault on ' : 'Battle of ') + placeName;
   const summary = s.winner === null ? 'The hosts of ' + w.actors[rec.attacker]?.name + ' and ' + w.actors[rec.defender]?.name + ' parted with the field undecided (' + s.outcome + ').'
     : w.actors[winnerId]?.name + ' defeated ' + w.actors[loserId]?.name + (s.outcome === 'surrender' ? ', who surrendered' : s.outcome === 'retreat' ? ', who retreated' : '') + '.';
   const chron = w.chronicles ??= {known: {}, events: [], serial: 0};
@@ -293,6 +401,21 @@ export function settle(w, rec, secret) {
     summary, sides: [side(ra), side(rd)], people, fates};
   archive(w, rec, {key: 'battle:' + rec.id, kind: 'battle', subject: {type: 'battle', id: rec.id, name: title}, verified: true, source: 'witnessed', region: rec.region, actors: [...new Set([...commanders, ...Object.keys(rec.people)])],
     facts: {outcome: s.outcome, winnerSide: s.winner === null ? 'none' : s.winner === 0 ? 'attacker' : 'defender', attackerMen: ra.initial, defenderMen: rd.initial, attackerFallen: ra.fallen, defenderFallen: rd.fallen, taken: ra.captured + rd.captured, turns: s.turn - 1}});
+  // A blade whose bearer lost a single combat remembers that too, as documented fact (no fame is gained by it).
+  for (const turn of s.log) for (const act of turn.actions ?? []) {
+    if (act.kind !== 'personal-combat') continue; const loser = w.actors[act.loser], blade = loser?.items?.[loser?.equipment?.main];
+    if (blade) appendItemEvent(blade, {id: rec.id + ':lost-duel:' + act.loser, itemId: blade.id, event: 'personal-defeat', source: 'personal-combat', battleId: rec.id, wielder: act.loser, opponent: act.winner, opponentName: w.actors[act.winner]?.name ?? null, day: w.day});
+  }
+  // Persistent service records: every named person who fought keeps the battle in their own military record.
+  for (const [pid, p] of Object.entries(rec.people)) {
+    const a = w.actors[pid]; if (!a) continue; const m = a.military ??= {experience: 0, victories: 0, defeats: 0, doctrine: 'balanced'}; m.battles ??= [];
+    if (m.battles.some(b => b.battleId === rec.id)) continue;
+    m.battles.push({battleId: rec.id, day: w.day, title, role: p.role, side: p.side === 0 ? 'attacker' : 'defender', outcome: s.winner === null ? 'undecided' : s.winner === p.side ? 'victory' : 'defeat', fate: fates.find(f => f.id === pid)?.fate ?? null, kind: rec.kind ?? 'field'});
+    if (m.battles.length > 40) m.battles.splice(0, m.battles.length - 40);
+  }
+  // War animals that marched with either host share its fortune, as in the abstract battle.
+  if (s.winner !== null) { formationBattle(w, rec.attacker, s.winner !== 0, secret + ':' + rec.id); if (w.actors[rec.defender]) formationBattle(w, rec.defender, s.winner !== 1, secret + ':' + rec.id); }
+  if (rec.kind === 'siege') result.siege = settleSiege(w, rec, s);
   result.archive = (rec.archive ?? []).map(x => ({key: x.key, reliability: x.reliability ?? null, refused: x.refused ?? null}));
   const t = tacticalState(w); t.history.push(result); if (t.history.length > 200) t.history.splice(0, t.history.length - 200);
   for (const p of Object.keys(rec.people)) if (t.active[p] === rec.id) delete t.active[p];
@@ -330,5 +453,15 @@ export function tacticalOverview(w, id) {
   const last = !rec && done ? {view: tacticalView(done.state, done.control[0] === id ? 0 : done.people[id].side), result: done.result} : null;
   return {soldiers: a?.soldiers ?? 0, inBattle: !!rec, last, commanding: rec ? rec.control[0] === id : false, battle: rec ? tacticalView(rec.state, mine ?? 0) : null,
     enemies, prisoners: Object.entries(w.warLedger?.prisoners ?? {}).filter(([, p]) => p.captor === id || p.from === id).map(([k, p]) => ({key: k, captor: w.actors[p.captor]?.name, from: w.actors[p.from]?.name, count: sum(p.units), yours: p.captor === id, day: p.day, ransom: ransomQuote(p), offer: p.offer ? {price: p.offer.price} : null, exchangeFor: p.exchangeOffer?.for ?? null})),
-    recent: history, record: a?.military ? {heroicDeeds: a.military.heroicDeeds ?? 0, rank: rankOf(a.military.heroicDeeds ?? 0), honors: a.military.honors ?? [], deeds: (a.military.deeds ?? []).slice(-5)} : null};
+    recent: history, record: a?.military ? {heroicDeeds: a.military.heroicDeeds ?? 0, rank: rankOf(a.military.heroicDeeds ?? 0), honors: a.military.honors ?? [], deeds: (a.military.deeds ?? []).slice(-5), battles: (a.military.battles ?? []).slice(-8).reverse()} : null,
+    standing: standingDefaults(a), supply: a ? supplyOf(a) : 0,
+    siege: siegeOffer(w, id)};
+}
+
+// The besieger's view of the walls before a storm: never the garrison's exact numbers, only what scouts can tell.
+function siegeOffer(w, id) {
+  const a = w.actors[id], sg = a && w.sieges?.[a.regionId]; if (!sg || sg.id !== id) return null;
+  const r = w.regions[a.regionId], men = hostileGarrisons(w, id).reduce((n, [, g]) => n + sumOf(g.units), 0), worn = clamp((sg.progress ?? 0) / Math.max(1, r.fortification ?? 50), 0, 1);
+  return {region: r.id, name: r.name, progress: sg.progress ?? 0, fortification: r.fortification ?? 50, tactic: sg.tactic, assaults: sg.assaults ?? 0,
+    garrison: men >= 10 ? 'about ' + Math.round(men / 10) * 10 : men > 0 ? 'a few' : 'none', gate: worn >= .6 ? 'splintered' : worn >= .3 ? 'battered' : 'sound', ladders: (a.army?.engineer ?? 0) > 0 || (w.warLedger?.equipment?.[id] ?? 0) > 0, why: stormBlock(w, id)};
 }
