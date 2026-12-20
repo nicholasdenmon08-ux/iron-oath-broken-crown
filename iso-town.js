@@ -61,7 +61,6 @@ export function paintGround(L, GS, {weather = 'clear', casters = [], separateSha
   if (grassPat) for (let i = 0; i < 900; i++) { const x = R() * W, y = R() * H, rad = 120 + R() * 420; stamp(x, y, rad, rad * .5, MACRO[i % MACRO.length], .06 + R() * .08); } // macro: dry straw crowns, damp olive hollows
   else for (let i = 0; i < 1800; i++) { const x = R() * W, y = R() * H, rad = 50 + R() * 200, col = pal[1 + (i % 2)]; stamp(x, y, rad, rad * .5, col, .32, [.95, .975, 1, 1.025, 1.05][Math.floor(R() * 5)]); }
   ctx.globalAlpha = 1;
-  if (grassPat) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = .22; ctx.fillStyle = '#8a8470'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } // ease the green toward olive
   gm('patches');
   // Grass strokes, batched into one path per colour and width (thousands of stroke calls become a few dozen)
   const strokes = grassPat ? 0 : Math.min(60000, W * H / 260), paths = new Map(); // the baked grass tile has its own tufts
@@ -85,6 +84,8 @@ export function paintGround(L, GS, {weather = 'clear', casters = [], separateSha
     ctx.restore();
     if (f.hedge) { const arid = st.climate === 'arid'; for (let e = 0; e < 4; e++) { const [a, b] = [pts[e], pts[(e + 1) % 4]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7); for (let j = 0; j <= n; j++) { const x = a[0] + (b[0] - a[0]) * j / n, y = a[1] + (b[1] - a[1]) * j / n; if (arid) { ctx.fillStyle = shade(st.plaster[0], .9); ctx.fillRect(x - 3, y - 4, 6, 4); } else { const g = ctx.createRadialGradient(x - 2, y - 4, 1, x, y - 2, 6); g.addColorStop(0, shade('#5a7a3a', 1.05)); g.addColorStop(1, shade('#2e4424', .9)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - 2, 5 + r() * 2, 0, 7); ctx.fill(); } } } }
   }
+  // ease the green toward olive (grass, woodland and the painted fields alike, so the countryside matches the warm town)
+  if (grassPat) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = .3; ctx.fillStyle = '#8a8470'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
   gm('fields');
   // river or coast along the southern countryside
   let bridgeAt = null;
@@ -353,13 +354,14 @@ export function buildIsoTown(s, env) {
     spr.__schedule = p.schedule ?? null;
   }
   // Decorative townsfolk (round 4; presentation only, HD towns): the named people present are few, so the streets of a
-  // town with many residents read empty. A handful of anonymous passers-by, scaled to the real resident count and the
-  // hour, walk between doors. They are never interactive, never in s.__objects (the picker and selection only see named
+  // town with many households read empty. A handful of anonymous passers-by, scaled to the households the town plan
+  // draws, the named resident count and the hour, walk between doors. They are never interactive, never in s.__objects (the picker and selection only see named
   // people) and carry no identity: no name, no portrait, no schedule, no simulation meaning. Adults only.
   const decor = [];
   if (bakedStats.sprites > 0 && doors.length > 1 && walkPath) {
     const phase = view.life?.phase, quiet = phase === 'night' ? .15 : phase === 'dawn' || phase === 'evening' ? .55 : 1;
-    const n = Math.round(Math.min(MOBILE ? 12 : 26, Math.max(4, (view.residents ?? 20) * .35)) * quiet);
+    const homes = L.buildings.filter(b => b.kind === 'house').length; // the households the town plan draws (named residents are only its notable people)
+    const n = Math.round(Math.min(MOBILE ? 12 : 26, Math.max(4, (view.residents ?? 0) * .35, homes * .45)) * quiet);
     const roles = [['farmer'], [], ['fisher'], ['merchant'], [], ['labourer'], ['carpenter'], []];
     for (let i = 0; i < n; i++) {
       const r = rng('decor:' + view.place.id + ':' + i + ':' + view.day), v = i % 10, fig = {id: 'decor:' + L.style.kingdom + ':' + v, age: 20 + (v * 7) % 38, professions: roles[v % roles.length]};
