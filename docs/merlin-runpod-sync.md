@@ -9,7 +9,7 @@ vault. Nothing is uploaded to, deleted from or approved on the pod.
 |---|---|
 | Sync script | `~/Downloads/merlin-bridge/merlin_runpod_sync.py` (outside the repo) |
 | Dedicated key | `~/.ssh/merlin_artwork_ed25519` (private, 0600, never leaves the Mac). The `.pub` goes to the pod. Fingerprint `SHA256:+19ngl4SRuFR1P3iSqio1OwSBmsxhgwDb1LG7GkA+O0`, comment `merlin-artwork-sync`. |
-| Pinned host key | `~/.ssh/known_hosts_merlin` (first connection pins the pod) |
+| Pinned host key | `~/.ssh/known_hosts_merlin`, written only by `pin-host` after the fingerprint is confirmed |
 | Config (no secrets) | `~/.config/merlin/runpod.json` (0600) |
 | Destination | `~/Movies/Merlin Studios/Inbox/RunPod/{catalog,deliveries,art}` plus `ledger.json` |
 | Schedule | LaunchAgent `com.merlin.runpod-sync`, every 30 minutes, low CPU and IO priority. Log: `~/Library/Logs/merlin-runpod-sync.log` |
@@ -31,6 +31,18 @@ writes and refuses anything outside the output folder.
 
 Then send back the pod's **public IP** and the **external TCP port mapped to 22**. They are on the pod's Connect tab
 under "SSH over exposed TCP". Do not use the `ssh.runpod.io` address: RunPod's SSH proxy does not carry rsync.
+
+## Endpoint and host key (configured 2026-12-20)
+
+- Endpoint: `root@103.196.86.92 -p 34196` (direct TCP, as confirmed by Rowan).
+- Pod host key as seen from the Mac: ed25519 `SHA256:HrmfCE6fB4wqAykJ8zytSzx0jLPAZDxKDkVwHzXCb2M`.
+- Host-key checking is strict. Sync refuses to run until the key is pinned.
+- To pin it:
+  1. Rowan runs `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the pod.
+  2. If the result matches, run
+     `python3 merlin_runpod_sync.py pin-host --fingerprint SHA256:HrmfCE6fB4wqAykJ8zytSzx0jLPAZDxKDkVwHzXCb2M`.
+- If the delivery folder is the only path the key can reach, missing collections are reported and skipped. They
+  never block the deliveries.
 
 ## Mac side (one edit)
 
