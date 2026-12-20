@@ -35,3 +35,9 @@ test('a peace treaty ends interception at once', () => {
 test('an army never intercepts its own crown\'s caravan', () => {
   const w = world({'a1:b1': 'war'}); assert.equal(crownsAtWar(w, 'Ashford', 'Ashford'), false);
 });
+
+test('a neutral crown\'s caravan departing a warring region is not intercepted (old rule keyed on the region)', () => {
+  const t = {'a1:b1': 'war'}; let lost = 0;
+  for (let i = 0; i < 40; i++) { const w = world(t); w.actors.sender.realm = 'Valewood'; w.day = 10; depthTick(w, 's' + i); w.day = 11; depthTick(w, 's' + i); lost += w.greatHouses.convoys.cv.intercepted ?? 0; }
+  assert.equal(lost, 0);
+});
