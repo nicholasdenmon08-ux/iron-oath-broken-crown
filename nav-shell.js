@@ -262,7 +262,7 @@ function renderAccount() {
       b.disabled = true;
       try { await nav.ctx.api('/character/select', {id: c.id}); d.open = false; await nav.ctx.refresh(); } catch (e) { import('/ui-kit.js').then(k => k.askConfirm(e.message, {title: 'Could not switch character', confirmLabel: 'OK'})); b.disabled = false; }
     });
-    b.disabled = here || !c.alive;
+    b.disabled = here || !c.alive; if (b.disabled) b.title = here ? 'You are playing this character now' : c.name + ' has died; a deceased character cannot be played';
   }
   // Characters on the other accounts of the same password sign-in (account-ui.js / login.js), loaded on first open.
   const linked = h('div', null, list); let linkedLoaded = false;
