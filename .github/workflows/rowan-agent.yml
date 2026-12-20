@@ -1,0 +1,28 @@
+# Rowan's scheduled life in the private alpha (scripts/rowan-agent.mjs). Prepared, not active:
+# it runs only when dispatched by hand until Nicholas uncomments the schedule. Needs the `rowan-live`
+# environment with secret ROWAN_AGENT_TOKEN and variable IRON_OATH_BASE (docs/rowan-agent-setup.md).
+# Optional model-driven decisions: variable ROWAN_DECIDER_URL and secret ROWAN_DECIDER_TOKEN
+# (scripts/rowan-decider.mjs); without them Rowan's built-in policy decides.
+name: rowan-agent
+on:
+  # schedule: [{cron: '7 * * * *'}]   # hourly = about one game day on the live clock
+  workflow_dispatch:
+    inputs:
+      dry_run: {description: 'Plan only, take no actions', type: boolean, default: true}
+permissions: {contents: read}
+concurrency: {group: rowan-agent, cancel-in-progress: false}
+jobs:
+  act:
+    runs-on: ubuntu-latest
+    environment: rowan-live
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node scripts/rowan-agent.mjs --max-actions 3 ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '--dry-run' || '' }}
+        env:
+          ROWAN_AGENT_TOKEN: ${{ secrets.ROWAN_AGENT_TOKEN }}
+          IRON_OATH_BASE: ${{ vars.IRON_OATH_BASE }}
+          ROWAN_DECIDER_URL: ${{ vars.ROWAN_DECIDER_URL }}
+          ROWAN_DECIDER_TOKEN: ${{ secrets.ROWAN_DECIDER_TOKEN }}

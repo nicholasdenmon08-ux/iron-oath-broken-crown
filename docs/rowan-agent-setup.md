@@ -312,3 +312,28 @@ How posting behaves:
   as "present" while the agent is driving. `agentDriving(w)` in `agent-access.js` is the signal to use.
 - **The decider service.** Decide whether to enable the GitHub Actions workflow, a RunPod cron, or a decider
   service for Rowan's own model.
+
+## 5. Activation checklist (prepared 2026-12-20)
+
+Everything below is committed, but nothing runs until Nicholas does steps 1–3.
+
+1. **Mint the token** (§2) and store it as the `ROWAN_AGENT_TOKEN` secret in a GitHub environment named
+   `rowan-live`. Add the variable `IRON_OATH_BASE` there too.
+2. **Dry run.** In Actions, run **rowan-agent** with *Run workflow*, keeping `dry_run` ticked. The log shows
+   Rowan's plan without acting.
+3. **Go live.** Run it once with `dry_run` unticked. To schedule him, uncomment the `schedule:` line in
+   `.github/workflows/rowan-agent.yml`; it runs once an hour.
+4. **Optional: let a model decide** with `scripts/rowan-decider.mjs`. It is a small HTTP service on Node built-ins.
+   - **Where it runs:** on RunPod, next to a model Merlin or RunPod already serves, so it costs nothing new. A hosted
+     API also works, but its cost needs Nicholas's approval.
+   - **Server environment:**
+     - `DECIDER_MODEL_URL`: an OpenAI-compatible `/v1/chat/completions` URL;
+     - `DECIDER_MODEL`: the model's name;
+     - `DECIDER_MODEL_KEY`: optional;
+     - `DECIDER_TOKEN`: a random bearer token.
+   - **In the `rowan-live` environment:** add the variable `ROWAN_DECIDER_URL` (`https://…/decide`) and the secret
+     `ROWAN_DECIDER_TOKEN` (the same random token).
+   - **What it does:** it sends the model Rowan's persona and his situation from `/agent/context`. Then it keeps only
+     allowlisted actions, at most the run's limit, that leave his 120-gold reserve intact. Anything else is dropped.
+     If the model fails, Rowan's built-in policy decides, and the server's limits and pause still apply.
+   - **What it never sees:** the game token.
