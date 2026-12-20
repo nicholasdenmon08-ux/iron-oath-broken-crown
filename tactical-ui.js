@@ -50,7 +50,11 @@ export async function openHeirlooms({api} = {}) {
 function prisonerList(o, call, reopen) {
   if (!o.prisoners?.length) return null;
   return h('div', {class: 'tbRecent'}, h('h4', {text: 'Prisoners of war'}), ...o.prisoners.map(p => h('p', {}, p.yours ? p.count + ' soldiers of ' + p.from + ' in your keeping (day ' + p.day + ') ' : p.count + ' of your soldiers held by ' + p.captor + ' ',
-    p.yours ? h('button', {type: 'button', class: 'ioBtn', text: 'Free them', onclick: async () => { await call('/tactical', {action: 'release', prisoners: p.key}); reopen(); }}) : null)));
+    ...(p.yours ? [h('button', {type: 'button', class: 'ioBtn', text: 'Free them', onclick: async () => { await call('/tactical', {action: 'release', prisoners: p.key}); reopen(); }}),
+      p.offer ? h('button', {type: 'button', class: 'ioBtn primary', text: 'Accept ' + p.offer.price + ' gold ransom', onclick: async () => { await call('/tactical', {action: 'ransom-accept', prisoners: p.key}); reopen(); }}) : null,
+      ...o.prisoners.filter(q => !q.yours && q.captor === p.from).map(q => h('button', {type: 'button', class: 'ioBtn', text: 'Exchange for your ' + q.count, onclick: async () => { await call('/tactical', {action: 'exchange-offer', prisoners: p.key, for: q.key}); reopen(); }}))]
+      : [h('button', {type: 'button', class: 'ioBtn', text: 'Ransom for ' + p.ransom + ' gold', onclick: async ev => { try { await call('/tactical', {action: 'ransom-offer', prisoners: p.key}); reopen(); } catch (e) { ev.target.textContent = e.message; ev.target.disabled = true; } }}),
+        p.exchangeFor ? h('button', {type: 'button', class: 'ioBtn primary', text: 'Agree the exchange', onclick: async () => { await call('/tactical', {action: 'exchange-accept', prisoners: p.key}); reopen(); }}) : null]))));
 }
 function recentList(o) {
   if (!o.recent?.length) return null;

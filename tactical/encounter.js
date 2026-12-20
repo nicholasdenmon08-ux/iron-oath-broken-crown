@@ -19,6 +19,7 @@ import {injure} from '../life.js';
 import {death} from '../world.js';
 import {draw} from '../variation.js';
 import {depositRecord} from '../knowledge.js';
+import {prisonerAction, ransomQuote} from './prisoners.js';
 
 // Significant outcomes go to the Grand Library through its public deposit API (idempotent keys, its own daily
 // and total limits, its own privacy filters). A refused deposit never blocks the battle's settlement.
@@ -146,6 +147,7 @@ const recordFor = (w, id) => { const t = tacticalState(w), b = t.active[id]; ret
 export function tacticalAction(w, id, body, secret) {
   if (body?.action === 'engage') return engage(w, id, body.defender, secret).id;
   if (body?.action === 'release') return releasePrisoners(w, id, body.prisoners);
+  if (['ransom-offer', 'ransom-accept', 'exchange-offer', 'exchange-accept'].includes(body?.action)) return prisonerAction(w, id, body);
   const rec = recordFor(w, id); need(rec && !rec.settled, 'You are not in a field battle');
   need(rec.control[0] === id, 'Only the commander who gave battle issues its orders');
   if (body?.action === 'deploy') { rec.state = deploy(rec.state, 0, Array.isArray(body.placements) ? body.placements : []); return rec.state.status; }
@@ -326,6 +328,6 @@ export function tacticalOverview(w, id) {
   const done = Object.values(t.battles ?? {}).filter(r => r.settled && r.day === w.day && (r.control[0] === id || r.people[id])).sort((x, y) => y.id.localeCompare(x.id, undefined, {numeric: true}))[0];
   const last = !rec && done ? {view: tacticalView(done.state, done.control[0] === id ? 0 : done.people[id].side), result: done.result} : null;
   return {soldiers: a?.soldiers ?? 0, inBattle: !!rec, last, commanding: rec ? rec.control[0] === id : false, battle: rec ? tacticalView(rec.state, mine ?? 0) : null,
-    enemies, prisoners: Object.entries(w.warLedger?.prisoners ?? {}).filter(([, p]) => p.captor === id || p.from === id).map(([k, p]) => ({key: k, captor: w.actors[p.captor]?.name, from: w.actors[p.from]?.name, count: sum(p.units), yours: p.captor === id, day: p.day})),
+    enemies, prisoners: Object.entries(w.warLedger?.prisoners ?? {}).filter(([, p]) => p.captor === id || p.from === id).map(([k, p]) => ({key: k, captor: w.actors[p.captor]?.name, from: w.actors[p.from]?.name, count: sum(p.units), yours: p.captor === id, day: p.day, ransom: ransomQuote(p), offer: p.offer ? {price: p.offer.price} : null, exchangeFor: p.exchangeOffer?.for ?? null})),
     recent: history, record: a?.military ? {heroicDeeds: a.military.heroicDeeds ?? 0, rank: rankOf(a.military.heroicDeeds ?? 0), honors: a.military.honors ?? [], deeds: (a.military.deeds ?? []).slice(-5)} : null};
 }
