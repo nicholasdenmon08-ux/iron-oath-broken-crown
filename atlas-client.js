@@ -380,6 +380,57 @@ export function personPinSvg(own = false) {
     `<circle cx="11" cy="8" r="2.6" fill="#e2bf95" stroke="#24170c" stroke-width=".9"/><path d="M6.6 18.5c.4-4 2-6.5 4.4-6.5s4 2.5 4.4 6.5Z" fill="${cloak}" stroke="#24170c" stroke-width=".9"/>` +
     (own ? `<path d="M15.5 1v8M15.5 1.2l5 1.8-5 1.8" fill="${flag}" stroke="#24170c" stroke-width=".8"/>` : '') + '</svg>';
 }
+// ---------------------------------------------------------------------------------------------
+// Map-first HUD and your own character (#14a, #15). Everything shown comes from server data: /state's weather
+// for your region ({season, condition, harvest, travel, trade, visibility}), the hour of the game day from
+// /atlas/live (npc-schedule's rule, the same one the walkable towns use), your journey or march, and where the
+// world records you standing. What the server does not model is reported as a gap, never invented.
+export const WEATHER_LABEL = Object.freeze({clear: 'Clear skies', rain: 'Rain', drought: 'Drought', storm: 'Storm', fog: 'Fog', snow: 'Snow'});
+export function travelEffectText(travel) {
+  if (!Number.isFinite(travel)) return null;
+  if (travel >= 100) return 'Roads open: travel at normal pace';
+  const slow = 100 - Math.round(travel);
+  return 'Travel ' + slow + '% slower' + (travel < 60 ? ' — the roads are hard going' : '');
+}
+export function hudModel({state = null, live = null, where = null} = {}) {
+  const w = state?.weather ?? null, gaps = [];
+  const cap = t => String(t).replace(/^./, c => c.toUpperCase());
+  const condition = w?.condition ? WEATHER_LABEL[w.condition] ?? cap(w.condition) : null; if (!condition) gaps.push('condition');
+  const temperature = Number.isFinite(w?.temperature) ? Math.round(w.temperature) : null; if (temperature == null) gaps.push('temperature');
+  const season = w?.season ?? null; if (!season) gaps.push('season');
+  const time = live?.self?.time?.label ?? null; if (!time) gaps.push('time of day');
+  const travel = travelEffectText(w?.travel); if (!travel) gaps.push('travel effect');
+  const regionName = state?.region?.name ?? null, me = (live?.people ?? []).find(p => p.own);
+  const army = state?.army ?? {}, trip = state?.travel ?? null;
+  let location, kind;
+  if (army.march && !army.camp?.commanderAway) { kind = 'travelling'; location = 'Marching to ' + (army.march.destinationName ?? army.march.destination); }
+  else if (trip) { kind = 'travelling'; location = 'Travelling to ' + (trip.destinationName ?? trip.destination); }
+  else if (me?.placeName) { kind = 'settlement'; location = me.placeName; }
+  else if (where?.name && (!where.region || where.region === state?.region?.id)) { kind = 'settlement'; location = where.name; }
+  else if (regionName) { kind = 'region'; location = 'In ' + regionName; } // the world records no place: you are in your region at large (atlas-live marks you approximate)
+  else { kind = 'wilds'; location = 'In the wilds'; }
+  return {location, kind, regionName, condition, temperature, season: season ? cap(season) : null, time, travel, gaps};
+}
+// Your medallion when no approved portrait is assigned to you: your house's arms with your monogram, else the
+// monogram alone. Never a generic pawn, never a drawn face.
+export function selfCrestSvg(name = '', arms = null) {
+  const m = monogram(name).replace(/[<>&"]/g, '');
+  return '<svg class="ioSelfCrest" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2a2118"/>' +
+    (arms ? shieldSvg(arms, '#8a6a24', 7, 3.5, 18) + `<text x="16" y="31" text-anchor="middle" font-family="Georgia,serif" font-size="6.5" font-weight="700" fill="#f1e4c2">${m}</text>`
+      : `<text x="16" y="21" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="700" fill="#f1e4c2">${m}</text>`) + '</svg>';
+}
+// Settlements to browse, grouped by region and ordered capital first. Navigation only. Pure, tested in Node.
+export function browseList(settlements = [], query = '', {first = null, cap = Infinity} = {}) {
+  const q = String(query).trim().toLowerCase(), groups = new Map();
+  for (const s of settlements) {
+    if (q && !(s.name ?? '').toLowerCase().includes(q) && !(s.regionName ?? '').toLowerCase().includes(q)) continue;
+    const g = s.regionName ?? 'Elsewhere'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s);
+  }
+  return [...groups].sort((a, b) => (b[0] === first) - (a[0] === first) || a[0].localeCompare(b[0])).map(([region, list]) => {
+    const places = list.sort((a, b) => (a.rank ?? 5) - (b.rank ?? 5) || a.name.localeCompare(b.name));
+    return {region, places: places.slice(0, cap), more: Math.max(0, places.length - cap)};
+  });
+}
 // What a person's sheet offers: their settlement's actions when they stand at a known place (travel there,
 // view it), otherwise a way to look at their region. Derived only from data the client already has.
 export function personActions(person, place, s) {
@@ -505,6 +556,48 @@ const ATLAS_CSS = `
 .ioAtlasToast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);z-index:5;max-width:min(80%,520px);padding:9px 16px;border:1px solid #8d7142;border-radius:18px;background:#1b1711f2;color:#f3e4c4;font:14px system-ui;box-shadow:0 6px 20px #000a;pointer-events:none;transition:opacity .4s}
 .ioAtlasToast[hidden]{display:block;opacity:0}
 .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group{display:none}
+/* map-first HUD (#14a) and your own medallion (#15) */
+.ioAtlasHud{position:absolute;left:14px;top:62px;z-index:3;width:276px;box-sizing:border-box;padding:10px 12px;border:1px solid #8d7142;border-radius:10px;background:#1b1711eb;color:#f3e4c4;font:13px/1.35 system-ui,sans-serif;box-shadow:0 6px 20px #0009}
+body.ioMapFirst .ioAtlasBar{top:56px}body.ioMapFirst .ioAtlasHud{top:104px}
+.ioHudHead{display:flex;align-items:center;gap:10px}
+.ioHudMe{flex:none;width:44px;height:44px;padding:0!important;margin:0!important;min-width:0!important;min-height:0!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:50%;cursor:pointer}
+.ioHudMe .ioSelfFace{width:44px;height:44px}
+.ioHudText{display:flex;flex-direction:column;min-width:0}
+.ioHudWhere{font:600 15px Georgia,serif;color:#fff3d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ioHudRegion{color:#c9b68e;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ioHudSky,.ioHudRoad{margin:8px 0 0;color:#e8dcc0}.ioHudRoad{margin-top:2px;color:#cdb98d;font-size:12px}.ioHudSky:empty,.ioHudRoad:empty{display:none}
+.ioHudBtns{display:flex;gap:6px;margin-top:10px}
+.ioHudBtns button{flex:1;margin:0!important;min-height:34px;padding:4px 8px!important;border:1px solid #8d7142!important;border-radius:7px;background:#241e16!important;color:#f3e4c4!important;font:600 12.5px system-ui!important;cursor:pointer;box-shadow:none!important;text-transform:none!important;letter-spacing:normal!important}
+.ioHudBtns button:hover,.ioHudBtns button[aria-expanded=true]{border-color:#d8b66a!important;background:#2e261b!important}
+.ioAtlasHud button:focus-visible,.ioAtlasBrowse button:focus-visible,.ioSelf:focus-visible{outline:2px solid #e6c36a;outline-offset:2px}
+.ioSelfFace{display:block;width:40px;height:40px;border-radius:50%;overflow:hidden;box-sizing:border-box;border:2px solid #e6c36a;box-shadow:0 0 0 2px #2a2118,0 3px 10px #000a;background:#2a2118}
+.ioSelfFace>img,.ioSelfFace>svg{display:block;width:100%;height:100%;object-fit:cover}
+.ioSelf{display:flex;flex-direction:column;align-items:center;background:none!important;border:0!important;padding:0!important;margin:0!important;min-width:0!important;min-height:0!important;box-shadow:none!important;cursor:pointer;z-index:45}
+.ioSelf[hidden]{display:none}
+.ioSelfTail{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:9px solid #e6c36a;margin-top:-1px;filter:drop-shadow(0 2px 2px #0008)}
+.ioSelf.ioSelfBeside .ioSelfTail{display:none}
+.ioSelf.ioSelfFigure .ioSelfFace{border:0;box-shadow:none;background:none;border-radius:0;width:auto;height:auto;overflow:visible}
+.ioAtlasBrowse{position:absolute;left:300px;top:62px;z-index:5;width:300px;max-height:calc(100% - 140px);display:flex;flex-direction:column;box-sizing:border-box;padding:10px 12px;border:1px solid #8d7142;border-radius:10px;background:#1b1711f5;color:#f3e4c4;font:13px system-ui;box-shadow:0 10px 28px #000b}
+body.ioMapFirst .ioAtlasBrowse{top:104px}
+.ioAtlasBrowse[hidden]{display:none}
+.ioBrowseHead{display:flex;align-items:center;justify-content:space-between;font:600 15px Georgia,serif;margin-bottom:8px}
+.ioBrowseFind{min-height:36px;padding:6px 10px!important;border-radius:8px!important;border:1px solid #8d7142!important;background:#120f0c!important;color:#f3e4c4!important;font:14px system-ui!important;margin:0 0 8px!important}
+.ioBrowseList{overflow-y:auto;min-height:0}
+.ioBrowseRegion{margin:8px 0 2px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#c09a5a}
+.ioBrowseItem{display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%;text-align:left;margin:0!important;padding:7px 8px!important;min-height:0!important;border:0!important;border-radius:6px;background:none!important;color:#f3e4c4!important;font:14px system-ui!important;box-shadow:none!important;text-transform:none!important;letter-spacing:normal!important;cursor:pointer}
+.ioBrowseItem:hover{background:#2a2218!important}.ioBrowseItem small{color:#b9a47d;font-size:11.5px;text-transform:capitalize}
+.ioBrowseNone,.ioBrowseMore{color:#b9a47d;font-style:italic}.ioBrowseMore{margin:2px 8px 6px;font-size:12px}
+@media (max-width:899px){
+  body.ioMapFirst .ioAtlasBar{top:54px}
+  body.ioMapFirst .ioAtlasLegend{display:none!important}
+  body.ioMapFirst .ioAtlasHud{top:102px}
+  .ioAtlasHud{left:8px;right:8px;width:auto;padding:8px 10px}
+  .ioHudHead{gap:8px}.ioHudMe,.ioHudMe .ioSelfFace{width:36px;height:36px}
+  .ioHudRoad{display:none}.ioHudSky{margin-top:4px;font-size:12px}
+  .ioHudBtns{margin-top:6px}.ioHudBtns button{min-height:36px}
+  .ioAtlasBrowse,body.ioMapFirst .ioAtlasBrowse{left:0;right:0;top:auto;bottom:0;width:auto;max-height:70%;border-radius:14px 14px 0 0;padding:10px 14px 18px}
+  .ioSelfFace{width:34px;height:34px}
+}
 @media (max-width:600px){.ioAtlasLegend{top:62px!important;font-size:11.5px!important;max-width:calc(100% - 28px)!important}.ioAtlasCompass{display:none}.ioAtlasBar{max-width:calc(100% - 28px)}.ioRealmLabel{letter-spacing:.2em!important;font-size:13px!important}.ioRealmArms{width:20px!important;height:20px!important}.ioLayersPanel{width:min(250px,calc(100vw - 40px))}}
 @media (prefers-reduced-motion: reduce){.ioActivity.ioMoving svg,.ioAtlasMist{animation:none}}`;
 function injectAtlasStyles() {
@@ -528,6 +621,11 @@ export async function mountAtlas(ctx) {
     '<div class="ioAtlasLayers" role="group" aria-label="Map layers"></div>' +
     '<div class="ioAtlasZoom" role="group" aria-label="Zoom"><button type="button" class="ioCtl ioZoomIn" aria-label="Zoom in">+</button><button type="button" class="ioCtl ioZoomOut" aria-label="Zoom out">\u2212</button>' +
     '<button type="button" class="ioCtl ioLocate" aria-label="Centre the map on you"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>' +
+    '<div class="ioAtlasHud" role="region" aria-label="Your character and local conditions"><div class="ioHudHead"><button type="button" class="ioHudMe"><span class="ioSelfFace"></span></button>' +
+    '<div class="ioHudText"><b class="ioHudWhere"></b><span class="ioHudRegion"></span></div></div><p class="ioHudSky"></p><p class="ioHudRoad"></p>' +
+    '<div class="ioHudBtns"><button type="button" class="ioHudBrowse" aria-expanded="false">Browse settlements</button><button type="button" class="ioHudHome">Return to my location</button></div></div>' +
+    '<div class="ioAtlasBrowse" role="dialog" aria-label="Browse settlements" hidden><div class="ioBrowseHead"><b>Settlements</b><button type="button" class="ioCtl ioBrowseClose" aria-label="Close">\u00d7</button></div>' +
+    '<input type="search" class="ioBrowseFind" placeholder="Filter by name or region" aria-label="Filter settlements" autocomplete="off"><div class="ioBrowseList"></div></div>' +
     '<div class="ioAtlasLegend" aria-live="polite"></div><div class="ioAtlasCompass" aria-hidden="true">' + COMPASS_SVG + '</div><div class="ioAtlasToast" role="status" hidden></div>';
   ctx.container.append(host);
   const mapEl = host.querySelector('.ioAtlasMap');
@@ -571,7 +669,10 @@ export async function mountAtlas(ctx) {
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   host.querySelector('.ioZoomIn').onclick = () => map.zoomIn({duration: reduced() ? 0 : 350});
   host.querySelector('.ioZoomOut').onclick = () => map.zoomOut({duration: reduced() ? 0 : 350});
-  host.querySelector('.ioLocate').onclick = () => { const p = selfPosition(); if (p) map.flyTo({center: p, zoom: Math.max(map.getZoom(), (baseZoom ?? 2.3) + 3.2), duration: reduced() ? 0 : 900}); };
+  // Return to my location: navigation only (recentres the map; never travels or changes state).
+  const recentre = () => { const p = selfPosition(); if (p) map.flyTo({center: p, zoom: Math.max(map.getZoom(), (baseZoom ?? 2.3) + 3.2), duration: reduced() ? 0 : 900}); };
+  host.querySelector('.ioLocate').onclick = recentre;
+  host.querySelector('.ioHudHome').onclick = recentre;
   // Panning: markers stop their idle animation so moving them is compositor-only.
   map.on('movestart', () => host.classList.add('ioPanning')); map.on('moveend', () => host.classList.remove('ioPanning'));
   let toastTimer = null;
@@ -684,7 +785,8 @@ export async function mountAtlas(ctx) {
   const sizeOf = (el, fresh = false) => { if (!fresh && el._ioSize) return el._ioSize; const v = [el.offsetWidth, el.offsetHeight]; if (!v[0]) return [60, 14]; if (!fresh) el._ioSize = v; return v; };
   function chromeBoxes(origin) {
     const boxes = [];
-    for (const el of host.querySelectorAll('.ioAtlasFind, .ioAtlasSearch, .ioAtlasResults:not([hidden]), .ioAtlasLegend, .ioAtlasCompass, .ioAtlasLayers > button, .ioLayersPanel:not([hidden]), .ioAtlasZoom, .maplibregl-ctrl-group')) {
+    const shell = document.body.classList.contains('ioMapFirst') ? [...document.querySelectorAll('.ioCrumb, .ioResume:not([hidden])')] : []; // the shell's pill and chip float over the map (#14a)
+    for (const el of [...host.querySelectorAll('.ioAtlasFind, .ioAtlasSearch, .ioAtlasResults:not([hidden]), .ioAtlasLegend, .ioAtlasCompass, .ioAtlasLayers > button, .ioLayersPanel:not([hidden]), .ioAtlasZoom, .maplibregl-ctrl-group, .ioAtlasHud, .ioAtlasBrowse:not([hidden])'), ...shell]) {
       if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
       const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
       boxes.push({l: r.left - origin.left, t: r.top - origin.top, r: r.right - origin.left, b: r.bottom - origin.top});
@@ -792,8 +894,8 @@ export async function mountAtlas(ctx) {
     let shown = 0;
     // people standing at a settlement fan out beside it, so the settlement itself stays clickable
     const atPlace = new Map();
-    for (const p of peopleForBand(list.filter(p => p.own || (layerState.people && inView(p))), band, phone() ? 14 : 30)) {
-      if (!p.own) shown++;
+    for (const p of peopleForBand(list.filter(p => !p.own && layerState.people && inView(p)), band, phone() ? 14 : 30)) { // you: the self medallion (placeSelf)
+      shown++;
       keepP.add(p.id);
       let m = peopleMarkers.get(p.id);
       if (!m) {
@@ -814,6 +916,7 @@ export async function mountAtlas(ctx) {
     }
     for (const [id, m] of peopleMarkers) if (!keepP.has(id)) { m.remove(); peopleMarkers.delete(id); }
     host.dataset.people = String(shown);
+    placeSelf();
   }
   function showPerson(p) {
     if (!p) return;
@@ -834,6 +937,101 @@ export async function mountAtlas(ctx) {
     const seat = (mapData.places ?? []).find(q => q.id === (state?.actor?.regionId ?? state?.region?.id));
     return seat ? coord(seat.x, seat.y) : null;
   }
+  // Your own character (#15, distant marker): your approved portrait when one is assigned to you (served by
+  // /cinematic/portrait, which applies the approval and privacy rules), otherwise your arms and monogram. It
+  // stands at your authoritative position (journey or march interpolated by the server clock, else where the
+  // world records you) and glides rather than jumps when that changes. Clicking it opens your character.
+  // Hook for the close-zoom animated figure: instance.self.setFigure(element | null).
+  const self = {marker: null, figure: null, face: null, faceFor: null, placed: false, gliding: false};
+  const token = () => { try { return sessionStorage.getItem('token') ?? localStorage.getItem('token'); } catch { return null; } };
+  function faceNode() {
+    if (self.face) return self.face.cloneNode(true);
+    const span = document.createElement('span'); span.innerHTML = selfCrestSvg(state?.actor?.name ?? '', live?.self?.arms ?? null); return span.firstChild;
+  }
+  function paintFaces() {
+    const marker = self.marker?.getElement().querySelector('.ioSelfFace');
+    if (marker && !self.figure) marker.replaceChildren(faceNode());
+    host.querySelector('.ioHudMe .ioSelfFace')?.replaceChildren(faceNode());
+  }
+  function loadFace() {
+    const id = state?.actor?.id; if (!id || self.faceFor === id) return;
+    self.faceFor = id; self.face = null; paintFaces();
+    import('/cinematic-ui.js?v=2').then(ui => ui.portraitImage(id, token(), {alt: '', className: 'ioSelfPortrait', eager: true})).then(img => {
+      if (img && self.faceFor === id) { img.removeAttribute('loading'); self.face = img; paintFaces(); }
+    }).catch(() => {});
+  }
+  const openSelf = () => ctxRef.open?.({open: 'page', page: 'Overview'});
+  host.querySelector('.ioHudMe').onclick = openSelf;
+  function placeSelf() {
+    const p = selfPosition();
+    if (!p) { self.marker?.getElement().setAttribute('hidden', ''); return; }
+    if (!self.marker) {
+      const node = document.createElement('button'); node.type = 'button'; node.className = 'ioSelf';
+      node.innerHTML = '<span class="ioSelfFace"></span><span class="ioSelfTail" aria-hidden="true"></span>';
+      node.onclick = e => { e.stopPropagation(); openSelf(); };
+      self.marker = opaqueOnTerrain(new maplibregl.Marker({element: node, anchor: 'bottom', opacityWhenCovered: '1'})).setLngLat(p).addTo(map);
+      paintFaces();
+    }
+    const node = self.marker.getElement(); node.removeAttribute('hidden');
+    const moving = (live?.items ?? []).some(i => i.own && i.motion), beside = !moving && onSettlement(p);
+    node.classList.toggle('ioSelfBeside', beside); // at a settlement: up and to the left, so the settlement stays clickable
+    self.marker.setOffset(beside ? [-(phone() ? 24 : 28), -14] : [0, moving ? -14 : -4]);
+    const name = state?.actor?.name ?? 'your character', where = hudModel({state, live, where: globalThis.__ioWhere}).location;
+    node.setAttribute('aria-label', 'You, ' + name + ' — ' + where + '. Open your character'); node.title = name + ' — ' + where;
+    if (!self.placed) { self.marker.setLngLat(p); self.placed = true; return; }
+    if (self.gliding) return;
+    const from = self.marker.getLngLat(), far = Math.hypot(p[0] - from.lng, p[1] - from.lat) > .02;
+    if (!far || reduced() || document.hidden) { self.marker.setLngLat(p); return; }
+    self.gliding = true; const start = performance.now();
+    const step = now => { const t = Math.min(1, (now - start) / 1200), e = t * (2 - t); self.marker.setLngLat([from.lng + (p[0] - from.lng) * e, from.lat + (p[1] - from.lat) * e]); if (t < 1) requestAnimationFrame(step); else self.gliding = false; };
+    requestAnimationFrame(step);
+  }
+  function setFigure(el) {
+    self.figure = el ?? null;
+    const face = self.marker?.getElement().querySelector('.ioSelfFace'); if (!face) return;
+    self.marker.getElement().classList.toggle('ioSelfFigure', !!el);
+    face.replaceChildren(el ?? faceNode());
+  }
+  // The HUD: who and where you are, local weather from the server, and two navigation-only controls.
+  function renderHud() {
+    loadFace();
+    const m = hudModel({state, live, where: globalThis.__ioWhere});
+    host.querySelector('.ioHudMe').setAttribute('aria-label', 'Open your character, ' + (state?.actor?.name ?? ''));
+    host.querySelector('.ioHudWhere').textContent = m.location;
+    host.querySelector('.ioHudRegion').textContent = !m.regionName || m.kind === 'region' ? '' : m.kind === 'travelling' ? 'Now in ' + m.regionName : m.regionName;
+    host.querySelector('.ioHudSky').textContent = [m.condition, m.temperature != null ? m.temperature + '°' : null, m.season, m.time].filter(Boolean).join(' · ');
+    host.querySelector('.ioHudRoad').textContent = m.travel ?? '';
+    host.querySelector('.ioAtlasHud').dataset.gaps = m.gaps.join(',');
+    host.dataset.selfKind = m.kind;
+  }
+  // Browse settlements: a list grouped by region; picking one shows it on the map and opens its sheet (whose
+  // Travel action asks for confirmation as before). Opening the list never changes the game.
+  const browse = host.querySelector('.ioAtlasBrowse'), browseBtn = host.querySelector('.ioHudBrowse'), browseFind = host.querySelector('.ioBrowseFind');
+  function renderBrowse() {
+    const list = host.querySelector('.ioBrowseList'); list.replaceChildren();
+    const all = (mapData.settlements ?? []).map(q => placeInfo(q.id)).filter(Boolean);
+    const query = browseFind.value.trim();
+    for (const g of browseList(all, query, {first: state?.region?.name ?? null, cap: query ? 60 : 12})) { // your own region first; filter for the rest
+      const head = document.createElement('div'); head.className = 'ioBrowseRegion'; head.textContent = g.region; list.append(head);
+      for (const q of g.places) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'ioBrowseItem';
+        b.innerHTML = '<span></span><small></small>'; b.firstChild.textContent = q.name; b.lastChild.textContent = q.type ?? '';
+        b.onclick = () => { setBrowse(false); flyTo(q); map.once('moveend', () => showSettlement(q.id)); };
+        list.append(b);
+      }
+      if (g.more) { const p = document.createElement('p'); p.className = 'ioBrowseMore'; p.textContent = g.more + ' more in ' + g.region + ' — type to filter'; list.append(p); }
+    }
+    if (!list.children.length) { const p = document.createElement('p'); p.className = 'ioBrowseNone'; p.textContent = 'No settlement matches.'; list.append(p); }
+  }
+  function setBrowse(on) {
+    browse.hidden = !on; browseBtn.setAttribute('aria-expanded', String(on));
+    if (on) { renderBrowse(); browseFind.focus(); } else if (browse.contains(document.activeElement)) browseBtn.focus();
+  }
+  browseBtn.onclick = () => setBrowse(browse.hidden);
+  host.querySelector('.ioBrowseClose').onclick = () => setBrowse(false);
+  browseFind.oninput = renderBrowse;
+  browse.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); setBrowse(false); } });
+
   // The cartouche at the top says only when and how far you are zoomed; the counts live in the layer panel.
   function renderLegend() {
     const legend = host.querySelector('.ioAtlasLegend');
@@ -1070,6 +1268,7 @@ export async function mountAtlas(ctx) {
     if (document.hidden || !onScreen || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const now = Date.now() + clockOffset;
     for (const entry of markers.values()) if (entry.item?.motion) entry.marker.setLngLat(motionPoint(entry.item, now));
+    if ((live?.items ?? []).some(i => i.own && i.motion)) placeSelf();
   }, 1000);
   // Show the whole continent; the sea colour matches the raster edge so its rectangle does not show.
   map.fitBounds([[-17, -11], [17, 11]], {padding: 4, duration: 0}); map.setMinZoom(Math.max(0, map.getZoom() - .5));
@@ -1086,7 +1285,7 @@ export async function mountAtlas(ctx) {
       if (Number.isFinite(data.serverNow)) clockOffset = data.serverNow - Date.now();
       if (data.political) { renderPolitical(data.political); signature = data.political.signature; }
       if (data.season) { renderSeason(data.season); seasonSignature = data.season.signature; }
-      renderActivity(data); delay = 15000;
+      renderActivity(data); renderHud(); placeSelf(); delay = 15000;
     } catch { delay = Math.min(delay * 2, 120000); }
     timer = setTimeout(poll, delay);
   }
@@ -1109,19 +1308,22 @@ export async function mountAtlas(ctx) {
       labels: [...nameLabels].map(([id, m]) => ({id, lngLat: m.getLngLat().toArray(), shown: m.getElement().style.visibility !== 'hidden'})),
       landmarks: globalThis.__ioAtlasLandmarks ?? null, terrain: host.dataset.terrain, pitch: map.getPitch(),
       requests: Object.fromEntries(['raster-tile', 'raster-dem', 'baked/westmark'].map(k => [k, performance.getEntriesByType('resource').filter(e => e.name.includes(k)).length])),
-      routePreview: map.getSource('io-route-preview')?._data ?? null, activeRoutes: globalThis.__ioActiveRoutes ?? 0};
+      routePreview: map.getSource('io-route-preview')?._data ?? null, activeRoutes: globalThis.__ioActiveRoutes ?? 0,
+      self: self.marker ? {lngLat: self.marker.getLngLat().toArray(), hit: hit(self.marker.getElement()), portrait: !!self.face, beside: self.marker.getElement().classList.contains('ioSelfBeside')} : null,
+      hud: hudModel({state, live, where: globalThis.__ioWhere})};
   };
 
   instance = {
     host, map,
     attach(next) {
-      ctxRef = next; state = next.state ?? state; renderLegend();
+      ctxRef = next; state = next.state ?? state; renderLegend(); renderHud();
       if (state?.day != null && state.day !== globalThis.__ioRoutesDay) window.dispatchEvent(new CustomEvent('io:travel-changed')); // progress moves once a day, never by polling
       if (host.parentNode !== next.container) next.container.append(host);
       requestAnimationFrame(() => { map.resize(); arrangeLabels(); });
       poll();
     },
-    refreshState(s) { state = s; },
+    refreshState(s) { state = s; renderHud(); },
+    self: {setFigure, get marker() { return self.marker; }, position: () => selfPosition()},
     focusPlace(id) { const q = placeInfo(id); if (q) { flyTo(q); map.once('moveend', () => showSettlement(id)); } },
   };
   instance.attach(ctx);

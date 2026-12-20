@@ -20,6 +20,7 @@ import {withRelief} from './atlas-relief.js';
 import {paintExtent, DEEP_SEA} from './atlas-paint.js';
 export {seaLane};
 import {DAY_MS} from './world-clock.js';
+import {hourOf, phaseOf, PHASE_LABEL} from './npc-schedule.js';
 
 export const ATLAS_LIVE_VERSION = 1;
 export const TERRITORY_STEP = 2;
@@ -457,7 +458,11 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
   for (const i of shown) { const k = i.stale ? 'reported' : i.kind; counts[k] = (counts[k] ?? 0) + 1; }
   const quiet = !Object.values(w.actors).some(a => a?.alive && (a.soldiers > 0 || w.travel?.[a.id]?.commercial)) && !Object.values(w.routes ?? {}).some(t => t.status === 'traveling') && !Object.values(w.maritime?.fleets ?? {}).some(f => f?.ships > 0);
   const {people, townsfolk} = peopleInSight(w, viewerId, sight);
-  return {version: ATLAS_LIVE_VERSION, day: w.day, people, townsfolk, serverNow: clock?.now ?? now ?? Date.now(), clock: {running: !!clock, nextDayAt: clock ? clock.nextTickAt : null},
+  // The viewer's own heraldry (for their atlas medallion when no approved portrait is assigned) and the hour of
+  // the game day by the same rule the walkable towns use (npc-schedule hourOf), so the atlas HUD and the street agree.
+  const hour = hourOf(w, clock?.now ?? now ?? Date.now()), phase = phaseOf(hour);
+  const self = {arms: armsOf(w, w.actors[viewerId]), time: {hour, phase, label: PHASE_LABEL[phase]}};
+  return {version: ATLAS_LIVE_VERSION, day: w.day, people, townsfolk, self, serverNow: clock?.now ?? now ?? Date.now(), clock: {running: !!clock, nextDayAt: clock ? clock.nextTickAt : null},
     signature: political.signature, quiet, items: shown, truncated: items.length > limit, counts,
     flows: [...flows.values()].map(f => {
       const a = regionSeat(w, f.from), b = regionSeat(w, f.to);
