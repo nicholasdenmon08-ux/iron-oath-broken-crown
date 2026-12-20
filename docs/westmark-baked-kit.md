@@ -336,7 +336,14 @@ The vignette only slightly improves the framing. The gaps from iteration 1 remai
 
 ### Round 3 (overnight): what changed
 
-All rendered locally through `heavy.sh` on the Mac (Metal). The RunPod render inbox accepted a test job at 07:29 UTC (`westmark-20261220T072951Z-59cee858`, the town floor), but no result had come back through the 30-minute `renders` sync by the time this was written, so nothing from the pod is merged.
+Everything merged was rendered locally through `heavy.sh` on the Mac (Metal).
+
+**The RunPod path now works end to end.**
+- **Submitted:** at 07:29:51 UTC, `submit-job.sh` (without `--dry-run`) submitted a test job, `westmark-20261220T072951Z-59cee858`: the town floor, both seasons.
+- **Rendered:** the pod picked the job up and rendered it on the RTX 4090 with OptiX. It finished at 07:32:14, about 2 min 20 s including Blender start-up.
+- **Returned:** the result came back through the read-only `renders` sync. `SHA256SUMS` verified 4/4 images.
+
+It was a pipeline test and was superseded by the later local floor (lane setts), so it is not merged. Later rounds should render on the pod.
 
 - **Walls, drum towers, library, town floor:** baked and integrated; the two floor tests that used to skip now run.
 - **Palette:** the sun is `#ffe6c8` at 5.2, and the Nishita sky is multiplied 35% toward `#ffeedd` at strength .085 (the cool lilac fill is gone). Albedos:
