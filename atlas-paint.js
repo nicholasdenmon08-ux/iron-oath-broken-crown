@@ -73,7 +73,7 @@ export function climateAt(x, y) {
 // positions come from atlas-cache.js like every other layer. Weight grid on 2-unit cells, computed once.
 const FW = 150, FH = 100;
 let FARM = null;
-const FARM_RADIUS = {city: 5.5, fiefdom: 3, village: 2, religious: 1.6};
+const FARM_RADIUS = {city: 4.2, fiefdom: 2.4, village: 1.3};
 export function farmGrid() {
   if (FARM) return FARM;
   const names = ['Yamamah', 'Ashford', 'Northreach', 'Valewood', 'Dunmere', 'Westmark'];
@@ -152,23 +152,26 @@ export function paintAt(x, y, ps = .2) {
   // fields: an irregular patchwork with hedgerows, only on lowland around real settlements
   let field = false;
   const farm = h > 110 && h < 1000 ? farmWeight(x, y) * (.75 + K.field * .25) : 0;
-  if (farm > .3) {
+  // at the continent zoom the patchwork is only a soft tone; hedged parcels appear as you close in
+  const near = clamp((.16 - ps) / .08);
+  if (farm > .42) {
     const P = parcel(x + (noise(x / 3, y / 3) - .5) * .8, y + (noise(x / 3 + 5, y / 3) - .5) * .8);
-    const keep = hash(P.id[0] * 7 + 3, P.id[1] * 11 - 5) < (farm - .3) * 2.6;
+    const keep = hash(P.id[0] * 7 + 3, P.id[1] * 11 - 5) < (farm - .42) * 3;
     if (keep) {
       const col = FIELD[Math.floor(hash(P.id[0], P.id[1] + 77) * FIELD.length)];
-      c = mix(c, col, .62);
+      c = mix(c, col, .2 + .45 * near);
       const ang = hash(P.id[0] + 3, P.id[1]) * Math.PI, fu = x * Math.cos(ang) + y * Math.sin(ang);
       if (hash(P.id[1], P.id[0] + 9) > .4 && ps < .12 && Math.sin(fu * 22) > .55) c = mix(c, [98, 84, 52], .22); // furrows when close
       const hw = Math.max(.05, ps * .9);
-      if (P.edge < hw) c = mix(c, [46, 64, 34], .7 * clamp((.16 - ps) / .1) + .08); // hedgerows, crisp when close
+      if (P.edge < hw) c = mix(c, [46, 64, 34], .7 * near); // hedgerows, only when close
       field = true;
     }
   }
   // forests: clumped canopy where it is wet, following the terrain, thinning on high ground
   if (!field && h > 110 && h < 1700 && m > .47 - (K.forest - 1) * .12) {
-    const clump = noise(x / 4.5 + 50, y / 4.5) * .7 + noise(x / 1.6 - 20, y / 1.6) * .3;
-    const density = clamp((m - .47 + (K.forest - 1) * .12) * 5) * clamp((clump - .25) * 2.2) * (h > 1200 ? .55 : 1) * Math.min(1, K.forest);
+    // a few large coherent masses: low-frequency moisture and a broad clump field, crisp-edged but not blotchy
+    const clump = noise(x / 13 + 50, y / 13) * .8 + noise(x / 4 - 20, y / 4) * .2;
+    const density = clamp((m - .5 + (K.forest - 1) * .1) * 7) * clamp((clump - .42) * 4) * (h > 1200 ? .6 : 1) * Math.min(1, K.forest);
     if (density > .03) {
       const spacing = Math.max(.42, ps * 6.5), t = canopy(x, y, density, spacing);
       if (t?.inside) { const lit = clamp(.5 - t.dx * .5 - t.dy * .55); c = mix(mix(K.treeDark, K.treeLight, t.tone * .8), [104, 128, 70], lit * .45); if (t.e > .8) c = mix(c, [16, 30, 20], .45); }
@@ -178,16 +181,23 @@ export function paintAt(x, y, ps = .2) {
   }
   // mountains: grey-brown rock shaded from the real elevation (north-west light, strong exaggeration), spurs and
   // valleys from the elevation's own fine detail, snow only on the highest crests
-  if (h > 1000) {
-    const t = clamp((h - 1150) / 700), dd = Math.max(.25, ps * 1.2);
-    // spurs and gullies: a ridged detail field added to the real slope for shading only (geography unchanged)
-    const RG = (u, w) => 1 - Math.abs(noise(u / 2.3, w / 2.3) * 2 - 1) + .45 * (1 - Math.abs(noise(u / .9 + 9, w / .9) * 2 - 1));
-    const amp = 340 * clamp((h - 1000) / 900);
-    const gx = (elevation(x + dd, y) - elevation(x - dd, y) + amp * (RG(x + dd, y) - RG(x - dd, y))) / (2 * dd), gy = (elevation(x, y + dd) - elevation(x, y - dd) + amp * (RG(x, y + dd) - RG(x, y - dd))) / (2 * dd);
-    const slope = Math.hypot(gx, gy), lit = clamp(.5 + (-gx - gy) * .0045), steep = clamp(slope / 120);
-    c = mix(c, mix([96, 90, 80], [124, 118, 106], noise(x * .8, y * .8)), t * (.55 + steep * .45));
-    c = mix(c, lit < .5 ? [36, 40, 50] : [196, 190, 174], Math.min(.8, Math.abs(lit - .5) * 1.7) * Math.max(t, clamp((h - 1000) / 400) * .6));
-    if (h > 2500) { const crest = clamp((h - 2500) / 500) * clamp(lit * 1.6 - .25) * (.7 + noise(x * 2.4, y * 2.4) * .5); c = mix(c, [228, 230, 232], clamp(crest)); }
+  if (h > 650) {
+    // A ridge system, not noise: the range follows the canonical crest line (the axis of elevation's ridge term);
+    // spurs branch off perpendicular to it with valleys between, lower away from the crest; fine noise is faint.
+    const mtn = clamp((h - 650) / 1300), sm = mtn * mtn * (3 - 2 * mtn), dd = Math.max(.25, ps * 1.2);
+    const relief = (u, w) => {
+      const dy = w - (65 + 23 * Math.sin(u / 47) + 7 * Math.sin(u / 11)), ad = Math.abs(dy);
+      const along = u + dy * .25 * Math.sign(dy) + (noise(u / 9, w / 9) - .5) * 3; // spurs lean down-slope
+      const spur = 1 - Math.abs(noise(along / 3.4, ad / 14) * 2 - 1), spur2 = 1 - Math.abs(noise(along / 1.5 + 30, ad / 6) * 2 - 1);
+      const fall = Math.max(0, 1 - ad / 16);
+      return elevation(u, w) + 420 * fall * spur + 150 * fall * spur2 - 90 * Math.min(ad, 12) + 25 * noise(u * 2.5, w * 2.5);
+    };
+    const gx = (relief(x + dd, y) - relief(x - dd, y)) / (2 * dd), gy = (relief(x, y + dd) - relief(x, y - dd)) / (2 * dd);
+    const lit = clamp(.5 + (gx + gy) * .0028), t = clamp((h - 1250) / 800); // facing the north-west sun: lit
+    c = mix(c, mix([92, 86, 76], [122, 116, 104], noise(x * .5, y * .5)), t);
+    c = mix(c, lit < .5 ? [34, 40, 50] : [168, 160, 144], (lit < .5 ? Math.min(.8, (.5 - lit) * 1.8) : Math.min(.5, (lit - .5) * 1.3)) * sm);
+    const dy = Math.abs(y - (65 + 23 * Math.sin(x / 47) + 7 * Math.sin(x / 11)));
+    if (h > 2150) { const crest = clamp((h - 2150) / 450) * clamp(1 - (dy - 1.5 - noise(x / 2, y / 2) * 2.5) / 2) * clamp(lit * 1.8 - .3); c = mix(c, [226, 228, 230], crest * .9); }
   }
   // broad relief everywhere (shared hillshade), steel-blue in the shade, restrained warm light
   const s = sampleShade(x, y), k = Math.min(1, h / 160);
