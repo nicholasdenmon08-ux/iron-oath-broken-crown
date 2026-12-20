@@ -169,6 +169,30 @@ function institutionControls(ctx, section) {
   c.button(box, 'Found', () => api('/institution', {action: 'found', type: type.value, name: name.value.trim()}));
 }
 
+// Phase III society: letters, friendship requests, employment and apprenticeships (server rules; templated
+// letters only, never free text). Requests and letters addressed to the player are answered here.
+function societyControls(ctx, section) {
+  const {s, api} = ctx, c = controls(ctx), v = s.society;
+  if (!v) return;
+  const box = c.el('div', '', section); box.className = 'ioCard ioSociety';
+  c.heading(box, 'Letters and companions');
+  const send = body => () => api('/society', body);
+  const req = v.relationships?.requests?.filter(r => r.direction === 'received') ?? [];
+  for (const r of req) { c.note(box, r.name + ' offers you friendship.'); c.button(box, 'Accept ' + r.name + '\u2019s friendship', send({system: 'relationships', action: 'accept', request: r.id})); c.button(box, 'Decline', send({system: 'relationships', action: 'decline', request: r.id})); }
+  const friends = (v.relationships?.bonds ?? []).filter(b => b.bond === 'friend');
+  if (friends.length) c.note(box, 'Friends: ' + friends.map(b => b.name).join(', '));
+  for (const k of v.employment?.contracts ?? []) if (k.status === 'offered' && k.worker === s.actor.id) { c.note(box, (k.employer?.name ?? 'An employer') + ' offers you work as ' + String(k.profession ?? '').replaceAll('_', ' ') + ' for ' + k.wage + ' gold a week.'); c.button(box, 'Accept the position', send({system: 'employment', action: 'accept', contract: k.id})); c.button(box, 'Decline', send({system: 'employment', action: 'decline', contract: k.id})); }
+  for (const m of v.mentorship?.bonds ?? []) if (m.awaitingYou) { c.note(box, (m.role === 'mentor' ? (m.studentName ?? 'Someone') + ' asks to learn ' : (m.mentorName ?? 'Someone') + ' offers to teach you ') + String(m.profession ?? '').replaceAll('_', ' ') + '.'); c.button(box, 'Agree', send({system: 'mentorship', action: 'accept', bond: m.id})); c.button(box, 'Decline', send({system: 'mentorship', action: 'decline', bond: m.id})); }
+  const inbox = v.correspondence?.inbox ?? [];
+  c.note(box, inbox.length ? 'Letters received:' : 'No letters have reached you yet. Letters travel by road and take days to arrive.');
+  for (const l of inbox.slice(-8).reverse()) {
+    const card = c.el('div', '', box); card.className = 'ioLetter';
+    c.el('p', (l.fromName ?? 'A correspondent') + ' \u2014 day ' + (l.delivered ?? l.sent ?? ''), card).className = 'ioNote';
+    for (const line of l.lines ?? []) c.el('p', line, card);
+    if (!l.read) c.button(card, 'Mark as read', send({system: 'correspondence', action: 'read', letter: l.id}));
+    c.button(card, 'Send thanks in reply', send({system: 'correspondence', action: 'send', to: l.from, template: 'reply', choices: {answer: 'thanks'}, replyTo: l.id}));
+  }
+}
 function livelihoodControls(ctx, section) {
   const {s, api} = ctx, c = controls(ctx), l = s.livelihood;
   if (!l || (s.actor.age ?? 0) < 18) return;
@@ -411,7 +435,7 @@ function mountTown(ctx, section, force = false) {
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
   const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=27');
+    townModule ??= await import('./settlement-client.js?v=28');
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
   };
@@ -552,6 +576,7 @@ export function enhance(ctx) {
   const market = sectionOf(main, 'Market'); if (market) productionControls(wrapped, market);
   const guilds = sectionOf(main, 'Guilds & contracts') ?? sectionOf(main, 'Professions'); if (guilds) { institutionControls(wrapped, guilds); livelihoodControls(wrapped, guilds); }
   const family = sectionOf(main, 'Family'); if (family) familyGrantControls(wrapped, family);
+  const people = sectionOf(main, 'People of the realm') ?? sectionOf(main, 'Family'); if (people) societyControls(wrapped, people);
   const realm = sectionOf(main, 'Governance') ?? sectionOf(main, 'Realm'); if (realm) rulerControls(wrapped, realm);
   const notes = {'Succession and councils': 'Claims need a bloodline tie to a realm’s ruling house; allegiance requests need a lord who will accept you. Unavailable choices explain why when pressed.',
     'Court': 'Appointing officers and diplomacy require holding a lordship or office. Swear fealty and rise in rank to unlock them.'};

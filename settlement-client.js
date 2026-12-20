@@ -227,6 +227,14 @@ async function createInstance(host, ctx) {
         // Anyone here can be approached: you walk over, they stop, and you talk (no world time passes).
         if (ref.requiresConsent || p.requiresConsent) actionButton(panel, 'Ask ' + p.name + ' to agree to talk', () => api('/conversation-consent', {other: p.id, accept: true}));
         speakButton(panel, p);
+        // Phase III society (renderer-independent server rules; every refusal is explained by the server)
+        const soc = (label, body, confirmText) => actionButton(panel, label, () => api('/society', body), confirmText ? {confirmText} : {});
+        if (p.employment) panel.append(el('p', {className: 'ioNote', textContent: p.name + ' works as ' + String(p.employment.profession ?? 'a hand').replaceAll('_', ' ') + ' for ' + p.employment.employer + '.'}));
+        if (p.friends?.length) panel.append(el('p', {className: 'ioNote', textContent: 'Known friends: ' + p.friends.map(f => f.name ?? f).join(', ') + '.'}));
+        soc('Offer ' + p.name + ' your friendship', {system: 'relationships', action: 'befriend', other: p.id});
+        soc('Give ' + p.name + ' a gift of 5 gold', {system: 'relationships', action: 'gift', other: p.id, gold: 5});
+        if ((p.professions ?? []).length) soc('Ask ' + p.name + ' to teach you their craft', {system: 'mentorship', action: 'request', other: p.id, profession: p.professions[0]});
+        soc('Write ' + p.name + ' a warm greeting (a letter travels by road)', {system: 'correspondence', action: 'send', to: p.id, template: 'greeting', choices: {tone: 'warm'}});
         const work = (p.professions ?? []).join(' ');
         if (/merchant|trader|shop|baker|brewer|butcher/.test(work)) panel.append(nav('Trade at the market', 'Market'));
         if (work) panel.append(nav('Ask about work, apprenticeship or training', 'Professions'));

@@ -269,6 +269,41 @@
       ],
       "test": "tests/inspect.test.js (6), tests/settlement-interaction.test.js (3); npm test 354/354; browser desktop 1440x900 atlas+military 21/23 (2 harness sheet-selection failures, fixed), settlement 14/14 then 13/14 under load avg 138 (render step timeout, passed in prior run); phone 390x844 settlement: tap-a-townsperson passes, speak step timed out under load (wait lengthened)",
       "scope": "Phase II section 1 atlas inspection (places and armies, intel-gated, themed sheets with heraldic crest and movement controls; maplibre popups replaced). Live acceptance feedback 2026-12-20: monastery guest house meals/beds and scriptorium study; hospitality line with tavern or nearest tavern by road; persistent townspeople stop when tapped, larger hit area, name tag, identity facts (household, work, faith, trust); conversation anywhere in the settlement with contextual dialogue and explained refusals; religious buildings get religious/scholarly/social panels instead of Fealty; grouped settlement directory"
+    },
+    {
+      "files": [
+        "server.js",
+        "mobile.html",
+        "ui-kit.js",
+        "inspect-view.js",
+        "inspect-ui.js",
+        "atlas-client.js",
+        "soundtrack.js",
+        "soundtrack/*.mp3",
+        "iso-town.js",
+        "settlement-client.js",
+        "settlement-view.js",
+        "integration-ui.js",
+        "world.js",
+        "cinematic-*.js",
+        "scripts/merlin-cinematic-sync.mjs",
+        "employment.js",
+        "mentorship.js",
+        "relationships.js",
+        "correspondence.js",
+        "society*.js",
+        "docs/technology-audit.md",
+        "docs/cinematic-pipeline.md",
+        "docs/phase-3-society*.md"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": "pending this push",
+        "liveVerified": false
+      },
+      "test": "npm test 403/403 (rate-limit HTTP 2, soundtrack 6, inspect 8, cinematic 11, society 31 new); desktop 1440x900 full tour 30/31 on rerun (missions dispatch: world offered none, not a code fault); phone tour not yet rerun after these changes; world tick 10k NPCs ~1.4 s/day, 101 MB heap",
+      "scope": "PR #3 delegated art approval merged (Rowan/Merlin; Merlin bridge merlin_game.py updated with backup). Per-account rate limits with Retry-After and client retry/dedupe. All native dialogs replaced by themed sheets (ID questions offer names). Atlas convoy (caravan/ship) and monastery inspection. Soundtrack: 33 catalogued recordings deployed from checksum-verified sources; stable household theme resolution; anthems in peace; rotation. Cinematic artwork pipeline (provenance, checksum, delegated batch approval, derivatives, lazy loading, privacy) wired at /cinematic/*; no images approved yet. Phase III society (employment, mentorship, relationships, templated correspondence, materials foundation off by default) wired: /society route, state view, daily tick, person panel actions, Letters and companions panel. Settlement person picker tolerant of finger drift, beats buildings, crowd chooser. Technology audit complete (recommendation: no engine migration; 3D-master-to-2.5D bake pipeline); prototypes at ~/Documents/GitHub/iron-oath-techaudit."
     }
   ],
   "remaining": [
@@ -405,5 +440,5 @@
     "logistics.js shipments and maritime.js fleets still use their own timing, not the road network",
     "armour protection and weight are displayed but do not yet affect combat"
   ],
-  "current": "Phase II: atlas inspection + settlement interaction acceptance fixes; technology audit running in isolation (docs/technology-audit.md pending)"
+  "current": "Phase II completion + Phase III renderer-independent systems; Age of Knowledge agent in progress; rendering architecture decision awaits Nicholas/Rowan review of docs/technology-audit.md"
 }

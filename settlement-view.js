@@ -11,6 +11,8 @@ import {observedRegions} from './visibility.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {settlementProfile} from './settlement-profile.js';
 import {houseOf} from './appearance.js';
+import {publicEmployment} from './employment.js';
+import {publicRelationships} from './relationships.js';
 
 export const SETTLEMENT_VIEW_VERSION = 1;
 const HOME_WEIGHT = {city: 20, fiefdom: 3, fortress: 2, village: 1, religious: 1};
@@ -101,7 +103,7 @@ export function settlementView(w, viewerId, placeId) {
     const away = !!(w.travel?.[a.id] || e.journeys?.[a.id] || w.warLedger?.captives?.[a.id]);
     people.push({id: a.id, name: a.name, age: a.age, kind: a.kind === 'player' ? 'player' : 'npc', resident, present: isHere && !away,
       venue: e.locations?.[a.id] && e.locations[a.id] !== place.id ? e.locations[a.id] : null,
-      professions: professionsOf(a), house: (h => h ? 'House ' + h.replace(/^./, c => c.toUpperCase()) : null)(houseOf(a, w)), requiresConsent: a.kind === 'player' || !!a.accountId || a.id === 'rowan', rank: a.rank ?? 0, renown: a.renown ?? 0, faith: a.faith ?? null,
+      professions: professionsOf(a), house: (h => h ? 'House ' + h.replace(/^./, c => c.toUpperCase()) : null)(houseOf(a, w)), requiresConsent: a.kind === 'player' || !!a.accountId || a.id === 'rowan', rank: a.rank ?? 0, employment: (() => { try { return publicEmployment(w, a.id); } catch { return null; } })(), friends: (() => { try { return publicRelationships(w, viewerId, a.id)?.friends ?? []; } catch { return []; } })(), renown: a.renown ?? 0, faith: a.faith ?? null,
       married: !!a.spouse, trust: typeof a.trust === 'object' ? a.trust?.[viewerId] ?? 0 : 0});
   }
   people.sort((x, y) => Number(y.present) - Number(x.present) || y.renown - x.renown || x.name.localeCompare(y.name));
