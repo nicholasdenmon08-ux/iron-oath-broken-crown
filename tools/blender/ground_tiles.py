@@ -1,5 +1,6 @@
 # Iron Oath -- seamless Westmark ground material tiles (Cycles), for any settlement layout.
 #   nice -n 15 Blender -b --factory-startup --python tools/blender/ground_tiles.py -- [--period 8] [--samples 32] [--preview DIR]
+#   remote (the pod runner accepts hd.py and ground.py): tools/blender/remote/submit-job.sh --script ground -- --tiles --seasons summer,winter
 # The baked town floor (ground.py) is bound to one exact layout, and a living town re-plans its streets and
 # houses as its people change, so that floor rarely matches. These tiles are layout-free: grass, lane, sett
 # plaza and garden soil rendered in the game projection over a plane of N x N cells, cut to the screen
@@ -45,13 +46,13 @@ def main():
         for kind in KINDS:
             for o in list(bpy.data.objects):
                 if o.type == 'MESH': bpy.data.objects.remove(o, do_unlink=True)
-            H.MATS.pop('ground-' + season, None)   # the material is cached by name; each kind has its own masks
+            for nm in ('ground-' + season, 'ground-' + season + '-flags'): H.MATS.pop(nm, None)   # cached by name; each kind has its own masks
             img, m = masks(kind, M)
             me = bpy.data.meshes.new('tile'); bm = bmesh.new(); uvl = bm.loops.layers.uv.new()
             f = bm.faces.new([bm.verts.new(v) for v in ((0, -W, 0), (W, -W, 0), (W, 0, 0), (0, 0, 0))])
             for loop, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): loop[uvl].uv = uv
             bm.to_mesh(me); bm.free(); plane = bpy.data.objects.new('tile', me); sc.collection.objects.link(plane); plane.parent = root
-            plane.data.materials.append(G.ground_mat(img, winter))
+            plane.data.materials.append(G.ground_mat(img, winter, flags=kind == 'plaza'))   # round 4: the plaza is flagged, the lanes keep setts
             objs = []
             if kind == 'grass':   # leaf-card tufts, sea pinks and the odd granite field stone, as on the open ground
                 k = K.Kit(); G.scatter(k, {'rect': [0, 0, M, M], 'gardens': []}, m, winter, st); objs = k.build(root)

@@ -155,12 +155,23 @@ def granite(name, base, coursed=False, wash=None, lichen=.35, grime=.3):
         col = t.mix(g, col, shade('#3e4232', 1.0))
         height = t.math('ADD', t.math('POWER', mask, .5), t.math('MULTIPLY', t.noise(t.coords('xyz'), 9, 3), .25 if not coursed else .12))
         if wash:
-            wn = t.noise(t.coords('xyz'), 1.6, 8, .65)
-            low = t.n('ShaderNodeMapRange', Value=t.z(), **{'From Min': 0, 'From Max': 1.8, 'To Min': .25, 'To Max': 0}).outputs[0]
-            worn = t.math('GREATER_THAN', t.math('ADD', wn, low), .57)  # 1 where the wash has flaked off
-            wcol = t.mix(t.math('MULTIPLY', t.noise(t.coords('xyz'), 4, 5), .12), shade(wash, 1.0), shade(wash, .86))
-            damp = t.math('MULTIPLY', t.n('ShaderNodeMapRange', Value=t.z(), **{'From Min': .2, 'From Max': 1.3, 'To Min': .55, 'To Max': 0}).outputs[0], t.math('ADD', .4, t.noise(t.coords('xyz'), 3, 6)))
-            wcol = t.mix(damp, wcol, shade('#8e8f7e', 1.0))
+            # Round 4: edge-led weathering. Large noise islands read as camouflage at game zoom, so the wash now holds on
+            # the flat of the wall and wears through only where weather and hands reach: arrises (corners, reveals),
+            # the plinth zone and, a little, the tucked shadow under eaves and sills. Flakes are small (fine noise).
+            ao_in = t.n('ShaderNodeAmbientOcclusion', Distance=.2); ao_in.inside = True; ao_in.samples = 8
+            arris = t.math('SUBTRACT', 1.0, ao_in.outputs['AO'])          # ~.5 on a convex edge, 0 on a flat
+            ao_out = t.n('ShaderNodeAmbientOcclusion', Distance=.45); ao_out.samples = 8
+            tuck = t.math('SUBTRACT', 1.0, ao_out.outputs['AO'])          # concave: under eaves, round sills
+            flake = t.noise(t.coords('xyz'), 9, 8, .72)                    # fine flake shapes
+            drift = t.math('MULTIPLY', t.math('SUBTRACT', t.noise(t.coords('xyz'), .9, 2), .5), .18)  # gentle wall-scale variation, no islands
+            low = t.n('ShaderNodeMapRange', Value=t.z(), **{'From Min': 0, 'From Max': 1.1, 'To Min': .42, 'To Max': 0}).outputs[0]
+            wear = t.math('ADD', t.math('ADD', t.math('MULTIPLY', arris, 1.05), low), t.math('ADD', t.math('MULTIPLY', tuck, .18), drift))
+            worn = t.math('GREATER_THAN', t.math('ADD', flake, wear), .98)  # 1 where the wash has flaked off
+            wcol = t.mix(t.math('MULTIPLY', t.noise(t.coords('xyz'), 4, 5), .1), shade(wash, 1.0), shade(wash, .9))
+            # rising damp: a soft band at the foot of the wall, not blotches
+            damp = t.math('MULTIPLY', t.n('ShaderNodeMapRange', Value=t.z(), **{'From Min': .15, 'From Max': 1.0, 'To Min': .5, 'To Max': 0}).outputs[0], t.math('ADD', .75, t.math('MULTIPLY', t.noise(t.coords('xyz'), 3, 6), .3)))
+            wcol = t.mix(damp, wcol, shade('#8e8a78', 1.0))
+            wcol = t.mix(t.math('MULTIPLY', tuck, .5), wcol, shade('#8a8676', 1.0))   # grime collects in the tucks
             streak = t.math('MULTIPLY', t.math('GREATER_THAN', t.noise(t.coords('wall', (14, .6, 14)), 1, 3), .62), .25)
             wcol = t.mix(streak, wcol, shade('#9c9a8e', 1.0))
             col = t.mix(worn, wcol, col)
@@ -394,7 +405,7 @@ def sea_pinks(k, p, n=7, seed=1):
     for i in range(n): card(k, m, Vector(p) + Vector(((R.random() - .5) * .5, (R.random() - .5) * .3, .12)), .32, ((R.random() - .5), -1, .6), R.random() * .6 - .3)
 
 def grass_tufts(k, pts, seed=2, season='summer'):
-    m = foliage_mat('hd-grass-' + season, 'grass', ['#4e6a30', '#5e7a38', '#6e8040'] if season != 'winter' else ['#8a8a6a', '#9a967a'], seed=9)
+    m = foliage_mat('hd-grass-' + season, 'grass', ['#56602f', '#666c38', '#7e7a46', '#958a58'] if season != 'winter' else ['#8a8a6a', '#9a967a'], seed=9)  # olive with straw tips
     R = random.Random(seed)
     for p in pts:
         for i in range(3): card(k, m, Vector(p) + Vector(((R.random() - .5) * .3, (R.random() - .5) * .3, .2)), .45, (R.random() - .5, R.random() - .5, .25), R.random() * 6.28)
@@ -517,17 +528,32 @@ def _slated_poly(self, m, verts, faces, layer='base', smooth=False):
                 if verts[top][2] - min(a[2], b[2]) > .5: lay_slates(self, HD_ST.slate, a, b, verts[top], verts[top], 800 + f[0] * 7 + f[1], width=(.14, .22))
 K.Kit.poly = _slated_poly
 
+def lead_mat():
+    """Weathered roofing lead: dull warm grey (it read as a bright blue slab), white carbonate patina streaking toward
+    the drains, dark water stains along the rolls, rough rather than glossy."""
+    def b(t):
+        v = t.coords('xyz'); n = t.noise(v, 1.4, 6, .6); f = t.noise(v, 18, 3, .7)
+        col = t.ramp(n, [(.3, '#4e4e4a'), (.55, '#5c5c56'), (.75, '#686760')])
+        pat = t.math('MULTIPLY', t.math('GREATER_THAN', t.noise(t.coords('xyz', (1, 6, 1)), 2.5, 4), .6), .55)
+        col = t.mix(pat, col, shade('#8e8d84', 1.0))
+        stain = t.math('MULTIPLY', t.math('GREATER_THAN', t.noise(v, 3.2, 5), .62), .5)
+        col = t.mix(stain, col, shade('#34332f', 1.0))
+        col = t.mix(.35, col, t.ramp(f, [(.3, (.85, .85, .85, 1)), (.7, (1.1, 1.1, 1.1, 1))]), 'MULTIPLY')
+        t.finish(col, t.math('ADD', t.math('MULTIPLY', n, .4), t.math('MULTIPLY', f, .2)), rough=.72, bump=.25, dist=.02, bevel=.01, spec=.2)
+    return material('hd-lead-roof-r4', b)
+
 def hd_keep(k, st, tw, th, v):
     """The keep with a proper lead flat roof behind the parapet (was a bare stone top that streaked), a roof hatch,
     a stair turret cap and slated turret cones."""
     rect, height = K.keep(k, st, tw, th, v)
     x0, y0, x1, y1 = rect; kr = (x0 + 1.0, y0 + 2.4, x1 - 1.0, y1); h = 15.0
-    lead = plain_hd('hd-lead-roof', '#5e6064', .45, var=.18, scale=3, bump=.3)
+    lead = lead_mat()
     k.box(lead, kr[0] + .05, kr[1] + .05, h + .6, kr[2] - .05, kr[3] - .05, h + .66)
     for i in range(1, 6):  # lead rolls (seams)
         x = kr[0] + (kr[2] - kr[0]) * i / 6; k.box(lead, x - .04, kr[1] + .1, h + .66, x + .04, kr[3] - .1, h + .72)
     hx, hy = (kr[0] + kr[2]) / 2 + 1.2, (kr[1] + kr[3]) / 2
-    k.box(st.plank, hx - .5, hy - .4, h + .66, hx + .5, hy + .4, h + 1.0)
+    k.box(st.rubble, hx - .6, hy - .5, h + .66, hx + .6, hy + .5, h + .82)   # stone kerb round the hatch
+    k.box(st.wood, hx - .45, hy - .35, h + .82, hx + .45, hy + .35, h + .92)  # weathered oak hatch, not raw plank
     k.box(st.rubble, kr[0] + .6, kr[3] - 1.6, h + .66, kr[0] + 1.6, kr[3] - .6, h + 2.4)        # stair head
     K.gable_roof(k, st, (kr[0] + .5, kr[3] - 1.7, kr[0] + 1.7, kr[3] - .5), h + 2.4, .9, 'x', roof='slate', gable_finish='stone', over=.12, gable_over=.1)
     k.box(st.snow, kr[0] + .1, kr[1] + .1, h + .72, kr[2] - .1, kr[3] - .1, h + .82, layer='snow')
@@ -538,15 +564,20 @@ def hd_bush(k, st, season, kind):
     R = random.Random(kind); cols = ['#2e4a24', '#3a5a2a', '#4a6a30'] if kind == 'bush' else ['#3e5a2a', '#4e6a32', '#5e7a3a']
     leaves = foliage_mat('hd-' + kind, 'leaves', cols, '#d8c84a' if kind == 'shrub' else None, seed=31 if kind == 'bush' else 32)
     tapered(k, oak('hd-bark-shrub', '#4a3e32', .1), (0, 0, 0), (0, 0, .5), .05, .02, n=5)
-    for i in range(34 if kind == 'bush' else 26):
-        p = Vector(((R.random() - .5) * 1.1, (R.random() - .5) * .9, .25 + R.random() * .7))
-        card(k, leaves, p, .45 + R.random() * .25, ((R.random() - .5) * 2, (R.random() - .5) * 2, .8), R.random() * 6.28)
+    # Round 4: a dense rounded mound (it read as a sparse scatter round a twig): an opaque dark core so no gaps show
+    # through, then cards laid on a dome shell facing outward, more and larger toward the lit south-west.
+    k.blob(plain_hd('hd-shrub-core', cols[0], .9, var=.2, scale=12, bump=.4), (0, 0, .42), .48, 11 if kind == 'bush' else 12, sub=2, jit=.25, sz=.75)
+    for i in range(78 if kind == 'bush' else 60):
+        a = R.random() * 6.28; e = math.acos(R.random() * .95); rr = .55 + R.random() * .12
+        d = Vector((math.cos(a) * math.sin(e), math.sin(a) * math.sin(e) * .85, math.cos(e)))
+        p = Vector((0, 0, .38)) + d * rr
+        card(k, leaves, p, .38 + R.random() * .22, (d.x + (R.random() - .5) * .6, d.y + (R.random() - .5) * .6, d.z + .3), R.random() * 6.28)
     k.blob(st.snow, (0, 0, .95), .45, 3, sub=2, sz=.25, layer='snow')
     return 1.1
 
 def hd_haystack(k, st):
     """A rick on a stone staddle base with a thatched cap, rope weights and loose straw cards."""
-    straw = st.straw; R = random.Random(7)
+    straw = thatch_mat('hd-hay', '#c4ad76'); R = random.Random(7)   # round 4: sun-bleached hay, lighter than roof thatch
     k.cyl(st.rubble, (0, 0), .95, 0, .18, n=16)
     prof = [(.18, .82), (.5, .95), (.9, 1.0), (1.25, .97), (1.5, .85), (1.75, .62), (1.95, .32), (2.05, .08)]
     for (za, ra), (zb, rb) in zip(prof, prof[1:]): k.cyl(straw, (0, 0), ra, za, zb, n=20, r1=rb)
@@ -555,9 +586,13 @@ def hd_haystack(k, st):
         aa = a * math.pi / 2 + .4; k.obox(rope, (math.cos(aa) * .2, math.sin(aa) * .2, 1.95), (math.cos(aa) * .95, math.sin(aa) * .95, 1.3), .025, .025)
         k.cyl(st.rubble, (math.cos(aa) * 1.0, math.sin(aa) * 1.0), .07, 1.0, 1.25, n=6)
     g = foliage_mat('hd-loose-straw', 'grass', ['#a89a72', '#b8a67a', '#9a8a62'], seed=41)
-    for i in range(90):
-        z = .25 + R.random() * 1.6; a = R.random() * 6.28; rr = (1.0 if z < 1.3 else 1.0 - (z - 1.3) * .9) + R.random() * .08
-        card(k, g, (math.cos(a) * rr, math.sin(a) * rr, z), .4, (math.cos(a), math.sin(a), .2), R.random() * 6.28)
+    for i in range(140):  # loose straw lying on the surface (no halo): radius follows the profile
+        z = .25 + R.random() * 1.7; a = R.random() * 6.28
+        rr = next((ra + (rb - ra) * (z - za) / (zb - za) for (za, ra), (zb, rb) in zip(prof, prof[1:]) if za <= z <= zb), .3) * .99
+        card(k, g, (math.cos(a) * rr, math.sin(a) * rr, z), .26 + R.random() * .1, (math.cos(a), math.sin(a), .35), R.random() * 6.28)
+    for i in range(40):  # straw spilled round the staddle stones
+        a = R.random() * 6.28; rr = 1.0 + R.random() * .35
+        card(k, g, (math.cos(a) * rr, math.sin(a) * rr, .03), .3, (0, 0, 1), R.random() * 6.28)
     k.cyl(st.snow, (0, 0), 1.0, 1.3, 2.05, n=18, r1=.15, layer='snow')
     return 2.1
 
