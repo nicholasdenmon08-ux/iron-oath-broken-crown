@@ -70,6 +70,15 @@ const WHO = {smithy: /artisan|miner/, chapel: /clergy|seer|physician/, barracks:
 // illustration in town, the venue's scene inside. Lazy, placeholder-first; absent art leaves the header unchanged.
 const CINE_KINGDOMS = ['Yamamah', 'Ashford', 'Northreach', 'Valewood', 'Dunmere', 'Westmark'];
 let cineLib = null, cineShown = null;
+// Inside a building the approved collection supplies a backdrop by venue (assigned per place where one exists).
+// It is a picture, labelled as such; the people and actions stay live, clickable UI over it.
+const BACKDROP_VENUE = {keep: 'council', hall: 'council', barracks: 'camp', stable: 'camp', smithy: 'forge', chapel: 'chapel', house: 'cottage'};
+async function backdropFor(view, kind) {
+  const venue = BACKDROP_VENUE[kind]; if (!venue) return null;
+  cineLib ??= import('/cinematic-ui.js?v=2').then(async ui => ({ui, art: await ui.loadCinematic()}));
+  const {art} = await cineLib, kingdom = CINE_KINGDOMS.includes(view.region?.name) ? view.region.name : undefined;
+  return art.dialogue({venue, placeId: view.place.id, kingdom, season: view.region?.season}) ?? null;
+}
 async function cinematicHeader(head, view, venue) {
   try {
     cineLib ??= import('/cinematic-ui.js?v=2').then(async ui => ({ui, art: await ui.loadCinematic()}));
@@ -85,6 +94,7 @@ async function cinematicHeader(head, view, venue) {
       fig.append(ui.cinematicImage(pick, {sizes: '(max-width: 700px) 100vw, 900px', alt: venue ? venue.name : view.place.name, className: 'ioCinematicImg'}));
       cineShown = {key, fig};
     }
+    if (venue?.backdrop && !fig.querySelector('figcaption')) fig.append(Object.assign(document.createElement('figcaption'), {textContent: 'Backdrop illustration \u00b7 not an explorable room', style: 'font-size:12px;opacity:.75;margin-top:2px'}));
     head.querySelector('h3')?.after(fig);
   } catch (e) { console.warn('cinematic art unavailable', e); }
 }
@@ -154,7 +164,7 @@ async function createInstance(host, ctx) {
   // --- DOM: header, accessible list, selection panel, equipment ---------------------------------
   function renderHead() {
     const r = view.region, v = view.viewer;
-    head.replaceChildren(el('h3', {textContent: view.place.name + (venue ? ' \u00b7 ' + venue.name : insideView ? ' \u00b7 ' + insideView.building.name : '')})); cinematicHeader(head, view, venue);
+    head.replaceChildren(el('h3', {textContent: view.place.name + (venue ? ' \u00b7 ' + venue.name : insideView ? ' \u00b7 ' + insideView.building.name : '')})); cinematicHeader(head, view, venue ?? (insideView && BACKDROP_VENUE[insideView.building.kind] ? {type: BACKDROP_VENUE[insideView.building.kind], name: insideView.building.name, backdrop: true} : null));
     const remote = view.access === 'remote';
     head.append(el('p', {className: 'ioTownStatus ioTownStatus-' + (view.access ?? 'observed'), textContent: view.status ?? (v.present ? 'Currently present' : 'Viewing from afar')}));
     head.append(el('p', {className: 'ioNote', textContent: (remote ? [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), view.public?.terrain, r.season]
@@ -512,6 +522,19 @@ async function createInstance(host, ctx) {
     const W = room.width, H = room.height, key = 'room:' + view.place.id + ':' + iv.building.id + ':' + room.light;
     for (const [k, c] of [[key + ':bg', room.background], [key + ':fg', room.foreground]]) { if (s.textures.exists(k)) s.textures.remove(k); s.textures.addCanvas(k, c); }
     s.add.image(0, 0, key + ':bg').setOrigin(0).setScale(1 / res).setDepth(0);
+    let fgImage = null;
+    backdropFor(view, iv.building.kind).then(pick => { // the approved backdrop replaces the drawn room once loaded
+      const url = pick?.srcset?.at(-1)?.url ?? pick?.src; if (!url || !s.sys?.isActive()) return;
+      const bk = 'backdrop:' + pick.id, show = () => {
+        if (!s.sys?.isActive()) return;
+        const img = s.add.image(W / 2, H / 2, bk).setDepth(1), sc = Math.max(W / img.width, H / img.height); img.setScale(sc);
+        s.add.rectangle(0, H * .55, W, H * .45, 0x07080b, .38).setOrigin(0).setDepth(2); // floor band keeps the live people readable
+        fgImage?.setVisible(false);
+        s.add.text(16, 14, 'Backdrop illustration \u00b7 the people here are live', {fontFamily: 'Georgia, serif', fontSize: '22px', color: '#e9dcc0', backgroundColor: 'rgba(10,9,8,.6)', padding: {x: 8, y: 4}}).setDepth(9e5);
+      };
+      if (s.textures.exists(bk)) return show();
+      s.load.image(bk, url); s.load.once('complete', show); s.load.start();
+    }).catch(() => {});
     const occupants = iv.occupants.slice(0, 12), placed = assignSpots(room, occupants), me = ctx.state?.actor;
     const figure = (p, h, self = false) => { // one standing frame, drawn at the size its depth needs
       const look = self ? myLook : looks.get(p.id), c = document.createElement('canvas'), k = 'room-fig:' + p.id + ':' + Math.round(h);
@@ -529,7 +552,7 @@ async function createInstance(host, ctx) {
       const tag = s.add.text(at[0], at[1] + 6, o.name + '\n' + (o.role ?? o.occupation ?? ''), {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#f6ead0', align: 'center', backgroundColor: 'rgba(14,12,10,.72)', padding: {x: 10, y: 4}}).setOrigin(.5, 0).setScale(.5).setDepth(9e5).setResolution(2);
       tag.setInteractive({useHandCursor: true}); tag.on('pointerup', () => select('patron', o));
     });
-    s.add.image(0, 0, key + ':fg').setOrigin(0).setScale(1 / res).setDepth(H - 120); // the table's near edge, stall partitions, pews
+    fgImage = s.add.image(0, 0, key + ':fg').setOrigin(0).setScale(1 / res).setDepth(H - 120); // the table's near edge, stall partitions, pews
     if (me) { const at = [210, H - 40], h = figureHeightAt(at[1]); s.add.ellipse(at[0] + 6, at[1], h * .42, h * .1, 0x06080c, .5).setDepth(at[1] - 1); s.add.image(at[0], at[1], figure(me, h, true)).setOrigin(.5, 1).setScale(1 / res).setDepth(at[1]); }
     const ex = room.exit, exit = s.add.zone(ex.x, ex.y, ex.w, ex.h).setOrigin(0).setInteractive({useHandCursor: true}); 
     s.__objects.set('exit', exit); exit.on('pointerup', () => leaveBuilding());

@@ -90,7 +90,7 @@ try {
   await sleep(3000);
   await run(`await stageView();`); note('shot', await shot('desktop-1-exterior'));
   note('keep', await run(`return await enter('keep');`));
-  await run(`await stageView();`); note('shot', await shot('desktop-2-keep'));
+  await run(`await stageView();`); note('shot', await shot('desktop-2-keep')); note('faces:desktop-2-keep', await run(`await sleep(2000);return [...document.querySelectorAll('img.ioTownFace')].map(i=>(i.closest('.ioTownWhoRow,.ioTownPerson')?.innerText??'').split('\\n').filter(Boolean)[0]+' = '+i.currentSrc.split('?')[0].split('/').pop().slice(0,16));`));
   // talk to someone inside (or, if nobody is, to someone present in the castle) and read back what persisted
   const talk = note('talk', await run(`const before=await api('/state');const iv=$a('.ioTownList button').find(b=>b.dataset.kind==='patron');let who=iv?.dataset.id??null;if(!who){const v=await api('/settlement?place=${CASTLE}');who=v.people.find(p=>p.present&&p.kind==='npc')?.id??null;if(!who)return {nobody:true};}
     const v0=await api('/settlement?place=${CASTLE}');const p0=v0.people.find(p=>p.id===who);
@@ -106,14 +106,14 @@ try {
   await run(`if(active('interior'))await leave();`);
   // navigate away and back: the same castle, the same person, the same remembered conversation
   note('away-and-back', await run(`await page('Overview');await sleep(1500);await page('Daily life');await sceneReady();const v=await api('/settlement?place=${CASTLE}');const p=v.people.find(p=>p.name===${JSON.stringify(talk?.who ?? '')});return {place:$q('.ioTownHead h3')?.textContent,present:v.viewer.present,who:p?.name,trust:p?.trust,met:p?.acquaintance??null,day:v.day};`));
-  await run(`await stageView();`); note('shot', await shot('desktop-5-returned'));
+  await run(`await stageView();`); note('shot', await shot('desktop-5-returned')); note('faces:desktop-5-returned', await run(`await sleep(2000);return [...document.querySelectorAll('img.ioTownFace')].map(i=>(i.closest('.ioTownWhoRow,.ioTownPerson')?.innerText??'').split('\\n').filter(Boolean)[0]+' = '+i.currentSrc.split('?')[0].split('/').pop().slice(0,16));`));
   // phone
   await viewport(390, 844, 2);
   await send('Page.reload'); await sleep(3500);
   note('phone', await run(`return await pick();`));
   await run(`await stageView(-60);`); note('shot', await shot('phone-1-exterior', 75));
   note('phone-keep', await run(`return await enter('keep');`));
-  await run(`await stageView(-60);`); note('shot', await shot('phone-2-keep', 75));
+  await run(`await stageView(-60);`); note('shot', await shot('phone-2-keep', 75)); note('faces:phone-2-keep', await run(`await sleep(2000);return [...document.querySelectorAll('img.ioTownFace')].map(i=>(i.closest('.ioTownWhoRow,.ioTownPerson')?.innerText??'').split('\\n').filter(Boolean)[0]+' = '+i.currentSrc.split('?')[0].split('/').pop().slice(0,16));`));
   await run(`const b=$a('.ioTownList button').find(b=>b.dataset.kind==='patron');b?.click();await sleep(700);$q('.ioTownPanel')?.scrollIntoView();await sleep(600);`); note('shot', await shot('phone-3-interaction', 75));
 } catch (e) { note('error', String(e.message ?? e)); }
 finally {

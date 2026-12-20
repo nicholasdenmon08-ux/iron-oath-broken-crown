@@ -137,3 +137,17 @@ test('assigned portraits: distinct, inside the approved imported collection, der
     for (const d of e.derivatives) { assert.ok(d.width <= 384); assert.ok(statSync(new URL('../assets/cinematic/' + d.file, import.meta.url)).size === d.bytes); }
   }
 });
+
+test('Castle Delmont backdrops come from the approved collection and resolve for the keep and the stables', async () => {
+  const {readFileSync} = await import('node:fs');
+  const {indexCinematic, dialogueBackground, settlementIllustration} = await import('../cinematic-assign.js');
+  const man = JSON.parse(readFileSync(new URL('../assets/cinematic/manifest.json', import.meta.url)));
+  const approved = new Set(JSON.parse(readFileSync(new URL('../coordination/imported-collection-approval.json', import.meta.url))).sha256);
+  const lib = indexCinematic(man), castle = 'region-5-p0-c0-f0-fort';
+  for (const venue of ['council', 'camp']) {
+    const pick = dialogueBackground(lib, {venue, placeId: castle, kingdom: 'Westmark'});
+    assert.ok(pick && approved.has(pick.sha256), venue);
+    assert.equal(man.assignments.venues[`${castle}:${venue}`], pick.id);
+  }
+  assert.ok(approved.has(settlementIllustration(lib, {id: castle, type: 'castle', kingdom: 'Westmark'})?.sha256));
+});
