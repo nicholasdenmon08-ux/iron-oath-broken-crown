@@ -94,4 +94,7 @@ Nicholas's decision). So "reset password" currently means any of:
 3. an operator-issued one-time link from the script above (same route; it resets the existing login).
 
 **Pending:** email-delivered reset links, once Nicholas chooses an email provider. The login record already stores an
-optional, verified-format email for that purpose.
+optional, verified-format email for that purpose. Note that Railway blocks outbound SMTP on Hobby plans, so a future
+email reset must use an HTTPS email API (for example Resend) rather than SMTP; that needs Nicholas to approve the
+provider sign-up and its DNS records. Until then the reset paths are the operator one-time link and the signed-in
+password change above.
