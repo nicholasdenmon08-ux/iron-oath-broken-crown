@@ -125,7 +125,7 @@ export function animateCurrent(map, host) {
   let phase = 0, last = 0, stopped = false;
   const tick = t => {
     if (stopped) return; // offsetParent is null while detached, so no work is done then
-    if (!globalThis.__ioAtlasStill && !document.hidden && host.offsetParent !== null && map.getZoom() >= 5 && t - last > 140 && map.getLayer('net-current')) {
+    if (!globalThis.__ioAtlasStill && !document.hidden && !map.isMoving() && host.offsetParent !== null && map.getZoom() >= 5 && t - last > 140 && map.getLayer('net-current')) {
       last = t; phase = (phase + .25) % 5; // dash 1.2 travels along a 6.2 cycle
       try { map.setPaintProperty('net-current', 'line-dasharray', [0, phase, 1.2, 5 - phase]); } catch {}
     }

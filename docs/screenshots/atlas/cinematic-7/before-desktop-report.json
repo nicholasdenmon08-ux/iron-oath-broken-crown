@@ -1,0 +1,99 @@
+{
+  "width": 1440,
+  "height": 900,
+  "passed": 6,
+  "total": 7,
+  "results": [
+    {
+      "step": "first view after sign-in",
+      "ok": true,
+      "ms": 17072,
+      "detail": {
+        "page": "Overview",
+        "hash": "#/character/profile",
+        "atlasShare": 0
+      }
+    },
+    {
+      "step": "continent",
+      "ok": true,
+      "ms": 4786,
+      "detail": {
+        "band": "continent",
+        "atlasShare": 36,
+        "realms": 6,
+        "clusters": 0,
+        "movers": 4
+      }
+    },
+    {
+      "step": "local zoom with people",
+      "ok": true,
+      "ms": 6243,
+      "detail": {
+        "here": "Redwoodham",
+        "band": "local",
+        "people": 0,
+        "named": [],
+        "placeLabels": 15,
+        "movers": 4
+      }
+    },
+    {
+      "step": "click a settlement: inspection sheet with actions",
+      "ok": true,
+      "ms": 1005,
+      "detail": {
+        "clicked": "Windmerecross Estate",
+        "title": "Windmerecross Estate",
+        "actions": [
+          "View Windmerecross Estate (walk its streets when you are there)",
+          "Travel here…",
+          "Buy a home here (60 gold)",
+          "Buy a farm here (120 gold)",
+          "Buy a shop here (180 gold)",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "travel here: route preview",
+      "ok": true,
+      "ms": 1762,
+      "detail": {
+        "chips": [
+          "2 dayson the road",
+          "2food",
+          "highwaymostly"
+        ],
+        "drawn": 1,
+        "go": "Set out",
+        "enabled": true
+      }
+    },
+    {
+      "step": "named person",
+      "ok": false,
+      "detail": "this build sends no people"
+    },
+    {
+      "step": "fps (zoom and pan)",
+      "ok": true,
+      "ms": 12411,
+      "detail": {
+        "fps": 60,
+        "idleFps": 60,
+        "markers": 10,
+        "heapMB": 120
+      }
+    }
+  ],
+  "shots": [
+    "before-desktop-1-first.png",
+    "before-desktop-2-continent.png",
+    "before-desktop-3-local.png",
+    "before-desktop-4-inspect.png",
+    "before-desktop-5-route.png"
+  ],
+  "console": []
+}

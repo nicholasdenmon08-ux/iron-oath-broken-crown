@@ -94,7 +94,13 @@ try {
   recoveryKey = recoveryKey ?? await run(`return window.__ioRK??null`); /* kept in memory only, never logged */
   await run(`if(!window.__ioCalls){window.__ioCalls=[];const f0=window.fetch;window.fetch=(u,o)=>{window.__ioCalls.push([Date.now(),String(u).replace(location.origin,'').split('?')[0]]);return f0(u,o)};}$a('button').filter(b=>b.textContent==='Acknowledge').forEach(b=>b.click());`);
   await shot('01-overview');
-  await step('performance', 'atlas is not downloaded until the Map page is opened', `await sleep(1500);return {maplibre:!!window.maplibregl,atlasHost:!!$q('.ioAtlas')};`, {expect: v => !v.maplibre && !v.atlasHost});
+  // Task #7: the game opens on the atlas, which fills the screen (not a card inside a page).
+  await step('atlas', 'the game opens on the atlas after sign-in, filling the view', `for(let i=0;i<80&&!globalThis.__ioAtlasMap;i++)await sleep(250);await sleep(800);const sec=$a('main > section').find(s=>!s.hidden);const a=$q('.ioAtlas')?.getBoundingClientRect();return {page:sec?.dataset.page,hash:location.hash,share:a?Math.round(a.width*a.height/(innerWidth*innerHeight)*100):0,heading:sec?.querySelector('.pageHero h2')?.getBoundingClientRect().height??null};`, {expect: v => v.page === 'Map' && v.share >= 60 && !(v.heading > 2)});
+  await shot('01b-landing-atlas');
+  // The atlas is still downloaded only when it is shown: a deep link to another page loads no map code.
+  if (!only || only.includes('performance')) { await send('Page.navigate', {url: base + '/#/character/profile'}); await sleep(3500); }
+  await step('performance', 'a deep link opens its own page and downloads no atlas', `for(let i=0;i<60&&!window.IronNav?.current;i++)await sleep(250);await sleep(1500);return {page:window.IronNav?.current,maplibre:!!window.maplibregl,atlasHost:!!$q('.ioAtlas')};`, {expect: v => v.page === 'Overview' && !v.maplibre && !v.atlasHost});
+  await run(`if(!window.__ioCalls){window.__ioCalls=[];const f0=window.fetch;window.fetch=(u,o)=>{window.__ioCalls.push([Date.now(),String(u).replace(location.origin,'').split('?')[0]]);return f0(u,o)};}`);
   await step('onboarding', 'guide offers next steps', `return $a('.ioGuide .ioStep').map(b=>b.textContent);`, {expect: v => v.length >= 3});
   await step('world', 'advance the world 2 days (QA clock)', `return 'ok'`);
   results.at(-1).detail = await advance(2);

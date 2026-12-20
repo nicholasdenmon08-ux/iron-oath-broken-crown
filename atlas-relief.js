@@ -33,7 +33,7 @@ function shadeGrid() {
   }
   return GRID = g;
 }
-function sampleShade(x, y) { // x, y in canonical units
+export function sampleShade(x, y) { // x, y in canonical units
   const g = shadeGrid(), u = Math.max(0, Math.min(GW - 1, x * GW / 300 - .5)), v = Math.max(0, Math.min(GH - 1, y * GH / 200 - .5));
   const i = Math.floor(u), j = Math.floor(v), i1 = Math.min(GW - 1, i + 1), j1 = Math.min(GH - 1, j + 1), fu = u - i, fv = v - j;
   return (g[j * GW + i] * (1 - fu) + g[j * GW + i1] * fu) * (1 - fv) + (g[j1 * GW + i] * (1 - fu) + g[j1 * GW + i1] * fu) * fv;

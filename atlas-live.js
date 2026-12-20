@@ -17,6 +17,7 @@ import {atlasSight, relationTo, armySight, dayProgress, travelRegion, destinatio
 import {heraldryOf} from './appearance.js';
 import {seaLane, distanceToSea, anchorage} from './atlas-sea.js';
 import {withRelief} from './atlas-relief.js';
+import {paintExtent, DEEP_SEA} from './atlas-paint.js';
 export {seaLane};
 import {DAY_MS} from './world-clock.js';
 
@@ -276,6 +277,50 @@ function travelPath(w, t, originRegion) {
   return a && b ? roadPath(a, b) : null;
 }
 
+// People on the atlas (task #7): named people the viewer may see at local zoom. Only real actors, and only:
+// - the viewer (always, where they stand, unless their journey or march is already drawn as a mover);
+// - adult, nameable (heir-privacy) non-player characters with a proper name, standing in a region the viewer
+//   observes, not travelling, not captive and not leading an army (armies are drawn as armies).
+// Other players, Rowan and any account-backed character are never placed here: their whereabouts are private.
+// Generic inhabitants ("<realm> inhabitant 12") are counted per observed region instead of named.
+// A person stands at the place the world records for them (w.exploration.locations); without one, near
+// their region's seat (marked `approximate`, so the client never claims a precise place).
+export const GENERIC_NAME = /\binhabitant \d+$/i;
+export function peopleInSight(w, viewerId, sight = atlasSight(w, viewerId), {limit = 48, perPlace = 5} = {}) {
+  if (!w.geography) initializeGeography(w);
+  const places = w.geography.places, locations = w.exploration?.locations ?? {}, journeys = w.exploration?.journeys ?? {};
+  const people = [], crowd = new Map(), perAt = new Map();
+  const where = a => {
+    const at = places[locations[a.id]];
+    if (at && at.region === a.regionId) return {place: at.id, placeName: at.name, approximate: false, ...staticAt(visualPosition(at))};
+    const seat = regionSeat(w, a.regionId); if (!seat) return null;
+    return {place: null, placeName: null, approximate: true, ...staticAt(jitter(seat, 'person-' + a.id, 1.2, 3))};
+  };
+  const me = w.actors[viewerId];
+  if (me?.alive && !w.travel?.[viewerId] && !journeys[viewerId] && !w.warLedger?.captives?.[viewerId]) {
+    const at = where(me); if (at) people.push({id: 'person-' + hashString(viewerId).toString(36), own: true, name: me.name, region: me.regionId, regionName: w.regions[me.regionId]?.name ?? null, ...at});
+  }
+  const rulers = new Map(Object.values(w.regions).map(r => [r.owner, r]));
+  const cands = [];
+  for (const a of Object.values(w.actors)) {
+    if (!a?.alive || a.id === viewerId || a.kind !== 'npc' || a.accountId || a.id === 'rowan') continue;
+    if (!sight.seen.has(a.regionId) || w.travel?.[a.id] || journeys[a.id] || w.warLedger?.captives?.[a.id] || a.soldiers > 0) continue;
+    if (!nameable(sight, a)) continue;
+    if (GENERIC_NAME.test(a.name ?? '')) { crowd.set(a.regionId, (crowd.get(a.regionId) ?? 0) + 1); continue; }
+    const ruled = rulers.get(a.id);
+    cands.push({a, rank: (ruled ? 0 : 1) * 1e6 - (a.renown ?? 0) * 100 - (a.influence ?? 0), role: ruled ? 'Ruler of ' + ruled.name : null});
+  }
+  cands.sort((x, y) => x.rank - y.rank || (x.a.id < y.a.id ? -1 : 1));
+  for (const {a, role} of cands) {
+    if (people.length >= limit) break;
+    const at = where(a); if (!at) continue;
+    const key = at.place ?? a.regionId, n = perAt.get(key) ?? 0; if (n >= perPlace) continue; perAt.set(key, n + 1);
+    people.push({id: 'person-' + hashString(a.id).toString(36), actorId: a.id, own: false, name: a.name, role, region: a.regionId, regionName: w.regions[a.regionId]?.name ?? null, ...at});
+  }
+  const townsfolk = [...crowd].map(([region, count]) => { const seat = regionSeat(w, region); return seat && {region, regionName: w.regions[region]?.name ?? null, count, ...staticAt(seat)}; }).filter(Boolean);
+  return {people, townsfolk};
+}
+
 export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning = false} = {}) {
   if (!w.geography) initializeGeography(w);
   const sight = atlasSight(w, viewerId), seen = sight.seen;
@@ -403,7 +448,8 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
   const shown = items.slice(0, limit), counts = {};
   for (const i of shown) { const k = i.stale ? 'reported' : i.kind; counts[k] = (counts[k] ?? 0) + 1; }
   const quiet = !Object.values(w.actors).some(a => a?.alive && (a.soldiers > 0 || w.travel?.[a.id]?.commercial)) && !Object.values(w.routes ?? {}).some(t => t.status === 'traveling') && !Object.values(w.maritime?.fleets ?? {}).some(f => f?.ships > 0);
-  return {version: ATLAS_LIVE_VERSION, day: w.day, serverNow: clock?.now ?? now ?? Date.now(), clock: {running: !!clock, nextDayAt: clock ? clock.nextTickAt : null},
+  const {people, townsfolk} = peopleInSight(w, viewerId, sight);
+  return {version: ATLAS_LIVE_VERSION, day: w.day, people, townsfolk, serverNow: clock?.now ?? now ?? Date.now(), clock: {running: !!clock, nextDayAt: clock ? clock.nextTickAt : null},
     signature: political.signature, quiet, items: shown, truncated: items.length > limit, counts,
     flows: [...flows.values()].map(f => {
       const a = regionSeat(w, f.from), b = regionSeat(w, f.to);
@@ -437,7 +483,7 @@ export function encodePNG(rgb, width, height, channels = 3) {
 const pngCache = new Map();
 // Open-ocean colour the map background uses (atlas-client SEA). Blending the outer margin into it
 // hides the raster's rectangle. Only sea pixels (canonical elevation 0) are blended; land is untouched.
-export const SEA_RGB = [66, 95, 101];
+export const SEA_RGB = [...DEEP_SEA]; // deep teal (task #7 cinematic paint)
 export function featherEdges(px, w, h, margin = Math.round(w * .06)) {
   const out = Uint8Array.from(px);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -451,7 +497,7 @@ export function featherEdges(px, w, h, margin = Math.round(w * .06)) {
 export function rasterPNG(width = 1500) {
   const w = RASTER_WIDTHS.includes(width) ? width : 1500, h = Math.round(w * 2 / 3);
   let png = pngCache.get(w);
-  // Hillshade (atlas-relief.js) is baked into the painted raster: relief at no cost per frame.
-  if (!png) { png = encodePNG(featherEdges(withRelief(terrainRaster(w, h), w, h), w, h), w, h); pngCache.set(w, png); }
+  // Cinematic paint (atlas-paint.js, task #7) with the hillshade (atlas-relief.js) baked in: relief at no cost per frame.
+  if (!png) { png = encodePNG(featherEdges(paintExtent(w, h), w, h), w, h); pngCache.set(w, png); }
   return {png, width: w, height: h};
 }

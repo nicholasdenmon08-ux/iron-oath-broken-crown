@@ -1,0 +1,107 @@
+// Atlas-first landing and cinematic atlas (mailbox task #7).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {seedWorld} from '../world.js';
+import {initializeGeography} from '../geography.js';
+import {liveActivity, peopleInSight, GENERIC_NAME, SEA_RGB} from '../atlas-live.js';
+import {atlasSight} from '../atlas-sight.js';
+import {clusterMovers, personActions, SETTLEMENT_GLYPHS, SEA, hexToRgb} from '../atlas-client.js';
+import {landingPage} from '../nav-shell.js';
+import {paintAt, paintExtent, climateAt, CLIMATES, seaDistance, DEEP_SEA} from '../atlas-paint.js';
+import {tileBounds, validTile, tilePixels, TILE_MIN, TILE_MAX} from '../atlas-tiles.js';
+import {elevation} from '../atlas-terrain.js';
+
+const have = new Set(['Overview', 'Map', 'Military', 'Market']);
+
+test('the game opens on the atlas; deep links and the Rite of Becoming are never hijacked', () => {
+  assert.equal(landingPage({have}), 'Map', 'a plain sign-in lands on the atlas');
+  assert.equal(landingPage({have, requested: 'Overview', s: {actor: {rite: {completed: true}}, upbringing: {rite: {prompt: 'x'}}}}), 'Map');
+  assert.equal(landingPage({deep: 'Military', have}), 'Military', 'a deep link wins');
+  assert.equal(landingPage({deep: 'Nowhere', have}), 'Map', 'an unknown deep link falls back to the atlas');
+  assert.equal(landingPage({have, s: {actor: {rite: null}, upbringing: {rite: {prompt: 'Who are you?'}}}}), 'Overview', 'an unanswered rite keeps the profile first');
+  assert.equal(landingPage({have: new Set(['Overview']), requested: 'Overview'}), 'Overview', 'no atlas page: the requested page');
+});
+
+function world() {
+  const w = seedWorld(); initializeGeography(w);
+  const viewer = Object.values(w.actors).find(a => a.kind === 'npc' && a.age >= 25 && a.regionId === 'region-5');
+  viewer.kind = 'player'; viewer.accountId = 'acct-viewer';
+  return {w, viewer};
+}
+
+test('people on the atlas: yourself and named adult NPCs in observed lands only; players, Rowan and minors never', () => {
+  const {w, viewer} = world();
+  const other = Object.values(w.actors).find(a => a.kind === 'npc' && a.age >= 25 && a.regionId === 'region-5' && a.id !== viewer.id && GENERIC_NAME.test(a.name));
+  other.kind = 'player'; other.accountId = 'acct-other'; other.name = 'Another Player';
+  const minor = Object.values(w.actors).find(a => a.kind === 'npc' && a.age < 18 && a.regionId === 'region-5');
+  const far = Object.values(w.actors).find(a => a.kind === 'npc' && a.age >= 18 && a.regionId === 'region-0' && !GENERIC_NAME.test(a.name));
+  w.actors.rowan.regionId = 'region-5';
+  const {people, townsfolk} = peopleInSight(w, viewer.id);
+  const ids = new Set(people.map(p => p.actorId));
+  assert.ok(people.some(p => p.own && p.name === viewer.name), 'you are always on your map');
+  assert.ok(people.filter(p => !p.own).length >= 3, 'the named people of your realm appear');
+  assert.ok(!ids.has(other.id) && !JSON.stringify(people).includes('Another Player'), 'another player\u2019s whereabouts stay private');
+  assert.ok(!ids.has('rowan'), 'Rowan is treated as a player');
+  if (minor) assert.ok(!ids.has(minor.id), 'minors are never placed or named');
+  if (far) assert.ok(!ids.has(far.id), 'people in lands you do not observe are not sent');
+  const seen = atlasSight(w, viewer.id).seen;
+  for (const p of people) assert.ok(seen.has(p.region));
+  assert.ok(!people.some(p => !p.own && GENERIC_NAME.test(p.name)), 'generic inhabitants are counted, not named');
+  assert.ok(townsfolk.some(t => t.region === 'region-5' && t.count > 10));
+  // a person who is travelling is drawn as a traveller, not as a person standing in town
+  const named = people.find(p => !p.own); (w.exploration ??= {journeys: {}, locations: {}, encounters: {}}).journeys[named.actorId] = {destination: 'region-5', departed: w.day, due: w.day + 2};
+  assert.ok(!peopleInSight(w, viewer.id).people.some(p => p.actorId === named.actorId));
+  // a recorded location places the person exactly; otherwise the position is marked approximate
+  const live = liveActivity(w, viewer.id);
+  assert.ok(Array.isArray(live.people) && live.people.every(p => Array.isArray(p.position) && typeof p.approximate === 'boolean'));
+});
+
+test('continent view aggregates movers by region; your own forces and sieges stay individual', () => {
+  const items = [
+    {id: 'a', kind: 'army', region: 'r1', position: [0, 0]}, {id: 'b', kind: 'caravan', region: 'r1', position: [2, 2]}, {id: 'c', kind: 'army', region: 'r1', position: [1, 1]},
+    {id: 'd', kind: 'army', own: true, region: 'r1', position: [0, 0]}, {id: 'e', kind: 'siege', region: 'r1', position: [0, 0]}, {id: 'f', kind: 'traveller', region: 'r2', position: [5, 5]}];
+  const {singles, clusters} = clusterMovers(items, 'continent');
+  assert.deepEqual(singles.map(i => i.id).sort(), ['d', 'e', 'f']);
+  assert.equal(clusters.length, 1);
+  assert.equal(clusters[0].count, 3); assert.equal(clusters[0].lead, 'army'); assert.deepEqual(clusters[0].kinds, {army: 2, caravan: 1});
+  assert.deepEqual(clusters[0].position, [1, 1]);
+  assert.deepEqual(clusterMovers(items, 'local'), {singles: items, clusters: []}, 'closer in, every mover is its own marker');
+});
+
+test('a person at a known settlement offers its travel and view actions; nothing invented otherwise', () => {
+  const s = {actor: {id: 'me', regionId: 'region-1', age: 30, gold: 0, soldiers: 0}, destinations: []};
+  const place = {id: 'region-1-village-1', name: 'Oakby', type: 'village', region: 'region-1', regionName: 'Ashford'};
+  const acts = personActions({name: 'Lord X'}, place, s);
+  assert.ok(acts.some(a => a.travel?.to === place.id) && acts.some(a => a.open === 'settlement'));
+  assert.ok(!acts.some(a => /Buy/.test(a.label)), 'a person\u2019s sheet is about finding them, not buying land');
+  assert.deepEqual(personActions({name: 'Lord X'}, null, s), []);
+  assert.deepEqual(SETTLEMENT_GLYPHS, ['city', 'fortress', 'fiefdom', 'religious', 'village']);
+});
+
+test('cinematic paint: deep sea matches the map background, shallows near the coast, kingdoms keep their own climate', () => {
+  assert.deepEqual(SEA_RGB, DEEP_SEA); assert.deepEqual(hexToRgb(SEA), DEEP_SEA);
+  // a point far out at sea is deep; one just off the coast is lighter
+  let coastal = null; for (let x = 0; x < 150 && !coastal; x += .5) if (elevation(x, 100) > 0) coastal = [x - 1, 100];
+  assert.ok(coastal && seaDistance(...coastal) < 2);
+  const deep = paintAt(1, 1), shallow = paintAt(...coastal), lum = c => c[0] + c[1] + c[2];
+  assert.ok(lum(shallow) > lum(deep) + 40, 'shallows are lighter than the open sea');
+  assert.equal(seaDistance(150, 100), 0, 'land has no sea distance');
+  // Yamamah (arid) is warmer and drier than Valewood (oak woods)
+  const yam = climateAt(50, 50), vale = climateAt(50, 150);
+  assert.ok(yam.low[0] > vale.low[0] + 30 && yam.forest < vale.forest);
+  assert.deepEqual(CLIMATES.map(k => k.kingdom), ['Yamamah', 'Ashford', 'Northreach', 'Valewood', 'Dunmere', 'Westmark']);
+  // deterministic
+  assert.deepEqual(paintExtent(30, 20), paintExtent(30, 20));
+});
+
+test('detail tiles cover only the atlas, only at local zooms, and are seamless with the paint', () => {
+  assert.ok(validTile(7, 64, 64)); assert.ok(!validTile(7, 0, 0), 'far outside the atlas'); assert.ok(!validTile(TILE_MIN - 1, 32, 32)); assert.ok(!validTile(TILE_MAX + 1, 512, 512));
+  assert.ok(!validTile(7.5, 64, 64) && !validTile(7, -1, 64));
+  const b = tileBounds(7, 64, 63), b2 = tileBounds(7, 65, 63);
+  assert.equal(b.east, b2.west, 'neighbouring tiles share an edge');
+  // the tile's first pixel is the paint at that pixel's canonical centre
+  const size = 16, px = tilePixels(7, 64, 63, size);
+  const lng = b.west + (b.east - b.west) * .5 / size, n = 128, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (63 + .5 / size) / n))) * 180 / Math.PI;
+  const c = paintAt(lng / .12 + 150, 100 - lat / .12, (b.east - b.west) / size / .12).map(v => Math.max(0, Math.min(255, v)));
+  assert.deepEqual([...px.slice(0, 3)], c.map(Math.floor));
+});

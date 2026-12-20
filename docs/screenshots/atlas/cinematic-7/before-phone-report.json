@@ -1,0 +1,99 @@
+{
+  "width": 390,
+  "height": 844,
+  "passed": 6,
+  "total": 7,
+  "results": [
+    {
+      "step": "first view after sign-in",
+      "ok": true,
+      "ms": 17072,
+      "detail": {
+        "page": "Overview",
+        "hash": "#/character/profile",
+        "atlasShare": 0
+      }
+    },
+    {
+      "step": "continent",
+      "ok": true,
+      "ms": 4758,
+      "detail": {
+        "band": "continent",
+        "atlasShare": 63,
+        "realms": 4,
+        "clusters": 0,
+        "movers": 4
+      }
+    },
+    {
+      "step": "local zoom with people",
+      "ok": true,
+      "ms": 6248,
+      "detail": {
+        "here": "Redwoodham",
+        "band": "local",
+        "people": 0,
+        "named": [],
+        "placeLabels": 6,
+        "movers": 4
+      }
+    },
+    {
+      "step": "click a settlement: inspection sheet with actions",
+      "ok": true,
+      "ms": 1004,
+      "detail": {
+        "clicked": "Windmerecross Estate",
+        "title": "Windmerecross Estate",
+        "actions": [
+          "View Windmerecross Estate (walk its streets when you are there)",
+          "Travel here…",
+          "Buy a home here (60 gold)",
+          "Buy a farm here (120 gold)",
+          "Buy a shop here (180 gold)",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "travel here: route preview",
+      "ok": true,
+      "ms": 1765,
+      "detail": {
+        "chips": [
+          "2 dayson the road",
+          "2food",
+          "highwaymostly"
+        ],
+        "drawn": 1,
+        "go": "Set out",
+        "enabled": true
+      }
+    },
+    {
+      "step": "named person",
+      "ok": false,
+      "detail": "this build sends no people"
+    },
+    {
+      "step": "fps (zoom and pan)",
+      "ok": true,
+      "ms": 7633,
+      "detail": {
+        "fps": 60,
+        "idleFps": 60,
+        "markers": 10,
+        "heapMB": 91
+      }
+    }
+  ],
+  "shots": [
+    "before-phone-1-first.png",
+    "before-phone-2-continent.png",
+    "before-phone-3-local.png",
+    "before-phone-4-inspect.png",
+    "before-phone-5-route.png"
+  ],
+  "console": []
+}
