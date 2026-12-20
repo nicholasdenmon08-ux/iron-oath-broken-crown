@@ -47,6 +47,46 @@ function breakRepeat(ctx, img, GS, W, H, R) {
   }
   return n;
 }
+// Round 5 density: yards. Each house claims the free grass beside and behind it (up to two cells deep, never its
+// front, a lane, the square, another footprint, a garden or a door approach) as its own yard: trodden earth inside a
+// dry-stone wall (wattle outside Westmark), with woodpiles, hay and carts in it. Presentation only: the walk graph,
+// collision and ownership are unchanged, and the result depends only on the layout (deterministic per place).
+export function yardsOf(L) {
+  if (L.__yards) return L.__yards;
+  const inMap = (c, r) => c >= 0 && r >= 0 && c < L.cols && r < L.rows, taken = new Set(), K = (c, r) => c + ',' + r;
+  for (const b of L.buildings) for (let r = b.ty; r < b.ty + b.th; r++) for (let c = b.tx; c < b.tx + b.tw; c++) taken.add(K(c, r));
+  for (const g of L.gardens) for (let r = g.r; r < g.r + g.h; r++) for (let c = g.c; c < g.c + g.w; c++) taken.add(K(c, r));
+  for (const b of L.buildings) { const [dc, dr] = b.door; for (let r = dr - 1; r <= dr + 1; r++) for (let c = dc - 1; c <= dc + 1; c++) taken.add(K(c, r)); }
+  const free = (c, r) => inMap(c, r) && !taken.has(K(c, r)) && !L.roadAt(c, r) && !L.plazaAt(c, r) && !(L.walls && !L.walls.inside(c, r));
+  const yards = [];
+  for (const b of L.buildings.filter(b => b.kind === 'house').sort((a, z) => a.id < z.id ? -1 : 1)) {
+    const R = rng('yard:' + b.id), cells = [], depth = R() < .7 ? 2 : 1;
+    for (let r = b.ty - depth; r < b.ty + b.th; r++) for (let c = b.tx - depth; c < b.tx + b.tw + depth; c++) {
+      const beside = c < b.tx || c >= b.tx + b.tw, behind = r < b.ty; if (!beside && !behind) continue;
+      if (free(c, r)) cells.push([c, r]);
+    }
+    if (cells.length < 3) continue;
+    for (const [c, r] of cells) taken.add(K(c, r));
+    yards.push({house: b.id, cells, set: new Set(cells.map(([c, r]) => K(c, r))), foot: b});
+  }
+  return (L.__yards = yards);
+}
+function paintYards(ctx, L, P, st, R) {
+  const westmark = L.style.kingdom === 'Westmark', winter = L.season === 'winter';
+  for (const y of yardsOf(L)) {
+    for (const [c, r] of y.cells) { ctx.fillStyle = shade(winter ? '#8a8478' : '#6c5e44', .92 + R() * .14, .55); fillPoly(ctx, [P(c, r), P(c + 1, r), P(c + 1, r + 1), P(c, r + 1)]); }
+    const b = y.foot, inFoot = (c, r) => c >= b.tx && c < b.tx + b.tw && r >= b.ty && r < b.ty + b.th, edges = [];
+    for (const [c, r] of y.cells) for (const [dc, dr, a, z] of [[0, -1, [0, 0], [1, 0]], [1, 0, [1, 0], [1, 1]], [0, 1, [1, 1], [0, 1]], [-1, 0, [0, 1], [0, 0]]]) {
+      const nc = c + dc, nr = r + dr; if (y.set.has(nc + ',' + nr) || inFoot(nc, nr)) continue;
+      edges.push([P(c + a[0], r + a[1]), P(c + z[0], r + z[1])]);
+    }
+    for (const [p0, p1] of edges) {
+      const n = Math.max(2, Math.round(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / (westmark ? 5 : 7)));
+      if (westmark) for (let j = 0; j <= n; j++) { const x = p0[0] + (p1[0] - p0[0]) * j / n, yy = p0[1] + (p1[1] - p0[1]) * j / n; for (const [dy, k] of [[-2, .78], [-5, .95], [-8, 1.08]]) { ctx.fillStyle = shade(winter && dy === -8 ? '#e8ecee' : '#8c8a84', k * (.88 + R() * .22)); ctx.beginPath(); ctx.ellipse(x + (R() - .5) * 2, yy + dy, 3.2 + R() * 1.4, 2.2 + R() * .6, 0, 0, 7); ctx.fill(); } } // dry-stone wall, three courses
+      else { ctx.strokeStyle = shade(st.timber[0], 1.15); ctx.lineWidth = 2; for (const dy of [-4, -8]) { ctx.beginPath(); ctx.moveTo(p0[0], p0[1] + dy); ctx.lineTo(p1[0], p1[1] + dy); ctx.stroke(); } for (let j = 0; j <= n; j++) { const x = p0[0] + (p1[0] - p0[0]) * j / n, yy = p0[1] + (p1[1] - p0[1]) * j / n; ctx.fillStyle = shade(st.timber[0], .8); ctx.fillRect(x - 1, yy - 11, 2, 11); } }
+    }
+  }
+}
 export function paintGround(L, GS, {weather = 'clear', casters = [], separateShadows = false, tiles = null, contacts = [], doors = []} = {}) {
   const st = L.style, pal = (st.ground[L.season] ?? st.ground.summer).map(h => h), R = rng('ground:' + L.season + ':' + st.kingdom);
   const G = {t0: performance.now()}, gm = k => { ctx.getImageData(0, 0, 1, 1); /* flushing each stage measured faster than one deferred raster at upload */ G[k] = Math.round(performance.now() - G.t0); }; globalThis.__ioGroundBreakdown = G;
@@ -92,11 +132,26 @@ export function paintGround(L, GS, {weather = 'clear', casters = [], separateSha
   if (L.river) {
     const pts = []; for (let cc = -k - 2; cc <= L.cols + k + 2; cc += .5) pts.push(P(cc, L.river.band + 1.6 * Math.sin(cc / 7 + 1.3) + .7 * Math.sin(cc / 3.1)));
     const stroke = (w, col, a = 1) => { ctx.strokeStyle = shade(col, 1, a); ctx.lineWidth = w; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); };
-    if (L.river.kind === 'coast') { ctx.fillStyle = shade(st.water, .95); ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill(); stroke(26, '#d8c89a'); stroke(10, '#e8eef0', .7); }
+    if (L.river.kind === 'coast') { ctx.fillStyle = shade(st.water, .95); ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+      // round 5: depth (shallows over sand near the shore, deep slate-blue offshore), wet sand, foam and shore rocks
+      const y0 = Math.min(...pts.map(p => p[1])), dg = ctx.createLinearGradient(0, y0, 0, H); dg.addColorStop(0, 'rgba(120,150,150,0)'); dg.addColorStop(.25, 'rgba(30,48,62,.25)'); dg.addColorStop(1, 'rgba(14,26,40,.6)');
+      ctx.save(); ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.clip(); ctx.fillStyle = dg; ctx.fillRect(0, y0, W, H - y0); ctx.restore();
+      stroke(90, '#8fa89c', .28); stroke(44, '#a8b8a4', .3); stroke(30, '#8a7a5a'); stroke(20, '#b8a87e'); stroke(8, '#eef2f0', .75);
+      for (let i = 0; i < 90; i++) { const [x, y] = pts[Math.floor(R() * pts.length)], rr = 3 + R() * 7; ctx.fillStyle = shade('#6e6c66', .75 + R() * .4); ctx.beginPath(); ctx.ellipse(x - 20 + R() * 40, y - 10 + R() * 14, rr * 1.4, rr * .8, 0, 0, 7); ctx.fill(); } }
     else { stroke(L.river.width * 36 + 26, '#6a5a40'); stroke(L.river.width * 36 + 10, '#5e7048', .7); stroke(L.river.width * 36, st.water); stroke(L.river.width * 18, '#6a8e96', .45); for (let i = 0; i < 260; i++) { const [x, y] = pts[Math.floor(R() * pts.length)]; ctx.strokeStyle = 'rgba(220,236,240,.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x - 6 + R() * 12, y - 12 + R() * 24); ctx.lineTo(x + 6 + R() * 12, y - 12 + R() * 24 + 3); ctx.stroke(); } }
   }
   gm('river');
   // quays and mill races down to the water (ports and river mills)
+  // round 5: a granite quay along the shore at the harbour (ashlar apron, dark edge with weed, bollards), the timber pier runs on from it
+  for (const q of (L.quays ?? []).filter(q => q.kind === 'harbour' && L.river)) {
+    const band = L.river.band, c0 = q.c - 5, c1 = q.c + q.w + 5, r0 = band - 2.6, r1 = band + .9, poly = [P(c0, r0), P(c1, r0), P(c1, r1), P(c0, r1)];
+    ctx.fillStyle = shade(st.stone?.[0] ?? '#8a8780', 1.02); fillPoly(ctx, poly);
+    ctx.strokeStyle = 'rgba(50,48,44,.45)'; ctx.lineWidth = 1; for (let rr = r0 + .5; rr < r1; rr += .5) { ctx.beginPath(); ctx.moveTo(...P(c0, rr)); ctx.lineTo(...P(c1, rr)); ctx.stroke(); }
+    for (let rr = r0; rr < r1; rr += .5) for (let cc = c0 + ((rr * 2) % 2 ? .5 : 0); cc < c1; cc += 1) { ctx.beginPath(); ctx.moveTo(...P(cc, rr)); ctx.lineTo(...P(cc, rr + .5)); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(20,24,22,.75)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(...P(c0, r1)); ctx.lineTo(...P(c1, r1)); ctx.stroke(); // the quay face in shadow
+    ctx.strokeStyle = 'rgba(46,64,40,.6)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(...P(c0, r1 + .12)); ctx.lineTo(...P(c1, r1 + .12)); ctx.stroke();  // weed line
+    for (let cc = c0 + 1; cc < c1; cc += 2.5) { const [x, y] = P(cc, r1 - .3); ctx.fillStyle = '#2a2826'; ctx.beginPath(); ctx.ellipse(x, y - 3, 3.5, 2, 0, 0, 7); ctx.fill(); ctx.fillRect(x - 3.5, y - 9, 7, 6); ctx.beginPath(); ctx.ellipse(x, y - 9, 3.5, 2, 0, 0, 7); ctx.fillStyle = '#4a4642'; ctx.fill(); }
+  }
   for (const q of L.quays ?? []) { const pts = [P(q.c, q.r0), P(q.c + q.w, q.r0), P(q.c + q.w, q.r1), P(q.c, q.r1)]; ctx.fillStyle = shade(q.kind === 'mill' ? st.water : st.timber[0], q.kind === 'mill' ? .9 : 1.35); fillPoly(ctx, pts);
     if (q.kind !== 'mill') { ctx.strokeStyle = shade(st.timber[0], .8, .8); ctx.lineWidth = 1.2; for (let rr = q.r0; rr < q.r1; rr += .35) { ctx.beginPath(); ctx.moveTo(...P(q.c, rr)); ctx.lineTo(...P(q.c + q.w, rr)); ctx.stroke(); } for (const cc of [q.c, q.c + q.w]) for (let rr = q.r0 + 1; rr < q.r1; rr += 2) { const [x, y] = P(cc, rr); ctx.fillStyle = shade(st.timber[0], .7); ctx.fillRect(x - 2, y - 6, 4, 8); } } }
   // roads out of the gates, then town lanes, then the market cobbles
@@ -141,6 +196,7 @@ export function paintGround(L, GS, {weather = 'clear', casters = [], separateSha
     for (let y = .3; y < g.h; y += .45) for (let x = .25; x < g.w; x += .35) { const [px, py] = P(g.c + x, g.r + y); ctx.fillStyle = L.season === 'winter' ? 'rgba(230,232,228,.5)' : g.kind === 'flowers' ? ['#d85a6a', '#e8c84a', '#f2f0e6', '#9a6ad0'][Math.floor(r() * 4)] : shade(g.kind === 'herbs' ? '#6a8a5a' : '#4e7a34', .9 + r() * .3); ctx.beginPath(); ctx.arc(px, py - 2, g.kind === 'flowers' ? 2 : 3, 0, 7); ctx.fill(); }
     ctx.strokeStyle = shade(st.timber[0], 1.1); ctx.lineWidth = 1.4; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y - 4) : ctx.moveTo(x, y - 4)); ctx.closePath(); ctx.stroke();
   }
+  paintYards(ctx, L, P, st, R);
   gm('gardens');
   // weather on the ground: wet roads and puddles, or snow cover
   if (weather === 'rain' || weather === 'storm') for (const [cc, rr] of cells) { const r = rng('pd:' + cc + ':' + rr); if (r() < .25) { const [x, y] = P(cc + .3 + r() * .4, rr + .3 + r() * .4); ctx.fillStyle = 'rgba(120,140,160,.55)'; ctx.beginPath(); ctx.ellipse(x, y, 8 + r() * 8, 3 + r() * 3, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(220,230,240,.4)'; ctx.fillRect(x - 3, y - 1, 6, 1); } }
@@ -226,7 +282,9 @@ export function buildIsoTown(s, env) {
     const [x, y] = L.toWorld(b.tx, b.ty);
     if (b.kind === 'market') {
       const spots = []; for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) spots.push([b.tx + 1 + i * 2.6, b.ty + 1 + j * 3.4]);
-      spots.forEach(([cx, cy], i) => { const m = bk(bakedStall(BK, KD, i, L.season, cond), 'stall:' + L.style.kingdom + ':' + view.place.id + ':' + i) || texture('iso-stall:' + view.place.id + ':' + i, () => paintStall(view.place.id + ':' + i, L.style, {res}), 'stall:' + L.style.kingdom + ':' + view.place.id + ':' + i); const [sx, sy] = L.toWorld(cx, cy); castShadow(m, sx, sy); place('iso-stall:' + view.place.id + ':' + i, m, sx, sy, L.depth(cx + 1.6, cy + 1.1)); casters.push({kind: 'box', x0: cx, y0: cy, x1: cx + 1.6, y1: cy + 1.1, h: 2.2}); });
+      spots.forEach(([cx, cy], i) => { const m = bk(bakedStall(BK, KD, i, L.season, cond), 'stall:' + L.style.kingdom + ':' + view.place.id + ':' + i) || texture('iso-stall:' + view.place.id + ':' + i, () => paintStall(view.place.id + ':' + i, L.style, {res}), 'stall:' + L.style.kingdom + ':' + view.place.id + ':' + i); const [sx, sy] = L.toWorld(cx, cy); castShadow(m, sx, sy); place('iso-stall:' + view.place.id + ':' + i, m, sx, sy, L.depth(cx + 1.6, cy + 1.1));
+        if (m.baked) { const r = rng('wares:' + view.place.id + ':' + i); for (const [dc, dr] of [[-.25, .75], [1.75, .2]]) if (r() < .8) { const pm = bk(bakedProp(BK, KD, ['barrel', 'bucket', 'barrel', 'haystack', 'logs'][Math.floor(r() * 5)])); if (pm) place(pm.key, pm, ...L.toWorld(cx + dc, cy + dr), L.depth(cx + dc + .5, cy + dr + .5)).setScale(.6 / pm.res); } } // round 5: wares stacked beside each stall
+        casters.push({kind: 'box', x0: cx, y0: cy, x1: cx + 1.6, y1: cy + 1.1, h: 2.2}); });
     } else if (b.kind === 'well') {
       const m = bk(bakedWell(BK, KD, L.season, cond), 'well:' + L.style.kingdom) || texture('iso-well:' + L.style.kingdom, () => paintWell(L.style, {res}), 'well:' + L.style.kingdom); place('iso-well:' + L.style.kingdom, m, ...L.toWorld(b.tx + (b.tw - 2.2) / 2, b.ty + (b.th - 2.2) / 2), L.depth(b.tx + b.tw, b.ty + b.th));
       if (!castShadow(m, ...L.toWorld(b.tx + (b.tw - 2.2) / 2, b.ty + (b.th - 2.2) / 2))) casters.push({kind: 'tree', c: b.tx + b.tw / 2, r: b.ty + b.th / 2, h: 3});
@@ -259,6 +317,11 @@ export function buildIsoTown(s, env) {
       labels.push(label(L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2, 3.6), b.name));
     }
   }
+  // yard life (round 5): a woodpile, hay, a cart or barrels in each yard, deterministic per house
+  if (bakedStats.sprites > 0) for (const y of yardsOf(L)) {
+    const r = rng('yardlife:' + y.house), n = Math.min(y.cells.length >> 1, 1 + Math.floor(r() * 3)), used = new Set();
+    for (let i = 0; i < n; i++) { const k = Math.floor(r() * y.cells.length); if (used.has(k)) continue; used.add(k); const [c, rr] = y.cells[k], pm = bk(bakedProp(BK, KD, ['logs', 'haystack', 'cart', 'barrel', 'logs', 'bucket', 'bush'][Math.floor(r() * 7)])); if (pm) place(pm.key, pm, ...L.toWorld(c + .5, rr + .5), L.depth(c + 1, rr + 1)).setScale((.75 + r() * .2) / pm.res); }
+  }
   mark('buildings');
   // defences
   if (L.walls) {
@@ -275,7 +338,29 @@ export function buildIsoTown(s, env) {
   }
   mark('walls');
   // moored boats and a real siege camp
-  for (const b of L.boats ?? []) { const key = 'iso-boat:' + L.style.kingdom + ':' + b.variant, m = texture(key, () => paintBoat(b.variant, L.style, {res}), 'boat:' + L.style.kingdom + ':' + b.variant); const img = place(key, m, b.world[0], b.world[1], b.depth); s.tweens.add({targets: img, y: img.y + 2, duration: 1600 + b.variant * 300, yoyo: true, repeat: -1, ease: 'Sine.inOut'}); }
+  for (const b of L.boats ?? []) { const key = 'iso-boat:' + L.style.kingdom + ':' + b.variant, m = texture(key, () => paintBoat(b.variant, L.style, {res}), 'boat:' + L.style.kingdom + ':' + b.variant); const img = place(key, m, b.world[0], b.world[1], b.depth); s.tweens.add({targets: img, y: img.y + 2, duration: 1600 + b.variant * 300, yoyo: true, repeat: -1, ease: 'Sine.inOut'});
+    // round 5: its reflection, a flipped and squashed copy on the water that rocks with the swell
+    const rf = s.add.image(b.world[0], b.world[1], m.key ?? key).setOrigin(img.originX, img.originY).setScale(1 / m.res, -.55 / m.res).setDepth(-3.9e5).setAlpha(.28).setTint(0x8aa0b0); s.tweens.add({targets: rf, scaleY: -.48 / m.res, alpha: .2, duration: 1600 + b.variant * 300, yoyo: true, repeat: -1, ease: 'Sine.inOut'}); }
+  // Round 5: living water (river, coast, harbour). The ground canvas holds the water's colour, depth and shore; over it,
+  // light glints that swell and fade and, on the coast, slow swell lines rolling toward the shore. One small shared
+  // texture, additive, a fixed count (fewer on phones): cheap on phones, no masks or shaders. Coloured by the light set.
+  const water = [];
+  if (L.river) {
+    const band = L.river.band, coast = L.river.kind === 'coast', K = 14, rowAt = c => band + 1.6 * Math.sin(c / 7 + 1.3) + .7 * Math.sin(c / 3.1);
+    const LITW = BK?.lightSet ?? (view.life?.phase === 'night' ? 'night' : 'day'), tint = {day: 0xf4fbff, evening: 0xffd08a, night: 0xa8c0ff, overcast: 0xd8e0e4}[LITW] ?? 0xf4fbff;
+    if (!s.textures.exists('io-glint')) { const c = canvas(32, 6), x = c.getContext('2d'), g = x.createRadialGradient(16, 3, 0, 16, 3, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.scale(1, 6 / 32); x.fillStyle = g; x.fillRect(0, 0, 32, 32); s.textures.addCanvas('io-glint', c); }
+    const R = rng('water:' + view.place.id), n = Math.round((MOBILE ? 46 : 110) * (LITW === 'night' ? .5 : LITW === 'overcast' ? .6 : 1));
+    for (let i = 0; i < n; i++) {
+      const c = -K + R() * (L.cols + 2 * K), r = coast ? rowAt(c) + .8 + R() * (L.rows + K - rowAt(c)) : rowAt(c) + (R() - .5) * L.river.width * .8;
+      const [x, y] = L.toWorld(c, r), g = s.add.image(x, y, 'io-glint').setDepth(-3.8e5).setBlendMode(PH.BlendModes.ADD).setTint(tint).setAlpha(0).setScale(.6 + R() * 1.1, .8);
+      s.tweens.add({targets: g, alpha: {from: 0, to: (LITW === 'overcast' ? .3 : .6) + R() * .3}, x: x + (coast ? 6 : 14) * (R() + .5), duration: 1300 + R() * 1800, delay: R() * 3000, yoyo: true, repeat: -1, repeatDelay: R() * 1500, ease: 'Sine.inOut'}); water.push(g);
+    }
+    if (coast) for (let i = 0; i < (MOBILE ? 4 : 8); i++) { // swell lines: long soft crests rolling in and fading at the shore
+      const c = -K + R() * (L.cols + 2 * K), r = rowAt(c) + 3 + R() * 6, [x, y] = L.toWorld(c, r), w = s.add.image(x, y, 'io-glint').setDepth(-3.8e5).setBlendMode(PH.BlendModes.ADD).setTint(tint).setAlpha(0).setScale(9 + R() * 6, 1.4).setRotation(-.46);
+      const [sx, sy] = L.toWorld(c, rowAt(c) + 1); s.tweens.add({targets: w, x: sx, y: sy, alpha: {from: .0, to: .22}, duration: 7000 + R() * 5000, delay: R() * 6000, repeat: -1, ease: 'Sine.in'}); water.push(w);
+    }
+  }
+  bakedStats.water = water.length;
   if (L.camp) {
     for (const t of L.camp.tents) { const key = 'iso-tent:' + L.style.kingdom + ':' + t.variant, m = texture(key, () => paintTent(t.variant, L.style, {res}), 'tent:' + L.style.kingdom + ':' + t.variant); place(key, m, t.world[0], t.world[1], t.depth); casters.push({kind: 'tree', c: t.c, r: t.r, h: 2}); }
     labels.push(label([L.camp.banner[0], L.camp.banner[1] - 40], 'Siege camp of ' + L.camp.besieger + (L.camp.progress ? ' (' + L.camp.progress + '%)' : '')));
