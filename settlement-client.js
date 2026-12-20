@@ -580,7 +580,7 @@ async function createInstance(host, ctx) {
       const bk = 'backdrop:' + pick.id, show = () => {
         if (!s.sys?.isActive()) return;
         const img = s.add.image(W / 2, H / 2, bk).setDepth(1), sc = Math.max(W / img.width, H / img.height); img.setScale(sc);
-        s.add.rectangle(0, H * .55, W, H * .45, 0x07080b, .38).setOrigin(0).setDepth(2); // floor band keeps the live people readable
+        for (let i = 0; i < 8; i++) s.add.rectangle(0, H * (.62 + i * .0475), W, H * .0475 + 1, 0x07080b, .05 + i * .045).setOrigin(0).setDepth(2); // soft floor shade keeps the people readable
         fgImage?.setVisible(false); drawn.forEach(o => o.setVisible(false)); s.__backdrop = true;
         medallions(s, W, H, occupants);
         const out = s.add.text(18, H - 18, '\u2190 Leave the ' + iv.building.name.toLowerCase().replace(/^the /, ''), {fontFamily: 'Georgia, serif', fontSize: '26px', color: '#fff3d6', backgroundColor: 'rgba(24,16,8,.8)', padding: {x: 12, y: 6}}).setOrigin(0, 1).setDepth(9e5).setInteractive({useHandCursor: true}).on('pointerup', () => leaveBuilding());
