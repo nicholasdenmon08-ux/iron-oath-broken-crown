@@ -1,0 +1,168 @@
+{
+  "base": "isolated local server",
+  "days": 21,
+  "pass": 12,
+  "total": 13,
+  "results": [
+    {
+      "step": "create a character",
+      "ok": true,
+      "ms": 2729,
+      "detail": {
+        "name": "Street Walker",
+        "region": "Yamamah",
+        "day": 0
+      }
+    },
+    {
+      "step": "choose the city and fortress of the home kingdom",
+      "ok": true,
+      "ms": 322,
+      "detail": {
+        "city": "region-0-p4-c2-f0-city",
+        "residents": 4,
+        "fortress": "region-0-p0-c0-f0-fort",
+        "here": "region-0"
+      }
+    },
+    {
+      "step": "morning in the city: people at their work (the town shows who is about and who is indoors)",
+      "ok": true,
+      "ms": 11801,
+      "detail": {
+        "life": "Morning · 1 about the streets, 3 indoors at work, at prayer or at home",
+        "present": 4,
+        "where": {
+          "smithy": 2,
+          "fields": 1,
+          "hall": 1
+        },
+        "sample": [
+          "Yamamah inhabitant 38: at work at the forge",
+          "Yamamah inhabitant 39: working the fields outside town",
+          "Yamamah inhabitant 18: standing guard at the hall",
+          "Yamamah inhabitant 53: at work at the forge"
+        ],
+        "stageLeft": 306,
+        "railRight": 248
+      }
+    },
+    {
+      "step": "into the smithy: the smith at the anvil, repairs and lessons offered",
+      "ok": true,
+      "ms": 4891,
+      "detail": {
+        "title": "Cedaringcross · Smithy",
+        "inside": "Morning. Here: Yamamah inhabitant 38, at work at the forge; Yamamah inhabitant 53, at work at the forge.",
+        "actions": [
+          "Speak with Yamamah inhabitant 38",
+          "Speak with Yamamah inhabitant 53",
+          "Ask Yamamah inhabitant 38 to teach you smithing",
+          "Crafts and guild work",
+          "Step back out into Cedaringcross"
+        ]
+      }
+    },
+    {
+      "step": "desktop interior is not cropped behind the side rail",
+      "ok": true,
+      "ms": 1,
+      "detail": {
+        "stageLeft": 306,
+        "railRight": 248
+      }
+    },
+    {
+      "step": "the chapel at dawn: the priest at the altar",
+      "ok": true,
+      "ms": 9694,
+      "detail": {
+        "title": "Cedaringcross · Chapel",
+        "inside": "Dawn. Nobody is here just now.",
+        "actions": [
+          "Give alms to the parish (3 gold)",
+          "Faith and rites",
+          "Step back out into Cedaringcross"
+        ]
+      }
+    },
+    {
+      "step": "night: knock at a home where its household sleeps",
+      "ok": true,
+      "ms": 9732,
+      "detail": {
+        "who": "Yamamah inhabitant 38",
+        "activity": "asleep at home",
+        "title": "Cedaringcross · The home of Yamamah inhabitant 38",
+        "inside": "Night. Here: Yamamah inhabitant 38, asleep at home."
+      }
+    },
+    {
+      "step": "evening at the inn: patrons whose day brings them there",
+      "ok": true,
+      "ms": 10584,
+      "detail": {
+        "inn": "The Quiet Barrel",
+        "expected": [
+          "Yamamah inhabitant 38",
+          "Yamamah inhabitant 39",
+          "Yamamah inhabitant 53"
+        ],
+        "listed": [
+          "Yamamah inhabitant 38 — at the inn after work",
+          "Yamamah inhabitant 39 — at the inn after work",
+          "Yamamah inhabitant 53 — at the inn after work",
+          "Leave The Quiet Barrel"
+        ]
+      }
+    },
+    {
+      "step": "talk to someone: conversation takes no time",
+      "ok": true,
+      "ms": 2969,
+      "detail": {
+        "said": "Yamamah inhabitant 38: Greetings, traveller.Yamamah inhabitant 38: Work as a artisan keeps me busy.Yamamah inhabitant 38: You hear everything in a place like th",
+        "day": 23,
+        "before": 23
+      }
+    },
+    {
+      "step": "walking, entering, leaving and talking advanced no time",
+      "ok": true,
+      "ms": 29,
+      "detail": {
+        "day": 23,
+        "before": 23
+      }
+    },
+    {
+      "step": "the fortress barracks by day: soldiers at drill",
+      "ok": false,
+      "ms": 37202,
+      "detail": null
+    },
+    {
+      "step": "phone: the city at midday",
+      "ok": true,
+      "ms": 6988,
+      "detail": {
+        "life": "Midday · 0 about the streets, 4 indoors at work, at prayer or at home",
+        "width": 390
+      }
+    },
+    {
+      "step": "phone: inside the smithy",
+      "ok": true,
+      "ms": 9797,
+      "detail": {
+        "title": "Cedaringcross · Smithy",
+        "inside": "Afternoon. Nobody is here just now.",
+        "actions": [
+          "Crafts and guild work",
+          "Step back out into Cedaringcross"
+        ]
+      }
+    }
+  ],
+  "console": []
+}

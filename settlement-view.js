@@ -13,6 +13,7 @@ import {settlementProfile} from './settlement-profile.js';
 import {houseOf} from './appearance.js';
 import {publicEmployment} from './employment.js';
 import {publicRelationships} from './relationships.js';
+import {townSchedules} from './npc-schedule.js';
 
 export const SETTLEMENT_VIEW_VERSION = 1;
 const HOME_WEIGHT = {city: 20, fiefdom: 3, fortress: 2, village: 1, religious: 1};
@@ -79,7 +80,7 @@ export function hospitality(w, viewerId, place) {
 }
 const professionsOf = a => Object.entries(a.professions ?? {}).filter(([, v]) => v?.active).map(([k]) => k);
 
-export function settlementView(w, viewerId, placeId) {
+export function settlementView(w, viewerId, placeId, {hour} = {}) {
   const viewer = w.actors[viewerId];
   if (!viewer?.alive) throw Error('Living traveler required');
   const place = w.geography?.places?.[placeId];
@@ -107,6 +108,10 @@ export function settlementView(w, viewerId, placeId) {
       married: !!a.spouse, trust: typeof a.trust === 'object' ? a.trust?.[viewerId] ?? 0 : 0});
   }
   people.sort((x, y) => Number(y.present) - Number(x.present) || y.renown - x.renown || x.name.localeCompare(y.name));
+  // Daily life (npc-schedule.js): what each listed person is doing at this hour, from their own simulation.
+  // Computed only over the people listed above, so minors and concealed heirs stay out of it.
+  const life = townSchedules(w, place, people, hour == null ? {} : {hour});
+  for (const p of people) p.schedule = life.schedules[p.id] ?? null;
   const war = Object.entries(w.treaties ?? {}).some(([k, v]) => v === 'war' && k.split(':').includes(place.region)) || !!w.sieges?.[place.region];
   return {
     version: SETTLEMENT_VIEW_VERSION, day: w.day, access: present ? 'present' : 'observed',
@@ -118,6 +123,7 @@ export function settlementView(w, viewerId, placeId) {
       prosperity: prosperity(region), unrest: region.unrest ?? 0, population: region.population ?? null, war, market: viewer.regionId === region.id ? region.market ?? null : null},
     establishments, hospitality: present ? hospitality(w, viewerId, place) : null,
     viewer: {present, marching: !!w.travel?.[viewerId], sameRegion: viewer.regionId === place.region, location: here?.id ?? null, venue: e.locations?.[viewerId] ?? null, gold: viewer.gold, food: viewer.food, soldiers: viewer.soldiers ?? 0},
+    life: {hour: life.hour, phase: life.phase, label: life.label, holyDay: life.holyDay},
     people: people.slice(0, 60), residents: people.filter(p => p.resident).length, presentCount: people.filter(p => p.present).length,
   };
 }
