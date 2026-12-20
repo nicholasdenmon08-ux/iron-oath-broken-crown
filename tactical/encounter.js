@@ -23,6 +23,7 @@ import {death} from '../world.js';
 import {draw} from '../variation.js';
 import {depositRecord} from '../knowledge.js';
 import {prisonerAction, ransomQuote} from './prisoners.js';
+import {spendTurn} from '../integration.js';
 
 // Significant outcomes go to the Grand Library through its public deposit API (idempotent keys, its own daily
 // and total limits, its own privacy filters). A refused deposit never blocks the battle's settlement.
@@ -242,6 +243,8 @@ const recordFor = (w, id) => { const t = tacticalState(w), b = t.active[id]; ret
 export function tacticalAction(w, id, body, secret) {
   if (body?.action === 'engage') return engage(w, id, body.defender, secret).id;
   if (body?.action === 'release') return releasePrisoners(w, id, body.prisoners);
+  // Storming the walls costs one of the day's activities, like giving battle (the server rolls back on refusal).
+  if (body?.action === 'storm') { const why = stormBlock(w, id); need(!why, why); spendTurn(w, id, '/tactical/storm'); return storm(w, id, secret).id; }
   if (['ransom-offer', 'ransom-accept', 'exchange-offer', 'exchange-accept'].includes(body?.action)) return prisonerAction(w, id, body);
   if (body?.action === 'standing-defaults') { const a = w.actors[id]; need(adult(a), 'Only an adult commander sets standing orders'); const m = a.military ??= {experience: 0, victories: 0, defeats: 0, doctrine: 'balanced'}; return m.standingOrders = normalStanding(body.standing ?? body); }
   const rec = recordFor(w, id); need(rec && !rec.settled, 'You are not in a field battle');
