@@ -155,12 +155,13 @@ export function seasonPixels(codes, cols, rows, season = null) {
 // Bands are relative to the zoom that fits the whole continent on this screen (phones fit lower than desktops).
 // Importance of each settlement for the zoom hierarchy (visibility only: nothing is moved or removed).
 // 0 the kingdom's capital (the city nearest the realm's heart); 1 a landmark (the three provincial seats of each
-// realm farthest from its capital, so the continent reads evenly); 2 a provincial seat (the city nearest the middle
+// realm farthest from its capital, so the continent reads evenly, and garrisoned castles); 2 a provincial seat (the city nearest the middle
 // of its province); 3 other cities and fortresses; 4 abbeys and estates; 5 villages. Pure, tested in Node.
 export function settlementRanks(settlements = [], kingdoms = []) {
   const rank = new Map(), pos = q => [q.mapX ?? q.x, q.mapY ?? q.y], d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const base = {city: 3, fortress: 3, religious: 4, fiefdom: 4, village: 5};
-  for (const q of settlements) rank.set(q.id, base[q.type] ?? 5);
+  // a castle with a governor or commander is a seat of power: a landmark at every zoom
+  for (const q of settlements) rank.set(q.id, q.garrisoned && q.type === 'fortress' ? 1 : base[q.type] ?? 5);
   const cities = settlements.filter(q => q.type === 'city'), byRegion = new Map(), byProvince = new Map();
   for (const q of cities) {
     const m = /^(region-\d+)(-p\d+)?/.exec(q.id); if (!m) continue;

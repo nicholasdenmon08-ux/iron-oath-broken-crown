@@ -121,6 +121,7 @@ test('zoom hierarchy: six capitals and up to 18 landmarks at the continent, noth
   assert.ok(continent >= 6 && continent <= 24, 'continent shows capitals and a few landmarks: ' + continent);
   assert.ok([...r.values()].filter(v => rankVisible(v, 2.3 + 1.2, 2.3)).length < 120, 'regional zoom stays sparse');
   assert.equal(rankVisible(5, 2.3 + 3.5, 2.3), true, 'villages appear up close');
+  assert.equal(settlementRanks([{id: 'region-5-p0-c0-f0-fort', type: 'fortress', x: 1, y: 1, garrisoned: true}], []).get('region-5-p0-c0-f0-fort'), 1, 'a garrisoned castle is a landmark');
   assert.equal(JSON.stringify(all.map(p => [p.id, p.x, p.y])), before, 'coordinates untouched');
 });
 
