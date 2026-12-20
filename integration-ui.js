@@ -3,6 +3,7 @@
 // systems that had no controls, makes the terrain atlas the default world map, explains empty
 // pages, and adds a "What can I do now?" guide. It adds no mechanics: every control calls an
 // existing route with the payload that route already accepts.
+import {marketCards} from './market-ui.js?v=1';
 import {clarifyLabel, explainRefusal, hospitalityOptions, institutionOptions, familyOptions, claimOptions, rivalryOptions, rulerOptions, factionOptions, journalLines, installIdPrompt, renderOptions} from './journeys.js?v=1.40.4';
 
 const HINTS = {
@@ -507,7 +508,7 @@ function mountTown(ctx, section, force = false) {
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
   const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=42');
+    townModule ??= await import('./settlement-client.js?v=43');
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
   };
@@ -618,7 +619,25 @@ export function gate(button, reason) {
   why.id = 'ioWhy' + Math.random().toString(36).slice(2, 8); button.setAttribute('aria-describedby', why.id);
   button.after(why);
 }
+// integration.js spendTurn(): training, crafting, rituals, recruiting and battle each use one of 3 daily activity
+// turns. The pages say how many are left, and once they are spent those actions wait for the next day.
+export const TURN_ACTIONS = /— train for \d+ gold$|^Recruit (troops|levy)$|^Craft item \(|^Repair .+ \(\d+%\)$|^Perform ritual$|^Attack .+|^Field battle…$/;
+export function turnsLeft(s) { const t = s?.actor?.turnBudget; return 3 - (t && t.day === s.day ? t.used ?? 0 : 0); }
+function gateTurns(main, s) {
+  const left = turnsLeft(s);
+  for (const section of main.children) {
+    const acts = [...section.querySelectorAll('button')].filter(b => TURN_ACTIONS.test((b.dataset.ioRaw ?? b.textContent).trim()));
+    if (!acts.length) continue;
+    if (!section.querySelector('.ioTurns')) {
+      const n = document.createElement('p'); n.className = 'ioNote ioTurns'; n.setAttribute('role', 'status');
+      n.textContent = left > 0 ? 'Activity turns today: ' + left + ' of 3 left (training, crafting, rituals, recruiting and battle each use one).' : 'You have used all 3 activity turns today. Training, crafting, rituals, recruiting and battle open again on day ' + (s.day + 1) + '.';
+      (section.querySelector(':scope > .pageHero') ?? acts[0]).after(n);
+    }
+    if (left <= 0) for (const b of acts) if (!b.disabled) gate(b, 'No activity turns left today: this opens again on day ' + (s.day + 1) + '.');
+  }
+}
 function gateKnownRules(main, s) {
+  gateTurns(main, s);
   const ruler = (s.regions ?? []).some(r => r.owner === s.actor?.id);
   const court = sectionOf(main, 'Court');
   const appoint = court && [...court.querySelectorAll('button')].find(b => (b.dataset.ioRaw ?? b.textContent).trim() === 'Appoint officer');
@@ -751,7 +770,7 @@ export function enhance(ctx) {
     }
   }
   const military = sectionOf(main, 'Military'); if (military) militaryControls(wrapped, military);
-  const market = sectionOf(main, 'Market'); if (market) productionControls(wrapped, market);
+  const market = sectionOf(main, 'Market'); if (market) { marketCards(wrapped, market); productionControls(wrapped, market); }
   const trading = sectionOf(main, 'Trading houses') ?? market; if (trading) commerceControls(wrapped, trading);
   const guilds = sectionOf(main, 'Guilds & contracts') ?? sectionOf(main, 'Professions'); if (guilds) { institutionControls(wrapped, guilds); livelihoodControls(wrapped, guilds); knowledgeControls(wrapped, guilds); }
   const family = sectionOf(main, 'Family'); if (family) familyGrantControls(wrapped, family);

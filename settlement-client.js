@@ -261,7 +261,14 @@ async function createInstance(host, ctx) {
     b.onclick = async () => {
       if (confirmText && !(await (await import('/ui-kit.js')).askConfirm(confirmText))) return;
       b.disabled = true; const status = document.getElementById('status');
-      try { await run(); if (status) status.textContent = ''; flash(label + ' \u2014 done.'); await load(); ctx.onChanged?.(); }
+      // #21: say what the server did (its reply, the journal entry, the gold/food it changed), read after the refresh
+      const before = window.__ioLastState, log0 = (window.__ioPostLog ?? []).length;
+      try {
+        await run(); if (status) status.textContent = ''; await load(); await ctx.onChanged?.();
+        const m = await window.ioOutcomeUi?.().catch(() => null);
+        const o = m?.describeOutcome({label, before, after: window.__ioLastState, responses: (window.__ioPostLog ?? []).slice(log0).map(x => x.d)});
+        flash(o ? [o.title, ...o.lines, ...o.changes].join(' \u00b7 ') : label + ' \u2014 done.');
+      }
       catch (e) { if (status) status.textContent = e.message; flash(e.message, true); }
       finally { b.disabled = false; }
     };
