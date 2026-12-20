@@ -5,6 +5,7 @@
 // Desktop 1440x900 and phone 390x844 screenshots named round2-<scenario>-*.jpg, plus a commander close-up.
 //
 //   scripts/heavy.sh node scripts/battle-shots-r2.mjs --scenario river|siege [--out docs/screenshots/battle]
+import {warLedger} from '../warplus.js';
 import {spawn} from 'node:child_process';
 import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -38,7 +39,7 @@ await stopServer();
 
 // Stage the encounter in the temporary world only: the character's army and kit, an enemy host, a declared war.
 const w = JSON.parse(readFileSync(file, 'utf8'));
-const id = Object.values(w.accounts).find(a => a.actorId)?.actorId, a = w.actors[id];
+const id = joined.actorId ?? Object.values(w.accounts).map(x => x.actorId).find(x => x && w.actors[x]?.name === 'Aldric Penhallow'), a = w.actors[id];
 a.age = Math.max(a.age ?? 0, 32); a.soldiers = 140; a.army = {sword: 40, archer: 30, heavyCavalry: 20, spear: 30, levy: 20}; a.leadership = 70;
 const item = (iid, type, history = [{owner: id, event: 'bought', day: 1}]) => ({id: iid, type, durability: 100, quality: 60, rarity: 'common', history});
 a.items = {...(a.items ?? {}), 'shot-sword': item('shot-sword', 'arming_sword', [{owner: 'smith-of-ashford', event: 'crafted', day: 1}, {owner: 'grandsire', event: 'inherited', day: 2}, {owner: id, event: 'inherited', day: 3}]),
@@ -62,11 +63,18 @@ if (scenario === 'river') {
   // a siege of the enemy kingdom: our host stands before a fortress held by the enemy's garrison
   a.regionId = enemy.id; a.army = {sword: 50, archer: 30, engineer: 16, spear: 34, heavyCavalry: 10}; a.soldiers = 140; foe.regionId = enemy.id; foe.soldiers = 0; foe.army = {};
   const fort = Object.values(w.geography.places).filter(p => p.region === enemy.id && p.type === 'fortress').sort((x, y) => x.id.localeCompare(y.id))[0];
-  (w.warLedger ??= {}).garrisons ??= {}; w.warLedger.garrisons[fort.id] = {owner: foe.id, units: {spear: 24, archer: 18, levy: 14}}; w.warLedger.captives ??= {};
+  warLedger(w).garrisons[fort.id] = {owner: foe.id, units: {spear: 24, archer: 18, levy: 14}};
+  (w.exploration ??= {}).locations ??= {}; w.exploration.locations[id] = fort.id;
   enemy.fortification = 50; (w.sieges ??= {})[enemy.id] = {id, progress: 22, tactic: 'standard'};
 }
 writeFileSync(file, JSON.stringify(w));
 await startServer();
+if (process.argv.includes('--probe')) {
+  const get = async (path, body) => { const r = await fetch(base + path, {method: body ? 'POST' : 'GET', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + token}, body: body ? JSON.stringify(body) : undefined}); return [r.status, (await r.text()).slice(0, 1500)]; };
+  const st = await get('/state'); console.log('state', st[0], st[0] !== 200 ? st[1] : ''); console.log('file', file);
+  console.log('tactical', ...(await get('/tactical')));
+  await stopServer(); process.exit(0);
+}
 
 const cport = await freePort(), profile = mkdtempSync(join(tmpdir(), 'iron-battle-chrome-'));
 const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=' + cport, '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', 'about:blank'], {stdio: 'ignore'});
