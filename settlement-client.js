@@ -7,10 +7,10 @@
 import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=6';
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=4';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
-import {isoLayout} from './iso-layout.js?v=4';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=14';
-import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl} from './baked-kit.js?v=2';
-import {styleFor} from './regional-styles.js?v=1';
+import {isoLayout} from './iso-layout.js?v=5';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=15';
+import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS} from './baked-kit.js?v=3';
+import {styleFor} from './regional-styles.js?v=2';
 
 let instance = null, PH = null, refreshing = null;
 // Painted art outlives a settlement's scene: revisiting (or returning to the previous place) only re-uploads it.
@@ -535,7 +535,7 @@ async function createInstance(host, ctx) {
     const Phaser = PH = await loadPhaser();
     // Approved Merlin art for this kingdom replaces engine painting by asset key (no per-file code).
     overrides = await fetch('/assets/overrides.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
-    class Boot extends Phaser.Scene { constructor() { super('boot'); } preload() { loadSheets(this, {town: SHEETS.town, dungeon: SHEETS.dungeon}); for (const [id, o] of Object.entries(overrides)) if (id.split(':')[1] === view.region.name) this.load.image('ov:' + id, o.url); if (baked && !venue) for (const sp of bakedNeeds(baked, isoLayout(view, map), view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear'))) { const mob = isCoarse(); if (!this.textures.exists(bakedTextureKey(sp, mob))) this.load.image(bakedTextureKey(sp, mob), bakedUrl(baked, sp, mob)); if (sp.shadow && !this.textures.exists(bakedShadowKey(sp))) this.load.image(bakedShadowKey(sp), bakedShadowUrl(baked, sp)); } if (baked && !venue) { const L0 = isoLayout(view, map), g = bakedGround(baked, L0, view.place.id, L0.season, view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear')), mob = isCoarse(); if (g && !this.textures.exists(bakedGroundKey(g, mob))) this.load.image(bakedGroundKey(g, mob), bakedGroundUrl(baked, g, mob)); } } create() { this.scene.start(mode()); } }
+    class Boot extends Phaser.Scene { constructor() { super('boot'); } preload() { loadSheets(this, {town: SHEETS.town, dungeon: SHEETS.dungeon}); for (const [id, o] of Object.entries(overrides)) if (id.split(':')[1] === view.region.name) this.load.image('ov:' + id, o.url); if (baked && !venue) for (const sp of bakedNeeds(baked, isoLayout(view, map), view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear'))) { const mob = isCoarse(); if (!this.textures.exists(bakedTextureKey(sp, mob))) this.load.image(bakedTextureKey(sp, mob), bakedUrl(baked, sp, mob)); if (sp.shadow && !this.textures.exists(bakedShadowKey(sp))) this.load.image(bakedShadowKey(sp), bakedShadowUrl(baked, sp)); } if (baked && !venue) { const L0 = isoLayout(view, map), g = bakedGround(baked, L0, view.place.id, L0.season, view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear')), mob = isCoarse(); if (g && !this.textures.exists(bakedGroundKey(g, mob))) this.load.image(bakedGroundKey(g, mob), bakedGroundUrl(baked, g, mob)); const tl = bakedTiles(baked, L0.style.kingdom, L0.season, view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear')); if (tl) for (const kd of TILE_KINDS) if (!this.textures.exists(bakedTileKey(tl, kd))) this.load.image(bakedTileKey(tl, kd), bakedTileUrl(tl, kd)); } } create() { this.scene.start(mode()); } }
     class Town extends Phaser.Scene { constructor() { super('town'); } create() { buildTown(this); } }
     class Interior extends Phaser.Scene { constructor() { super('interior'); } create() { buildInterior(this); } }
     game = await createGame(stage, [Boot, Town, Interior]);

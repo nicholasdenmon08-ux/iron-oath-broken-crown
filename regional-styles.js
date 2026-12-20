@@ -87,7 +87,7 @@ export const STYLES = Object.freeze({
     clothing: {common: ['#4a5a6a', '#5a5a50', '#3e4a5a', '#6a6458'], wealthy: ['#2a4a6a', '#5a2a2a', '#3a3a4a'], guard: {tabard: '#2a4a6a', trim: '#e8e8e8', metal: '#8a9096'}},
     skin: ['#ecd0b6', '#dcb898', '#c8a07c'], hair: ['#2a2420', '#5a3e2a', '#9a6a3a', '#c8a878'],
     heraldry: {field: '#2a4a6a', charge: '#f0f0f0', motif: 'silver ship and gull'}, defences: 'granite sea wall with drum towers',
-    light: {grade: '#e2eef6', strength: .08},
+    light: {grade: '#ffe9c8', strength: .07}, // warm coastal sun (was a cool #e2eef6 that turned slate lilac); regional-architecture.js
   }),
 });
 

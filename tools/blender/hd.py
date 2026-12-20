@@ -77,7 +77,11 @@ class NT:
             sep = self.N.new('ShaderNodeSeparateXYZ'); self.L.new(tc.outputs['Object'], sep.inputs[0])
             add = self.math('ADD', sep.outputs[0], sep.outputs[1])
             comb = self.N.new('ShaderNodeCombineXYZ'); self.L.new(add, comb.inputs[0]); self.L.new(sep.outputs[2], comb.inputs[1]); self.L.new(sep.outputs[0], comb.inputs[2])
-            v = comb.outputs[0]
+            # horizontal faces (wall tops, sills, flat roofs) take plan coordinates, so courses never streak across them
+            ns = self.N.new('ShaderNodeSeparateXYZ'); self.L.new(tc.outputs['Normal'], ns.inputs[0])
+            flat = self.math('GREATER_THAN', self.math('ABSOLUTE', ns.outputs[2]), .7)
+            mx = self.N.new('ShaderNodeMix'); mx.data_type = 'VECTOR'; self.L.new(flat, mx.inputs[0]); self.L.new(comb.outputs[0], mx.inputs[4]); self.L.new(tc.outputs['Object'], mx.inputs[5])
+            v = mx.outputs[1]
         if scale != (1, 1, 1):
             mp = self.N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = scale; self.L.new(v, mp.inputs['Vector']); v = mp.outputs[0]
         return v
@@ -127,7 +131,7 @@ def granite(name, base, coursed=False, wash=None, lichen=.35, grime=.3):
         if coursed:
             v = t.coords('wall')
             br = t.n('ShaderNodeTexBrick', Vector=v, Scale=1.0, **{'Mortar Size': .018, 'Mortar Smooth': .5, 'Brick Width': .62, 'Row Height': .31, 'Bias': 0}); br.offset = .5; br.squash_frequency = 2
-            br.inputs['Color1'].default_value = shade(base, 1.12); br.inputs['Color2'].default_value = shade(base, .74); br.inputs['Mortar'].default_value = (0, 0, 0, 1)
+            br.inputs['Color1'].default_value = shade(base, 1.16); br.inputs['Color2'].default_value = shade(base, .66); br.inputs['Mortar'].default_value = (0, 0, 0, 1)
             stone_col = br.outputs['Color']; mask = t.math('SUBTRACT', 1.0, br.outputs['Fac'])
         else:
             v = t.coords('wall', (2.4, 3.6, 2.4))
@@ -135,10 +139,12 @@ def granite(name, base, coursed=False, wash=None, lichen=.35, grime=.3):
             mask = t.math('MINIMUM', t.math('MULTIPLY', vo.outputs['Distance'], 14.0), 1.0)  # 1 on stone, 0 in the joints
             vc = t.n('ShaderNodeTexVoronoi', Vector=v, Scale=1.0, Randomness=.85)
             sep = t.n('ShaderNodeSeparateColor', Color=vc.outputs['Color'])
-            stone_col = t.ramp(sep.outputs[0], [(0, shade(base, .78)), (.35, shade(base, .95)), (.6, shade('#8e8676', 1.0)), (.85, shade('#7c8590', 1.0)), (1, shade(base, 1.15))])
+            stone_col = t.ramp(sep.outputs[0], [(0, shade(base, .6)), (.3, shade(base, .85)), (.55, shade('#948c80', 1.0)), (.8, shade('#76787a', .9)), (1, shade(base, 1.24))])
         speck = t.noise(t.coords('xyz'), 90, 2, .7)
+        broad = t.ramp(t.noise(t.coords('xyz'), .35, 3), [(.3, (.76, .76, .76, 1)), (.7, (1.12, 1.11, 1.09, 1))])  # building-scale weathering bands
         stone = t.mix(.5, stone_col, t.ramp(speck, [(.35, (.78, .78, .78, 1)), (.65, (1.12, 1.12, 1.12, 1))]), 'MULTIPLY')
-        mortar_col = shade('#9a9282', .9)
+        stone = t.mix(.8, stone, broad, 'MULTIPLY')
+        mortar_col = shade('#7e776a', .8)
         col = t.mix(mask, mortar_col, stone)
         # lichen and grime
         lz = t.noise(t.coords('xyz'), 2.2, 6, .6)
@@ -151,7 +157,7 @@ def granite(name, base, coursed=False, wash=None, lichen=.35, grime=.3):
         if wash:
             wn = t.noise(t.coords('xyz'), 1.6, 8, .65)
             low = t.n('ShaderNodeMapRange', Value=t.z(), **{'From Min': 0, 'From Max': 1.8, 'To Min': .25, 'To Max': 0}).outputs[0]
-            worn = t.math('GREATER_THAN', t.math('ADD', wn, low), .61)  # 1 where the wash has flaked off
+            worn = t.math('GREATER_THAN', t.math('ADD', wn, low), .57)  # 1 where the wash has flaked off
             wcol = t.mix(t.math('MULTIPLY', t.noise(t.coords('xyz'), 4, 5), .12), shade(wash, 1.0), shade(wash, .86))
             damp = t.math('MULTIPLY', t.n('ShaderNodeMapRange', Value=t.z(), **{'From Min': .2, 'From Max': 1.3, 'To Min': .55, 'To Max': 0}).outputs[0], t.math('ADD', .4, t.noise(t.coords('xyz'), 3, 6)))
             wcol = t.mix(damp, wcol, shade('#8e8f7e', 1.0))
@@ -184,7 +190,7 @@ def slate_mat(name, base):
     def b(t):
         geo = t.N.new('ShaderNodeNewGeometry')
         rnd = geo.outputs['Random Per Island']
-        c = t.ramp(rnd, [(0, shade(base, .55)), (.35, shade(base, .72)), (.7, shade('#4e5660', .85)), (.9, shade('#5e5a56', .8)), (1, shade(base, .95))])
+        c = t.ramp(rnd, [(0, shade('#36393d', 1.0)), (.35, shade('#43474c', 1.0)), (.65, shade('#4e5156', 1.0)), (.85, shade('#55534f', 1.0)), (1, shade('#62615c', 1.0))])  # natural blue-grey slate, low saturation
         lz = t.noise(t.coords('xyz'), 3.0, 6, .62)
         spots = t.math('MULTIPLY', t.math('GREATER_THAN', t.math('ADD', lz, t.math('MULTIPLY', t.noise(t.coords('xyz'), 40, 2), .3)), .86), .55)
         c = t.mix(spots, c, shade('#9a9270', 1.0))                     # sparse lichen rosettes
@@ -197,7 +203,9 @@ def thatch_mat(name, base):
     def b(t):
         v = t.coords('wall', (1, 1, 1))
         wv = t.n('ShaderNodeTexWave', Vector=v, Scale=38.0, Distortion=9.0, Detail=6.0, **{'Detail Scale': 3.0}); wv.wave_type = 'BANDS'; wv.bands_direction = 'X'
-        c = t.ramp(wv.outputs['Fac'], [(0, shade(base, .45)), (.45, shade(base, .82)), (1, shade(base, 1.05))])
+        c = t.ramp(wv.outputs['Fac'], [(0, shade(base, .3)), (.4, shade(base, .7)), (.75, shade(base, .92)), (1, shade('#c8b890', 1.0))])
+        geo = t.N.new('ShaderNodeNewGeometry')
+        c = t.mix(.6, c, t.ramp(geo.outputs['Random Per Island'], [(0, (.72, .72, .72, 1)), (1, (1.1, 1.08, 1.04, 1))]), 'MULTIPLY')  # bundle-to-bundle variation
         age = t.noise(t.coords('xyz'), 1.2, 5)
         c = t.mix(t.math('MULTIPLY', age, .55), c, shade('#6a6450', 1.0))
         moss = t.math('MULTIPLY', t.math('GREATER_THAN', t.noise(t.coords('xyz'), 2.5, 6), .64), .5)
@@ -463,9 +471,9 @@ class HDStyle(K.Style):
     def __init__(self, name):
         super().__init__(name)
         p = K.PAL[name]; self.hd = True
-        self.stone = granite(name + ':hd-ashlar', '#8a8174', coursed=True, lichen=.3)
-        self.rubble = granite(name + ':hd-rubble', '#8a8478', lichen=.45)
-        self.whitewash = granite(name + ':hd-wash', '#8a8478', wash='#e2ddcf', lichen=.15)
+        self.stone = granite(name + ':hd-ashlar', '#8c8984', coursed=True, lichen=.3)
+        self.rubble = granite(name + ':hd-rubble', '#8a8580', lichen=.45)
+        self.whitewash = granite(name + ':hd-wash', '#8a8580', wash='#cfcabe', lichen=.15)  # weathered limewash, not paint-white
         self.plaster = granite(name + ':hd-plaster', '#8a8478', wash=p['plaster'], lichen=.1)
         self.timber = oak(name + ':hd-oak', p['timber'], .3); self.wood = oak(name + ':hd-wood', '#5e4a36', .25)
         self.plank = oak(name + ':hd-plank', '#6e5a44', .45); self.door = oak(name + ':hd-door', p['door'], .15)
@@ -476,13 +484,127 @@ class HDStyle(K.Style):
         self.roofs = {'slate': plain_hd(name + ':hd-slate-bed', '#2a2e34', .8), 'thatch': thatch_mat(name + ':hd-thatch', p['roof']['thatch']),
                       'tile': plain_hd(name + ':hd-tile', p['roof']['tile'], .7), 'shingle': oak(name + ':hd-shingle', '#6e5c48', .5)}
         self.slate = slate_mat(name + ':hd-slates', p['roof']['slate'])
-        self.straw = thatch_mat('hd-straw', '#c8a45a'); self.leaf = plain_hd('hd-boxleaf', '#3e5a2a', .8, scale=30, bump=.6)
+        self.straw = thatch_mat('hd-straw', '#b4a074'); self.leaf = plain_hd('hd-boxleaf', '#3e5a2a', .8, scale=30, bump=.6)
         self.seed = 0
     def lay_roof(self, k, roof, e0, e1, r0, r1):
         self.seed += 1
         if roof in ('slate', 'shingle', 'tile'): lay_slates(k, self.slate if roof == 'slate' else self.roofs[roof], e0, e1, r0, r1, self.seed, **({} if roof == 'slate' else {'width': (.18, .26), 'expo': .14}))
+        elif roof == 'thatch':  # shaggy stepped courses of bundled straw so the thatch reads at game zoom
+            lay_slates(k, self.roofs['thatch'], e0, e1, r0, r1, self.seed, length=.55, expo=.24, width=(.35, .7), lift=.07)
 
 K.chimney = hd_chimney  # every recipe gets flashed chimneys with pots
+
+# Conical slate roofs (chapel spire, keep turrets) are laid slate by slate like the pitched roofs.
+HD_ST = None
+_cyl = K.Kit.cyl
+def _slated_cyl(self, m, c, r, z0, z1, n=12, r1=None, layer='base', smooth=True, sy=1.0):
+    _cyl(self, m, c, r, z0, z1, n=n, r1=r1, layer=layer, smooth=smooth, sy=sy)
+    if HD_ST is not None and layer == 'base' and m is HD_ST.roofs.get('slate') and r1 is not None and r1 < .25 * r and z1 > z0:
+        apex = (c[0], c[1], z1)
+        for i in range(n):
+            a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+            e0 = (c[0] + math.cos(a0) * r, c[1] + math.sin(a0) * r * sy, z0); e1 = (c[0] + math.cos(a1) * r, c[1] + math.sin(a1) * r * sy, z0)
+            lay_slates(self, HD_ST.slate, e1, e0, apex, apex, 700 + i + int(z0 * 10), width=(.12, .2))
+K.Kit.cyl = _slated_cyl
+_poly = K.Kit.poly
+def _slated_poly(self, m, verts, faces, layer='base', smooth=False):
+    _poly(self, m, verts, faces, layer=layer, smooth=smooth)
+    if HD_ST is not None and layer == 'base' and m is HD_ST.roofs.get('slate'):
+        top = max(range(len(verts)), key=lambda i: verts[i][2])
+        for f in faces:  # triangular faces meeting at the apex (spires, pyramid caps)
+            if len(f) == 3 and top in f:
+                a, b = [verts[i] for i in f if i != top]
+                if verts[top][2] - min(a[2], b[2]) > .5: lay_slates(self, HD_ST.slate, a, b, verts[top], verts[top], 800 + f[0] * 7 + f[1], width=(.14, .22))
+K.Kit.poly = _slated_poly
+
+def hd_keep(k, st, tw, th, v):
+    """The keep with a proper lead flat roof behind the parapet (was a bare stone top that streaked), a roof hatch,
+    a stair turret cap and slated turret cones."""
+    rect, height = K.keep(k, st, tw, th, v)
+    x0, y0, x1, y1 = rect; kr = (x0 + 1.0, y0 + 2.4, x1 - 1.0, y1); h = 15.0
+    lead = plain_hd('hd-lead-roof', '#5e6064', .45, var=.18, scale=3, bump=.3)
+    k.box(lead, kr[0] + .05, kr[1] + .05, h + .6, kr[2] - .05, kr[3] - .05, h + .66)
+    for i in range(1, 6):  # lead rolls (seams)
+        x = kr[0] + (kr[2] - kr[0]) * i / 6; k.box(lead, x - .04, kr[1] + .1, h + .66, x + .04, kr[3] - .1, h + .72)
+    hx, hy = (kr[0] + kr[2]) / 2 + 1.2, (kr[1] + kr[3]) / 2
+    k.box(st.plank, hx - .5, hy - .4, h + .66, hx + .5, hy + .4, h + 1.0)
+    k.box(st.rubble, kr[0] + .6, kr[3] - 1.6, h + .66, kr[0] + 1.6, kr[3] - .6, h + 2.4)        # stair head
+    K.gable_roof(k, st, (kr[0] + .5, kr[3] - 1.7, kr[0] + 1.7, kr[3] - .5), h + 2.4, .9, 'x', roof='slate', gable_finish='stone', over=.12, gable_over=.1)
+    k.box(st.snow, kr[0] + .1, kr[1] + .1, h + .72, kr[2] - .1, kr[3] - .1, h + .82, layer='snow')
+    return rect, height
+
+def hd_bush(k, st, season, kind):
+    """Leaf-card shrubs (was a cluster of blobs)."""
+    R = random.Random(kind); cols = ['#2e4a24', '#3a5a2a', '#4a6a30'] if kind == 'bush' else ['#3e5a2a', '#4e6a32', '#5e7a3a']
+    leaves = foliage_mat('hd-' + kind, 'leaves', cols, '#d8c84a' if kind == 'shrub' else None, seed=31 if kind == 'bush' else 32)
+    tapered(k, oak('hd-bark-shrub', '#4a3e32', .1), (0, 0, 0), (0, 0, .5), .05, .02, n=5)
+    for i in range(34 if kind == 'bush' else 26):
+        p = Vector(((R.random() - .5) * 1.1, (R.random() - .5) * .9, .25 + R.random() * .7))
+        card(k, leaves, p, .45 + R.random() * .25, ((R.random() - .5) * 2, (R.random() - .5) * 2, .8), R.random() * 6.28)
+    k.blob(st.snow, (0, 0, .95), .45, 3, sub=2, sz=.25, layer='snow')
+    return 1.1
+
+def hd_haystack(k, st):
+    """A rick on a stone staddle base with a thatched cap, rope weights and loose straw cards."""
+    straw = st.straw; R = random.Random(7)
+    k.cyl(st.rubble, (0, 0), .95, 0, .18, n=16)
+    prof = [(.18, .82), (.5, .95), (.9, 1.0), (1.25, .97), (1.5, .85), (1.75, .62), (1.95, .32), (2.05, .08)]
+    for (za, ra), (zb, rb) in zip(prof, prof[1:]): k.cyl(straw, (0, 0), ra, za, zb, n=20, r1=rb)
+    rope = K.mat('rope', '#a08a5a', 'plain', .9)
+    for a in range(4):
+        aa = a * math.pi / 2 + .4; k.obox(rope, (math.cos(aa) * .2, math.sin(aa) * .2, 1.95), (math.cos(aa) * .95, math.sin(aa) * .95, 1.3), .025, .025)
+        k.cyl(st.rubble, (math.cos(aa) * 1.0, math.sin(aa) * 1.0), .07, 1.0, 1.25, n=6)
+    g = foliage_mat('hd-loose-straw', 'grass', ['#a89a72', '#b8a67a', '#9a8a62'], seed=41)
+    for i in range(90):
+        z = .25 + R.random() * 1.6; a = R.random() * 6.28; rr = (1.0 if z < 1.3 else 1.0 - (z - 1.3) * .9) + R.random() * .08
+        card(k, g, (math.cos(a) * rr, math.sin(a) * rr, z), .4, (math.cos(a), math.sin(a), .2), R.random() * 6.28)
+    k.cyl(st.snow, (0, 0), 1.0, 1.3, 2.05, n=18, r1=.15, layer='snow')
+    return 2.1
+
+def library(k, st, tw, th, v):
+    """Juniperwatercross library: a two-storey granite ashlar hall with a round-arched arcade, slate hip roof,
+    a lead-capped book-lantern on the ridge and a stepped arched doorway (8x6 footprint, door on the door cell)."""
+    rect = K.body_rect(tw, th); x0, y0, x1, y1 = rect; du = K.door_u(tw)
+    K.plinth(k, st, rect, .6, st.rubble)
+    k.box(st.stone, x0, y0, .6, x1, y1, 7.4)
+    k.box(st.rubble, x0 - .08, y0 - .08, 3.7, x1 + .08, y1 + .08, 3.95)       # string course
+    k.box(st.rubble, x0 - .12, y0 - .12, 7.2, x1 + .12, y1 + .12, 7.5)        # cornice
+    for face, (a, b) in (('S', (x0, x1)), ('E', (y0, y1))):
+        n = int((b - a) / 1.7)
+        for i in range(n):
+            u = a + (b - a) * (i + .5) / n
+            if face == 'S' and abs(u - du) < 1.2: continue
+            K.window(k, st, face, rect, u, 1.3, .9, 1.7, arched=True)
+            K.window(k, st, face, rect, u, 4.5, .8, 1.9, arched=True)
+            K.fbox(k, st.rubble, face, rect, u - .55, u + .55, 1.1, 1.3, 0, .12)   # sills
+        for u in (a + .15, b - .15): K.fbox(k, st.rubble, face, rect, u - .18, u + .18, .6, 7.2, 0, .1)  # quoins
+    K.door(k, st, 'S', rect, du, w=1.5, h=2.6, double=True, arched=True)
+    for i in range(3): k.box(st.rubble, du - 1.3 - i * .15, y0 - .3 - i * .3, 0, du + 1.3 + i * .15, y0 - i * .3, .6 - i * .2)
+    zr = K.hip_roof(k, st, rect, 7.4, .75, over=.45, roof='slate')
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    k.box(st.timber, cx - .7, cy - .7, zr - .6, cx + .7, cy + .7, zr + .8)
+    for f in ('S', 'E'): K.window(k, st, f, (cx - .7, cy - .7, cx + .7, cy + .7), cx if f == 'S' else cy, zr - .3, .7, .8, lit=False)
+    k.cyl(plain_hd('hd-lead-cap', '#5e6064', .45), (cx, cy), 1.0, zr + .8, zr + 1.7, n=4, r1=0, smooth=False)
+    for x in (x0 + 1.2, x1 - 1.2): K.chimney(k, st, x, cy + .8, 7.4, zr + .4, .7, .7)
+    K.lantern(k, st, K.face_pt('S', du + 1.3, 2.6, .25, rect))
+    return rect, zr + 1.7
+
+# ---------------------------------------------------------------- Westmark houses: predominantly granite
+# Variant traits mirror the game's own building design (settlement-art: design.material, design.roofMat), so a house the
+# simulation designed as whitewashed granite under slate always gets a whitewashed-granite sprite, thatch appears only on
+# the cottages the simulation thatched (poorer cottages, ~17% of Westmark houses), and timber only on the few merchant
+# houses it framed in timber (~3%). See docs/regional-architecture.md and regional-architecture.js.
+WESTMARK_HD_HOUSES = [
+    ({'material': 'whitewash', 'roof': 'slate'}, dict(storeys=1, finish='whitewash', roof='slate', ridge='x', pitch=1.0, chimney='gable', shutters=True, boxes=False, trim=0, painted_door=True, bench=True)),
+    ({'material': 'whitewash', 'roof': 'slate'}, dict(storeys=2, finish='whitewash', roof='slate', ridge='y', pitch=.95, chimney='gable', shutters=True, boxes=True, trim=1, painted_door=True)),
+    ({'material': 'stone', 'roof': 'thatch'}, dict(storeys=1, finish='rubble', roof='thatch', ridge='x', pitch=1.1, chimney='gable', shutters=False, annex='lean-to', barrel=True)),
+    ({'material': 'timber', 'roof': 'slate'}, dict(storeys=2, finish='stone', upper='timber', roof='slate', ridge='x', pitch=.95, chimney='ridge', shutters=True, trim=2, jetty=True, annex='woodstore')),
+    ({'material': 'stone', 'roof': 'slate'}, dict(storeys=1, finish='stone', roof='slate', ridge='y', pitch=1.05, chimney='gable', shutters=True, trim=3, painted_door=True, nets=True)),
+    ({'material': 'whitewash', 'roof': 'slate'}, dict(storeys=1, finish='whitewash', roof='slate', ridge='y', pitch=1.05, chimney='ridge', shutters=True, trim=2, painted_door=True, annex='lean-to')),
+    ({'material': 'stone', 'roof': 'slate'}, dict(storeys=2, finish='rubble', roof='slate', ridge='x', pitch=.95, chimney='gable', shutters=True, trim=3, boxes=True)),
+    ({'material': 'whitewash', 'roof': 'thatch'}, dict(storeys=1, finish='whitewash', roof='thatch', ridge='y', pitch=1.1, chimney='gable', shutters=False, bench=True)),
+]
+
 
 def dress(k, st, kind, variant, rect, tw, th):
     """Building-specific clutter, all inside the footprint."""
@@ -495,6 +617,9 @@ def dress(k, st, kind, variant, rect, tw, th):
         if variant == 3: crate(k, st, x1 - .5, y0 - .45)
         if variant == 4:
             for i in range(3): creel(k, st, x1 + .35, y0 + .5 + i * .65)
+        if variant == 5: sea_pinks(k, (x1 - .6, y0 - .35, 0), 5, 15); crate(k, st, x0 + .5, y0 - .45, 0, .45)
+        if variant == 6: ivy(k, st, 'S', rect, x0 + .2, x0 + 1.4, 2.2, 16); crate(k, st, x1 - .4, y0 - .45, 0, .45)
+        if variant == 7: sea_pinks(k, (x0 + .5, y0 - .35, 0), 7, 17); washing_line(k, st, (x1 + .25, y0 + .2), (x1 + .25, y1 - .3), 17)
         dry_wall(k, st, [(x1 + .45, -D + .15), (x1 + .45, y1)], .8, variant)
         grass_tufts(k, [(x0 + .2, y0 - .25, 0), (x1 + .2, y1 - .3, 0), (x0 + 1.6, y0 - .35, 0)], variant)
     elif kind == 'tavern':
@@ -507,6 +632,9 @@ def dress(k, st, kind, variant, rect, tw, th):
         grass_tufts(k, [(x1 - .3, y0 + 1.0 + i * .7, 0) for i in range(5)], 4)
     elif kind == 'smithy':
         crate(k, st, x0 + .6, y0 + .5, 0, .45)
+    elif kind == 'library':
+        sea_pinks(k, (x0 + .8, y0 - .4, 0), 6, 21); sea_pinks(k, (x1 - .8, y0 - .4, 0), 6, 22)
+        grass_tufts(k, [(x1 + .25, y0 + 1 + i * .9, 0) for i in range(4)], 21)
     elif kind == 'hall':
         sea_pinks(k, (x0 + 1.0, y0 - .45, 0), 6, 12); sea_pinks(k, (x1 - 1.0, y0 - .45, 0), 6, 13)
 
@@ -549,7 +677,7 @@ def setup():
     sc.view_settings.view_transform = 'AgX'
     try: sc.view_settings.look = 'AgX - Medium High Contrast'
     except Exception: pass
-    sc.view_settings.exposure = float(ARGS.get('exposure', 0))
+    sc.view_settings.exposure = float(ARGS.get('exposure', .1))
     world = bpy.data.worlds.new('sky'); sc.world = world; world.use_nodes = True; wn = world.node_tree.nodes
     bg = wn['Background']
     try:
@@ -558,10 +686,11 @@ def setup():
             try: sky.sky_type = t; break
             except Exception: pass
         sky.sun_disc = False; sky.sun_elevation = math.radians(K.SUN_EL); sky.sun_rotation = math.radians(K.SUN_AZ + 180)
-        world.node_tree.links.new(sky.outputs[0], bg.inputs['Color']); bg.inputs['Strength'].default_value = .13
+        warm = wn.new('ShaderNodeMix'); warm.data_type = 'RGBA'; warm.blend_type = 'MULTIPLY'; warm.inputs[0].default_value = .35; warm.inputs[7].default_value = lin('#ffeedd')
+        world.node_tree.links.new(sky.outputs[0], warm.inputs[6]); world.node_tree.links.new(warm.outputs[2], bg.inputs['Color']); bg.inputs['Strength'].default_value = .085
     except Exception as e:
         print('sky fallback', e); bg.inputs['Color'].default_value = lin('#a8b8cc'); bg.inputs['Strength'].default_value = .6
-    sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = 4.8; sun.angle = math.radians(2.0); sun.color = lin('#ffe4c4')[:3]
+    sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = 5.2; sun.angle = math.radians(2.0); sun.color = lin('#ffe6c8')[:3]
     so = bpy.data.objects.new('sun', sun); sc.collection.objects.link(so)
     az, el = math.radians(K.SUN_AZ), math.radians(K.SUN_EL)
     frm = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))
@@ -724,7 +853,7 @@ if ARGS.get('walls'):
 # ================================================================ catalogue (Westmark flagship + shared pieces)
 def catalogue():
     out = []
-    for i, v in enumerate(K.WESTMARK_HOUSES):
+    for i, (traits, v) in enumerate(WESTMARK_HD_HOUSES):
         out.append(('Westmark', 'house', i, lambda k, st, v=v: K.house(k, st, 4, 4, v), (4, 4)))
     W = {'roof': 'slate', 'trim': 0}
     out += [
@@ -735,7 +864,8 @@ def catalogue():
         ('Westmark', 'stable', 0, lambda k, st: K.stable(k, st, 7, 5, dict(W, finish='rubble')), (7, 5)),
         ('Westmark', 'mill', 0, lambda k, st: K.mill(k, st, 6, 5, dict(W, ground='rubble', upper='whitewash')), (6, 5)),
         ('Westmark', 'harbour', 0, lambda k, st: K.harbour(k, st, 9, 5, dict(W)), (9, 5)),
-        ('Westmark', 'keep', 0, lambda k, st: K.keep(k, st, 11, 9, dict(W, banner='#2a4a6a')), (11, 9)),
+        ('Westmark', 'keep', 0, lambda k, st: hd_keep(k, st, 11, 9, dict(W, banner='#2a4a6a')), (11, 9)),
+        ('Westmark', 'library', 0, lambda k, st: library(k, st, 8, 6, {}), (8, 6)),
     ]
     for i, v in enumerate([dict(awning=('#a83a2a', '#e8e0cc'), goods='produce', seed=1), dict(awning=('#2f5a8a', '#e8e0cc'), goods='cloth', seed=2), dict(awning=('#b8903a', '#5a4030'), goods='pottery', seed=3)]):
         out.append(('any', 'marketstall', i, lambda k, st, v=v: K.stall(k, st, v), (1.6, 1.1)))
@@ -749,7 +879,8 @@ PROPS = ['barrel', 'bucket', 'cart', 'logs', 'bush', 'shrub', 'haystack']
 def main():
     out_dir = PREVIEW if PREVIEW else OUT; os.makedirs(out_dir, exist_ok=True)
     sc, co, root, frm = setup()
-    st = HDStyle('Westmark')
+    global HD_ST
+    st = HDStyle('Westmark'); HD_ST = st
     mpath = os.path.join(OUT, 'manifest.json')
     old = json.load(open(mpath)) if os.path.exists(mpath) else {'sprites': []}
     sprites = {s['key']: s for s in old.get('sprites', [])}
@@ -774,9 +905,11 @@ def main():
                 if geo: K.clear_kit(geo[0])
                 k = K.Kit(); st.seed = zlib.crc32(base.encode()) % 1000
                 if cat == 'building':
-                    rect, height = fn(k, st); dress(k, st, kind, variant, rect, *foot) if kind in K.FOOT else None; origin = 'footprint-corner'
+                    rect, height = fn(k, st); dress(k, st, kind, variant, rect, *foot) if kind in K.FOOT or kind == 'library' else None; origin = 'footprint-corner'
                 elif cat == 'tree': height = hd_tree(k, st, kind, variant, season); rect = (-.4, -.4, .4, .4); origin = 'centre'
-                else: height = K.prop(k, st, kind); rect = (-.5, -.5, .5, .5); origin = 'centre'
+                else:
+                    height = hd_bush(k, st, season, kind) if kind in ('bush', 'shrub') else hd_haystack(k, st) if kind == 'haystack' else K.prop(k, st, kind)
+                    rect = (-.5, -.5, .5, .5); origin = 'centre'
                 objs = k.build(root); geo = (objs, k, rect, height, origin)
             objs, k, rect, height, origin = geo
             winter = season == 'winter'
@@ -803,17 +936,18 @@ def main():
             key = 'baked:' + style + ':' + kind + ':' + str(variant) + ':' + season
             sprites[key] = {
                 'key': key, 'style': style, 'kind': kind, 'variant': variant, 'season': season,
-                'category': cat if (kind in K.FOOT or cat != 'building') else 'piece', 'file': f2, 'size': [W, H], 'res': 2,
+                'category': cat if (kind in K.FOOT or kind == 'library' or cat != 'building') else 'piece', 'file': f2, 'size': [W, H], 'res': 2,
                 'anchor': to_px((0, 0, 0)), 'origin': origin, 'footprint': list(foot),
                 'collision': [[round(x0 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y0 / T, 3)], [round(x0 / T, 3), round(-y0 / T, 3)]] if origin == 'footprint-corner' else [[-.25, -.25], [.25, -.25], [.25, .25], [-.25, .25]],
                 'mass': K.mass_of(rect, height) if origin == 'footprint-corner' else None, 'height': round(height, 2),
                 'hit': [[round(a, 1), round(b, 1)] for a, b in hull],
-                'door': [math.floor(foot[0] / 2), foot[1]] if cat == 'building' and kind in K.FOOT else None,
+                'door': [math.floor(foot[0] / 2), foot[1]] if cat == 'building' and (kind in K.FOOT or kind == 'library') else None,
                 'smoke': [to_px(p) for p in k.smoke], 'forge': to_px(k.forge) if k.forge else None,
                 'mobile': {'file': f1, 'size': [W // 2, H // 2], 'res': 1},
                 'shadow': {'file': fs, 'size': [sW, sH], 'res': 1, 'anchor': sA},
                 'licence': K.LICENCE, 'generator': generator, 'approval': K.APPROVAL, 'quality': 'hd',
             }
+            if kind == 'house' and style == 'Westmark': sprites[key]['traits'] = WESTMARK_HD_HOUSES[variant][0]
             if kind in ('wallrun', 'walltower'):  # curtain-wall pieces: placed at the run start / tower centre like paintWallRun
                 e = sprites[key]; e['origin'] = 'run-start' if kind == 'wallrun' else 'centre'; e['category'] = 'piece'
                 e['collision'] = [[round(x0 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y0 / T, 3)], [round(x0 / T, 3), round(-y0 / T, 3)]]

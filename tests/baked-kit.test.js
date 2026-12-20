@@ -7,7 +7,7 @@ import {seedWorld} from '../world.js';
 import {settlementView} from '../settlement-view.js';
 import {settlementMap} from '../settlement-map.js';
 import {isoLayout} from '../iso-layout.js';
-import {validateBakedManifest, bakedBuilding, bakedTree, bakedNeeds, bakedMeta, bakedTextureKey, bakedShadowKey, bakedUrl, bakedSeason, groundFingerprint, bakedGround, bakedGroundKey, bakedWall, bakedTower, BAKED_LICENCE, BAKED_APPROVAL} from '../baked-kit.js';
+import {validateBakedManifest, bakedBuilding, bakedTree, bakedNeeds, bakedMeta, bakedTextureKey, bakedShadowKey, bakedUrl, bakedSeason, groundFingerprint, bakedGround, bakedGroundKey, bakedWall, bakedTower, bakedTiles, bakedTileKey, TILE_KINDS, BAKED_LICENCE, BAKED_APPROVAL} from '../baked-kit.js';
 
 const DIR = new URL('../assets/baked/westmark/', import.meta.url);
 const manifest = () => JSON.parse(readFileSync(new URL('manifest.json', DIR), 'utf8'));
@@ -15,6 +15,7 @@ const FLAGSHIP = 'region-5-p0-c0-f0-city'; // Westmark's seat (settlement-profil
 // The HD (Cycles) flagship bake lands in rounds (Mac or the RunPod render runner); its checks run once it is in the manifest.
 const HD = manifest().sprites.some(s => s.quality === 'hd'), GROUND = !!manifest().grounds?.length;
 const pendingHD = !HD && 'HD flagship bake not merged yet', pendingGround = !GROUND && 'baked town floor not merged yet';
+const pendingTiles = !manifest().tiles?.Westmark && 'Westmark ground tiles not baked yet';
 let cached;
 function world() {
   if (cached) return cached;
@@ -52,7 +53,7 @@ const webpSize = buf => {
   return chunk === 'VP8X' ? [1 + buf.readUIntLE(24, 3), 1 + buf.readUIntLE(27, 3)] : chunk === 'VP8L' ? [1 + (buf.readUInt32LE(21) & 0x3fff), 1 + ((buf.readUInt32LE(21) >> 14) & 0x3fff)] : [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
 };
 test('baked sprites: every file (2x colour, 1x mobile, shadow layer) is a WebP of the declared size, nothing unlisted, within the 40 MB settlement budget', () => {
-  const m = manifest(), listed = new Set(m.sprites.flatMap(s => [s.file, s.mobile?.file, s.shadow?.file].filter(Boolean)));
+  const m = manifest(), listed = new Set([...m.sprites.flatMap(s => [s.file, s.mobile?.file, s.shadow?.file].filter(Boolean)), ...(m.grounds ?? []).flatMap(g => ['summer', 'winter'].flatMap(se => [g[se].file, g[se].mobile.file])), ...Object.values(m.tiles ?? {}).flatMap(t => ['summer', 'winter'].flatMap(se => Object.values(t[se] ?? {})))]);
   let total = 0;
   for (const s of m.sprites) {
     for (const [f, size] of [[s.mobile?.file, s.mobile?.size], [s.shadow?.file, s.shadow?.size]]) if (f) {
@@ -117,7 +118,8 @@ test('flagship Westmark seat: every building kind the kit covers is baked at its
   const ashford = Object.values(world().w.geography.places).find(p => p.region === 'region-1' && p.type === 'village'), AL = world().layout(ashford.id).L;
   assert.equal(AL.style.kingdom, 'Ashford');
   assert.ok(AL.buildings.filter(b => b.kind === 'house').every(b => bakedBuilding(m, 'Ashford', b, AL.season, 'clear')?.style === 'Ashford'), 'Ashford villages use the Ashford variants of the kit');
-  assert.equal(bakedBuilding(m, 'Westmark', {kind: 'library', tw: 8, th: 6, design: {seed: 1}}, 'summer'), null);
+  assert.equal(bakedBuilding(m, 'Westmark', {kind: 'library', tw: 8, th: 6, design: {seed: 1}}, 'summer')?.kind, 'library', 'the library is baked (round 3)');
+  assert.equal(bakedBuilding(m, 'Westmark', {kind: 'barracks', tw: 9, th: 5, design: {seed: 1}}, 'summer'), null, 'kinds the kit lacks fall back to painting');
   assert.equal(bakedBuilding(m, 'Westmark', {kind: 'house', tw: 5, th: 4, design: {seed: 1}}, 'summer'), null, 'never stretched onto another footprint');
   assert.equal(bakedBuilding(null, 'Westmark', L.buildings[0], 'summer'), null);
 });
@@ -207,4 +209,36 @@ test('iso-town lays the baked floor under every shadow and keeps engine shadows 
   const {s, drawn, any} = fakeScene([bakedGroundKey(g), 'ov:ground:' + FLAGSHIP]);
   buildIsoTown(s, {PH: new Proxy({Geom: {Polygon: function () {}, Rectangle: function () {}}}, {get: (t, k) => t[k] ?? any}), L, map, view: v, me: null, present: [], encounter: null, stage: any, select() {}, cameraRig: () => any, weather: () => any, chimneySmoke: () => any, hearthFire: () => any, walkPath: () => null, res: 1.5, groundScale: .4, memory: {}, cache: new Map(), overrides: {['ground:' + FLAGSHIP]: {url: 'x'}}, baked: m, condition: 'clear'});
   assert.ok(!drawn.includes(bakedGroundKey(g)));
+});
+
+test('ground material tiles: layout-free, seamless lattice size, any Westmark town (not only the exact-layout floor)', {skip: pendingTiles}, async () => {
+  const m = manifest(), t = m.tiles.Westmark;
+  assert.deepEqual(validateBakedManifest(m), []);
+  assert.deepEqual(t.size, [64 * t.period, 32 * t.period], 'the screen rectangle that repeats under the isometric lattice');
+  for (const se of ['summer', 'winter']) for (const k of TILE_KINDS) { const buf = readFileSync(new URL(t[se][k], DIR)); assert.deepEqual(webpSize(buf), t.size, t[se][k]); }
+  assert.equal(t.approval, BAKED_APPROVAL);
+  // the validator refuses a tile that cannot repeat, and approval claims
+  assert.ok(validateBakedManifest({...m, tiles: {Westmark: {...t, size: [500, 256]}}}).some(e => /lattice/.test(e)));
+  assert.ok(validateBakedManifest({...m, tiles: {Westmark: {...t, approval: 'approved'}}}).some(e => /pending approval/.test(e)));
+  // seasons: winter set under snow; other kingdoms without tiles keep the painter
+  assert.equal(bakedTiles(m, 'Westmark', 'summer', 'snow').season, 'winter');
+  assert.equal(bakedTiles(m, 'Westmark', 'autumn', 'clear').season, 'summer');
+  assert.equal(bakedTiles(m, 'Ashford', 'summer', 'clear'), null);
+  assert.equal(bakedTiles(null, 'Westmark', 'summer', 'clear'), null);
+  // a Westmark town whose layout no longer matches the baked floor still gets the tiles once they loaded
+  const {buildIsoTown} = await import('../iso-town.js');
+  const {w, me} = world(), other = Object.values(w.geography.places).find(p => p.region === 'region-5' && p.type === 'village');
+  const {v, m: map, L} = world().layout(other.id), tl = bakedTiles(m, 'Westmark', L.season, 'clear');
+  assert.equal(bakedGround(m, L, other.id, L.season, 'clear'), null, 'no exact floor for this town');
+  const run = loaded => { const {s, any} = fakeScene(loaded); buildIsoTown(s, {PH: new Proxy({Geom: {Polygon: function () {}, Rectangle: function () {}}}, {get: (t, k) => t[k] ?? any}), L, map, view: v, me: null, present: [], encounter: null, stage: any, select() {}, cameraRig: () => any, weather: () => any, chimneySmoke: () => any, hearthFire: () => any, walkPath: () => null, res: 1.5, groundScale: .4, memory: {}, cache: new Map(), overrides: {}, baked: m, condition: 'clear'}); return {...globalThis.__ioBaked}; };
+  assert.equal(run([]).tiles, undefined, 'painter only until every tile loaded');
+  assert.match(run(TILE_KINDS.map(k => bakedTileKey(tl, k))).tiles, /^Westmark:/);
+  // and the painter really fills with them: patterns for grass, lanes, plaza and gardens
+  const {paintGround} = await import('../iso-town.js'), made = [];
+  const F = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : F, apply: () => F});
+  const ctx = new Proxy({}, {get: (t, k) => k === 'createPattern' ? (img => { made.push(img.name); return {pattern: img.name}; }) : k === 'getImageData' ? () => ({data: [0, 0, 0, 0]}) : k in t ? t[k] : F, set: (t, k, v) => { t[k] = v; return true; }});
+  globalThis.document = {createElement: () => ({width: 1, height: 1, getContext: () => ctx})};
+  globalThis.Path2D ??= class { moveTo() {} lineTo() {} };
+  paintGround(L, .2, {tiles: Object.fromEntries(TILE_KINDS.map(k => [k, {name: k, width: 1, height: 1}]))});
+  assert.deepEqual(made.sort(), [...TILE_KINDS].sort());
 });
