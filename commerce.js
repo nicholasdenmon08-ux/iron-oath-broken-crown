@@ -169,7 +169,7 @@ function sellStored(w, e, c, r) {
   if (r.treasury < revenue - toll) return false;
   r.treasury -= revenue - toll; w.actors[e.owner].gold += revenue - toll;
   r.market[c.good] = (r.market[c.good] ?? 0) + c.count;
-  c.status = 'sold'; c.destination = r.id; c.toll = toll; c.profit = revenue - toll - c.cost - (c.freight ?? 0); e.profit = (e.profit ?? 0) + c.profit;
+  c.status = 'sold'; c.closed = w.day; c.destination = r.id; c.toll = toll; c.profit = revenue - toll - c.cost - (c.freight ?? 0); e.profit = (e.profit ?? 0) + c.profit;
   return true;
 }
 
@@ -181,7 +181,7 @@ export function businessTick(w, secret = 'commerce') {
   for (const c of Object.values(ent.cargo)) {
     if (c.status !== 'shipping' || c.due > w.day) continue;
     const e = ent.records[c.business];
-    if (!e || draw(secret, 'consignment', c.id, c.departed) < shipmentRisk(w, e, c.location, c.to)) { c.status = 'lost'; c.lostDay = w.day; continue; }
+    if (!e || draw(secret, 'consignment', c.id, c.departed) < shipmentRisk(w, e, c.location, c.to)) { c.status = 'lost'; c.lostDay = c.closed = w.day; continue; }
     c.status = 'stored'; c.location = c.to; c.storedDay = w.day; delete c.to; delete c.due;
   }
   if (w.day % 7 !== 0) return;
@@ -194,7 +194,7 @@ export function businessTick(w, secret = 'commerce') {
     // Food spoils in storage and in transit (not in the owner's own hands: held cargo is the original caravan).
     for (const c of goods) if (c.good === 'food' && ['stored', 'shipping'].includes(c.status)) {
       const lost = Math.min(c.count, Math.floor(c.count * scale.spoilage) || (c.count >= 10 ? 1 : 0));
-      if (lost) { c.count -= lost; c.spoiled = (c.spoiled ?? 0) + lost; if (!c.count) c.status = 'spoiled'; }
+      if (lost) { c.count -= lost; c.spoiled = (c.spoiled ?? 0) + lost; if (!c.count) { c.status = 'spoiled'; c.closed = w.day; } }
     }
     if (e.status !== 'active') continue;
     // Branch upkeep; three unpaid weeks close the branch and its factor sells what it holds.
@@ -238,7 +238,7 @@ export function businessTick(w, secret = 'commerce') {
       if (!left) break;
       const n = Math.min(left, c.count), share = Math.round(c.cost * n / c.count), fr = Math.round((c.freight ?? 0) * n / c.count);
       c.count -= n; c.cost -= share; if (c.freight) c.freight -= fr; cost += share + fr; left -= n;
-      if (!c.count) { c.status = 'delivered'; c.destination = r.id; }
+      if (!c.count) { c.status = 'delivered'; c.destination = r.id; c.closed = w.day; }
     }
     const toll = marketToll(r, value);
     r.treasury -= value - toll; owner.gold += value - toll;
@@ -248,6 +248,8 @@ export function businessTick(w, secret = 'commerce') {
     if (k.delivered >= k.weeks) k.status = 'fulfilled';
   }
   for (const [id, k] of Object.entries(s.contracts)) if (k.status !== 'active' && w.day - k.next > 120) delete s.contracts[id];
+  // Closed consignments are kept 180 days for the owner's records, then dropped so the save does not grow.
+  for (const [id, c] of Object.entries(ent.cargo)) if (Number.isFinite(c.closed) && w.day - c.closed > 180) delete ent.cargo[id];
 }
 
 // --- Autonomous NPC owners: the same actions, chosen by a simple margin rule ----------------------------------------
@@ -258,7 +260,8 @@ export function businessTick(w, secret = 'commerce') {
 export function autonomousCommerce(w, act) {
   if (w.day % 7 !== 0) return;
   const ent = w.enterprises; if (!ent) return;
-  const s = commerce(w);
+  const s = commerce(w), cargoOf = {};
+  for (const c of Object.values(ent.cargo)) if (['stored', 'shipping'].includes(c.status)) (cargoOf[c.business] ??= []).push(c);
   for (const e of Object.values(ent.records)) {
     const a = w.actors[e.owner];
     if (e.status !== 'active' || a?.kind !== 'npc' || a.id === 'rowan' || a.accountId || !a.alive || (a.age ?? 0) < 18 || w.warLedger?.captives?.[a.id]) continue;
@@ -269,8 +272,8 @@ export function autonomousCommerce(w, act) {
     const locs = locationsOf(e);
     if (locs.length < 2) continue;
     // Factor sales of stored goods that clear their cost (or that have waited four weeks).
-    for (const c of Object.values(ent.cargo)) {
-      if (c.business !== e.id || c.status !== 'stored' || c.origin === c.location) continue;
+    for (const c of cargoOf[e.id] ?? []) {
+      if (c.status !== 'stored' || c.origin === c.location) continue;
       const r = w.regions[c.location], revenue = marketQuote(r, c.good, c.count, false);
       if (Object.values(s.contracts).some(k => k.status === 'active' && k.business === e.id && k.region === c.location && k.good === c.good)) continue;
       if (revenue - marketToll(r, revenue) > c.cost + (c.freight ?? 0) || w.day - (c.storedDay ?? w.day) >= 28) try { act(a.id, {action: 'sell', business: e.id, cargo: c.id}); } catch { /* refused */ }
@@ -289,7 +292,7 @@ export function autonomousCommerce(w, act) {
       }
     }
     // Distribution: buy at one location and ship to another where it sells for more than it costs to get there.
-    const busy = Object.values(ent.cargo).filter(c => c.business === e.id && ['stored', 'shipping'].includes(c.status)).length;
+    const busy = (cargoOf[e.id] ?? []).filter(c => ['stored', 'shipping'].includes(c.status)).length;
     if (busy >= 2 * locs.length) continue;
     let best = null;
     for (const from of locs) for (const to of locs) {
