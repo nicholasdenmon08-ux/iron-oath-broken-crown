@@ -34,8 +34,11 @@ function aimIndex(w){
  for(const p of Object.values(w.geography?.places??{}))if(['site','fiefdom','village'].includes(p.type)&&!p.owner)for(const kind of ['home','farm'])if(!sold.has(p.id+':'+kind))(free[p.region]??=[]).push({place:p.id,kind});
  return {owners,offices,free};
 }
-export function adoptAim(w,a){
- const goal=AIM_OF[a.ambition]??'wealth',p=a.intentions??={principles:'duty',fear:'poverty',lifelong:a.ambition??'security',stage:0,history:[]};
+export function adoptAim(w,a,idx=aimIndex(w)){
+ let goal=AIM_OF[a.ambition]??'wealth';
+ // Land, office and standing are states: once secured they are not re-won each week; the NPC turns to building a purse.
+ if(['land','office','standing'].includes(goal)&&aimMet(w,a,{goal},idx))goal='wealth';
+ const p=a.intentions??={principles:'duty',fear:'poverty',lifelong:a.ambition??'security',stage:0,history:[]};
  const aim={goal,since:w.day,review:w.day+AIM_DAYS};
  if(goal==='wealth'){aim.target=Math.max(300,Math.ceil((a.gold??0)*1.5/10)*10);}
  if(goal==='mastery')aim.target=bestXp(a)+60;
@@ -93,7 +96,7 @@ export function lifeAimTick(w){
   if((a.age??0)>=35){const old=w.advancement?.wills?.[a.id];if(!old||old.npc&&(!w.actors[old.heir]?.alive||w.day>=old.day+365)){
    if(!kids){kids=new Map();for(const b of Object.values(w.actors))if(b.alive)for(const p of b.parentIds??[]){if(!kids.has(p))kids.set(p,[]);kids.get(p).push(b);}}
    reviewWill(w,a,kids.get(a.id)??[]);}}
-  const aim=a.intentions?.aim??adoptAim(w,a);
+  const aim=a.intentions?.aim??adoptAim(w,a,idx);
   if(aimMet(w,a,aim,idx)){close(w,a,aim,'achieved');continue;}
   if(w.day>=aim.review){close(w,a,aim,'thwarted');if((a.rank??0)>=3&&['office','land','standing','renown'].includes(aim.goal))foundClaim(w,a);continue;}
   pursue(w,a,aim,idx);

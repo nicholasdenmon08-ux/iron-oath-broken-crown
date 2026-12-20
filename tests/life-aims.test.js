@@ -46,8 +46,11 @@ test('land: an NPC buys a free home or farm in their own region through the esta
   assert.equal(w.geography.places[owned[0].place].region, 'region-0');
   assert.equal(a.gold, 280);
   assert.equal(financialSnapshot(w).trackedTotal, gold);
-  week(w); assert.equal(a.intentions.aim, undefined, 'achieved and closed');
-  assert.equal(a.intentions.aims.at(-1).outcome, 'achieved');
+  week(w); assert.equal(a.intentions.aims.at(-1).outcome, 'achieved');
+  const influence = a.influence ?? 0;
+  for (let i = 0; i < 4; i++) week(w);
+  assert.equal(a.intentions.aims.filter(x => x.goal === 'land').length, 1, 'land once held is not re-won every week');
+  assert.equal(a.intentions.aim.goal, 'wealth'); assert.equal(a.influence ?? 0, influence);
 });
 
 test('a thwarted noble with a bloodline basis founds a claim; vassals with grievances rally; it is pressed only against an NPC', () => {
