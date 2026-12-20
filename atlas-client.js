@@ -357,9 +357,6 @@ export async function mountAtlas(ctx) {
   const roads = {type: 'FeatureCollection', features: (mapData.roads ?? []).map(q => ({type: 'Feature', properties: {major: q.major}, geometry: {type: 'LineString', coordinates: q.points.map(p => coord(...p))}}))};
   const empty = {type: 'FeatureCollection', features: []};
   function smoothRivers(fc) { return {...fc, features: (fc.features ?? []).map(f => f.geometry?.type === 'LineString' ? {...f, geometry: {...f.geometry, coordinates: smoothLine(f.geometry.coordinates)}} : f)}; }
-  // The game rebuilds the page on every refresh: release a previous atlas whose container is gone, so each
-  // refresh does not leak a MapLibre map (its WebGL context, workers and tiles; browsers cap live contexts).
-  { const prev = globalThis.__ioAtlasMap; if (prev && !prev.getContainer?.().isConnected) { try { prev.remove(); } catch {} globalThis.__ioAtlasMap = null; } }
   const map = new maplibregl.Map({container: mapEl, center: [0, 0], zoom: 2, minZoom: 1, maxZoom: 9, renderWorldCopies: false, fadeDuration: 0,
     pixelRatio: Math.min(devicePixelRatio || 1, 2), cooperativeGestures: touch, attributionControl: false, maxBounds: [[-30, -40], [30, 40]],
     style: {version: 8, sources: {
@@ -380,8 +377,6 @@ export async function mountAtlas(ctx) {
     ]}});
   map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'bottom-right');
   globalThis.__ioAtlasMap = map; // playtest hook (screenshots at fixed zoom levels)
-  let disposed = false;
-  const disposeMap = () => { if (disposed) return; disposed = true; try { map.remove(); } catch {} if (globalThis.__ioAtlasMap === map) globalThis.__ioAtlasMap = null; };
 
   const realmLabels = [];
   const markers = new Map();
@@ -640,14 +635,14 @@ export async function mountAtlas(ctx) {
     };
     routeLine('io-route-active', '#e9d9a6', false); routeLine('io-route-preview', '#d9a441', true);
     const along = (coords, f) => { const seg = coords.slice(1).map((c, i) => Math.hypot(c[0] - coords[i][0], c[1] - coords[i][1])), total = seg.reduce((a, b) => a + b, 0); let left = total * Math.max(0, Math.min(1, f)); for (let i = 0; i < seg.length; i++) { if (left <= seg[i]) { const t = seg[i] ? left / seg[i] : 0; return [coords[i][0] + (coords[i + 1][0] - coords[i][0]) * t, coords[i][1] + (coords[i + 1][1] - coords[i][1]) * t]; } left -= seg[i]; } return coords.at(-1); };
-    const showPreview = e => { if (!host.isConnected) return window.removeEventListener('io:route-preview', showPreview); const g = e.detail; map.getSource('io-route-preview')?.setData({type: 'FeatureCollection', features: g ? [g] : []}); const c = g?.geometry?.coordinates; if (c?.length > 1) { const b = c.reduce((bb, p) => bb.extend(p), new maplibregl.LngLatBounds(c[0], c[0])); const phone = innerWidth < 900, sheetH = document.querySelector('.ioSheetCard')?.getBoundingClientRect().height ?? 0, box = map.getContainer().getBoundingClientRect(); map.fitBounds(b, {padding: phone ? {top: 40, left: 30, right: 30, bottom: Math.max(40, Math.min(box.height - 120, box.bottom - (innerHeight - sheetH) + 30))} : 80, maxZoom: 7.5, duration: 600}); } };
-    const loadActive = async () => { if (!host.isConnected) return window.removeEventListener('io:travel-changed', loadActive); try { const r = await ctxRef.api('/travel/routes'); const features = []; for (const t of r.routes ?? []) { if (!t.geometry) continue; features.push({...t.geometry, properties: {kind: t.kind}}); const c = t.geometry.geometry.coordinates, f = t.departed == null ? 0 : (t.day - t.departed) / Math.max(1, t.due - t.departed); features.push({type: 'Feature', properties: {kind: t.kind, to: t.to, due: t.due}, geometry: {type: 'Point', coordinates: along(c, f)}}); } map.getSource('io-route-active')?.setData({type: 'FeatureCollection', features}); globalThis.__ioActiveRoutes = r.routes?.length ?? 0; globalThis.__ioRoutesDay = r.day; } catch (e) { console.warn('Routes unavailable', e); } };
+    const showPreview = e => { if (!host.isConnected) return; const g = e.detail; map.getSource('io-route-preview')?.setData({type: 'FeatureCollection', features: g ? [g] : []}); const c = g?.geometry?.coordinates; if (c?.length > 1) { const b = c.reduce((bb, p) => bb.extend(p), new maplibregl.LngLatBounds(c[0], c[0])); const phone = innerWidth < 900, sheetH = document.querySelector('.ioSheetCard')?.getBoundingClientRect().height ?? 0, box = map.getContainer().getBoundingClientRect(); map.fitBounds(b, {padding: phone ? {top: 40, left: 30, right: 30, bottom: Math.max(40, Math.min(box.height - 120, box.bottom - (innerHeight - sheetH) + 30))} : 80, maxZoom: 7.5, duration: 600}); } };
+    const loadActive = async () => { if (!host.isConnected) return; try { const r = await ctxRef.api('/travel/routes'); const features = []; for (const t of r.routes ?? []) { if (!t.geometry) continue; features.push({...t.geometry, properties: {kind: t.kind}}); const c = t.geometry.geometry.coordinates, f = t.departed == null ? 0 : (t.day - t.departed) / Math.max(1, t.due - t.departed); features.push({type: 'Feature', properties: {kind: t.kind, to: t.to, due: t.due}, geometry: {type: 'Point', coordinates: along(c, f)}}); } map.getSource('io-route-active')?.setData({type: 'FeatureCollection', features}); globalThis.__ioActiveRoutes = r.routes?.length ?? 0; globalThis.__ioRoutesDay = r.day; } catch (e) { console.warn('Routes unavailable', e); } };
     window.addEventListener('io:route-preview', showPreview); window.addEventListener('io:travel-changed', loadActive);
     globalThis.__ioRoutesLoaded = loadActive();
     globalThis.__ioAtlasNetwork = (async () => {
     try {
-      const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=2')]);
-      if (!net || !host.isConnected) return false;
+      const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=3')]);
+      if (!net) return false; // the map lives on while detached, so add the network even mid-rebuild
       const ids = mod.addNetworkLayers(map, net, {riversBefore: 'provinceBorders', roadsBefore: 'flows'});
       for (const id of ['rivers', 'roads']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
       layerMap.roads = ids.roads;
@@ -686,7 +681,7 @@ export async function mountAtlas(ctx) {
   map.on('moveend', applyZoomBand); applyZoomBand();
   // Moving parties glide along today's leg (once a second; nothing runs while the atlas is hidden).
   const animator = setInterval(() => {
-    if (!host.isConnected) { clearInterval(animator); disposeMap(); return; }
+    if (!host.isConnected) return; // detached between a page rebuild and attach(): skip, never tear down
     if (document.hidden || !onScreen || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const now = Date.now() + clockOffset;
     for (const entry of markers.values()) if (entry.item?.motion) entry.marker.setLngLat(motionPoint(entry.item, now));
