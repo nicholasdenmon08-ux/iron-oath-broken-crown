@@ -52,14 +52,16 @@ function checkpoint() {
 }
 
 // Gold flows by ledger reason (integration ledger has serial ids; society ledger is read by day).
-const flows = {};
+const flows = {}, byArchetype = Object.fromEntries(ARCHETYPES.map(k => [k, {actorDays: 0, inflow: 0, outflow: 0, named: {}}]));
 const kindOf = ref => ref.split(':')[0];
-let lastSerial = w.integration?.serial ?? 0;
+let lastSerial = w.integration?.serial ?? 0, dayKind = archetypeIndex(w);
 function readLedger() {
   for (const t of w.integration?.ledger ?? []) {
     if (t.id <= lastSerial) continue;
     const reason = String(t.reason ?? '?').replace(/[0-9]+/g, '#'), key = `${reason} [${kindOf(t.from)}→${kindOf(t.to)}]`;
     const f = flows[key] ??= {n: 0, gold: 0}; f.n++; f.gold += t.amount;
+    for (const [ref, sign] of [[t.to, 1], [t.from, -1]]) { if (!ref.startsWith('actor:')) continue; const x = w.actors[ref.slice(6)]; if (!x) continue;
+      const k = dayKind(x), n = byArchetype[k].named; n[reason] = (n[reason] ?? 0) + sign * t.amount; }
   }
   lastSerial = w.integration?.serial ?? lastSerial;
 }
@@ -75,12 +77,16 @@ for (let i = 0; i < days; i++) {
   const d0 = performance.now();
   if (perf) tick(w, secret);
   else {
+    // Per-actor daily change by archetype: gross daily inflow and outflow (each person's day netted once).
+    dayKind = archetypeIndex(w);
+    const start0 = new Map(); for (const a of Object.values(w.actors)) if (a.alive && (a.kind === 'authority' || (a.age ?? 0) >= 18)) start0.set(a, a.gold);
     let p = purseTotal(), t = treasuryTotal(), e = enterpriseCash();
     tick(w, secret, name => {
       const p2 = purseTotal(), t2 = treasuryTotal(), e2 = enterpriseCash(), s = subsystem[name] ??= {purses: 0, treasury: 0, enterpriseCash: 0};
       s.purses += p2 - p; s.treasury += t2 - t; s.enterpriseCash += e2 - e; p = p2; t = t2; e = e2;
     });
     readLedger();
+    for (const [a, g] of start0) { const k = dayKind(a), x = byArchetype[k], d = a.gold - g; x.actorDays++; if (d > 0) x.inflow += d; else x.outflow -= d; }
   }
   worst = Math.max(worst, performance.now() - d0);
   if (marks.has(w.day)) { const c = checkpoint(); series.push(c); drift = c.trackedGold + c.untrackedEnterpriseCash - gold0; if (!perf) console.error(`day ${w.day}: gold ${c.trackedGold}+${c.untrackedEnterpriseCash} gini ${c.purses.gini} food ${c.prices.food.avg} wood ${c.prices.wood.avg} iron ${c.prices.iron.avg} ent ${c.enterprises.active}`); }
@@ -88,6 +94,6 @@ for (let i = 0; i < days; i++) {
 const elapsed = performance.now() - start;
 const mem = process.memoryUsage();
 const summary = {seed, days, npcs, seedMs: Math.round(seedMs), msPerDay: Math.round(elapsed / days), daysPerSecond: +(days / (elapsed / 1000)).toFixed(2), worstDayMs: Math.round(worst), heapMB: Math.round(mem.heapUsed / 1048576), goldDrift: drift};
-const out = {summary, series, flows: Object.fromEntries(Object.entries(flows).sort((a, b) => b[1].gold - a[1].gold)), subsystem: Object.fromEntries(Object.entries(subsystem).filter(([, v]) => v.purses || v.treasury || v.enterpriseCash).sort((a, b) => Math.abs(b[1].purses) - Math.abs(a[1].purses)))};
+const out = {summary, series, byArchetype: Object.fromEntries(Object.entries(byArchetype).map(([k, v]) => [k, {...v, inflowPerDay: v.actorDays ? +(v.inflow / v.actorDays).toFixed(3) : 0, outflowPerDay: v.actorDays ? +(v.outflow / v.actorDays).toFixed(3) : 0, named: Object.fromEntries(Object.entries(v.named).map(([r, g]) => [r, +(g / Math.max(1, v.actorDays)).toFixed(4)]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 15))}])), flows: Object.fromEntries(Object.entries(flows).sort((a, b) => b[1].gold - a[1].gold)), subsystem: Object.fromEntries(Object.entries(subsystem).filter(([, v]) => v.purses || v.treasury || v.enterpriseCash).sort((a, b) => Math.abs(b[1].purses) - Math.abs(a[1].purses)))};
 console.log(JSON.stringify(summary));
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(out, null, 1));
