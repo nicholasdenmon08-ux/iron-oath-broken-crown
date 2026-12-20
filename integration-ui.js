@@ -298,10 +298,12 @@ function propertyControls(ctx, section) {
   const place = c.select(box, [['', 'Find property for sale…']]);
   place.onfocus = place.onpointerdown = async () => {
     if (place.options.length > 1) return;
-    try { for (const q of (await localPlaces(api, s)).filter(q => ['village', 'fiefdom'].includes(q.type) && !q.owner)) { const o = document.createElement('option'); o.value = q.id; o.textContent = q.name + ' — ' + q.type; place.append(o); } }
+    // only offer what is still for sale: other buyers (players and NPC ambitions) take homes, farms and shops
+    try { for (const q of (await localPlaces(api, s)).filter(q => ['village', 'fiefdom'].includes(q.type) && !q.owner && (q.soldKinds?.length ?? 0) < Object.keys(PRICES).length)) { const o = document.createElement('option'); o.value = q.id; o.dataset.sold = (q.soldKinds ?? []).join(' '); const free = Object.keys(PRICES).filter(k => !q.soldKinds?.includes(k)); o.textContent = q.name + ' — ' + q.type + (q.soldKinds?.length ? ' (for sale: ' + free.map(PRETTY).join(', ').toLowerCase() + ')' : ''); place.append(o); } }
     catch (e) { c.note(box, e.message); }
   };
   const kind = c.select(box, Object.entries(PRICES).map(([k, v]) => [k, PRETTY(k) + ' — ' + v + ' gold']));
+  place.addEventListener('change', () => { const sold = (place.selectedOptions[0]?.dataset.sold ?? '').split(' '); for (const o of kind.options) o.disabled = sold.includes(o.value); if (kind.selectedOptions[0]?.disabled) kind.value = [...kind.options].find(o => !o.disabled)?.value ?? ''; });
   c.button(box, 'Buy selected property', () => { if (!place.value) throw Error('Choose a place first.'); return api('/property', {action: 'buy', place: place.value, kind: kind.value}); });
 }
 // Older controls ask players to type internal ids. Offer a picker that fills the same input.
