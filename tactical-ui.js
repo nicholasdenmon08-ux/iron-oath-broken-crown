@@ -67,7 +67,7 @@ async function battlefield({call, done}) {
   root.append(stage, panel); document.body.append(root);
   let view = null, game = null, scene = null, selected = null, mode = null, chargeAt = null, busy = false;
   const orders = new Map(), placements = new Map();
-  const layers = {}, lastPos = new Map(); let flashText = '';
+  const layers = {}, lastPos = new Map(), figures = new Map(); let flashText = '';
   const close = async () => { game?.destroy(true); root.remove(); await done?.(); };
   const refresh = async () => { const o = await call('/tactical'); view = o.battle ?? (o.last && view ? {...o.last.view, result: o.last.result} : null); return o; };
   await refresh();
@@ -131,7 +131,6 @@ async function battlefield({call, done}) {
   // The commander: their own heraldic banner, horse if mounted, and earned distinctions (never bought).
   // The commander's own figure, baked by the paper-doll renderer from their real appearance and worn items
   // (surcoat in their arms, helm shape, shield, weapon, horse colour and caparison), idle or walking.
-  const figures = new Map();
   async function prepareFigures() {
     const pd = await doll().catch(() => null); if (!pd || !scene) return;
     for (const u of view.units) {
