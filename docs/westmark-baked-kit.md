@@ -287,14 +287,14 @@ Art status: **pending Rowan/Merlin review**. Nothing here is approved, deployed 
 
 Juniperwatercross, `scripts/westmark-shots.mjs`, local isolated server, headless Chrome with Metal:
 
-| | Phase 1 (Eevee kit) | Phase 2 iteration 1–2 (HD Cycles) |
-|---|---|---|
-| Desktop 1440×900 fps (view from afar / town) | 55 / 59–60 | 57 / 60 |
-| Phone 390×844 DPR 2 fps | 60 | 60 (1x sprites) |
-| Baked sprites drawn / painted buildings | 293 / 1 (library) | 293 / 1 (library) |
-| Baked shadow sprites | 0 | 260 |
-| Heap (desktop / phone) | 71 / 87 MB | 72 / 57 MB |
-| Assets on disk | 1.9 MB | 5.6 MB total (2x 3.7 MB, 1x 1.0 MB, shadows 0.84 MB); budget 40 MB |
+| | Phase 1 (Eevee kit) | Phase 2 iteration 1–2 (HD Cycles) | Round 3, iteration 4 |
+|---|---|---|---|
+| Desktop 1440×900 fps (view from afar / town) | 55 / 59–60 | 57 / 60 | 55 / 60 |
+| Phone 390×844 DPR 2 fps | 60 | 60 (1x sprites) | 60 |
+| Baked sprites drawn / painted buildings | 293 / 1 (library) | 293 / 1 (library) | 390 / 0 (walls, towers, library baked) |
+| Baked shadow sprites | 0 | 260 | 357 |
+| Heap (desktop / phone) | 71 / 87 MB | 72 / 57 MB | 71 / 99 MB |
+| Assets on disk (budget 40 MB) | 1.9 MB | 5.6 MB total (2x 3.7 MB, 1x 1.0 MB, shadows 0.84 MB) | 6.44 MB total (108 sprites: 2x 3.55, 1x 1.13, shadows 0.77; floor 0.63; tiles 0.17; manifest 0.2) |
 
 **Mac render times** (48 + 24 samples, M1 Metal):
 
@@ -334,9 +334,75 @@ Engine-only fixes made without new renders:
 
 The vignette only slightly improves the framing. The gaps from iteration 1 remain, because gaps 1, 2, 3 and 6 need renders, which are moving to the RunPod runner.
 
-### Iteration 3: not done yet
+### Round 3 (overnight): what changed
 
-Planned:
-- render walls, tower and floor on the pod;
-- warm the slate and whitewash materials and re-render;
-- capture `compare-03.jpg`.
+All rendered locally through `heavy.sh` on the Mac (Metal). The RunPod render inbox accepted a test job at 07:29 UTC (`westmark-20261220T072951Z-59cee858`, the town floor), but no result had come back through the 30-minute `renders` sync by the time this was written, so nothing from the pod is merged.
+
+- **Walls, drum towers, library, town floor:** baked and integrated; the two floor tests that used to skip now run.
+- **Palette:** the sun is `#ffe6c8` at 5.2, and the Nishita sky is multiplied 35% toward `#ffeedd` at strength .085 (the cool lilac fill is gone). Albedos:
+  - granite is a neutral grey with a building-scale value band;
+  - slate runs `#36393d` to `#62615c`;
+  - limewash is `#cfcabe` and flakes more.
+
+  The in-engine grade for Westmark is `#ffe9c8` at .07 (was cool `#e2eef6`).
+- **Predominantly granite:** the 8 house variants follow the game's own `design.material`/`design.roofMat`, chosen by traits (`chooseByTraits`).
+  - Granite (bare or limewashed) under slate is the norm.
+  - Thatch appears on the poorer rubble cottage and one limewashed cottage.
+  - Timber framing appears on exactly one merchant variant, above a granite ground floor.
+
+  `regional-architecture.js` records the reasons, and `tests/regional-architecture.test.js` guards the shares.
+- **Fixes:**
+  - the keep now has a lead flat roof with seam rolls, a hatch and a stair head, where its top used to read translucent;
+  - spires and turret cones are slated facet by facet;
+  - shrubs and bushes are leaf cards;
+  - haystacks have a staddle base, ropes, weights and loose straw;
+  - the library is a real two-storey ashlar building with arched windows and a lantern (previously painted).
+- **Masonry contrast:** a per-stone ramp from base×.6 to ×1.24, plus building-scale broad value noise. Ashlar tops use normal-aware coordinates (no streaks).
+- **Regional standards for all six kingdoms:** `regional-architecture.js` and `docs/regional-architecture.md`.
+
+### Finding: an exact-layout floor almost never matches a living town
+
+The iteration-3 capture showed the **painted** ground even though the floor was baked. The cause was not the bake:
+- the town's layout is a function of its living state;
+- after a single simulated day, every building in Juniperwatercross had moved and the lane grid had changed (checked in Node: the fingerprint went from `da9dc2ee` to `3e2e04d3`);
+- the capture world differed from the bake world from the first frame.
+
+The fingerprint guard did its job (no misaligned floor), but the floor is a bonus that rarely applies.
+
+**Answer: `tools/blender/ground_tiles.py`.** It bakes four **seamless** ground materials (grass with tufts, pinks and stones; lane with worn setts and earth; the sett plaza; garden soil) in summer and winter. Each is cut to the 64N × 32N px rectangle that repeats exactly under the isometric lattice (N = 8 cells), then cross-faded with the ground one lattice step away so the edges meet.
+
+`paintGround` fills the **live** layout's grass, lanes, plaza and gardens with them as repeating canvas patterns:
+- this works in every Westmark town, whatever the day;
+- the canvas painter stays the fallback until all four tiles load;
+- approved Merlin ground art still wins.
+
+The cost is 8 files and 0.17 MB.
+
+### Iteration 3: `compare-03.jpg` (`iter3/`)
+
+- **Better:** granite dominates the civic core (hall, library, chapel, keep). Crenellated curtain walls and drum towers replace the painted wall. The slate is grey rather than lilac. Thatch and timber now read as a minority, for a reason.
+- **Worst gap:** the ground. It was flat mint green with beige lanes, because the floor did not apply (see above). Next were the whitewash, too clean and bright against the references' weathered stone, and the lanes, which read as paint.
+
+### Iteration 4: `compare-04.jpg` (`iter4/`)
+
+Changes since iteration 3:
+- the baked ground tiles are used on the live layout (`stats.tiles = Westmark:summer` on desktop and phone);
+- limewashed buildings were re-rendered (22 sprites);
+- worn setts run down the lane crowns.
+
+**Better:**
+- The ground finally carries material. Lanes are granite setts broken by earth, the grass has tufts, pinks and field stones, and the painted beige strokes are gone.
+- The town now reads as a stone town at game zoom, which is the largest single step toward the references in this round.
+- Limewash is greyer and flakes to granite.
+
+**Honest gaps against the references, worst first:**
+1. **Ground values and edges.**
+   - The grass is still a saturated spring green; the references are olive, straw and wet stone. The painter's tonal patches only partly break the 8-cell repeat.
+   - Lane edges are the painter's soft strokes, not kerbs or worn verges.
+   - The plaza and the lanes now use similar setts, so the square does not read as a place of its own.
+   - Fix: darker olive grass, a distinct plaza paving (larger flags, a drain and a well apron), and verge and kerb strips.
+2. **Limewash.** It is more weathered but blotchy ("camouflage" flakes) at desktop zoom. It needs finer, edge-led flaking (corners, plinth, eaves) rather than large noise islands.
+3. **No atmosphere yet.** There is no weather, wet sheen, mist, sea or cliff edge. The references' drama comes from light and setting, and the town still sits on a flat sunny plain.
+4. **Scale cues.** People and carts are tiny or absent at this zoom, so the town feels unpopulated next to the Manor Lords bar.
+5. **Phone.** It is legible and the bake is used, but the headless phone reports `coarse: false`, so it loaded the 2x sprites. Heap was 99 MB against 52 MB in iteration 3, and is worth watching on a real phone.
+6. **Exact-layout floor:** it is kept, but it is a bonus only. The live world will use the tiles.
