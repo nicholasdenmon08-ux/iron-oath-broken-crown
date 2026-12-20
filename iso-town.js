@@ -251,15 +251,16 @@ export function buildIsoTown(s, env) {
     const [x, y] = L.toWorld(cell[0] + .5, cell[1] + .5);
     const spr = s.add.sprite(x, y, key, '0').setOrigin(.5, 1).setScale(1 / m.res).setDepth(y);
     spr.__shadow = s.add.image(x + 4, y, 'io-shadow').setDepth(y - 1).setScale(.9);
-    spr.setInteractive({hitArea: new PH.Geom.Rectangle(0, 0, m.frameWidth, m.frameHeight), hitAreaCallback: PH.Geom.Rectangle.Contains, useHandCursor: true});
+    const pad = m.frameWidth * .35; // generous target: people are small and moving, especially on phones
+    spr.setInteractive({hitArea: new PH.Geom.Rectangle(-pad, -pad * .5, m.frameWidth + 2 * pad, m.frameHeight + pad), hitAreaCallback: PH.Geom.Rectangle.Contains, useHandCursor: true});
     figures.push(spr); return spr;
   };
   on('update', () => { for (const f of figures) if (f.active) f.__shadow.setPosition(f.x + 4, f.y); });
   const isoWalker = (spr, cells, {speed = 1.2, loop = true, onArrive} = {}) => {
-    let i = 0, dir = 1, tween = null, stopped = false, anim = null;
+    let i = 0, dir = 1, tween = null, stopped = false, anim = null, paused = false;
     const go = on => { if (on && !anim) anim = s.time.addEvent({delay: 150, loop: true, callback: () => spr.active && spr.setFrame(String((+spr.frame.name + 1) % 4))}); if (!on && anim) { anim.remove(); anim = null; spr.setFrame('0'); } };
     const step = () => {
-      if (stopped || !spr.active) return;
+      if (stopped || paused || !spr.active) return;
       if (cells.length < 2) { onArrive?.(); return; }
       const n = i + dir;
       if (n >= cells.length || n < 0) { go(false); if (!loop) { onArrive?.(); return; } dir = -dir; s.time.delayedCall(900 + rng('pause:' + i)() * 2200, step); return; }
@@ -267,7 +268,10 @@ export function buildIsoTown(s, env) {
       tween = s.tweens.add({targets: spr, x, y, duration: 1000 / speed, onUpdate: () => spr.setDepth(spr.y), onComplete: () => { i = n; step(); }});
     };
     step();
-    return {stop() { stopped = true; tween?.stop(); go(false); }};
+    return {stop() { stopped = true; tween?.stop(); go(false); },
+      pause() { if (paused) return; paused = true; if (tween?.isPlaying()) tween.pause(); go(false); },
+      resume() { if (!paused || stopped) return; paused = false; if (tween && tween.isPaused()) { go(true); tween.resume(); } else step(); },
+      cell: () => cells[i]};
   };
   const doors = L.buildings.filter(b => b.kind !== 'well').map(b => [b.door[0], Math.min(map.rows - 1, b.door[1])]);
   const stallCells = L.buildings.filter(b => b.kind === 'market').flatMap(b => [[b.tx + 2, b.ty + 3], [b.tx + 6, b.ty + 3], [b.tx + 4, b.ty + 5]]);
@@ -277,8 +281,10 @@ export function buildIsoTown(s, env) {
     const a = pool[Math.floor(r() * pool.length)], z = pool[Math.floor(r() * pool.length)];
     const cells = walkPath(map, a, z) ?? [a];
     const spr = addFigure(p, cells[0]); s.__objects.set(p.id, spr);
-    spr.on('pointerup', () => { if (!rig.dragging) select('person', p); });
-    isoWalker(spr, cells, {speed: .9 + r() * .7});
+    const walk = spr.__walk = isoWalker(spr, cells, {speed: .9 + r() * .7});
+    spr.__name = p.name;
+    spr.on('pointerdown', () => walk.pause()); // they stop when you reach for them
+    spr.on('pointerup', () => { if (!rig.dragging) select('person', p); else if (s.__follow !== spr) walk.resume(); });
   }
   let avatar = null, avatarWalk = null, avatarCell = null;
   if (me) {
@@ -322,12 +328,16 @@ export function buildIsoTown(s, env) {
   on('update', cull); globalThis.__ioCull = () => { lastView = ''; cull(); };
   // selection outline
   const sel = s.add.graphics().setDepth(8.5e6);
+  const tag = s.add.text(0, 0, '', {fontFamily: 'Georgia, serif', fontSize: '40px', color: '#ffe8b0', stroke: '#1a120a', strokeThickness: 10}).setOrigin(.5, 1).setScale(.3).setDepth(8.6e6).setVisible(false);
   on('io-select', (target, fromList) => {
-    sel.clear(); s.__follow = null; const obj = s.__objects.get(target.id); if (!obj) return;
+    s.__follow?.__walk?.resume(); // whoever was selected before goes about their business
+    sel.clear(); s.__follow = null; tag.setVisible(false); const obj = s.__objects.get(target.id); if (!obj) return;
+    obj.__walk?.pause(); if (obj.__name) tag.setText(obj.__name).setVisible(true);
     if (obj.footprint) { const b = obj.footprint, pts = [[b.tx, b.ty], [b.tx + b.tw, b.ty], [b.tx + b.tw, b.ty + b.th], [b.tx, b.ty + b.th]].map(([c, r]) => L.toWorld(c, r)); sel.lineStyle(3 / cam.zoom, 0xffe08a, .95); sel.strokePoints(pts.map(([x, y]) => ({x, y})), true); if (fromList) cam.pan(...L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2), 360, 'Sine.easeInOut'); }
     else { s.__follow = obj; if (fromList) cam.pan(obj.x, obj.y, 360, 'Sine.easeInOut'); }
   });
-  on('update', () => { if (s.__follow?.active) { sel.clear(); sel.lineStyle(2 / cam.zoom, 0xffe08a, 1); sel.strokeEllipse(s.__follow.x, s.__follow.y, 30, 14); } });
+  on('io-approach', id => { const o = s.__objects.get(id), c = o?.__walk?.cell?.(); if (!c || !env.goTo) return; const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [c[0] + dx, c[1] + dy]).find(([x, y]) => !map.blocked[y]?.[x]); if (near) env.goTo(near, () => o.setFlipX(o.x > (avatar?.x ?? o.x))); });
+  on('update', () => { if (s.__follow?.active) { const z = s.cameras.main.zoom || 1; tag.setScale(16 / (40 * z)).setPosition(s.__follow.x, s.__follow.y - 30 - 14 / z); } /* constant ~16px on screen at any zoom */ if (s.__follow?.active) { sel.clear(); sel.lineStyle(2 / cam.zoom, 0xffe08a, 1); sel.strokeEllipse(s.__follow.x, s.__follow.y, 30, 14); } });
   // light and weather from the server's weather object
   const [gc, ga] = GRADE[cond] ?? GRADE.clear, [sc, sa] = SEASON_GRADE[L.season] ?? SEASON_GRADE.spring;
   const grade = gc ? s.add.rectangle(0, 0, 10, 10, parseInt(gc.slice(1), 16), ga).setDepth(8e6) : null;

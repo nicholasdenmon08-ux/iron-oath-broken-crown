@@ -80,7 +80,7 @@ export function choiceCards(options, {name = 'choice', onPick} = {}) {
 
 // One dialog at a time; Escape, the scrim and Close all dismiss it; Back closes it too on phones.
 let openOne = null;
-export function sheet({title, kicker, body, actions = [], onClose}) {
+export function sheet({title, kicker, body, actions = [], onClose, crest = null, wide = false}) {
   ensureStyles();
   openOne?.close();
   const panel = h('section', {class: 'ioSheetCard', role: 'dialog', 'aria-modal': 'true', 'aria-label': title});
@@ -90,7 +90,8 @@ export function sheet({title, kicker, body, actions = [], onClose}) {
   const root = h('div', {class: 'ioKitSheet'}, scrim, panel);
   const close = () => { if (!root.isConnected) return; root.remove(); document.removeEventListener('keydown', key); if (openOne === api) openOne = null; onClose?.(); };
   const key = e => { if (e.key === 'Escape') close(); };
-  panel.append(h('div', {class: 'ioSheetHead'}, h('div', {}, kicker ? h('small', {text: kicker}) : null, h('h3', {text: title})),
+  if (wide) panel.classList.add('ioSheetWide');
+  panel.append(h('div', {class: 'ioSheetHead'}, crest ? h('div', {class: 'ioSheetCrest'}, crest) : null, h('div', {class: 'ioSheetTitle'}, kicker ? h('small', {text: kicker}) : null, h('h3', {text: title})),
     h('button', {type: 'button', class: 'ioSheetX', 'aria-label': 'Close', onclick: close}, icon('close'))), content, foot);
   scrim.addEventListener('click', close);
   document.addEventListener('keydown', key);
@@ -128,7 +129,7 @@ export function ensureStyles() {
 .ioSheetCard h3{margin:2px 0 4px;font-family:Georgia,serif;font-size:1.25rem;color:#f3e7cc}
 .ioSheetX{background:none;border:0;color:#c9aa71;padding:6px;min-height:auto;cursor:pointer}
 .ioSheetBody{padding:12px 18px;overflow:auto}
-.ioSheetFoot{display:flex;gap:10px;justify-content:flex-end;padding:12px 18px 16px;border-top:1px solid rgba(201,170,113,.18)}
+.ioSheetWide{width:min(560px,calc(100vw - 32px))}.ioSheetCrest{flex:none}.ioSheetTitle{flex:1;min-width:0}.ioSheetFoot{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;padding:12px 18px 16px;border-top:1px solid rgba(201,170,113,.18)}
 .ioBtn{background:#33302c;color:#eadfc8;border:1px solid #6f6046;border-radius:6px;padding:9px 16px;font:inherit;cursor:pointer;min-height:40px}
 .ioBtn.primary{background:linear-gradient(#8a6a37,#6c5128);border-color:#c9aa71;color:#fff6e3;font-weight:600}
 .ioBtn:disabled{opacity:.5;cursor:not-allowed}

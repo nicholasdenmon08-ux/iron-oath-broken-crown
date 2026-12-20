@@ -1,0 +1,99 @@
+// Illustrated inspection panel for the atlas (Phase II): castles, towns, villages, holy places, kingdoms and
+// armies. Asks the server what this player may know (/inspect, inspect-view.js) and lays it out with the shared
+// interface kit: heraldic crest, resource chips, sections, and contextual actions with themed confirmation.
+import {h, chip, stateBox, sheet, consequence} from '/ui-kit.js';
+
+const TYPE = {city: 'City', village: 'Village', fortress: 'Castle', fiefdom: 'Manor', religious: 'Holy place', kingdom: 'Kingdom', tavern: 'Tavern', library: 'Library', market: 'Market', temple: 'Temple'};
+const typeName = t => TYPE[t] ?? String(t ?? '').replace(/^./, c => c.toUpperCase());
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+
+// The same heraldry renderer as shields, surcoats and caparisons (paperdoll.js), so arms look identical everywhere.
+let doll = null;
+function crest(arms, size = 52) {
+  const c = h('canvas', {class: 'ioCrest', width: size * 2, height: Math.round(size * 2.3), 'aria-hidden': 'true'});
+  c.style.width = size + 'px'; c.style.height = Math.round(size * 1.15) + 'px';
+  (doll ??= import('/paperdoll.js?v=1')).then(m => { const ctx = c.getContext('2d'); ctx.lineWidth = 3; m.drawArms(ctx, arms, 6, 6, c.width - 12, c.height - 12); });
+  return c;
+}
+const section = (title, ...kids) => { const body = kids.flat().filter(Boolean); return body.length ? h('section', {class: 'ioInspectSec'}, h('h4', {text: title}), ...body) : null; };
+const facts = rows => { rows = rows.filter(r => r && r[1] != null && r[1] !== ''); return rows.length ? h('dl', {class: 'ioFacts'}, ...rows.flatMap(([k, v]) => [h('dt', {text: k}), h('dd', {text: String(v)})])) : null; };
+const who = p => p ? p.name + (p.self ? ' (you)' : '') + (p.house ? ' \u00b7 ' + p.house : '') : null;
+const note = t => t ? h('p', {class: 'ioInspectNote', text: t}) : null;
+
+function placeBody(v) {
+  const k = v.kingdom, d = v.defences, c = v.condition, t = v.travel;
+  const chips = [c ? chip('gold', c.prosperity, 'prosperity') : null, d ? chip('soldiers', d.garrison, 'garrison') : null,
+    d?.label ? chip('pass', d.label, '') : null, v.here ? chip('road', 'You are here', '', 'good') : t?.reachable ? chip('day', plural(t.days, 'day'), 'away') : null];
+  return [h('div', {class: 'ioChips'}, ...chips.filter(Boolean)),
+    v.place.building ? note('Inside ' + v.place.name + ': ' + v.place.building.name + '.') : null,
+    section('Allegiance', facts([['Ruler', who(v.allegiance.ruler)], ['Lord', who(v.allegiance.lord)], ['Sworn to', v.allegiance.lord?.liege ?? v.allegiance.ruler?.liege], ['Your holding', v.allegiance.holdsIt ? 'yes' : null]])),
+    section('Region', facts([['Kingdom', k.name], ['Culture', k.culture], ['Climate', k.climate], ['Terrain', v.place.terrain], ['Season', k.season], ['Known for', v.specialisations.join(', ')], ['Character', v.profile?.summary ?? v.profile?.label]])),
+    d ? section('Defences', facts([['Fortifications', d.label ? d.label + ' (' + d.fortification + ')' : null], ['Garrison', d.garrison], ['Siege', d.siege ? d.siege.besieger + ' \u00b7 ' + d.siege.tactic + ' \u00b7 ' + d.siege.progress + ' progress' : 'none']])) : null,
+    c ? section('Conditions', facts([['Prosperity', c.prosperity], ['Unrest', c.unrest], ['Loyalty', c.loyalty], ['Weather', c.weather]])) : null,
+    v.establishments.length ? section('Buildings and services', h('ul', {class: 'ioInspectList'}, ...v.establishments.map(e => h('li', {}, h('b', {text: e.name}), ' ' + typeName(e.type))))) : null,
+    v.figures.length ? section('Notable people', h('ul', {class: 'ioInspectList'}, ...v.figures.map(f => h('li', {}, h('b', {text: f.name}), ' ' + f.role)))) : null,
+    t && !v.here ? section('Getting there', t.reachable ? facts([['On foot', plural(t.days, 'day') + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '')], ['Road', t.road?.main], ['Via', t.via], ['Risks', t.road?.risks?.join('; ')]]) : note(t.reason)) : null,
+    note(v.notice), v.lastVisit ? note('Last visited ' + (v.lastVisit.daysAgo === 0 ? 'today' : plural(v.lastVisit.daysAgo, 'day') + ' ago') + '.') : null];
+}
+
+function armyBody(v) {
+  const o = v.orders, s = v.strength;
+  const chips = [chip('soldiers', s.soldiers ?? s.label, s.soldiers != null ? 'soldiers' : ''), v.supplies ? chip('food', plural(v.supplies.days, 'day'), 'of food', v.supplies.days < 3 ? 'warn' : null) : null,
+    v.morale ? chip('day', v.morale.label, 'morale') : null, o.kind === 'march' ? chip('road', o.daysRemaining === 0 ? 'arriving' : plural(o.daysRemaining, 'day'), 'to ' + o.to) : chip('road', o.kind === 'camp' ? 'in camp' : 'holding', o.at)];
+  const orders = o.kind === 'march' ? 'Marching to ' + o.to + ', arriving on day ' + o.arrivalDay + (o.road ? ' (' + o.road.length + ' leagues of road)' : '')
+    : o.kind === 'camp' ? 'Encamped at ' + o.at + ' since day ' + o.since + (o.delegatedTo ? ', commanded by ' + o.delegatedTo : '') : 'Holding position in ' + o.at;
+  return [h('div', {class: 'ioChips'}, ...chips.filter(Boolean)),
+    section('Command', facts([['Commander', who(v.commander)], ['Sworn to', v.commander?.liege], ['Officers', v.officers?.map(x => x.name).join(', ') || (v.own ? 'none appointed' : null)], ['At war with you', v.allegiance.hostile ? 'yes' : null]])),
+    section('Orders', h('p', {text: orders})),
+    v.strength.composition ? section('Composition', h('ul', {class: 'ioInspectList'}, ...v.strength.composition.map(c => h('li', {}, h('b', {text: String(c.count)}), ' ' + c.type)))) : null,
+    v.supplies ? section('Supplies', facts([['Food', v.supplies.food + ' (' + v.supplies.perDay + ' a day on the march)'], ['Treasury', v.supplies.gold + ' gold']])) : null,
+    v.commanderGear?.length ? section('Commander\u2019s equipment', h('p', {text: v.commanderGear.map(g => g.name).join(', ')})) : null,
+    note(v.notice)];
+}
+
+// The army's own movement controls, from the same flags as the Military page.
+function movementActions(v, run) {
+  const m = v.movement; if (!m) return [];
+  const a = (label, body, extra = {}) => ({label, run: () => run('/army', body), ...extra});
+  return [m.canTurnBack && a('Turn back from the journey', {action: 'turn-back'}),
+    m.canCancel && {label: 'Halt and make camp', run: async () => { await run('/army', {action: 'cancel'}); await run('/army', {action: 'encamp'}).catch(() => {}); }},
+    m.canEncamp && a('Make camp here', {action: 'encamp'}), m.canExplore && !m.camp && a('Leave the army in camp', {action: 'explore'}),
+    m.canRejoin && a('Return to the army', {action: 'rejoin'}), m.canResume && a('Resume the campaign: ' + m.resumeTo.name, {action: 'resume'}, {primary: true})].filter(Boolean);
+}
+
+// Opens the panel. actions: [{label, run, confirm?, primary?}] contextual actions supplied by the atlas.
+export async function inspectSheet({kind, id, api, actions = [], fallbackTitle = '', onDone}) {
+  const box = sheet({title: fallbackTitle || 'Looking closer…', kicker: kind === 'army' ? 'Army' : 'Place', body: stateBox('loading', 'Gathering what you know…'), wide: true, actions: [{label: 'Close', close: true}]});
+  let v;
+  try { v = await api('/inspect?kind=' + kind + '&id=' + encodeURIComponent(id)); }
+  catch (e) { box.setBody(stateBox('error', e.message === 'Not visible' ? 'You have no news of this army.' : e.message, () => { box.close(); inspectSheet({kind, id, api, actions, fallbackTitle, onDone}); })); return box; }
+  const title = kind === 'army' ? (v.own ? 'Your army' : v.commander?.name ?? fallbackTitle) : (v.place.building?.name ?? v.place.name);
+  const kicker = kind === 'army' ? (v.commander?.house ?? 'Army') + ' \u00b7 ' + v.location.regionName : typeName(v.place.building?.type ?? v.place.type) + ' \u00b7 ' + v.kingdom.name;
+  const arms = kind === 'army' ? v.commander?.arms : (v.allegiance.lord ?? v.allegiance.ruler)?.arms;
+  const head = box.root.querySelector('.ioSheetHead');
+  head.querySelector('h3').textContent = title; head.querySelector('small').textContent = kicker;
+  if (arms) head.prepend(h('div', {class: 'ioSheetCrest'}, crest(arms)));
+  const body = kind === 'army' ? armyBody(v) : placeBody(v);
+  box.setBody(h('div', {class: 'ioInspect'}, ...body.filter(Boolean)));
+  const run = async (path, b) => { const r = await api(path, b); return r; };
+  const finish = async label => { box.close(); await onDone?.(label); };
+  const all = [...(kind === 'army' && v.own ? movementActions(v, run) : []), ...actions];
+  const wrap = a => ({label: a.label, primary: a.primary, run: async () => {
+    if (a.confirm) { // themed confirmation instead of the browser's confirm()
+      box.setBody(h('div', {class: 'ioInspect'}, consequence({notes: [a.confirm]})));
+      box.setActions([{label: 'Back', run: () => { box.setBody(h('div', {class: 'ioInspect'}, ...body.filter(Boolean))); box.setActions(list); }}, {label: a.label, primary: true, run: async () => { await a.run(); await finish(a.label); }}]);
+      return;
+    }
+    if (a.keepOpen) return a.run(box);
+    await a.run(); await finish(a.label);
+  }});
+  const list = [...all.map(wrap), {label: 'Close', close: true}];
+  box.setActions(list);
+  return box;
+}
+
+const CSS = `.ioInspect{display:grid;gap:12px}.ioChips{display:flex;flex-wrap:wrap;gap:6px}.ioInspectSec h4{margin:0 0 6px;font:600 .78rem/1.2 inherit;letter-spacing:.08em;text-transform:uppercase;color:#c9aa71}
+.ioFacts{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}.ioFacts dt{color:#a8957a}.ioFacts dd{margin:0;color:#f1e6cf}
+.ioInspectList{margin:0;padding:0;list-style:none;display:grid;gap:4px}.ioInspectList b{color:#f1e6cf;font-weight:600}.ioInspectNote{margin:0;color:#a8957a;font-size:.92em}
+.ioCrest{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}`;
+if (typeof document !== 'undefined' && !document.getElementById('ioInspectCss')) document.head.append(h('style', {id: 'ioInspectCss', text: CSS}));

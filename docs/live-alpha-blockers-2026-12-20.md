@@ -90,3 +90,27 @@ variables are only visible on the Railway dashboard (no CLI or token is availabl
 deploy log would show whether it lacks `WORLD_SECRET` (the server refuses to start without it) or something
 else. It cannot advance the alpha world: it has no access to the alpha volume, and without the volume or
 `RUN_CLOCK=yes` its clock stays off.
+
+## Live owner acceptance, 2026-12-20: settlement interaction (INCOMPLETE)
+
+Status of the earlier blockers: Nicholas confirms the **production clock is working**. The McCray movement
+repair remains **awaiting Nicholas's live acceptance**. **Settlement interaction acceptance is incomplete.**
+
+Observations from McCray's current settlement, and what we found:
+
+| Observation | Cause | Response (this change) |
+|---|---|---|
+| Abbey buildings clickable but no tavern to be found | The repair halted McCray at a **monastery** (religious place). Monasteries have no tavern by canon; taverns exist only in cities and villages. | Every present player now sees a hospitality line under the settlement name: *Go into <tavern>* where one exists, otherwise the guest house and the **nearest tavern by road** (name, town, days on foot) with a *Travel to …* action. The monastery's **Guest house** serves meals (2 gold) and beds (3 gold) under the same daily limits as an inn; the **Scriptorium** allows study (2 gold). |
+| Clicking a walking person makes them move away or shows nothing | The figures **are persistent characters** (only real present adults are drawn; there are no decorative walkers in the town scene). The walk tween kept moving, so taps landed on empty ground; the hit area was the bare frame. | Selecting starts on pointer-down, which **stops the walker**; hit area enlarged by about 35 %; a **name tag** and ring follow the selected person; the previous selection resumes walking. |
+| Persistent people must be directly interactive | The person panel only offered a dinner invitation; talk required both parties inside a tavern. | Panel shows portrait, name, **household**, work, faith and their trust in you, plus **Approach and speak** anywhere in the settlement (the avatar walks over; no world time passes). Dialogue reflects first meeting vs acquaintance, trust, temperament, profession, place (abbey, tavern), weather, war and the news they choose to share. Contextual links: market (traders), work/apprenticeship (professions), court (rank 3+). |
+| Refusals must be explained | Errors were generic (*Conversation unavailable*). | Explicit reasons: wary (low trust, with how trust grows), already spoke today, *not here / on the road*, travelling or captive, minors never available. |
+| Cloister gives generic politics and *Go to Fealty* | The religious profile maps the Cloister to the generic `hall` kind, which led to Fealty. | Religious buildings get their own panels: **Abbey church** (services, rites, those present → Beliefs), **Cloister** (community, people at work → Beliefs, scholarship/patronage), **Scriptorium** (study), **Guest house** (meal, bed, directions). Fealty remains only for town halls, manors and keeps. |
+
+Decorative inhabitants: the settlement scene draws no decorative people. If ambient crowds are added later they
+must be visually distinct, non-selectable and never labelled with a name.
+
+Still to do for full acceptance (Phase III settlement vertical slice): a settlement directory panel listing every
+building and service with navigation; employment, mentorship, friendship and diplomacy actions on the person
+panel itself (currently links to the existing pages); NPC daily schedules; walk-in interiors for all
+interactive buildings. Tests: `tests/settlement-interaction.test.js`; browser tour steps *tap a walking
+townsperson* and *approach and speak*.

@@ -8,7 +8,7 @@ import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, ch
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=2';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=4';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=8';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=9';
 import {styleFor} from './regional-styles.js?v=1';
 
 let instance = null, PH = null, refreshing = null;
@@ -60,6 +60,7 @@ async function createInstance(host, ctx) {
     if (view.viewer.present && !myLook) try { const [ap, pd] = await Promise.all([api('/appearance'), import('/paperdoll.js?v=1')]); myLook = {ap, pd}; } catch (e) { console.warn('appearance unavailable', e); } // once per visit; the wardrobe announces changes
     venue = view.establishments.find(e => e.id === view.viewer.venue && VENUES.includes(e.type)) ?? null;
     map = settlementMap(view);
+    if (view.place.type === 'religious') for (const b of map.buildings) if (b.kind === 'stable' || b.kind === 'library') b.interactive = true; // the guest house and scriptorium serve visitors
     room = venue ? interiorMap(venue.type, venue.id) : null;
     const sig = JSON.stringify([mode(), view.day, view.viewer, view.people.map(p => p.id + p.present), ex.encounter?.contact, ex.journey?.due, (ex.contacts ?? []).map(c => c.id), view.region.weather, view.region.season]);
     const changed = sig !== lastSig; lastSig = sig;
@@ -104,6 +105,13 @@ async function createInstance(host, ctx) {
       actionButton(box, 'Excuse yourself and move on', () => api('/road-encounter', {choice: 'continue'}));
       head.append(box);
     }
+    const hosp = view.hospitality;
+    if (v.present && !venue && hosp) { // where to eat and sleep, always findable
+      const row = el('p', {className: 'ioTownHosp'});
+      if (hosp.tavern) { row.append('Tavern: '); const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Go into ' + hosp.tavern.name}); b.onclick = async () => { try { await api('/personal-travel', {destination: hosp.tavern.id}); await load(); ctx.onChanged?.(); } catch (e) { flash(e.message, true); } }; row.append(b); }
+      else row.append((hosp.guestHouse ? 'No tavern here: the community’s guest house feeds and shelters travellers.' : 'No tavern here.') + (hosp.nearestTavern ? ' Nearest tavern: ' + hosp.nearestTavern.name + ' in ' + hosp.nearestTavern.town + ' (about ' + hosp.nearestTavern.days + (hosp.nearestTavern.days === 1 ? ' day' : ' days') + ' on foot).' : ''));
+      head.append(row);
+    }
     const gear = el('button', {type: 'button', className: 'ioTownGearBtn', textContent: 'Equipment'}); gear.setAttribute('aria-expanded', 'false');
     gear.onclick = () => { const open = gear.getAttribute('aria-expanded') !== 'true'; gear.setAttribute('aria-expanded', String(open)); open ? renderGear() : root.querySelector('.ioGear')?.remove(); };
     head.append(gear);
@@ -116,7 +124,16 @@ async function createInstance(host, ctx) {
         ...(view.access === 'remote' ? (view.public?.figures ?? []).map(f => ({kind: 'figure', id: f.id, label: f.name + ' \u2014 ' + f.role, ref: f})) : [])];
     if (venue) items.push({kind: 'exit', id: 'exit', label: 'Leave ' + venue.name, ref: {id: 'exit'}});
     if (!items.length) list.append(el('p', {textContent: 'No public buildings or people to show here yet.'}));
-    for (const it of items) { const b = el('button', {type: 'button', textContent: it.label}); b.dataset.id = it.id; b.dataset.kind = it.kind === 'building' ? it.ref.kind : it.kind; b.onclick = () => select(it.kind, it.ref, true); list.append(b); }
+    // A directory: buildings with what they offer, then people here, then people away. Selecting walks you there.
+    const SERVICE = view.place.type === 'religious' ? {chapel: 'services and rites', hall: 'the community', library: 'study', stable: 'meals and beds'} : {tavern: 'meals, beds, company', library: 'study', market: 'trade', hall: 'fealty and petitions', keep: 'the lord\u2019s court', chapel: 'faith'};
+    const group = title => list.append(el('h5', {className: 'ioTownDirHead', textContent: title}));
+    let last = null;
+    for (const it of items) {
+      const g = it.kind === 'building' ? 'Buildings and services' : it.kind === 'person' ? (it.ref.present ? 'People here' : 'Away from home') : it.kind === 'figure' ? 'Notable people' : it.kind === 'patron' ? 'Inside' : null;
+      if (g && g !== last) { group(g); last = g; }
+      const svc = it.kind === 'building' ? SERVICE[it.ref.kind] : null;
+      const b = el('button', {type: 'button', textContent: it.label + (svc ? ' \u2014 ' + svc : '')}); b.dataset.id = it.id; b.dataset.kind = it.kind === 'building' ? it.ref.kind : it.kind; b.onclick = () => select(it.kind, it.ref, true); list.append(b);
+    }
   }
   // Public knowledge: what anyone could know about this place, plus what you yourself saw when last here.
   function renderPublic() {
@@ -132,6 +149,44 @@ async function createInstance(host, ctx) {
     else if (view.access === 'remote') panel.append(el('p', {className: 'ioNote', textContent: 'You have not been here, so you know only what is public. Its current mood, markets and people are unknown from afar.'}));
     if (view.access === 'remote') panel.append(el('p', {className: 'ioNote', textContent: 'Letters and correspondence are not part of the realm yet.'}));
     for (const a of view.remoteActions ?? []) panel.append(nav(a.label, a.page));
+  }
+  // A monastery: its church, cloister, scriptorium and guest house offer worship, company, study and hospitality.
+  function religiousPanel(b, note, v) {
+    const here = v.present && !venue, people = view.people.filter(p => p.present), clergy = people.filter(p => /priest|monk|nun|clergy|scribe|scholar|healer/.test((p.professions ?? []).join(' ')));
+    const meet = list => { if (!list.length) return; panel.append(el('p', {className: 'ioNote', textContent: 'Here now:'})); for (const p of list.slice(0, 8)) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: p.name + ((p.professions ?? []).length ? ' — ' + p.professions.join(', ').replaceAll('_', ' ') : ''), onclick: () => select('person', p, true)})); };
+    const nav = (label, page) => el('button', {type: 'button', textContent: label, onclick: () => ctx.navigate?.(page)});
+    const hosp = view.hospitality;
+    if (b.kind === 'hall') {
+      note.textContent = 'The cloister of ' + view.place.name + ': a covered walk around the garth, the chapter house and the workrooms of the community. Visitors may walk here and speak with those at work or at rest.';
+      meet(clergy.length ? clergy : people);
+      panel.append(nav('Faith, vows and rites', 'Beliefs'), nav('Scholarship and patronage', 'Guilds & contracts'));
+    } else if (b.kind === 'chapel') {
+      note.textContent = 'The abbey church. Services are open to all; rites, vows and pilgrimages are arranged with the community.';
+      meet(clergy);
+      panel.append(nav('Attend to your faith', 'Beliefs'));
+    } else if (b.kind === 'library') {
+      note.textContent = 'The scriptorium: books copied and kept by the community. A visitor may read here for a small offering (2 gold), once a day.';
+      if (here) actionButton(panel, 'Study in the scriptorium (2 gold)', () => api('/venue', {action: 'research'}));
+    } else {
+      note.textContent = 'The guest house: the community feeds and shelters travellers and pilgrims for an offering.' + (hosp?.nearestTavern ? ' The nearest tavern is ' + hosp.nearestTavern.name + ' in ' + hosp.nearestTavern.town + ', about ' + hosp.nearestTavern.days + (hosp.nearestTavern.days === 1 ? ' day' : ' days') + ' away.' : '');
+      if (here) { actionButton(panel, 'Take a meal (2 gold offering)', () => api('/venue', {action: 'meal'})); actionButton(panel, 'Take a bed for the night (3 gold offering)', () => api('/venue', {action: 'lodging'})); }
+      if (hosp?.nearestTavern) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + hosp.nearestTavern.town + ' …', onclick: () => import('/travel-ui.js?v=2').then(m => m.confirmTravel({to: hosp.nearestTavern.townId, name: hosp.nearestTavern.town, api, done: async () => { await load(); ctx.onChanged?.(); }}))}));
+    }
+    if (!here && !v.present) panel.append(el('p', {className: 'ioNote', textContent: 'Travel here to use the community’s hospitality.'}));
+  }
+  // Talking: the avatar walks over, the other person stops, and what they say is shown here. A refusal is
+  // explained (wariness, travel, consent), never silent.
+  function speakButton(parent, p) {
+    const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Approach and speak with ' + p.name});
+    const out = el('div', {className: 'ioTownTalk', role: 'log', 'aria-live': 'polite'});
+    b.onclick = async () => {
+      b.disabled = true; out.replaceChildren(el('p', {className: 'ioNote', textContent: 'You approach ' + p.name + '…'}));
+      scene()?.events.emit('io-approach', p.id);
+      try { const r = await api('/tavern-conversation', {other: p.id}); out.replaceChildren(...(r.result?.dialogue ?? [p.name + ' nods to you.']).map(t => el('p', {textContent: t}))); ctx.onChanged?.(); }
+      catch (e) { out.replaceChildren(el('p', {className: 'ioTownAway', textContent: e.message})); }
+      b.disabled = false;
+    };
+    parent.append(b, out);
   }
   function actionButton(parent, label, run, {confirmText} = {}) {
     const b = el('button', {type: 'button', textContent: label, className: 'ioTownAct'});
@@ -162,11 +217,17 @@ async function createInstance(host, ctx) {
       card.append(el('div', {}, el('h4', {textContent: p.name}), el('p', {textContent: p.age ? describePerson(p) : p.name + ' is here, inside ' + (venue?.name ?? 'the building') + '.'})));
       panel.append(card);
       const partners = new Set((ctx.state?.options?.courtship?.partners ?? []).map(x => x.id));
-      if (kind === 'patron') {
-        if (ref.requiresConsent) actionButton(panel, 'Ask ' + p.name + ' to agree to talk', () => api('/conversation-consent', {other: p.id, accept: true}));
-        actionButton(panel, 'Speak with ' + p.name, () => api('/tavern-conversation', {other: p.id}));
-      } else if (v.present && p.present) {
-        panel.append(el('p', {className: 'ioNote', textContent: 'Conversation happens inside a tavern. Invite ' + p.name + ' to a gathering to build trust; trust raises what they will agree to.'}));
+      if (p.house || p.professions?.length || p.trust != null) panel.append(el('dl', {className: 'ioTownFacts'}, ...[['Household', p.house], ['Work', (p.professions ?? []).map(x => x.replaceAll('_', ' ')).join(', ') || null], ['Faith', p.faith], ['Their trust in you', p.trust]].filter(r => r[1] != null && r[1] !== '').flatMap(([k, val]) => [el('dt', {textContent: k}), el('dd', {textContent: String(val)})])));
+      if (kind === 'patron' || (v.present && p.present)) {
+        // Anyone here can be approached: you walk over, they stop, and you talk (no world time passes).
+        if (ref.requiresConsent || p.requiresConsent) actionButton(panel, 'Ask ' + p.name + ' to agree to talk', () => api('/conversation-consent', {other: p.id, accept: true}));
+        speakButton(panel, p);
+        const work = (p.professions ?? []).join(' ');
+        if (/merchant|trader|shop|baker|brewer|butcher/.test(work)) panel.append(nav('Trade at the market', 'Market'));
+        if (work) panel.append(nav('Ask about work, apprenticeship or training', 'Professions'));
+        if ((p.rank ?? 0) >= 3) panel.append(nav('Seek favour at court', 'Court'));
+      }
+      if (kind !== 'patron' && v.present && p.present) {
         actionButton(panel, 'Invite ' + p.name + ' to dinner at your table (costs gold and food)', () => api('/hospitality', {action: 'host', kind: 'dinner', guests: [p.id], honored: p.id}));
         if (partners.has(p.id)) actionButton(panel, 'Propose marriage to ' + p.name, () => api('/dynastic', {action: 'propose', other: p.id, gold: 0}), {confirmText: 'They accept once their trust in you reaches 60 (now ' + (p.trust ?? 0) + '). Propose now?'});
       } else panel.append(el('p', {className: 'ioNote', textContent: !p.present ? p.name + ' is away from home right now.' : 'Travel here to meet ' + p.name + ' in person.'}));
@@ -186,6 +247,8 @@ async function createInstance(host, ctx) {
         note.textContent = m ? 'Stock in ' + view.region.name + ': ' + Object.entries(m).map(([k, q]) => k + ' ' + q).join(', ') + '.' : 'You can trade only in your own region.';
         if (v.present) { actionButton(panel, 'Buy 5 food', () => api('/trade', {good: 'food', count: 5, buy: true})); actionButton(panel, 'Sell 5 food', () => api('/trade', {good: 'food', count: 5, buy: false})); }
         panel.append(nav('Open the full market', 'Market'));
+      } else if (view.place.type === 'religious' && ['hall', 'chapel', 'library', 'stable'].includes(b.kind)) {
+        religiousPanel(b, note, v);
       } else if (b.kind === 'hall' || b.kind === 'keep') {
         note.textContent = view.region.ruler ? view.region.name + ' is ruled by ' + view.region.ruler + '. Fealty, petitions and offices are handled at court.' : 'No ruler sits here.';
         panel.append(nav('Go to Fealty', 'Fealty'));

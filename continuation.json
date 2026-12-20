@@ -251,6 +251,24 @@
       ],
       "test": "tests/live-blockers.test.js (7) and updated tests/army-movement.test.js; npm test 345/345; browser atlas,military,settlement,wardrobe,account desktop 1440x900 39/39 and phone 390x844 (38/39, the one failure was the harness hitting the 60/min rate limit; rerun 16/16)",
       "scope": "2026-12-20 live blockers (isolated server only, live acceptance pending): entering buildings in your own settlement is immediate (was a journey of 1+ day, which never completed while the clock was frozen); tavern activities no longer spend daily turns, with per-day limits against exploits; halt march makes camp where the column stands; turn back from a journey; rejoin in the same town immediate; resume campaign; clock authority with stable service config (RUN_CLOCK, WORLD_CLOCK_SERVICE_ID, world claim, alpha domain, world volume) and reasons; stale running flag cannot freeze the clock; lease released after each tick; public /world-clock diagnostics; operator diagnostics with McCray movement; one-time idempotent repair 2026-12-20-release-frozen-movement for id mccray"
+    },
+    {
+      "files": [
+        "inspect-view.js",
+        "inspect-ui.js",
+        "atlas-client.js",
+        "ui-kit.js",
+        "server.js",
+        "settlement-view.js",
+        "settlement-client.js",
+        "iso-town.js",
+        "exploration.js",
+        "social-memory.js",
+        "mobile.html",
+        "integration-ui.js"
+      ],
+      "test": "tests/inspect.test.js (6), tests/settlement-interaction.test.js (3); npm test 354/354; browser desktop 1440x900 atlas+military 21/23 (2 harness sheet-selection failures, fixed), settlement 14/14 then 13/14 under load avg 138 (render step timeout, passed in prior run); phone 390x844 settlement: tap-a-townsperson passes, speak step timed out under load (wait lengthened)",
+      "scope": "Phase II section 1 atlas inspection (places and armies, intel-gated, themed sheets with heraldic crest and movement controls; maplibre popups replaced). Live acceptance feedback 2026-12-20: monastery guest house meals/beds and scriptorium study; hospitality line with tavern or nearest tavern by road; persistent townspeople stop when tapped, larger hit area, name tag, identity facts (household, work, faith, trust); conversation anywhere in the settlement with contextual dialogue and explained refusals; religious buildings get religious/scholarly/social panels instead of Fealty; grouped settlement directory"
     }
   ],
   "remaining": [
@@ -366,7 +384,7 @@
   "blockers": [
     {
       "id": "live-2026-12-20",
-      "status": "code fix deployed (3942527); clock needs a Railway variable change by Nicholas/Rowan; live acceptance pending",
+      "status": "Production clock confirmed working by Nicholas (live day 1 at 23:43 UTC 2026-12-19, next day due 00:08 UTC; natural advance not yet re-observed by us). McCray repair awaiting Nicholas live acceptance. Settlement interaction acceptance INCOMPLETE: fixes for tavern discoverability, NPC selection/conversation and religious building actions deployed pending owner re-test; directory/employment/mentorship/schedules remain for the Phase III settlement vertical slice.",
       "detail": "Verified live via /world-clock at 2026-12-19 22:58 UTC: day 0, clock disabled, reason RUN_CLOCK=no on service iron-oath-broken-crown (production, alpha domain, world on volume, sqlite). Action: delete RUN_CLOCK or set RUN_CLOCK=yes on the alpha service only. McCray repair 2026-12-20-release-frozen-movement ran at boot; its result is visible only in /operator/alpha/diagnostics (operator secret)."
     },
     {
@@ -387,5 +405,5 @@
     "logistics.js shipments and maritime.js fleets still use their own timing, not the road network",
     "armour protection and weight are displayed but do not yet affect combat"
   ],
-  "current": "Live blockers 2026-12-20 deployed for acceptance; then resume Phase II B (atlas inspection panel)"
+  "current": "Phase II: atlas inspection + settlement interaction acceptance fixes; technology audit running in isolation (docs/technology-audit.md pending)"
 }

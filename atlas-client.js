@@ -216,28 +216,31 @@ export async function mountAtlas(ctx) {
 
   const realmLabels = [];
   const markers = new Map();
-  let popup = null;
   const layerState = {borders: true, provinces: true, roads: true, trade: true, armies: true, weather: true};
 
-  function openPopup(lngLat, title, lines, actions) {
-    popup?.remove();
-    const box = document.createElement('div'); box.className = 'ioAtlasPopup';
-    const h = document.createElement('strong'); h.textContent = title; box.append(h);
-    for (const line of lines) { const p = document.createElement('p'); p.textContent = line; box.append(p); }
-    for (const a of actions) {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = a.label;
-      b.onclick = async () => {
-        if (a.open) { popup?.remove(); ctxRef.open?.(a); return; }
-        if (a.travel) { popup?.remove(); const m = await import('/travel-ui.js?v=2'); return m.confirmTravel({...a.travel, api: ctxRef.api, done: async () => { ctxRef.notify?.(a.label.replace('…', '') + ' — on the way.'); await ctxRef.refresh?.(); }}); }
-        if (a.confirm && !confirm(a.confirm)) return;
-        b.disabled = true;
-        try { await ctxRef.act(a.path, a.body); ctxRef.notify?.(a.label + ' — done.'); popup?.remove(); }
-        catch (e) { ctxRef.notify?.(e.message); b.disabled = false; }
-      };
-      box.append(b);
-    }
-    if (!actions.length && lines.length < 2) { const p = document.createElement('p'); p.className = 'ioAtlasHint'; p.textContent = 'No actions available here right now.'; box.append(p); }
-    popup = new maplibregl.Popup({maxWidth: '280px', focusAfterOpen: true}).setLngLat(lngLat).setDOMContent(box).addTo(map);
+  // Inspection panels (ui-kit sheets; a bottom sheet on phones) replace the small map popups.
+  function sheetAction(a) {
+    return {label: a.label, confirm: a.confirm, primary: !!a.travel, run: async () => {
+      if (a.open) { ctxRef.open?.(a); return; }
+      if (a.travel) { const m = await import('/travel-ui.js?v=2'); return m.confirmTravel({...a.travel, api: ctxRef.api, done: async () => { ctxRef.notify?.(a.label.replace('…', '') + ' — on the way.'); await ctxRef.refresh?.(); }}); }
+      await ctxRef.act(a.path, a.body); ctxRef.notify?.(a.label + ' — done.');
+    }};
+  }
+  async function openInspector(kind, id, title, actions) {
+    const m = await import('/inspect-ui.js?v=1');
+    return m.inspectSheet({kind, id, api: ctxRef.api, fallbackTitle: title, actions: actions.map(sheetAction), onDone: async () => { await ctxRef.refresh?.(); }});
+  }
+  async function openPopup(lngLat, title, lines, actions, kicker = '') {
+    const kit = await import('/ui-kit.js');
+    const body = kit.h('div', {class: 'ioInspect'}, ...lines.filter(Boolean).map(t => kit.h('p', {text: t})), !actions.length && lines.length < 2 ? kit.h('p', {class: 'ioInspectNote', text: 'No actions available here right now.'}) : null);
+    let box = null;
+    const list = [...actions.map(sheetAction).map(a => ({label: a.label, primary: a.primary, run: async () => {
+      if (!a.confirm) { await a.run(); box.close(); return; }
+      box.setBody(kit.consequence({notes: [a.confirm]})); // themed confirmation instead of confirm()
+      box.setActions([{label: 'Back', run: () => { box.setBody(body); box.setActions(list); }}, {label: a.label, primary: true, run: async () => { await a.run(); box.close(); }}]);
+    }})), {label: 'Close', close: true}];
+    box = kit.sheet({title, kicker, body, actions: list});
+    return box;
   }
   function placeInfo(id) {
     const q = (mapData.settlements ?? []).find(s => s.id === id) ?? (mapData.places ?? []).find(s => s.id === id);
@@ -251,7 +254,7 @@ export async function mountAtlas(ctx) {
     const lines = [q.type.replace(/^./, c => c.toUpperCase()) + ' in ' + q.regionName, realm ? 'Held by ' + (realm.ownerName ?? realm.name) : ''].filter(Boolean);
     const r = (state?.regions ?? []).find(x => x.id === q.region);
     if (r && r.unrest != null) lines.push('Unrest ' + r.unrest + ' · Loyalty ' + r.loyalty);
-    openPopup(coord(q.mapX ?? q.x, q.mapY ?? q.y), q.name, lines, settlementActions(q, state));
+    openInspector('place', q.id, q.name, settlementActions(q, state));
   }
   function flyTo(q) {
     const target = q.type === 'kingdom' ? {center: coord(q.x, q.y), zoom: 4} : {center: coord(q.mapX ?? q.x, q.mapY ?? q.y), zoom: 8};
@@ -306,7 +309,7 @@ export async function mountAtlas(ctx) {
         const node = document.createElement('button'); node.type = 'button';
         node.className = 'ioActivity ioActivity-' + item.kind + (item.own ? ' ioOwn' : '');
         entry = {node, marker: new maplibregl.Marker({element: node}).setLngLat(item.position).addTo(map), svg: null};
-        node.onclick = e => { e.stopPropagation(); const cur = entry.item; openPopup(cur.position, cur.kind === 'army' ? (cur.own ? 'Your army' : cur.commander ?? 'Army') : cur.kind.replace(/^./, c => c.toUpperCase()), [describeActivity(cur, regionName)], armyActions(cur, state)); };
+        node.onclick = e => { e.stopPropagation(); const cur = entry.item; if (cur.kind === 'army' && cur.actorId) return openInspector('army', cur.actorId, cur.own ? 'Your army' : cur.commander ?? 'Army', armyActions(cur, state)); openPopup(cur.position, cur.kind.replace(/^./, c => c.toUpperCase()), [describeActivity(cur, regionName)], armyActions(cur, state), regionName(cur.region ?? cur.from ?? '')); };
         markers.set(item.id, entry);
       } else tween(entry.marker, item.position);
       if (entry.svg !== svg) { entry.node.innerHTML = '<svg viewBox="0 -10 44 44" width="40" height="40" aria-hidden="true">' + svg + '</svg>'; entry.svg = svg; }

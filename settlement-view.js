@@ -10,6 +10,7 @@ import {createHash} from 'node:crypto';
 import {observedRegions} from './visibility.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {settlementProfile} from './settlement-profile.js';
+import {houseOf} from './appearance.js';
 
 export const SETTLEMENT_VIEW_VERSION = 1;
 const HOME_WEIGHT = {city: 20, fiefdom: 3, fortress: 2, village: 1, religious: 1};
@@ -52,6 +53,28 @@ export function prosperity(r) {
   return 'steady';
 }
 
+// Is this character physically in this settlement now? (Its residents, unless away; or anyone whose recorded
+// location is the settlement or one of its buildings.) The same rule the people list uses.
+export function presentAt(w, actorId, townId) {
+  const a = w.actors[actorId], e = w.exploration ?? {}, place = w.geography?.places?.[townId];
+  if (!a?.alive || !place || a.regionId !== place.region || w.travel?.[actorId] || e.journeys?.[actorId] || w.warLedger?.captives?.[actorId]) return false;
+  const at = settlementOf(w, e.locations?.[actorId]);
+  return at ? at.id === townId : residenceOf(w, a) === townId;
+}
+export const townOf = (w, placeId) => settlementOf(w, placeId)?.id ?? null;
+
+// Where a traveller can eat and sleep: the town's tavern, a monastery's guest house, or directions to the
+// nearest tavern by road (the same planner journeys use).
+export function hospitality(w, viewerId, place) {
+  const g = w.geography.places, inn = Object.values(g).find(p => p.parent === place.id && p.type === 'tavern');
+  if (inn) return {tavern: {id: inn.id, name: inn.name}};
+  const guest = place.type === 'religious' ? {name: 'Guest house', meal: 2, lodging: 3} : null;
+  const towns = Object.values(g).filter(p => p.region === place.region && p.id !== place.id && (p.type === 'city' || p.type === 'village') && g[p.id + '-tavern'])
+    .sort((a, b) => Math.hypot(a.x - place.x, a.y - place.y) - Math.hypot(b.x - place.x, b.y - place.y)).slice(0, 4);
+  let nearest = null;
+  for (const t of towns) { const r = planRoute(w, place.id, t.id, {mode: 'foot'}); if (r && (!nearest || r.days < nearest.days)) nearest = {id: t.id + '-tavern', name: g[t.id + '-tavern'].name, town: t.name, townId: t.id, days: r.days, food: r.food}; }
+  return {tavern: null, guestHouse: guest, nearestTavern: nearest};
+}
 const professionsOf = a => Object.entries(a.professions ?? {}).filter(([, v]) => v?.active).map(([k]) => k);
 
 export function settlementView(w, viewerId, placeId) {
@@ -78,7 +101,7 @@ export function settlementView(w, viewerId, placeId) {
     const away = !!(w.travel?.[a.id] || e.journeys?.[a.id] || w.warLedger?.captives?.[a.id]);
     people.push({id: a.id, name: a.name, age: a.age, kind: a.kind === 'player' ? 'player' : 'npc', resident, present: isHere && !away,
       venue: e.locations?.[a.id] && e.locations[a.id] !== place.id ? e.locations[a.id] : null,
-      professions: professionsOf(a), rank: a.rank ?? 0, renown: a.renown ?? 0, faith: a.faith ?? null,
+      professions: professionsOf(a), house: (h => h ? 'House ' + h.replace(/^./, c => c.toUpperCase()) : null)(houseOf(a, w)), requiresConsent: a.kind === 'player' || !!a.accountId || a.id === 'rowan', rank: a.rank ?? 0, renown: a.renown ?? 0, faith: a.faith ?? null,
       married: !!a.spouse, trust: typeof a.trust === 'object' ? a.trust?.[viewerId] ?? 0 : 0});
   }
   people.sort((x, y) => Number(y.present) - Number(x.present) || y.renown - x.renown || x.name.localeCompare(y.name));
@@ -91,7 +114,7 @@ export function settlementView(w, viewerId, placeId) {
     profile: profileOf(w, place), encampment: encampmentAt(w, place),
     region: {id: region.id, name: region.name, ruler: ownerName(region.owner), season: region.season ?? null, weather: typeof region.weather === 'string' ? region.weather : region.weather?.condition ?? region.weather?.kind ?? null /* weather.js stores an object, civilizationTick a string: read both */,
       prosperity: prosperity(region), unrest: region.unrest ?? 0, population: region.population ?? null, war, market: viewer.regionId === region.id ? region.market ?? null : null},
-    establishments,
+    establishments, hospitality: present ? hospitality(w, viewerId, place) : null,
     viewer: {present, marching: !!w.travel?.[viewerId], sameRegion: viewer.regionId === place.region, location: here?.id ?? null, venue: e.locations?.[viewerId] ?? null, gold: viewer.gold, food: viewer.food, soldiers: viewer.soldiers ?? 0},
     people: people.slice(0, 60), residents: people.filter(p => p.resident).length, presentCount: people.filter(p => p.present).length,
   };

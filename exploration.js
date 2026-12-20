@@ -121,7 +121,11 @@ export function venueAction(w,id,action){
  if(!a?.alive||!p||p.region!==a.regionId)throw Error('Venue unavailable');
  const why=localBlock(w,id);if(why)throw Error(why);
  const rules={meal:['tavern',3,2,'You have eaten twice already today'],lodging:['tavern',5,1,'You already have a room for tonight'],research:['library',2,1,'You have studied here today: more learning needs another day']};
- const rule=rules[action];if(!rule||p.type!==rule[0])throw Error('Activity unavailable');if(a.gold<rule[1])throw Error('Not enough gold: '+rule[1]+' needed');
+ // A monastery keeps a guest house (meals and beds for an offering) and a scriptorium (study) instead of an inn.
+ const abbey=p.type==='religious',ALMS={meal:2,lodging:3,research:2};
+ let rule=rules[action];if(rule&&abbey)rule=[p.type,ALMS[action],rule[2],rule[3]];
+ if(!rule||p.type!==rule[0])throw Error(p.type==='religious'||rules[action]?.[0]==='tavern'&&p.type!=='tavern'?'There is no '+(rules[action]?.[0]??'place for that')+' here: '+(abbey?'the guest house serves travellers':'look for the town tavern'):'Activity unavailable');
+ if(a.gold<rule[1])throw Error('Not enough gold: '+rule[1]+' needed');
  const today=a.venueDay?.day===w.day?a.venueDay:(a.venueDay={day:w.day,counts:{}});if((today.counts[action]??0)>=rule[2])throw Error(rule[3]);today.counts[action]=(today.counts[action]??0)+1;transferGold(w,'actor:'+id,'region:'+a.regionId,rule[1],action);
  if(action==='meal')a.food+=5;
  if(action==='lodging')a.health=Math.min(100,(a.health??100)+5);
