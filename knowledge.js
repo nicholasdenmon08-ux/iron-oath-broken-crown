@@ -9,6 +9,7 @@ import {spendTurn,canSpendTurn,transferGold} from './integration.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {observedRegions} from './visibility.js';
 import {registerTeachingField} from './mentorship.js';
+import {armouryRoll} from './tactical/heirloom-view.js';
 
 export const FIELDS=Object.freeze({letters:'Letters',history:'History',theology:'Theology',law:'Law',medicine:'Medicine',herbalism:'Herbalism','natural-philosophy':'Natural Philosophy',astronomy:'Astronomy',agriculture:'Agriculture',engineering:'Engineering',commerce:'Commerce',navigation:'Navigation',geography:'Geography','military-science':'Military Science',arcana:'Arcana',languages:'Languages'});
 export const FORMS=Object.freeze({
@@ -520,7 +521,7 @@ export function libraryView(w,viewerId,venueKey=LIBRARY){
   const holdings=Object.values(s.copies).filter(c=>!c.destroyed&&c.holder===v.key).filter(c=>canKnowExists(w,viewerId,s.manuscripts[c.manuscript])).map(c=>({...copySummary(w,viewerId,c),manuscript:manuscriptSummary(w,viewerId,s.manuscripts[c.manuscript])})).sort((x,y)=>x.manuscript.title.localeCompare(y.manuscript.title)||x.id.localeCompare(y.id));
   const out={venue:v.key,name:v.label,region:v.region,regionName:w.regions?.[v.region]?.name??null,open:v.open,present:presentAt(w,viewerId,v),holdings,levels:{...(s.institutionLevels[v.key]??{})},
     accessRules:['Public works may be studied by any visitor present, including young readers','Restricted works are open to authors, granted readers and the house\'s members, alumni, patrons and keeper','Secret works are never shelved']};
-  if(v.key===LIBRARY){const lib=w.institutions.records[LIBRARY];out.keeper={id:'rowan',name:w.actors.rowan?.name??null,oath:w.actors.rowan?.enduringOath??'preserve-grand-library'};out.founder=lib.founder;out.acquisitions=s.library.acquisitions.slice(-20).filter(x=>s.manuscripts[x.manuscript]&&canKnowExists(w,viewerId,s.manuscripts[x.manuscript])).map(x=>({day:x.day,via:x.via,manuscript:x.manuscript,title:s.manuscripts[x.manuscript].title}));}
+  if(v.key===LIBRARY){const lib=w.institutions.records[LIBRARY];out.keeper={id:'rowan',name:w.actors.rowan?.name??null,oath:w.actors.rowan?.enduringOath??'preserve-grand-library'};out.founder=lib.founder;out.armouryRoll=armouryRoll(w,viewerId);out.acquisitions=s.library.acquisitions.slice(-20).filter(x=>s.manuscripts[x.manuscript]&&canKnowExists(w,viewerId,s.manuscripts[x.manuscript])).map(x=>({day:x.day,via:x.via,manuscript:x.manuscript,title:s.manuscripts[x.manuscript].title}));}
   return out;
 }
 export function manuscriptView(w,viewerId,msId){
