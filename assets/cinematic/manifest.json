@@ -1,6 +1,501 @@
 {
  "schema": "iron-oath-cinematic/1",
- "entries": [],
+ "entries": [
+  {
+   "id": "cine:settlement:08b43d0b2b8cd1e0",
+   "category": "settlement",
+   "title": "000_mountain_fortress_00001_",
+   "sha256": "08b43d0b2b8cd1e0abad358787a32769c50ac04e4ab17273bcc4d370d79cdd8e",
+   "format": "png",
+   "dimensions": {
+    "width": 1024,
+    "height": 1024
+   },
+   "tags": {
+    "terrain": "mountains",
+    "placeType": "fortress"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios ComfyUI on RunPod pod n9ifq18x3thwef (output/merlin), synced by merlin_runpod_sync.py",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Cinematic photorealistic medieval fantasy mountain fortress, dawn, authentic materials, atmospheric natural light, grounded Iron Oath visual world, no text, no watermark",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Rowan",
+    "date": "2026-12-19",
+    "batch": "batch-2026-12-19-0ce26689"
+   },
+   "derivatives": [
+    {
+     "file": "derived/08b43d0b2b8cd1e0abad358787a32769c50ac04e4ab17273bcc4d370d79cdd8e-320.jpg",
+     "width": 320,
+     "height": 320,
+     "sha256": "1732ff3c12595044fe3aa0ba47ea8f4d9d5f36fcbf66821c1dd199c014671015",
+     "bytes": 25479
+    },
+    {
+     "file": "derived/08b43d0b2b8cd1e0abad358787a32769c50ac04e4ab17273bcc4d370d79cdd8e-768.jpg",
+     "width": 768,
+     "height": 768,
+     "sha256": "085148506a896f64e73b49d748b1f3de6b3216627a7eb5ca99fdb2e440c24a9f",
+     "bytes": 127444
+    }
+   ],
+   "placeholder": "#66645d",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:settlement:0bf0d3f899cd8bca",
+   "category": "settlement",
+   "title": "002_northern_timber_village_00001_",
+   "sha256": "0bf0d3f899cd8bcada66496b7ecc636b34498e454dd4a56da610329206a58755",
+   "format": "png",
+   "dimensions": {
+    "width": 1024,
+    "height": 1024
+   },
+   "tags": {
+    "placeType": "village"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios ComfyUI on RunPod pod n9ifq18x3thwef (output/merlin), synced by merlin_runpod_sync.py",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Cinematic photorealistic medieval fantasy northern timber village, dawn, authentic materials, atmospheric natural light, grounded Iron Oath visual world, no text, no watermark",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Rowan",
+    "date": "2026-12-19",
+    "batch": "batch-2026-12-19-0ce26689"
+   },
+   "derivatives": [
+    {
+     "file": "derived/0bf0d3f899cd8bcada66496b7ecc636b34498e454dd4a56da610329206a58755-320.jpg",
+     "width": 320,
+     "height": 320,
+     "sha256": "b7cb9713caace6f8ea1afbd9e3119bafb3fcabf7c41651584f996611daa9aee1",
+     "bytes": 41071
+    },
+    {
+     "file": "derived/0bf0d3f899cd8bcada66496b7ecc636b34498e454dd4a56da610329206a58755-768.jpg",
+     "width": 768,
+     "height": 768,
+     "sha256": "0e12528190489a0021d7e1975e87557389c3c185cb0a0f81886a1fda17669f08",
+     "bytes": 216559
+    }
+   ],
+   "placeholder": "#5f5b4f",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:dialogue-background:2295dbce54d8363f",
+   "category": "dialogue-background",
+   "title": "011_knight_encampment_00001_",
+   "sha256": "2295dbce54d8363fc8dc40abb3ec0825f2cb3da9b05ce32ad232e332d9db112c",
+   "format": "png",
+   "dimensions": {
+    "width": 1024,
+    "height": 1024
+   },
+   "tags": {
+    "venue": "camp"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios ComfyUI on RunPod pod n9ifq18x3thwef (output/merlin), synced by merlin_runpod_sync.py",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Cinematic photorealistic medieval fantasy knight encampment, dawn, authentic materials, atmospheric natural light, grounded Iron Oath visual world, no text, no watermark",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Rowan",
+    "date": "2026-12-19",
+    "batch": "batch-2026-12-19-0ce26689"
+   },
+   "derivatives": [
+    {
+     "file": "derived/2295dbce54d8363fc8dc40abb3ec0825f2cb3da9b05ce32ad232e332d9db112c-320.jpg",
+     "width": 320,
+     "height": 320,
+     "sha256": "be5461aa8080dc9a428ed96fbb7c52824004f88832403f57c308d3d3daa308eb",
+     "bytes": 37472
+    },
+    {
+     "file": "derived/2295dbce54d8363fc8dc40abb3ec0825f2cb3da9b05ce32ad232e332d9db112c-768.jpg",
+     "width": 768,
+     "height": 768,
+     "sha256": "aeee70d8f52853fbeebdd779d85376e54ce1746e2ac3c6ff60672e38e9410fad",
+     "bytes": 174653
+    }
+   ],
+   "placeholder": "#694d32",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:landscape:34e0a92787ed2f72",
+   "category": "landscape",
+   "title": "005_forest_road_00001_",
+   "sha256": "34e0a92787ed2f7204df195925a9647a697eab648c535b3d178be6c64cc73315",
+   "format": "png",
+   "dimensions": {
+    "width": 1024,
+    "height": 1024
+   },
+   "tags": {
+    "terrain": "forest"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios ComfyUI on RunPod pod n9ifq18x3thwef (output/merlin), synced by merlin_runpod_sync.py",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Cinematic photorealistic medieval fantasy forest road, dawn, authentic materials, atmospheric natural light, grounded Iron Oath visual world, no text, no watermark",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Rowan",
+    "date": "2026-12-19",
+    "batch": "batch-2026-12-19-0ce26689"
+   },
+   "derivatives": [
+    {
+     "file": "derived/34e0a92787ed2f7204df195925a9647a697eab648c535b3d178be6c64cc73315-320.jpg",
+     "width": 320,
+     "height": 320,
+     "sha256": "8b2b2ce85a6b4e50866c8fc5fc6ff6a05db4f566fcb23278e8a8fc2385af4b0b",
+     "bytes": 54294
+    },
+    {
+     "file": "derived/34e0a92787ed2f7204df195925a9647a697eab648c535b3d178be6c64cc73315-768.jpg",
+     "width": 768,
+     "height": 768,
+     "sha256": "3c54e6779bc9feb866d5eada6ed5d52410d90d03922687999aa24e825c588d8c",
+     "bytes": 312702
+    }
+   ],
+   "placeholder": "#55432f",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:dialogue-background:38b1995396d10eab",
+   "category": "dialogue-background",
+   "title": "009_blacksmith_workshop_00001_",
+   "sha256": "38b1995396d10eab510fb6e61667ef7f3b50d3e145d9d44d7552fa0565739b15",
+   "format": "png",
+   "dimensions": {
+    "width": 1024,
+    "height": 1024
+   },
+   "tags": {
+    "venue": "forge"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios ComfyUI on RunPod pod n9ifq18x3thwef (output/merlin), synced by merlin_runpod_sync.py",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Cinematic photorealistic medieval fantasy blacksmith workshop, dawn, authentic materials, atmospheric natural light, grounded Iron Oath visual world, no text, no watermark",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Rowan",
+    "date": "2026-12-19",
+    "batch": "batch-2026-12-19-0ce26689"
+   },
+   "derivatives": [
+    {
+     "file": "derived/38b1995396d10eab510fb6e61667ef7f3b50d3e145d9d44d7552fa0565739b15-320.jpg",
+     "width": 320,
+     "height": 320,
+     "sha256": "639a1f32cdb91d054eb910f2fb27f0d1acc1a0683148755db29b19d520770411",
+     "bytes": 35705
+    },
+    {
+     "file": "derived/38b1995396d10eab510fb6e61667ef7f3b50d3e145d9d44d7552fa0565739b15-768.jpg",
+     "width": 768,
+     "height": 768,
+     "sha256": "c3851beac83fdc8d41fe779d5c18ba7d6847ea86b658385789f37234aca98d89",
+     "bytes": 175333
+    }
+   ],
+   "placeholder": "#3d3428",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:settlement:3c99567572744a07",
+   "category": "settlement",
+   "title": "001_desert_citadel_00001_",
+   "sha256": "3c99567572744a073cafdf3abdb54751217931368cbe3d16994fd76d3d8ec0bf",
+   "format": "png",
+   "dimensions": {
+    "width": 1024,
+    "height": 1024
+   },
+   "tags": {
+    "kingdom": "Yamamah",
+    "placeType": "fortress"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios ComfyUI on RunPod pod n9ifq18x3thwef (output/merlin), synced by merlin_runpod_sync.py",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Cinematic photorealistic medieval fantasy desert citadel, dawn, authentic materials, atmospheric natural light, grounded Iron Oath visual world, no text, no watermark",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Rowan",
+    "date": "2026-12-19",
+    "batch": "batch-2026-12-19-0ce26689"
+   },
+   "derivatives": [
+    {
+     "file": "derived/3c99567572744a073cafdf3abdb54751217931368cbe3d16994fd76d3d8ec0bf-320.jpg",
+     "width": 320,
+     "height": 320,
+     "sha256": "7ab4edb9498cb9e1d76eedcff03000287f30935373aa5bfb9809f2764b1d58cf",
+     "bytes": 24142
+    },
+    {
+     "file": "derived/3c99567572744a073cafdf3abdb54751217931368cbe3d16994fd76d3d8ec0bf-768.jpg",
+     "width": 768,
+     "height": 768,
+     "sha256": "2531a09b4a325edebf86e7f52a5581252501dca0d4cd18a412a682745f71243c",
+     "bytes": 100534
+    }
+   ],
+   "placeholder": "#7e6a51",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:settlement:4be643efabe50b15",
+   "category": "settlement",
+   "title": "003_river_market_town_00001_",
+   "sha256": "4be643efabe50b156e02260f0da49ee8d3ca5dcd4608639d87646831be5bc89c",
+   "format": "png",
+   "dimensions": {
+    "width": 1024,
+    "height": 1024
+   },
+   "tags": {
+    "terrain": "river",
+    "placeType": "city"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios ComfyUI on RunPod pod n9ifq18x3thwef (output/merlin), synced by merlin_runpod_sync.py",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Cinematic photorealistic medieval fantasy river market town, dawn, authentic materials, atmospheric natural light, grounded Iron Oath visual world, no text, no watermark",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Rowan",
+    "date": "2026-12-19",
+    "batch": "batch-2026-12-19-0ce26689"
+   },
+   "derivatives": [
+    {
+     "file": "derived/4be643efabe50b156e02260f0da49ee8d3ca5dcd4608639d87646831be5bc89c-320.jpg",
+     "width": 320,
+     "height": 320,
+     "sha256": "3794761a07a6af6994251031db15534845f60d8c2f20404ee8195ab85afa707a",
+     "bytes": 33625
+    },
+    {
+     "file": "derived/4be643efabe50b156e02260f0da49ee8d3ca5dcd4608639d87646831be5bc89c-768.jpg",
+     "width": 768,
+     "height": 768,
+     "sha256": "f6f4458fd20ae4d449b6afbc8f937fb94336d9ef05441f2d635f3d5bf98191a4",
+     "bytes": 159982
+    }
+   ],
+   "placeholder": "#475752",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:landscape:542c3fb6729dcce2",
+   "category": "landscape",
+   "title": "006_snowy_mountain_pass_00001_",
+   "sha256": "542c3fb6729dcce235a64c7c1cf187ac8d1907fee2d49bd1bf81a553bdfa03ea",
+   "format": "png",
+   "dimensions": {
+    "width": 1024,
+    "height": 1024
+   },
+   "tags": {
+    "terrain": "mountains",
+    "season": "winter"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios ComfyUI on RunPod pod n9ifq18x3thwef (output/merlin), synced by merlin_runpod_sync.py",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Cinematic photorealistic medieval fantasy snowy mountain pass, dawn, authentic materials, atmospheric natural light, grounded Iron Oath visual world, no text, no watermark",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Rowan",
+    "date": "2026-12-19",
+    "batch": "batch-2026-12-19-0ce26689"
+   },
+   "derivatives": [
+    {
+     "file": "derived/542c3fb6729dcce235a64c7c1cf187ac8d1907fee2d49bd1bf81a553bdfa03ea-320.jpg",
+     "width": 320,
+     "height": 320,
+     "sha256": "97a0fc0cc8cece2fbbf9dc5fd663368cce8a3cc970daea7316de5903f4b0364f",
+     "bytes": 38745
+    },
+    {
+     "file": "derived/542c3fb6729dcce235a64c7c1cf187ac8d1907fee2d49bd1bf81a553bdfa03ea-768.jpg",
+     "width": 768,
+     "height": 768,
+     "sha256": "d5fa82d3ccb2e2c170329b41d5ef995ac576d113c34b6a462ce683038d822b37",
+     "bytes": 202515
+    }
+   ],
+   "placeholder": "#6f8699",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:dialogue-background:a3323e4f2d690d0b",
+   "category": "dialogue-background",
+   "title": "007_medieval_tavern_interior_00001_",
+   "sha256": "a3323e4f2d690d0b6d1e609c5ac9ec00a8c3892d084b056ff8bdc874068da0a1",
+   "format": "png",
+   "dimensions": {
+    "width": 1024,
+    "height": 1024
+   },
+   "tags": {
+    "venue": "tavern"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios ComfyUI on RunPod pod n9ifq18x3thwef (output/merlin), synced by merlin_runpod_sync.py",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Cinematic photorealistic medieval fantasy medieval tavern interior, dawn, authentic materials, atmospheric natural light, grounded Iron Oath visual world, no text, no watermark",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Rowan",
+    "date": "2026-12-19",
+    "batch": "batch-2026-12-19-0ce26689"
+   },
+   "derivatives": [
+    {
+     "file": "derived/a3323e4f2d690d0b6d1e609c5ac9ec00a8c3892d084b056ff8bdc874068da0a1-320.jpg",
+     "width": 320,
+     "height": 320,
+     "sha256": "193e912e4c2014ab0f039ed41847dd68b9ab5463e502a94ecd4245c61ed41c16",
+     "bytes": 32640
+    },
+    {
+     "file": "derived/a3323e4f2d690d0b6d1e609c5ac9ec00a8c3892d084b056ff8bdc874068da0a1-768.jpg",
+     "width": 768,
+     "height": 768,
+     "sha256": "7668170cdfe9fb792b05606e6671cb725321f44947e609f9307cb345b3607324",
+     "bytes": 158583
+    }
+   ],
+   "placeholder": "#322821",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:settlement:f1625e82af5b7ae7",
+   "category": "settlement",
+   "title": "004_coastal_harbor_00001_",
+   "sha256": "f1625e82af5b7ae7cd85f93590bb02e7f43ea6f63a18273c9d704e8a958b9e67",
+   "format": "png",
+   "dimensions": {
+    "width": 1024,
+    "height": 1024
+   },
+   "tags": {
+    "terrain": "coast"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios ComfyUI on RunPod pod n9ifq18x3thwef (output/merlin), synced by merlin_runpod_sync.py",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Cinematic photorealistic medieval fantasy coastal harbor, dawn, authentic materials, atmospheric natural light, grounded Iron Oath visual world, no text, no watermark",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Rowan",
+    "date": "2026-12-19",
+    "batch": "batch-2026-12-19-0ce26689"
+   },
+   "derivatives": [
+    {
+     "file": "derived/f1625e82af5b7ae7cd85f93590bb02e7f43ea6f63a18273c9d704e8a958b9e67-320.jpg",
+     "width": 320,
+     "height": 320,
+     "sha256": "f24bf6bdbd95d860620ab6d9be66510bf40cfaee82d644943cb4879db377677e",
+     "bytes": 25398
+    },
+    {
+     "file": "derived/f1625e82af5b7ae7cd85f93590bb02e7f43ea6f63a18273c9d704e8a958b9e67-768.jpg",
+     "width": 768,
+     "height": 768,
+     "sha256": "56d8d72ddeb5056be8829c03513c7db7b6908634a70848c2d49a508089e841d1",
+     "bytes": 108349
+    }
+   ],
+   "placeholder": "#3b3c38",
+   "syncedAt": "2026-12-20"
+  }
+ ],
  "assignments": {
   "actors": {},
   "places": {},
