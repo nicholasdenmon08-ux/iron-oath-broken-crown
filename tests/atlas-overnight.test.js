@@ -225,3 +225,25 @@ test('HTTP: live atlas sends seasons and coastline, resends only on change, and 
     assert.equal(again.season, null); assert.equal(again.political, null);
   } finally { if (child.exitCode === null) { const e = once(child, 'exit'); child.kill(); await e; } await rm(dir, {recursive: true, force: true}); }
 });
+
+test('atlas client: interpolation, seasonal pixels, zoom bands, heraldry, descriptions and the military hand-off', async () => {
+  const c = await import('../atlas-client.js');
+  const item = {position: [0, 0], motion: {t0: 1000, t1: 2000, segment: [[0, 0], [1, 0], [1, 1]]}};
+  assert.deepEqual(c.motionPoint(item, 1000), [0, 0]); assert.deepEqual(c.motionPoint(item, 1500), [1, 0]); assert.deepEqual(c.motionPoint(item, 9000), [1, 1]);
+  assert.deepEqual(c.motionPoint({position: [3, 4]}, 1500), [3, 4], 'no motion: stays put');
+  const px = c.seasonPixels(Uint8Array.from([0, GROUND.snowcap, GROUND.mud, GROUND.frost]), 4, 1);
+  assert.equal(px[3], 0); assert.ok(px[7] > 150); assert.ok(px[8] < 120); assert.ok(px[15] > 0 && px[15] < 100);
+  assert.deepEqual([1, 3.5, 7].map(c.zoomBand), ['continent', 'region', 'local']);
+  const svg = c.shieldSvg({field: '#a3272a', other: '#d4a93a', division: 'per-pale'});
+  assert.match(svg, /#a3272a/); assert.match(svg, /#d4a93a/); assert.match(svg, /clipPath/);
+  const name = id => ({'region-1': 'Ashford'})[id] ?? id;
+  assert.match(c.describeActivity({kind: 'army', stale: true, strength: 'host', region: 'region-1', reportedDay: 4, source: 'agent'}, name), /last reported in Ashford on day 4 .* may have moved/);
+  assert.match(c.describeActivity({kind: 'army', strength: 'company', marching: true, destination: null, region: 'region-1'}, name), /bound for a place unknown to you/);
+  assert.match(c.describeActivity({kind: 'army', own: true, soldiers: 30, encamped: true, camp: {place: 'Oakford', since: 2}}, name), /encamped at Oakford since day 2/);
+  assert.match(c.describeActivity({kind: 'fleet', strength: 'squadron', owner: 'Lady Ash', sailing: true, to: 'region-1', eta: 2}, name), /Lady Ash’s squadron, under sail to Ashford \(2 days\)/);
+  assert.match(c.describeActivity({kind: 'traveller', traveller: 'Rowan', destinationName: 'Oakford', eta: 1}, name), /^Rowan on the road to Oakford \(1 day\)$/);
+  assert.match(c.describeActivity({kind: 'caravan', merchant: true, shipper: 'Merchants of Ashford', to: null}, name), /^Merchants of Ashford — a caravan, bound for/);
+  const s = {actor: {id: 'me', soldiers: 20}, opponents: [{id: 'foe', name: 'Foe'}]};
+  assert.deepEqual(c.armyActions({kind: 'army', actorId: 'foe', stale: true}, s), [], 'no attacks on stale sightings');
+  assert.deepEqual(c.militaryHandoff({actorId: 'foe', commander: 'Foe', region: 'region-1'}), {label: 'Prepare to meet Foe’s army…', open: 'military', opponent: 'foe', region: 'region-1'});
+});

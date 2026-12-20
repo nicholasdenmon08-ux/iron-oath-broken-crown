@@ -104,7 +104,7 @@ export function chaikin(points, rounds = 3) {
 const politicalCache = new Map();
 function realmKey(r) { return r.owner ? 'owner:' + r.owner : 'region:' + r.id; }
 export function politicalSignature(w) {
-  const regions = Object.values(w.regions).map(r => [r.id, r.owner ?? null, w.actors[r.owner]?.name ?? null]);
+  const regions = Object.values(w.regions).map(r => [r.id, r.owner ?? null, w.actors[r.owner]?.name ?? null, w.actors[r.owner]?.age >= 18]);
   return createHash('sha1').update(JSON.stringify([regions, Object.keys(w.sieges ?? {}).sort()])).digest('hex').slice(0, 16);
 }
 function realmColor(owner, firstRegionIndex, actor) {
@@ -126,8 +126,10 @@ export function politicalAtlas(w) {
     const own = regions.filter(r => realmKey(r) === key);
     const owner = own[0].owner ?? null, actor = owner ? w.actors[owner] : null;
     const sovereign = actor && actor.kind !== 'authority' && actor.kind !== 'ancestor';
-    return {index: index + 1, key, owner, ownerName: actor?.name ?? null,
-      name: sovereign ? actor.name : own.map(r => r.realm ?? r.name).filter((v, i, a) => a.indexOf(v) === i).join(' & '),
+    // A child ruler is never named on the map; the realm keeps its kingdom name (a regency).
+    const minor = sovereign && !(actor.age >= 18);
+    return {index: index + 1, key, owner, ownerName: minor ? null : actor?.name ?? null, arms: sovereign && !minor ? armsOf(w, actor) : null,
+      name: sovereign && !minor ? actor.name : own.map(r => r.realm ?? r.name).filter((v, i, a) => a.indexOf(v) === i).join(' & '),
       color: realmColor(owner, regionIndex.get(own[0].id), actor), regions: own.map(r => r.id), cells: 0, anchor: null};
   });
   const realmOfRegion = new Map();

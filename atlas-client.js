@@ -73,26 +73,91 @@ export function settlementActions(place, s) {
   return actions;
 }
 
+// Hand-off from the atlas to the military layer: a small, stable call. integration-ui.js turns it into the
+// 'io:military-encounter' event (detail {opponent, region, from: 'atlas'}) and opens the Military page,
+// where the battle and tactical layers pick it up. The atlas never resolves battles itself.
+export function militaryHandoff(item) {
+  return {label: 'Prepare to meet ' + (item.commander ? item.commander + '\u2019s army' : 'this army') + '\u2026', open: 'military', opponent: item.actorId, region: item.region ?? null};
+}
 export function armyActions(item, s) {
   const actions = [];
-  if (!s?.actor || item?.kind !== 'army' || item.own) return actions;
+  if (!s?.actor || item?.kind !== 'army' || item.own || item.stale) return actions;
   const opponent = (s.opponents ?? []).find(o => o.id === item.actorId);
-  if (opponent && s.actor.soldiers > 0 && !s.travel) actions.push({label: 'Attack ' + (opponent.name ?? 'this army'), path: '/battle', body: {defender: opponent.id}, confirm: 'Attack this army? Battle uses a daily turn and may cost lives.'});
+  if (opponent && s.actor.soldiers > 0 && !s.travel) {
+    actions.push({label: 'Attack ' + (opponent.name ?? 'this army'), path: '/battle', body: {defender: opponent.id}, confirm: 'Attack this army? Battle uses a daily turn and may cost lives.'});
+  }
   return actions;
 }
 
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 export function describeActivity(item, regionName = id => id) {
+  const bound = (to, eta) => to ? ' to ' + regionName(to) + (eta != null ? ' (' + plural(eta, 'day') + ')' : '') : ', bound for a place unknown to you';
   switch (item.kind) {
-    case 'army': return (item.own ? 'Your army' : (item.commander ? item.commander + '’s ' : 'A ') + item.strength) +
-      (item.own ? ' — ' + item.soldiers + ' soldiers' : '') +
-      (item.marching ? ', marching to ' + regionName(item.destination) + (item.eta != null ? ' (' + item.eta + ' days)' : '') : ', encamped in ' + regionName(item.region));
-    case 'caravan': case 'ship': return (item.own ? 'Your ' : 'A ') + (item.kind === 'ship' ? 'merchant ship' : 'caravan') + ' carrying ' + (item.quantity ? item.quantity + ' ' : '') + item.good +
-      ' from ' + regionName(item.from) + ' to ' + regionName(item.to) + ' — arrives in ' + item.eta + ' day' + (item.eta === 1 ? '' : 's');
+    case 'army':
+      if (item.stale) return (item.commander ? item.commander + '\u2019s ' : 'A ') + item.strength + (item.soldiers ? ' of ' + item.soldiers : '') +
+        ' — last reported in ' + regionName(item.region) + ' on day ' + item.reportedDay + ' by your ' + (item.source === 'scout' ? 'scout' : 'agents') + '; it may have moved';
+      return (item.own ? 'Your army' : (item.commander ? item.commander + '’s ' : 'A ') + item.strength) +
+        (item.own ? ' — ' + item.soldiers + ' soldiers' : '') + (item.relation === 'allied' ? ' (allied)' : '') +
+        (item.marching ? (item.sea ? ', at sea' : ', marching') + (item.destination ? ' to ' + regionName(item.destination) + (item.eta != null ? ' (' + plural(item.eta, 'day') + ')' : '') : ', bound for a place unknown to you')
+          : item.encamped ? ', encamped' + (item.camp?.place ? ' at ' + item.camp.place : '') + (item.camp?.since != null ? ' since day ' + item.camp.since : '') : ', in ' + regionName(item.region));
+    case 'caravan': case 'ship':
+      if (item.merchant) return (item.own ? 'Your merchant caravan' : item.shipper ? item.shipper + ' — a caravan' : 'A merchant caravan') + bound(item.to, item.eta);
+      return (item.own ? 'Your ' : 'A ') + (item.kind === 'ship' ? 'merchant ship' : 'caravan') + ' carrying ' + (item.quantity ? item.quantity + ' ' : '') + item.good +
+        ' from ' + regionName(item.from) + ' to ' + regionName(item.to) + ' — arrives in ' + item.eta + ' day' + (item.eta === 1 ? '' : 's');
+    case 'traveller': return (item.own ? 'You are travelling' : (item.traveller ?? 'A traveller') + ' on the road') + (item.destinationName ? ' to ' + item.destinationName + (item.eta != null ? ' (' + plural(item.eta, 'day') + ')' : '') : '');
+    case 'column': return (item.own ? 'Reinforcements for you' : 'A column of reinforcements') + ' — a ' + item.strength + (item.soldiers ? ' of ' + item.soldiers : '') + (item.sender ? ' sent by ' + item.sender : '') + bound(item.to, item.eta);
+    case 'fleet': return (item.own ? 'Your fleet' : (item.owner ? item.owner + '’s ' : 'A ') + item.strength) + (item.own ? ' of ' + plural(item.ships, 'ship') : '') + (item.admiral ? ', admiral ' + item.admiral : '') +
+      (item.sailing ? ', under sail' + (item.to ? ' to ' + regionName(item.to) + (item.eta != null ? ' (' + plural(item.eta, 'day') + ')' : '') : '') : ', in port in ' + regionName(item.region));
     case 'siege': return 'Siege of ' + regionName(item.region) + (item.besieger ? ' by ' + item.besieger : '') + ' — ' + Math.round(item.progress * 100) + '% toward breach';
     case 'campaign': return (item.type === 'rebellion' ? 'Rebellion' : item.type === 'defense' ? 'Regional defense' : 'Campaign') + ' in ' + regionName(item.region) + ' (' + item.status + ')' + (item.leader ? ' led by ' + item.leader : '');
     case 'weather': return item.condition + ' over ' + regionName(item.region);
     default: return item.kind;
   }
+}
+
+// Where a moving party is at a given moment: along today's leg of its real route, by the real time between
+// the start of this world day (t0) and the next (t1). Parties without motion stay where the server put them.
+export function motionPoint(item, nowMs) {
+  const m = item?.motion, seg = m?.segment;
+  if (!m || !Array.isArray(seg) || seg.length < 2 || !(m.t1 > m.t0)) return item?.position;
+  const f = Math.max(0, Math.min(1, (nowMs - m.t0) / (m.t1 - m.t0)));
+  const lengths = seg.slice(1).map((c, i) => Math.hypot(c[0] - seg[i][0], c[1] - seg[i][1])), total = lengths.reduce((a, b) => a + b, 0);
+  let left = total * f;
+  for (let i = 0; i < lengths.length; i++) {
+    if (left <= lengths[i] || i === lengths.length - 1) { const u = lengths[i] ? Math.min(1, left / lengths[i]) : 0; return [seg[i][0] + (seg[i + 1][0] - seg[i][0]) * u, seg[i][1] + (seg[i + 1][1] - seg[i][1]) * u]; }
+    left -= lengths[i];
+  }
+  return seg.at(-1);
+}
+
+// Seasonal ground (atlas-season.js codes) as RGBA pixels, with a little grain so it reads as painted.
+export const GROUND_RGBA = Object.freeze({1: [246, 247, 250, 215], 2: [238, 242, 247, 150], 3: [96, 72, 44, 92], 4: [216, 172, 92, 70], 5: [222, 226, 228, 105], 6: [226, 234, 242, 58]});
+export function seasonPixels(codes, cols, rows) {
+  const px = new Uint8ClampedArray(cols * rows * 4);
+  for (let k = 0; k < cols * rows && k < codes.length; k++) {
+    const c = GROUND_RGBA[codes[k]]; if (!c) continue;
+    let n = Math.imul(k, 2654435761) >>> 0; n = ((n ^ (n >>> 15)) >>> 0) % 1000 / 1000;
+    const speckle = codes[k] === 3 ? (n < .55 ? 1 : .25) : .8 + n * .4;
+    px[k * 4] = c[0]; px[k * 4 + 1] = c[1]; px[k * 4 + 2] = c[2]; px[k * 4 + 3] = Math.min(255, c[3] * speckle);
+  }
+  return px;
+}
+export function zoomBand(z) { return z < 3.3 ? 'continent' : z < 6.3 ? 'region' : 'local'; }
+export const ZOOM_BAND_LABEL = {continent: 'Continent', region: 'Kingdoms', local: 'Local'};
+
+// A small heater shield in the bearer's tinctures and division (appearance.js heraldryOf).
+export function shieldSvg(arms, fallback = '#6b5a44', x = 6, y = 2, w = 20) {
+  const f = arms?.field ?? fallback, o = arms?.other ?? '#e8e4d8', h = w * 1.3, d = arms?.division ?? 'plain';
+  const clip = 'io-sh-' + Math.round(x * 7 + y * 13 + w) + '-' + (f + o + d).replace(/[^a-z0-9]/gi, '');
+  const P = `M${x} ${y}h${w}v${h * .55}q0 ${h * .3} -${w / 2} ${h * .45}q-${w / 2} -${h * .15} -${w / 2} -${h * .45}Z`;
+  const part = {
+    'per-pale': `<rect x="${x + w / 2}" y="${y}" width="${w / 2}" height="${h}"/>`, 'per-fess': `<rect x="${x}" y="${y + h / 2}" width="${w}" height="${h}"/>`,
+    'per-bend': `<path d="M${x} ${y}L${x + w} ${y + h}H${x}Z"/>`, quarterly: `<rect x="${x + w / 2}" y="${y}" width="${w / 2}" height="${h / 2}"/><rect x="${x}" y="${y + h / 2}" width="${w / 2}" height="${h / 2}"/>`,
+    chevron: `<path d="M${x} ${y + h * .8}L${x + w / 2} ${y + h * .35}L${x + w} ${y + h * .8}V${y + h * .55}L${x + w / 2} ${y + h * .1}L${x} ${y + h * .55}Z"/>`,
+    fess: `<rect x="${x}" y="${y + h * .36}" width="${w}" height="${h * .22}"/>`, pale: `<rect x="${x + w * .38}" y="${y}" width="${w * .24}" height="${h}"/>`,
+    saltire: `<path d="M${x} ${y}L${x + w} ${y + h}M${x + w} ${y}L${x} ${y + h}" stroke="${o}" stroke-width="${w * .18}"/>`,
+    cross: `<rect x="${x + w * .4}" y="${y}" width="${w * .2}" height="${h}"/><rect x="${x}" y="${y + h * .32}" width="${w}" height="${h * .18}"/>`}[d] ?? '';
+  return `<defs><clipPath id="${clip}"><path d="${P}"/></clipPath></defs><path d="${P}" fill="${f}"/><g clip-path="url(#${clip})" fill="${o}">${part}</g><path d="${P}" fill="none" stroke="#2b2117" stroke-width="1.8"/>`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -103,10 +168,23 @@ const ART = {
   weather: '<path d="M6 17Q1 9 12 9Q15 0 25 7Q39 4 40 17Z" fill="#c8d0d0" stroke="#78888a"/>',
   campaign: '<path d="M12 30V2" stroke="#3a2c1f" stroke-width="3"/><path d="M13 3h22l-6 7 6 7H13Z" fill="#8f2f24" stroke="#3a2c1f"/>',
 };
-function armyArt(color, size) {
-  const s = {band: 1, company: 2, host: 3, 'great host': 4}[size] ?? 1;
+// Army marker: the commander's shield (or the realm colour), spears for its size band, a tent when encamped.
+function armyArt(item, color) {
+  const s = {band: 1, company: 2, host: 3, 'great host': 4}[item.strength] ?? 1;
   const spears = Array.from({length: s}, (_, i) => `<path d="M${30 + i * 3} 30V${6 + i}" stroke="#3a2c1f" stroke-width="1.6"/><path d="M${28.5 + i * 3} ${8 + i}l1.5-4 1.5 4Z" fill="#d9d2c0"/>`).join('');
-  return `<path d="M6 2h20v18l-10 8-10-8Z" fill="${color}" stroke="#2b2117" stroke-width="2"/><path d="M11 8l5 9 5-9" fill="none" stroke="#f2e4bf" stroke-width="2"/>${spears}`;
+  const tent = item.encamped ? '<path d="M-2 30L8 16l10 14Z" fill="#d8c79f" stroke="#4a3a28" stroke-width="1.4"/><path d="M8 16v14" stroke="#4a3a28"/>' : '';
+  const shield = item.arms ? shieldSvg(item.arms, color) : `<path d="M6 2h20v18l-10 8-10-8Z" fill="${color}" stroke="#2b2117" stroke-width="2"/><path d="M11 8l5 9 5-9" fill="none" stroke="#f2e4bf" stroke-width="2"/>`;
+  return tent + shield + spears;
+}
+const EXTRA_ART = {
+  traveller: '<circle cx="20" cy="6" r="4" fill="#d9b48a" stroke="#3a2c1f"/><path d="M14 30l3-12h6l3 12M20 18v-6M24 14l6 16" fill="#7a5b3c" stroke="#3a2c1f" stroke-width="1.6"/>',
+  fleet: '<path d="M1 24h26l-6 6H6Z" fill="#5b3c2a"/><path d="M14 6v18M15 7l9 13h-9ZM13 9l-7 11h7Z" fill="#efe3c2" stroke="#5f4b36"/><path d="M17 26h24l-5 5H21Z" fill="#6d4a33"/><path d="M29 10v16M30 11l8 12h-8Z" fill="#e5d5ae" stroke="#5f4b36"/>',
+};
+function activityArt(item) {
+  if (item.kind === 'army') return armyArt(item, item.own ? '#c9a24a' : item.color);
+  if (item.kind === 'column') return armyArt({...item, encamped: false}, item.color ?? '#6b5a44') + '<path d="M2 26h12" stroke="#f2e4bf" stroke-width="2" stroke-dasharray="2 2"/>';
+  if (item.kind === 'fleet') return EXTRA_ART.fleet + (item.arms ? shieldSvg(item.arms, item.color, 30, -8, 11) : '');
+  return EXTRA_ART[item.kind] ?? ART[item.kind] ?? '';
 }
 function settlementIcon(type) {
   const c = document.createElement('canvas'); c.width = 32; c.height = 32;
@@ -160,6 +238,35 @@ function tintImage(political) {
   return c.toDataURL('image/png');
 }
 
+export function activityTitle(item) {
+  if (item.kind === 'traveller') return item.own ? 'Your journey' : item.traveller ?? 'Travellers';
+  if (item.kind === 'fleet') return item.own ? 'Your fleet' : item.owner ? item.owner + '\u2019s fleet' : 'A fleet';
+  if (item.kind === 'column') return 'Reinforcements';
+  if (item.merchant) return item.own ? 'Your caravan' : 'Merchant caravan';
+  return item.kind.replace(/^./, c => c.toUpperCase());
+}
+// Atlas-only styles, injected once (keeps mobile.html untouched).
+const ATLAS_CSS = `
+.ioActivity.ioStale{opacity:.62;filter:grayscale(.65) drop-shadow(0 1px 1px #30291d88)}
+.ioActivity.ioStale::after{content:"?";position:absolute;right:0;top:0;font:bold 12px Georgia,serif;color:#f6ecd0;background:#5a4a35;border-radius:50%;width:15px;height:15px;line-height:15px;text-align:center}
+.ioActivity{position:relative}
+.ioActivity.ioAllied{filter:drop-shadow(0 0 3px #9fd3c7)}
+.ioActivity.ioMoving svg{animation:ioMarch 1.6s ease-in-out infinite alternate}
+@keyframes ioMarch{from{transform:translateY(0)}to{transform:translateY(-1.5px)}}
+.ioAtlas[data-zoom-band=continent] .ioActivity{transform:scale(.72)}
+.ioAtlas[data-zoom-band=continent] .ioActivity-traveller{display:none}
+.ioAtlas[data-zoom-band=continent] .ioActivity-weather{transform:scale(.6)}
+.ioRealmLabel{display:inline-flex;align-items:center;gap:4px}
+.ioRealmArms{flex:none;filter:drop-shadow(0 1px 1px #201b16)}
+.ioPlaceLabel{font:600 11px Georgia,serif;color:#f6ecd0;text-shadow:0 1px 2px #1c1712,1px 0 #1c1712,-1px 0 #1c1712;white-space:nowrap;pointer-events:none}
+.ioPlaceLabel.ioPlace-city,.ioPlaceLabel.ioPlace-fortress{font-size:13px;letter-spacing:.04em}
+.ioPlaceLabel.ioPlace-village{font-weight:400;font-size:10px;color:#efe4c6}
+@media (prefers-reduced-motion: reduce){.ioActivity.ioMoving svg{animation:none}}`;
+function injectAtlasStyles() {
+  if (document.getElementById('ioAtlasNightCss')) return;
+  const st = document.createElement('style'); st.id = 'ioAtlasNightCss'; st.textContent = ATLAS_CSS; document.head.append(st);
+}
+
 let instance = null;
 export function atlasInstance() { return instance; }
 
@@ -182,7 +289,7 @@ export async function mountAtlas(ctx) {
 
   const [mapRoot, rivers, rasterUrl] = await Promise.all([
     ctx.api('/map'),
-    fetch('/atlas/terrain?lite=1').then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch('/atlas/terrain?lite=1&coast=1').then(r => r.ok ? r.json() : null).catch(() => null),
     rasterSource(rasterWidthFor(host.clientWidth || 400, devicePixelRatio)).catch(() => null),
   ]);
   mapData = mapRoot; globalThis.__ioAtlasData = mapRoot;
@@ -216,18 +323,21 @@ export async function mountAtlas(ctx) {
 
   const realmLabels = [];
   const markers = new Map();
-  const layerState = {borders: true, provinces: true, roads: true, trade: true, armies: true, weather: true};
+  const layerState = {borders: true, provinces: true, roads: true, trade: true, armies: true, travellers: true, weather: true, seasons: true};
+  injectAtlasStyles();
+  let clockOffset = 0, seasonSignature = null;
 
   // Inspection panels (ui-kit sheets; a bottom sheet on phones) replace the small map popups.
   function sheetAction(a) {
     return {label: a.label, confirm: a.confirm, primary: !!a.travel, run: async () => {
+      if (typeof a.run === 'function') return a.run();
       if (a.open) { ctxRef.open?.(a); return; }
       if (a.travel) { const m = await import('/travel-ui.js?v=2'); return m.confirmTravel({...a.travel, api: ctxRef.api, done: async () => { ctxRef.notify?.(a.label.replace('…', '') + ' — on the way.'); await ctxRef.refresh?.(); }}); }
       await ctxRef.act(a.path, a.body); ctxRef.notify?.(a.label + ' — done.');
     }};
   }
   async function openInspector(kind, id, title, actions) {
-    const m = await import('/inspect-ui.js?v=2');
+    const m = await import('/inspect-ui.js?v=3');
     return m.inspectSheet({kind, id, api: ctxRef.api, fallbackTitle: title, actions: actions.map(sheetAction), onDone: async () => { await ctxRef.refresh?.(); }});
   }
   async function openPopup(lngLat, title, lines, actions, kicker = '') {
@@ -261,6 +371,23 @@ export async function mountAtlas(ctx) {
     map.flyTo({...target, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900});
   }
 
+  let seasonNow = null;
+  function renderSeason(sz) {
+    seasonNow = sz.season;
+    const {cols, rows, data} = sz.grid, c = document.createElement('canvas'); c.width = cols; c.height = rows;
+    const ctx2 = c.getContext('2d'), im = ctx2.createImageData(cols, rows);
+    im.data.set(seasonPixels(decodeGrid(data, cols * rows), cols, rows)); ctx2.putImageData(im, 0, 0);
+    const url = c.toDataURL('image/png');
+    if (map.getSource('seasonTint')) map.getSource('seasonTint').updateImage({url, coordinates: ATLAS_EXTENT});
+    else { map.addSource('seasonTint', {type: 'image', url, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'seasonTint', type: 'raster', source: 'seasonTint', layout: {visibility: layerState.seasons ? 'visible' : 'none'}, paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': .9}}, map.getLayer('coastSurf') ? 'coastSurf' : 'provinceBorders'); }
+    host.dataset.season = sz.season;
+    renderLegend();
+  }
+  function destinationActions(item) {
+    const to = item.to ?? item.destination; if (!to) return [];
+    const q = (mapData.places ?? []).find(p => p.id === to);
+    return q ? [{label: 'Show ' + (q.name ?? 'its destination') + ' on the map', run: () => flyTo(q)}] : [];
+  }
   function renderPolitical(p) {
     if (!p) return;
     political = p;
@@ -273,7 +400,7 @@ export async function mountAtlas(ctx) {
     for (const realm of p.realms) {
       if (!realm.anchor) continue;
       const label = document.createElement('button'); label.type = 'button'; label.className = 'ioRealmLabel';
-      label.textContent = realm.name; label.title = realm.ownerName ? 'Held by ' + realm.ownerName : realm.name;
+      label.innerHTML = '<svg class="ioRealmArms" viewBox="0 0 32 32" width="18" height="18" aria-hidden="true">' + shieldSvg(realm.arms, realm.color, 6, 1, 20) + '</svg>'; label.append(document.createTextNode(realm.name)); label.title = realm.ownerName ? 'Held by ' + realm.ownerName : realm.name;
       label.onclick = () => { map.flyTo({center: realm.anchor, zoom: Math.max(map.getZoom(), 3.6)}); openPopup(realm.anchor, realm.name, [realm.ownerName ? 'Ruler: ' + realm.ownerName : 'Crown lands', 'Regions: ' + realm.regions.map(regionName).join(', ')], []); };
       realmLabels.push(new maplibregl.Marker({element: label}).setLngLat(realm.anchor).addTo(map));
     }
@@ -300,24 +427,26 @@ export async function mountAtlas(ctx) {
     map.getSource('flows')?.setData({type: 'FeatureCollection', features: (data.flows ?? []).map(f => ({type: 'Feature', properties: {count: f.count, goods: f.goods.join(', ')}, geometry: {type: 'LineString', coordinates: f.coordinates}}))});
     const keep = new Set();
     for (const item of data.items ?? []) {
-      const visible = item.kind === 'army' ? layerState.armies : ['caravan', 'ship'].includes(item.kind) ? layerState.trade : item.kind === 'weather' ? layerState.weather : true;
+      const visible = ['army', 'column', 'fleet'].includes(item.kind) ? layerState.armies : ['caravan', 'ship'].includes(item.kind) ? layerState.trade : item.kind === 'traveller' ? layerState.travellers : item.kind === 'weather' ? layerState.weather : true;
       if (!visible) continue;
       keep.add(item.id);
       let entry = markers.get(item.id);
-      const svg = item.kind === 'army' ? armyArt(item.own ? '#c9a24a' : item.color, item.strength) : ART[item.kind] ?? '';
+      const svg = activityArt(item), at = item.motion ? motionPoint(item, Date.now() + clockOffset) : item.position;
       if (!entry) {
         const node = document.createElement('button'); node.type = 'button';
-        node.className = 'ioActivity ioActivity-' + item.kind + (item.own ? ' ioOwn' : '');
-        entry = {node, marker: new maplibregl.Marker({element: node}).setLngLat(item.position).addTo(map), svg: null};
-        node.onclick = e => { e.stopPropagation(); const cur = entry.item; if (cur.kind === 'army' && cur.actorId) return openInspector('army', cur.actorId, cur.own ? 'Your army' : cur.commander ?? 'Army', armyActions(cur, state)); if ((cur.kind === 'caravan' || cur.kind === 'ship') && cur.id) return openInspector('convoy', cur.id, cur.kind === 'ship' ? 'Merchant ship' : 'Caravan', []); openPopup(cur.position, cur.kind.replace(/^./, c => c.toUpperCase()), [describeActivity(cur, regionName)], armyActions(cur, state), regionName(cur.region ?? cur.from ?? '')); };
+        entry = {node, marker: new maplibregl.Marker({element: node}).setLngLat(at).addTo(map), svg: null};
+        node.onclick = e => { e.stopPropagation(); const cur = entry.item; if (cur.kind === 'army' && cur.stale) return openPopup(cur.position, cur.commander ? cur.commander + '\u2019s army' : 'Reported army', [describeActivity(cur, regionName), cur.confidence != null ? 'Your agents rated the report ' + cur.confidence + '% reliable.' : null, 'This is old news, not live sight: travel there or send scouts to learn more.'], [], 'Last reported'); if (cur.kind === 'army' && cur.actorId) { const acts = armyActions(cur, state); return openInspector('army', cur.actorId, cur.own ? 'Your army' : cur.commander ?? 'Army', acts.length ? [...acts, militaryHandoff(cur)] : acts); } if (['traveller', 'fleet', 'column'].includes(cur.kind) || cur.merchant) return openPopup(cur.position, activityTitle(cur), [describeActivity(cur, regionName), cur.relation === 'allied' ? 'Allied: their movements are shared with you.' : cur.relation === 'observed' ? 'Seen in lands you observe.' : null], destinationActions(cur), regionName(cur.region ?? cur.from ?? '')); if ('army', cur.actorId, cur.own ? 'Your army' : cur.commander ?? 'Army', armyActions(cur, state)); if ((cur.kind === 'caravan' || cur.kind === 'ship') && cur.id) return openInspector('convoy', cur.id, cur.kind === 'ship' ? 'Merchant ship' : 'Caravan', []); openPopup(cur.position, cur.kind.replace(/^./, c => c.toUpperCase()), [describeActivity(cur, regionName)], armyActions(cur, state), regionName(cur.region ?? cur.from ?? '')); };
         markers.set(item.id, entry);
-      } else tween(entry.marker, item.position);
+      } else if (item.motion) entry.marker.setLngLat(at); else tween(entry.marker, item.position);
+      entry.node.className = 'ioActivity ioActivity-' + item.kind + (item.own ? ' ioOwn' : '') + (item.stale ? ' ioStale' : '') + (item.relation === 'allied' ? ' ioAllied' : '') + (item.motion ? ' ioMoving' : '');
       if (entry.svg !== svg) { entry.node.innerHTML = '<svg viewBox="0 -10 44 44" width="40" height="40" aria-hidden="true">' + svg + '</svg>'; entry.svg = svg; }
       entry.item = item;
       entry.node.setAttribute('aria-label', describeActivity(item, regionName));
       entry.node.title = describeActivity(item, regionName);
     }
     for (const [id, entry] of markers) if (!keep.has(id)) { entry.marker.remove(); markers.delete(id); }
+    // Today's leg of every visible moving party: where it is heading on its real road before tomorrow.
+    map.getSource('io-legs')?.setData({type: 'FeatureCollection', features: (data.items ?? []).filter(i => i.motion?.segment?.length > 1 && keep.has(i.id)).map(i => ({type: 'Feature', properties: {own: !!i.own, kind: i.kind}, geometry: {type: 'LineString', coordinates: i.motion.segment}}))});
     renderLegend();
   }
   function renderLegend() {
@@ -325,7 +454,13 @@ export async function mountAtlas(ctx) {
     const c = live?.counts ?? {};
     const parts = [];
     if (political) parts.push(political.realms.length + ' realms');
+    parts.unshift(ZOOM_BAND_LABEL[host.dataset.zoomBand] ?? 'Continent');
+    if (seasonNow) parts.unshift(seasonNow.replace(/^./, x => x.toUpperCase()));
     parts.push((c.army ?? 0) + ' armies', ((c.caravan ?? 0) + (c.ship ?? 0)) + ' trade convoys');
+    if (c.traveller) parts.push(c.traveller + ' travellers');
+    if (c.fleet) parts.push(c.fleet + ' fleets');
+    if (c.column) parts.push(c.column + ' columns');
+    if (c.reported) parts.push(c.reported + ' reported (stale)');
     if (c.siege) parts.push(c.siege + ' sieges');
     if (c.campaign) parts.push(c.campaign + ' campaigns');
     legend.textContent = 'Day ' + (live?.day ?? state?.day ?? 0) + ' · ' + parts.join(' · ') + (live && !c.army && !c.caravan && !c.ship ? (live.quiet ? ' — the realms are quiet: no armies or caravans are on the move anywhere' : ' — none in lands you can observe') : '');
@@ -336,8 +471,8 @@ export async function mountAtlas(ctx) {
   const menu = document.createElement('button'); menu.type = 'button'; menu.className = 'ioLayersToggle'; menu.textContent = 'Layers'; menu.setAttribute('aria-expanded', 'false');
   menu.onclick = () => { const open = !toggles.classList.contains('open'); toggles.classList.toggle('open', open); menu.setAttribute('aria-expanded', String(open)); };
   toggles.append(menu);
-  const layerMap = {borders: ['realmTint', 'realmBorders', 'realmHalo', 'regionBorders'], provinces: ['provinceBorders'], roads: ['roads'], trade: ['flows'], armies: [], weather: []};
-  for (const [key, label] of [['borders', 'Borders'], ['provinces', 'Provinces'], ['roads', 'Roads'], ['trade', 'Trade'], ['armies', 'Armies'], ['weather', 'Weather']]) {
+  const layerMap = {borders: ['realmTint', 'realmBorders', 'realmHalo', 'regionBorders'], provinces: ['provinceBorders'], roads: ['roads'], trade: ['flows'], armies: [], travellers: [], weather: [], seasons: ['seasonTint']};
+  for (const [key, label] of [['borders', 'Borders'], ['provinces', 'Provinces'], ['roads', 'Roads'], ['trade', 'Trade'], ['armies', 'Armies'], ['travellers', 'Travellers'], ['weather', 'Weather'], ['seasons', 'Seasons']]) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', 'true');
     b.onclick = () => {
       layerState[key] = !layerState[key]; b.setAttribute('aria-pressed', String(layerState[key]));
@@ -373,6 +508,14 @@ export async function mountAtlas(ctx) {
     map.addLayer({id: 'continuousTerrain', type: 'raster', source: 'terrainRaster', paint: {'raster-fade-duration': 0}}, 'provinceBorders');
     map.setLayoutProperty('terrain', 'visibility', 'none');
   }
+  // Inked coastline with a pale surf line (atlas-season.js coastline), above the painted terrain.
+  if (rivers?.coast?.features?.length) {
+    map.addSource('coast', {type: 'geojson', data: rivers.coast});
+    map.addLayer({id: 'coastSurf', type: 'line', source: 'coast', layout: {'line-join': 'round'}, paint: {'line-color': '#e9e3c9', 'line-opacity': .32, 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 2.5, 8, 9], 'line-blur': 2}}, 'provinceBorders');
+    map.addLayer({id: 'coastInk', type: 'line', source: 'coast', layout: {'line-join': 'round'}, paint: {'line-color': '#3b3126', 'line-opacity': .55, 'line-width': ['interpolate', ['linear'], ['zoom'], 2, .5, 8, 1.4]}}, 'provinceBorders');
+  }
+  map.addSource('io-legs', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
+  map.addLayer({id: 'io-legs', type: 'line', source: 'io-legs', minzoom: 3, layout: {'line-cap': 'round'}, paint: {'line-color': ['case', ['get', 'own'], '#f4e3a1', '#efe6cf'], 'line-opacity': .75, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.2, 8, 3], 'line-dasharray': [1, 1.6]}});
 
   for (const type of ['village', 'fiefdom', 'city', 'fortress', 'religious']) map.addImage('atlas-' + type, settlementIcon(type), {pixelRatio: 2});
   map.addLayer({id: 'settlementArt', type: 'symbol', source: 'settlements', layout: {'icon-image': ['concat', 'atlas-', ['get', 'type']], 'icon-allow-overlap': true,
@@ -413,6 +556,35 @@ export async function mountAtlas(ctx) {
   map.on('mouseenter', 'settlementArt', () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', 'settlementArt', () => { map.getCanvas().style.cursor = ''; });
   map.on('moveend', arrangeLabels); map.on('resize', arrangeLabels);
+  // Meaningful zoom levels: continent (realms and great movements), kingdoms (borders, provinces, every
+  // party on the roads) and local (settlement names, today's legs). Names are HTML labels for the few
+  // settlements in view, so no glyph server is needed.
+  const placeLabels = new Map();
+  function applyZoomBand() {
+    const band = zoomBand(map.getZoom());
+    if (host.dataset.zoomBand !== band) { host.dataset.zoomBand = band; renderLegend(); }
+    const wanted = new Set();
+    if (band === 'local') {
+      const b = map.getBounds(), inView = [];
+      for (const q of mapData.settlements ?? []) { const c = coord(q.mapX ?? q.x, q.mapY ?? q.y); if (c[0] > b.getWest() && c[0] < b.getEast() && c[1] > b.getSouth() && c[1] < b.getNorth()) inView.push([TYPE_RANK[q.type] ?? 9, q, c]); }
+      inView.sort((a, b2) => a[0] - b2[0] || a[1].name.localeCompare(b2[1].name));
+      for (const [, q, c] of inView.slice(0, touch ? 18 : 36)) {
+        wanted.add(q.id);
+        if (placeLabels.has(q.id)) continue;
+        const el = document.createElement('div'); el.className = 'ioPlaceLabel ioPlace-' + q.type; el.textContent = q.name;
+        placeLabels.set(q.id, new maplibregl.Marker({element: el, anchor: 'top', offset: [0, 9]}).setLngLat(c).addTo(map));
+      }
+    }
+    for (const [id, m] of placeLabels) if (!wanted.has(id)) { m.remove(); placeLabels.delete(id); }
+  }
+  map.on('moveend', applyZoomBand); applyZoomBand();
+  // Moving parties glide along today's leg (once a second; nothing runs while the atlas is hidden).
+  const animator = setInterval(() => {
+    if (!host.isConnected) return clearInterval(animator);
+    if (document.hidden || !onScreen || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const now = Date.now() + clockOffset;
+    for (const entry of markers.values()) if (entry.item?.motion) entry.marker.setLngLat(motionPoint(entry.item, now));
+  }, 1000);
   // Show the whole continent; the sea colour matches the raster edge so its rectangle does not show.
   map.fitBounds([[-17, -11], [17, 11]], {padding: 4, duration: 0}); map.setMinZoom(Math.max(0, map.getZoom() - .5));
 
@@ -422,8 +594,11 @@ export async function mountAtlas(ctx) {
     clearTimeout(timer);
     if (!host.isConnected || document.hidden || !onScreen) { timer = setTimeout(poll, 5000); return; }
     try {
-      const data = await ctxRef.api('/atlas/live' + (signature ? '?signature=' + signature : ''));
+      const q = [signature ? 'signature=' + signature : '', seasonSignature ? 'season=' + seasonSignature : ''].filter(Boolean).join('&');
+      const data = await ctxRef.api('/atlas/live' + (q ? '?' + q : ''));
+      if (Number.isFinite(data.serverNow)) clockOffset = data.serverNow - Date.now();
       if (data.political) { renderPolitical(data.political); signature = data.political.signature; }
+      if (data.season) { renderSeason(data.season); seasonSignature = data.season.signature; }
       renderActivity(data); delay = 15000;
     } catch { delay = Math.min(delay * 2, 120000); }
     timer = setTimeout(poll, delay);
