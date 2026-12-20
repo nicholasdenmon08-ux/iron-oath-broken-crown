@@ -153,6 +153,7 @@ function bfs(map, from, to, allowed) {
 // The Grand Library's seat ({grand: true}) is a wider hall of three rooms: reading room, scriptorium, archive.
 export function interiorMap(kind, id, opts = {}) {
   if (kind === 'library' && opts.grand) return grandLibraryInterior(id);
+  if (BUILDING_ROOMS[kind]) return buildingInterior(kind, id);
   const W = 20, H = 12, r = rng('interior:' + id), floor = [], deco = [], seats = [];
   for (let y = 0; y < H; y++) { floor.push([]); deco.push([]); for (let x = 0; x < W; x++) { const wall = y < 2 || x === 0 || x === W - 1; floor[y].push(wall ? (y === 0 ? D.wallTop : D.wall) : r() < .1 ? D.floorAlt[Math.floor(r() * 2)] : D.floor); deco[y].push(-1); } }
   deco[H - 1][Math.floor(W / 2)] = D.door;
@@ -190,4 +191,55 @@ function grandLibraryInterior(id) {
   seats.archive.push([24, 5], [24, 8], [24, 11]);
   const zones = [{id: 'reading', label: 'Reading room', x: 1, y: 2, w: 9, h: 11}, {id: 'scriptorium', label: 'Scriptorium', x: 11, y: 2, w: 9, h: 11}, {id: 'archive', label: 'Archive', x: 21, y: 2, w: 8, h: 11}];
   return {cols: W, rows: H, floor, deco, seats: seats.reading, roomSeats: seats, zones, hearth: null, door, grand: true};
+}
+
+// The town's own buildings (settlement-interiors.js): a room per kind with its furnishings, places to sit or
+// stand ("seats") and working stations for the people whose calling belongs there (the smith at the anvil, the
+// priest at the altar, the sergeant by the weapon racks). Deterministic per building.
+const SWORD = 104, SHIELD = 102;
+const BUILDING_ROOMS = {
+  smithy: {w: 16, h: 11, hearth: [3, 1], build(put, seats, st) {
+    put(3, 1, null); for (const [x, y] of [[5, 4], [9, 4]]) { put(x, y, D.anvil); st.push([x, y + 1]); }
+    for (let x = 8; x < 14; x += 2) put(x, 1, SWORD); put(13, 1, SHIELD);
+    put(1, 3, D.barrel); put(1, 4, D.barrel); put(14, 3, D.keg); put(14, 8, D.chest); put(12, 6, D.table);
+    seats.push([11, 6], [13, 6], [6, 8], [10, 8]);
+  }},
+  chapel: {w: 14, h: 14, hearth: null, build(put, seats, st) {
+    put(7, 2, D.table); put(6, 1, D.banner); put(8, 1, D.banner); st.push([7, 3]);
+    for (const y of [6, 8, 10]) for (const x of [3, 4, 9, 10]) { put(x, y, D.stool); seats.push([x, y + 1]); }
+    put(1, 2, D.chest); put(12, 2, D.shelfTall);
+  }},
+  barracks: {w: 18, h: 11, hearth: [9, 1], build(put, seats, st) {
+    for (let x = 2; x < 7; x += 2) put(x, 1, SWORD); for (let x = 12; x < 17; x += 2) put(x, 1, SHIELD);
+    for (const x of [2, 5, 12, 15]) { put(x, 8, D.chest); seats.push([x, 7]); }
+    for (let x = 6; x < 12; x++) put(x, 5, D.table); for (const x of [6, 8, 10]) { seats.push([x, 4], [x + 1, 6]); }
+    st.push([3, 3], [14, 3], [9, 3]);
+  }},
+  keep: {w: 18, h: 12, hearth: [3, 1], build(put, seats, st) {
+    put(9, 2, D.chest); put(7, 1, D.banner); put(11, 1, D.banner); st.push([8, 3], [10, 3]);
+    for (let x = 4; x < 14; x++) put(x, 6, D.table); for (let x = 4; x < 14; x += 2) seats.push([x, 5], [x + 1, 7]);
+    for (let x = 14; x < 17; x++) put(x, 1, x % 2 ? SWORD : SHIELD); st.push([15, 3]);
+  }},
+  hall: {w: 18, h: 12, hearth: [15, 1], build(put, seats, st) {
+    put(9, 2, D.table); put(8, 1, D.banner); put(10, 1, D.banner); st.push([9, 3]);
+    for (let x = 3; x < 15; x++) put(x, 7, D.table); for (let x = 3; x < 15; x += 2) seats.push([x, 6], [x + 1, 8]);
+    put(1, 3, D.shelfTall); put(16, 9, D.chest);
+  }},
+  house: {w: 12, h: 9, hearth: [2, 1], build(put, seats, st) {
+    put(6, 4, D.table); put(5, 4, D.stool); put(7, 4, D.stool); seats.push([5, 5], [7, 5], [6, 3]);
+    put(9, 2, D.chest); put(10, 2, D.shelf); put(1, 6, D.barrel); st.push([3, 3]);
+    seats.push([9, 6], [3, 6]);
+  }},
+  stable: {w: 16, h: 10, hearth: null, build(put, seats, st) {
+    for (const x of [3, 6, 9, 12]) { put(x, 3, D.barrel); put(x, 5, D.chest); }
+    put(1, 2, D.keg); put(14, 2, D.keg); st.push([4, 4], [10, 4]); seats.push([2, 7], [7, 7], [12, 7]);
+  }},
+};
+function buildingInterior(kind, id) {
+  const R = BUILDING_ROOMS[kind], W = R.w, H = R.h, r = rng('interior:' + id), floor = [], deco = [], seats = [], stations = [];
+  for (let y = 0; y < H; y++) { floor.push([]); deco.push([]); for (let x = 0; x < W; x++) { const wall = y < 2 || x === 0 || x === W - 1; floor[y].push(wall ? (y === 0 ? D.wallTop : D.wall) : r() < .1 ? D.floorAlt[Math.floor(r() * 2)] : D.floor); deco[y].push(-1); } }
+  const door = [Math.floor(W / 2), H - 1]; deco[door[1]][door[0]] = D.door;
+  const put = (x, y, i) => { if (i != null && y >= 0 && y < H && x > 0 && x < W - 1) deco[y][x] = i; };
+  R.build(put, seats, stations);
+  return {cols: W, rows: H, floor, deco, seats, stations, hearth: R.hearth, door, kind};
 }

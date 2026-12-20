@@ -5,7 +5,7 @@
 // GET /settlement, /exploration and /state; every action is an existing route. The DOM list beside the
 // canvas mirrors the scene for keyboards and screen readers, and is the whole UI if WebGL fails.
 import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=6';
-import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=3';
+import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=4';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=4';
 import {buildIsoTown, prepaintTown} from './iso-town.js?v=14';
@@ -44,6 +44,10 @@ export async function mountSettlement(host, ctx) {
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
 const VENUES = ['tavern', 'library'];
+// The town's own buildings a visitor can step into (settlement-interiors.js). Walking in and out is local
+// movement: a read of who is inside, never an action, so no time passes.
+const INSIDE = ['smithy', 'chapel', 'barracks', 'keep', 'hall', 'house', 'stable'];
+const WHO = {smithy: /artisan|miner/, chapel: /clergy|seer|physician/, barracks: /soldier|swordsman/, keep: /soldier|swordsman|household|diplomat/, hall: /household|diplomat|scholar/, house: /./, stable: /explorer|soldier/};
 // Cinematic artwork (approved by Rowan or Merlin only; the public catalogue holds nothing else): the settlement's
 // illustration in town, the venue's scene inside. Lazy, placeholder-first; absent art leaves the header unchanged.
 const CINE_KINGDOMS = ['Yamamah', 'Ashford', 'Northreach', 'Valewood', 'Dunmere', 'Westmark'];
@@ -72,12 +76,14 @@ async function createInstance(host, ctx) {
   const root = el('section', {className: 'ioTown'}); root.setAttribute('aria-label', 'Settlement view');
   root.innerHTML = '<div class="ioTownHead"></div><div class="ioTownStage" tabindex="0" aria-label="Settlement scene. Arrow keys move you, or pan when you are not here. Plus and minus zoom. Enter uses the nearest door."></div><div class="ioTownPanel" aria-live="polite"></div><details class="ioTownList" open><summary>Places and people here</summary><div></div></details>';
   const head = root.querySelector('.ioTownHead'), stage = root.querySelector('.ioTownStage'), panel = root.querySelector('.ioTownPanel'), list = root.querySelector('.ioTownList div');
-  let view = null, ex = null, map = null, room = null, venue = null, game = null, selected = null, destroyed = false, libView = null;
+  let view = null, ex = null, map = null, room = null, venue = null, game = null, selected = null, destroyed = false, libView = null, inside = null, insideView = null;
   const api = (p, b) => ctx.api(p, b);
   const self = {placeId: ctx.placeId, root, loadedAt: 0,
     attach(h, c) { ctx = c; if (root.parentNode !== h) h.append(root); },
     async reload() { await load(); },
-    destroy() { destroyed = true; try { game?.destroy(true); } catch {} root.remove(); if (instance === self) instance = null; }};
+    destroy() { destroyed = true; clearInterval(hourly); try { game?.destroy(true); } catch {} root.remove(); if (instance === self) instance = null; }};
+  // A game hour is 150 real seconds (one day per real hour): look again so people move on to their next task.
+  const hourly = setInterval(() => { if (!destroyed && root.isConnected && !document.hidden && instance === self) refreshSettlement(); }, 150000);
   host.append(root);
 
   async function load() {
@@ -87,29 +93,40 @@ async function createInstance(host, ctx) {
     venue = view.establishments.find(e => e.id === view.viewer.venue && VENUES.includes(e.type)) ?? null;
     map = settlementMap(view);
     if (view.place.type === 'religious') for (const b of map.buildings) if (b.kind === 'stable' || b.kind === 'library') b.interactive = true; // the guest house and scriptorium serve visitors
+    for (const b of map.buildings) if (b.kind === 'smithy' || b.kind === 'barracks' || b.kind === 'stable') b.interactive = true; // workplaces with people inside
+    if (venue || !view.viewer.present) inside = null;
+    insideView = null;
+    if (inside) try { insideView = await api('/settlement-interior?place=' + encodeURIComponent(view.place.id) + '&building=' + encodeURIComponent(inside.id)); } catch (e) { inside = null; console.warn('interior', e.message); }
     libView = venue?.type === 'library' ? await api('/library?place=' + encodeURIComponent(venue.id)).catch(() => null) : null; // the Grand Library's seat has three rooms
-    room = venue ? interiorMap(venue.type, venue.id, {grand: !!libView?.grand}) : null;
-    const sig = JSON.stringify([mode(), view.day, view.viewer, view.people.map(p => p.id + p.present), ex.encounter?.contact, ex.journey?.due, (ex.contacts ?? []).map(c => c.id), view.region.weather, view.region.season]);
+    room = venue ? interiorMap(venue.type, venue.id, {grand: !!libView?.grand}) : inside ? interiorMap(inside.kind, view.place.id + ':' + inside.id) : null;
+    const sig = JSON.stringify([mode(), inside?.id, view.life?.phase, (insideView?.occupants ?? []).map(o => o.id), view.people.map(p => p.schedule?.building), view.day, view.viewer, view.people.map(p => p.id + p.present), ex.encounter?.contact, ex.journey?.due, (ex.contacts ?? []).map(c => c.id), view.region.weather, view.region.season]);
     const changed = sig !== lastSig; lastSig = sig;
     if (!changed && game) return; // nothing visible changed: keep the camera where the player left it
     renderHead(); renderList();
     if (!view.viewer.present && !venue && (!selected || !document.contains(panel.firstChild))) renderPublic();
-    if (venue && changed) renderInteriorPanel(); // the venue's actions do not wait for the interior scene to draw
+    if ((venue || inside) && changed) renderInteriorPanel(); // the venue's actions do not wait for the interior scene to draw
     if (game) show();
   }
   let lastSig = null, myLook = null, libUi = null;
   const lookChanged = () => { if (!root.isConnected) return window.removeEventListener('io:appearance-changed', lookChanged); myLook = null; lastSig = null; };
   window.addEventListener('io:appearance-changed', lookChanged);
-  const mode = () => venue ? 'interior' : 'town';
+  const mode = () => venue || inside ? 'interior' : 'town';
+  // Step into one of the town's buildings, or back out: client-side, no route is called that could cost time.
+  const enterBuilding = b => { inside = {id: b.id, kind: b.kind, name: b.name}; selected = null; lastSig = null; return load(); };
+  const leaveBuilding = () => { inside = null; insideView = null; selected = null; lastSig = null; return load(); };
 
   // --- DOM: header, accessible list, selection panel, equipment ---------------------------------
   function renderHead() {
     const r = view.region, v = view.viewer;
-    head.replaceChildren(el('h3', {textContent: view.place.name + (venue ? ' \u00b7 ' + venue.name : '')})); cinematicHeader(head, view, venue);
+    head.replaceChildren(el('h3', {textContent: view.place.name + (venue ? ' \u00b7 ' + venue.name : insideView ? ' \u00b7 ' + insideView.building.name : '')})); cinematicHeader(head, view, venue);
     const remote = view.access === 'remote';
     head.append(el('p', {className: 'ioTownStatus ioTownStatus-' + (view.access ?? 'observed'), textContent: view.status ?? (v.present ? 'Currently present' : 'Viewing from afar')}));
     head.append(el('p', {className: 'ioNote', textContent: (remote ? [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), view.public?.terrain, r.season]
       : [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), r.prosperity, r.season, r.weather, r.war ? 'at war' : null, view.presentCount + ' named ' + (view.presentCount === 1 ? 'person' : 'people') + ' here now, ' + view.residents + ' living here']).filter(Boolean).join(' \u00b7 ')}));
+    if (view.life && v.present) { // the hour of the game day (one day per real hour) and what the town is doing
+      const here = view.people.filter(p => p.present && p.schedule), out = here.filter(p => !p.schedule.indoors).length;
+      head.append(el('p', {className: 'ioTownLife', textContent: view.life.label + (view.life.holyDay ? ', a holy day' : '') + ' \u00b7 ' + out + ' about the streets, ' + (here.length - out) + ' indoors at work, at prayer or at home'}));
+    }
     const j = ex?.journey;
     if (j) {
       const to = view.establishments.find(e => e.id === j.destination)?.name ?? (j.destination === view.place.id ? view.place.name : 'your destination');
@@ -133,7 +150,7 @@ async function createInstance(host, ctx) {
       head.append(box);
     }
     const hosp = view.hospitality;
-    if (v.present && !venue && hosp) { // where to eat and sleep, always findable
+    if (v.present && !venue && !inside && hosp) { // where to eat and sleep, always findable
       const row = el('p', {className: 'ioTownHosp'});
       if (hosp.tavern) { row.append('Tavern: '); const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Go into ' + hosp.tavern.name}); b.onclick = async () => { try { await api('/personal-travel', {destination: hosp.tavern.id}); await load(); ctx.onChanged?.(); } catch (e) { flash(e.message, true); } }; row.append(b); }
       else row.append((hosp.guestHouse ? 'No tavern here: the community’s guest house feeds and shelters travellers.' : 'No tavern here.') + (hosp.nearestTavern ? ' Nearest tavern: ' + hosp.nearestTavern.name + ' in ' + hosp.nearestTavern.town + ' (about ' + hosp.nearestTavern.days + (hosp.nearestTavern.days === 1 ? ' day' : ' days') + ' on foot).' : ''));
@@ -145,11 +162,12 @@ async function createInstance(host, ctx) {
   }
   function renderList() {
     list.replaceChildren();
-    const items = venue ? (ex.contacts ?? []).map(c => ({kind: 'patron', id: c.id, label: c.name + ' (inside)', ref: c}))
+    const items = insideView ? insideView.occupants.map(o => ({kind: 'patron', id: o.id, label: o.name + ' \u2014 ' + o.activity, ref: o}))
+      : venue ? patronsHere().map(c => ({kind: 'patron', id: c.id, label: c.name + (c.schedule ? ' \u2014 ' + c.schedule.activity : ' (inside)'), ref: c}))
       : [...map.buildings.filter(b => b.interactive).map(b => ({kind: 'building', id: b.id, label: b.name, ref: b})),
-        ...view.people.map(p => ({kind: 'person', id: p.id, label: p.name + (p.present ? ' \u2014 here now' : ' \u2014 away'), ref: p})),
+        ...view.people.map(p => ({kind: 'person', id: p.id, label: p.name + (p.present ? ' \u2014 ' + (p.schedule ? p.schedule.activity : 'here now') : ' \u2014 away'), ref: p})),
         ...(view.access === 'remote' ? (view.public?.figures ?? []).map(f => ({kind: 'figure', id: f.id, label: f.name + ' \u2014 ' + f.role, ref: f})) : [])];
-    if (venue) items.push({kind: 'exit', id: 'exit', label: 'Leave ' + venue.name, ref: {id: 'exit'}});
+    if (venue || insideView) items.push({kind: 'exit', id: 'exit', label: 'Leave ' + (venue?.name ?? insideView.building.name), ref: {id: 'exit'}});
     if (!items.length) list.append(el('p', {textContent: 'No public buildings or people to show here yet.'}));
     // A directory: buildings with what they offer, then people here, then people away. Selecting walks you there.
     const SERVICE = view.place.type === 'religious' ? {chapel: 'services and rites', hall: 'the community', library: 'study', stable: 'meals and beds'} : {tavern: 'meals, beds, company', library: 'study', market: 'trade', hall: 'fealty and petitions', keep: 'the lord\u2019s court', chapel: 'faith'};
@@ -242,12 +260,21 @@ async function createInstance(host, ctx) {
       panel.append(el('div', {className: 'ioTownWho'}, Object.assign(el('div', {className: 'ioTownPortrait'}), {innerHTML: portraitSVG({id: ref.id, name: ref.name, age: 40})}), el('div', {}, el('h4', {textContent: ref.name}), el('p', {textContent: 'Publicly known as ' + ref.role + '. Their whereabouts, company and private affairs are not known from afar.'}))));
       scene()?.events.emit('io-select', selected, fromList); return;
     }
-    if (kind === 'exit') actionButton(panel, 'Step back out into ' + view.place.name, () => api('/personal-travel', {destination: view.place.id}));
+    if (kind === 'exit' && inside) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Step back out into ' + view.place.name, onclick: () => leaveBuilding()}));
+    else if (kind === 'exit') actionButton(panel, 'Step back out into ' + view.place.name, () => api('/personal-travel', {destination: view.place.id}));
     else if (kind === 'person' || kind === 'patron') {
       const p = view.people.find(x => x.id === ref.id) ?? {...ref, age: null, professions: [], resident: false, present: true, trust: 0};
       const card = el('div', {className: 'ioTownPerson'}); card.innerHTML = portraitSVG(p.id, {age: p.age ?? 30, name: p.name, size: 88});
       card.append(el('div', {}, el('h4', {textContent: p.name}), el('p', {textContent: p.age ? describePerson(p) : p.name + ' is here, inside ' + (venue?.name ?? 'the building') + '.'})));
       panel.append(card);
+      const sc = p.present ? p.schedule : null;
+      if (sc) {
+        panel.append(el('p', {className: 'ioTownLife', textContent: (view.life?.label ?? 'Now') + ': ' + sc.activity + (sc.indoors && sc.buildingName && !insideView ? ' (inside ' + (sc.at === 'house' ? 'a dwelling' : sc.buildingName) + ')' : '') + '.'}));
+        const b = sc.building && map.buildings.find(x => x.id === sc.building), canGo = v.present && !venue && !inside && !ex?.encounter;
+        if (canGo && sc.indoors && INSIDE.includes(sc.at) && !(view.place.type === 'religious' && sc.at === 'stable'))
+          panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: sc.at === 'house' ? 'Knock at the door and go in' : 'Go into the ' + (b?.name ?? sc.buildingName), onclick: () => enterBuilding({id: sc.building, kind: sc.at, name: b?.name ?? sc.buildingName})}));
+        else if (canGo && sc.at === 'tavern' && view.hospitality?.tavern) actionButton(panel, 'Join them at ' + view.hospitality.tavern.name, () => api('/personal-travel', {destination: view.hospitality.tavern.id}));
+      }
       const partners = new Set((ctx.state?.options?.courtship?.partners ?? []).map(x => x.id));
       if (p.house || p.professions?.length || p.trust != null) panel.append(el('dl', {className: 'ioTownFacts'}, ...[['Household', p.house], ['Work', (p.professions ?? []).map(x => x.replaceAll('_', ' ')).join(', ') || null], ['Faith', p.faith], ['Their trust in you', p.trust]].filter(r => r[1] != null && r[1] !== '').flatMap(([k, val]) => [el('dt', {textContent: k}), el('dd', {textContent: String(val)})])));
       if (kind === 'patron' || (v.present && p.present)) {
@@ -274,7 +301,12 @@ async function createInstance(host, ctx) {
     } else {
       const b = ref, note = el('p', {className: 'ioNote'});
       panel.append(el('h4', {textContent: b.name}), note);
-      const here = v.present && !venue;
+      const here = v.present && !venue && !inside;
+      if (here && !ex?.encounter && INSIDE.includes(b.kind) && !(view.place.type === 'religious' && b.kind === 'stable')) {
+        const n = view.people.filter(p => p.present && p.schedule?.building === b.id).length;
+        panel.append(el('p', {className: 'ioNote', textContent: n ? n + (n === 1 ? ' person is' : ' people are') + ' inside. Going in is a short walk: no time passes.' : 'Nobody you know is inside just now. Going in is a short walk: no time passes.'}),
+          el('button', {type: 'button', className: 'ioTownAct', textContent: 'Go into ' + b.name, onclick: () => enterBuilding(b)}));
+      }
       if (b.placeId && VENUES.includes(b.kind)) {
         note.textContent = (b.kind === 'tavern' ? 'Meals, a bed and the people of ' + view.place.name + '. Conversations happen inside.' : 'Books and scholars. Study and patronage are on the Guilds page.') + (here ? ' Going in is a short walk: no time passes.' : ' Travel to ' + view.place.name + ' first.');
         if (here && ex?.encounter) panel.append(el('p', {className: 'ioTownAway', textContent: 'Answer ' + ex.encounter.name + ' (above) before going anywhere.'}));
@@ -293,6 +325,9 @@ async function createInstance(host, ctx) {
         note.textContent = view.region.ruler ? view.region.name + ' is ruled by ' + view.region.ruler + '. Fealty, petitions and offices are handled at court.' : 'No ruler sits here.';
         panel.append(nav('Go to Fealty', 'Fealty'));
       } else if (b.kind === 'chapel') { note.textContent = 'A place of worship. Faith, rites and sacred study are on the Beliefs page.'; panel.append(nav('Go to Beliefs', 'Beliefs')); }
+      else if (b.kind === 'smithy') note.textContent = 'The forge: smiths and their apprentices work here by day. Repairs and lessons are offered inside.';
+      else if (b.kind === 'barracks') note.textContent = 'The garrison\u2019s quarters. Soldiers drill here by day and keep the watch by rota.';
+      else if (b.kind === 'stable') note.textContent = 'Horses, tack and the people who keep them.';
     }
     for (const x of list.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x.dataset.id === ref.id));
     scene()?.events.emit('io-select', selected, fromList);
@@ -335,7 +370,10 @@ async function createInstance(host, ctx) {
   }
 
   function addPerson(s, p, cell, frame) {
-    const spr = s.add.sprite(cell[0] * TILE + TILE / 2, cell[1] * TILE + TILE - 2, 'dungeon', frame ?? frameFor(p)).setOrigin(.5, 1).setTint(tintFor(p.id)).setDepth(cell[1] * TILE);
+    // Visible age from persistent age (appearance.js stages): elders grey and stoop a little; youths are smaller.
+    const age = p.age ?? 30, elder = age >= 55, young = age < 18, t = tintFor(p.id), grey = c => elder ? Math.round(c * .55 + 0xb8 * .45) : c;
+    const spr = s.add.sprite(cell[0] * TILE + TILE / 2, cell[1] * TILE + TILE - 2, 'dungeon', frame ?? frameFor(p)).setOrigin(.5, 1).setTint((grey(t >> 16 & 255) << 16) | (grey(t >> 8 & 255) << 8) | grey(t & 255)).setDepth(cell[1] * TILE);
+    if (elder) spr.setScale(1, .94); else if (young) spr.setScale(age < 13 ? .72 : .86);
     spr.setInteractive({hitArea: new PH.Geom.Rectangle(-4, -4, TILE + 8, TILE + 8), hitAreaCallback: PH.Geom.Rectangle.Contains, useHandCursor: true});
     return spr;
   }
@@ -378,14 +416,14 @@ async function createInstance(host, ctx) {
     const me = ctx.state?.actor, v = view.viewer, coarse = isCoarse();
     const gl = game?.renderer?.gl, maxTex = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 4096;
     const L = isoLayout(view, map), groundScale = Math.min(coarse ? .42 : .6, (maxTex - 8) / L.width, (maxTex - 8) / L.height);
-    const env = {PH, L, map, view, me: v.present && me ? me : null, present: view.people.filter(p => p.present && p.id !== me?.id), encounter: v.present ? ex?.encounter : null,
+    const env = {PH, L, map, view, me: v.present && me ? me : null, present: view.people.filter(p => p.present && p.id !== me?.id && !p.schedule?.indoors), // indoors people are inside their buildings encounter: v.present ? ex?.encounter : null,
       stage, select, cameraRig, weather, chimneySmoke, hearthFire, walkPath, res: coarse ? 1 : 1.5, groundScale, memory: camMemory, cache: isoCache, overrides, baked,
       condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear'), // live weather elsewhere is intelligence
       onEncounterTap: () => { head.querySelector('.ioTownEncounter')?.scrollIntoView({block: 'nearest'}); head.querySelector('.ioTownEncounter button')?.focus(); }};
     if (v.present && me && myLook) { env.appearance = myLook.ap; env.paperdoll = myLook.pd; env.appearanceKey = Object.values(myLook.ap.worn).map(x => x.type).join(',') || 'plain'; }
     townEnv = env;
     const t0 = performance.now();
-    try { buildIsoTown(s, env); clearLoading(); globalThis.__ioLoadTrace && (globalThis.__ioLoadTrace.built = Math.round(performance.now() - started)); }
+    try { buildIsoTown(s, env); keepToTheirPlaces(s, env); clearLoading(); globalThis.__ioLoadTrace && (globalThis.__ioLoadTrace.built = Math.round(performance.now() - started)); }
     catch (e) { // never leave an empty canvas: say so and offer a retry
       console.warn('settlement render', e);
       const card = loadingCard('This view could not be drawn (' + e.message + '). The settlement\'s details below still work.');
@@ -394,6 +432,30 @@ async function createInstance(host, ctx) {
     globalThis.__ioSettlementPaintMs = Math.round(performance.now() - t0);
   }
   let townEnv = null;
+  // People out of doors go where their day takes them (npc-schedule.js): the watch at the keep, the stable hand
+  // in the yard, the queue at the market. The street walker is replaced by a short pacing beat in front of the
+  // building their schedule names; anyone whose schedule names no building keeps the street walk.
+  function keepToTheirPlaces(s, env) {
+    const L = env.L, byId = new Map(map.buildings.map(b => [b.id, b])), free = ([x, y]) => x >= 0 && y >= 0 && x < map.cols && y < map.rows && !map.blocked[y]?.[x];
+    for (const p of env.present) {
+      const sc = p.schedule, spr = s.__objects?.get(p.id), b = sc && byId.get(sc.building);
+      if (!spr?.__walk || !b || b.kind === 'market' || b.kind === 'well') continue; // the market's own stall walk already fits
+      const k = (rng('beat:' + p.id + ':' + view.day)() * 3) | 0, spots = [[k - 1, 0], [k - 1, 1], [k + 1, 1], [k + 1, 0], [0, 2]].map(([dx, dy]) => [b.door[0] + dx, Math.min(map.rows - 1, b.door[1] + dy)]).filter(free);
+      if (spots.length < 2) continue;
+      const from = spr.__walk.cell?.() ?? spots[0], path = (walkPath(map, from, spots[0]) ?? [spots[0]]).concat([spots[1], spots[0]]);
+      spr.__walk.stop();
+      let i = 0, anim = null, stopped = false;
+      const frames = on => { if (on && !anim) anim = s.time.addEvent({delay: 160, loop: true, callback: () => spr.active && spr.setFrame(String((+spr.frame.name + 1) % 4))}); if (!on && anim) { anim.remove(); anim = null; spr.setFrame('0'); } };
+      const step = () => {
+        if (stopped || !spr.active) return frames(false);
+        if (i >= path.length - 1) { frames(false); i = path.length - 3 < 0 ? 0 : path.length - 3; return void s.time.delayedCall(2500 + rng('rest:' + p.id)() * 4000, step); } // pause, then pace the beat again
+        const [x, y] = L.toWorld(path[i + 1][0] + .5, path[i + 1][1] + .5); spr.setFlipX(x < spr.x); frames(true);
+        s.tweens.add({targets: spr, x, y, duration: 900, onUpdate: () => spr.setDepth(spr.y), onComplete: () => { i++; step(); }});
+      };
+      spr.__walk = {stop() { stopped = true; frames(false); }, pause() {}, resume() {}, cell: () => path[Math.min(i, path.length - 1)]};
+      step();
+    }
+  }
   const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
   const weatherKind = () => { const w = String(view.region.weather ?? '') + ' ' + String(view.region.season ?? ''); return /snow|blizzard|winter/i.test(w) ? 'snow' : /rain|storm|wet/i.test(w) ? 'rain' : null; };
 
@@ -403,9 +465,13 @@ async function createInstance(host, ctx) {
     const layer = data => { const m = s.make.tilemap({data, tileWidth: TILE, tileHeight: TILE}); return m.createLayer(0, m.addTilesetImage('dungeon', 'dungeon', TILE, TILE), 0, 0); };
     layer(room.floor); layer(room.deco);
     if (room.hearth) hearthFire(s, room.hearth[0] * TILE + 8, room.hearth[1] * TILE + 12);
-    const patrons = ex.contacts ?? [];
+    const patrons = insideView ? insideView.occupants : patronsHere();
+    // People whose calling belongs here take the working stations (the smith at the anvil, the priest at the
+    // altar); everyone else sits or stands at the room's seats.
+    const stations = [...(room.stations ?? [])], seats = room.seats.slice(), who = WHO[room.kind];
     patrons.forEach((c, i) => {
-      const seat = room.seats[i % room.seats.length], spr = addPerson(s, c, seat); s.__objects.set(c.id, spr);
+      const working = who && room.kind !== 'house' && who.test(c.calling ?? (c.professions ?? []).join(' ')) && stations.length;
+      const seat = working ? stations.shift() : seats.length ? seats.shift() : room.seats[i % room.seats.length], spr = addPerson(s, c, seat); s.__objects.set(c.id, spr);
       spr.on('pointerup', () => select('patron', c));
       s.tweens.add({targets: spr, y: spr.y - 1, duration: 500 + (i % 5) * 90, yoyo: true, repeat: -1, delay: i * 70});
     });
@@ -422,7 +488,8 @@ async function createInstance(host, ctx) {
       });
       if (libView?.keeper?.inResidence) { const k = addPerson(s, {id: 'rowan', name: libView.keeper.name, professions: ['scholar']}, room.roomSeats.archive[0]); k.on('pointerup', () => libUi?.openRoom(panel, 'archive')); label(s, k.x, k.y + 2, 'The Keeper', 3 * TILE); }
     }
-    if (!patrons.length && !room.zones) label(s, W / 2, H / 2 - 6, 'The room is quiet. Nobody you could speak with is here.', W - 40);
+    if (!patrons.length && !room.zones) label(s, W / 2, H / 2 - 6, insideView?.building.kind === 'house' ? 'Nobody is at home.' : 'The room is quiet. Nobody you could speak with is here.', W - 40);
+    if (insideView) label(s, W / 2, 2.1 * TILE, insideView.building.name, W - 2 * TILE);
     const me = ctx.state?.actor;
     if (me) { const a = addPerson(s, me, room.door, frameFor(me)).clearTint(); s.tweens.add({targets: a, y: a.y - 3 * TILE, duration: 700}); }
     const exit = s.add.zone(room.door[0] * TILE - 8, room.door[1] * TILE, TILE * 2, TILE).setOrigin(0).setInteractive({useHandCursor: true}); exit.footprint = {tx: room.door[0], ty: room.door[1], tw: 1, th: 1};
@@ -434,7 +501,25 @@ async function createInstance(host, ctx) {
     s.cameras.main.fadeIn(320, 0, 0, 0);
     renderInteriorPanel();
   }
+  // Tavern patrons: the company the exploration system seats there, and anyone whose day brings them to the inn.
+  function patronsHere() {
+    const out = [...(ex?.contacts ?? [])], seen = new Set(out.map(c => c.id));
+    for (const p of view.people) if (p.present && venue && p.schedule?.building === venue.id && !seen.has(p.id)) { seen.add(p.id); out.push(p); }
+    return out;
+  }
+  function renderInsidePanel() {
+    const iv = insideView;
+    panel.replaceChildren(el('h4', {textContent: 'Inside ' + iv.building.name}));
+    panel.append(el('p', {className: 'ioTownLife', textContent: (iv.life?.label ?? 'Now') + '. ' + (iv.occupants.length ? 'Here: ' + iv.occupants.map(o => o.name + ', ' + o.activity).join('; ') + '.' : 'Nobody is here just now.')}));
+    for (const o of iv.occupants.slice(0, 8)) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Speak with ' + o.name, onclick: () => select('patron', o)}));
+    for (const a of iv.actions) actionButton(panel, a.label, () => api(a.route, a.body));
+    if (iv.almsGiven) panel.append(el('p', {className: 'ioNote', textContent: 'You have given alms here today.'}));
+    if (iv.page) panel.append(nav(iv.page[0], iv.page[1]));
+    panel.append(el('p', {className: 'ioNote', textContent: iv.note}));
+    panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Step back out into ' + view.place.name, onclick: () => leaveBuilding()}));
+  }
   function renderInteriorPanel() {
+    if (insideView) return renderInsidePanel();
     if (!venue) return;
     panel.replaceChildren(el('h4', {textContent: 'Inside ' + venue.name}));
     if (venue.type === 'tavern') { actionButton(panel, 'Buy a meal (3 gold)', () => api('/venue', {action: 'meal'})); actionButton(panel, 'Take a room for the night (5 gold)', () => api('/venue', {action: 'lodging'})); }
