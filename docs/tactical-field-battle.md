@@ -47,3 +47,55 @@ While an actor is in the field, their other army orders are refused.
 - Rank-and-file soldiers are counts, not named people. Only commanders and sworn officers have names.
 - The AI reads the full battle state; only the player's view applies fog.
 - Battlefield art is procedural, drawn in Phaser. Nobody has approved production sprites.
+
+# Round 2: terrain, sieges, standing orders, NPC war (phase3-tactical)
+
+## Rules (tactical/engine.js, state version 4; older saved battles keep their rules)
+- **Rivers**: two fords (y=2, y=9) and a bridge (y=5) cross a winding river (`riverX`, `bankOf`). Men standing in a ford take ×1.35 damage and strike at ×.75; the bridge has no flanks. The AI forces a crossing only when it is clearly stronger (×1.1 attacking, ×1.4 defending side) and spreads to the least-defended crossing; holders stay on their bank. **Deadline**: from turn 10, three turns with no crossing contested end the day: a *stand-off* (draw) if no crossing was ever fought over, otherwise *crossing held* by the side on its bank (unless one side is ≥1.25× the other). This fixes river battles dragging to nightfall.
+- **Sieges** (`createBattle({siege: {gateHp, ladders}})`): a wall column with two towers and a gate. Garrison deploys on the wall (`view.zone`); the gate is impassable until rammed (`kind: 'assault'`; engineers ram hardest, murder holes cost 4%); ladders (engineers or siege equipment) take unmanned wall at 5% loss, 14% beside a defender. Walls halve shot and blunt melee, towers more; archers on walls reach +1. Not inside by dusk: *repulsed*; attackers inside: *stormed*.
+- **Supply**: `supply: [a, b]` 0–100 from food against soldiers. Under 40 a host starts tired; under 20 it loses heart every turn.
+- **Standing orders** per formation: `{posture: auto|hold|defend|advance|skirmish, withdrawAt: null|%, pursue: bool}`, set in advance (actor defaults) or mid-battle (no turn passes); hidden from the enemy; an untouched formation follows them; `pursue: false` takes fewer prisoners and spares the beaten.
+- Troops carry `kit {owner, colours, tier}` (the lord who brought them) and `veteran`; mixed allied columns now restore to their owners by kind (fix: `mixed` was dropped).
+
+## Routes and actions
+- `POST /tactical {action: 'storm'}`: the besieger storms the town. One of the day's activities. Hostile garrisons go into escrow (`'garrison:'+placeId`); gate = clamp(100−85·progress/fortification, 15, 100); garrison supply from regional food minus blockade. Carried: the region passes as `siegeTick` would. Repulsed: `sieges[r].assaults++` (+5 progress if the gate fell). Route `/tactical/storm` was left out of server.js on purpose so the merge with phase3-absence stays clean.
+- `{action: 'standing', unit, posture, withdrawAt, pursue}` and `{action: 'standing-defaults', standing}`.
+- The overview adds `siege` (the storm offer: garrison as a rough word, never a number), `standing`, `supply` and `record.battles` (service record, ≤40).
+
+## NPC military life (tactical/npc-war.js, from campaignTick)
+Each natural day, autonomous NPC lords (never players, accounts, Rowan, canon figures, minors, captives or anyone travelling or in battle) storm a besieged town at ≥2.5× its garrison, fight a weaker hostile autonomous lord (≥1.2×) **headless through the same engine** (`fieldBattleHeadless`, `stormHeadless`), sue for a 30-day truce when outnumbered 2.5× (at most monthly), mobilise sworn vassals, recruit while at war (sworn lords only), and demobilise after 30 days of peace. Caps: 2 battles and 24 acts a day, 60 ms budget; measured in `w.npcWar.perf`. `scripts/npc-war-perf.mjs` (8 lords a side, 10 days): headless battle median 8.6 ms, max 30 ms; whole tick median 16 ms, max 26 ms.
+
+## Death hook (Right of Absence)
+Every battlefield death, including headless NPC battles and storms, settles through `settle()` in tactical/encounter.js, which has exactly two kill sites (lost single combat; fell with a broken formation). Round 2 leaves them textually unchanged so phase3-absence's `hostileDeath(w, …, {cause: 'personal-combat' | 'battle'})` merges cleanly. A battle is server state in `w.tactical.active`; a player leaving does not cancel it: `tacticalTick` settles it by standing orders at the turn of the day (tested). `tests/tactical-war.test.js` fails if any tactical file adds another kill site.
+
+## Records and storied arms
+`combatRecord(item)` (heirlooms.js): battles by outcome, confirmed kills, single combats won and lost, generations inherited, each wielder's share and the line of keepers, from the verified history only; `itemEpithet` states documented fact only; legends are counted apart and never shown as fact. Losing duelists' weapons get a `personal-defeat` event. Commanders carry `record` and `storied` gear with epithets into the battle view.
+
+## Balance (scripts/tactical-balance.mjs, 12 seeds)
+Strong win / weak win / draw %, with % ending at nightfall; before = engine at 519b17d, after = round 2. 288 battles per open-field row, 96 per river row, 24 per siege row.
+
+| Bucket | Before | After |
+|---|---|---|
+| Open field 1:1 | 47/44/9, nightfall 13 | 43/41/15, nightfall 5 |
+| Open field 1.3:1 | 91/6/3, nightfall 8 | 89/10/1, nightfall 3 |
+| Open field 1.6:1 | 97/3/0 | 99/1/0 |
+| Open field 2:1 | 100/0/0 | 100/0/0 |
+| Led 80 vs 50 at 1:1 | 61/18/21, nightfall 42 | 74/11/15, nightfall 18 |
+| River 1:1 | 42/25/33, **nightfall 52**, 21 turns | 20/24/56 (mostly stand-offs), **nightfall 1**, 11 turns |
+| River 1.3:1 | 91/5/4, **nightfall 42** | 92/7/1, **nightfall 7** |
+| River 2:1 | 100/0/0, nightfall 1 | 100/0/0, nightfall 1 |
+| Siege 1.5:1, gate intact | (no sieges) | attacker 8 / garrison 83 / 8 |
+| Siege 1.5:1, gate battered (40) | | 29/71/0 |
+| Siege 2:1, gate intact / 40 | | 96/4/0 · 100/0/0 |
+| Siege 3:1, gate intact / 40 | | 100 · 100 |
+| Siege 2:1, starving garrison | | 100/0/0 (12 turns instead of 17) |
+
+Every bucket conserves men (survivors + fallen + prisoners). Engine cost rose from about 3 ms to 8 ms a battle (path-aware AI).
+
+## Screenshots
+`scripts/battle-shots-r2.mjs --scenario river|siege` → `docs/screenshots/battle/round2-*` (desktop 1440×900, phone 390×844, commander close-up).
+
+## Remaining gaps
+- NPC lords do not yet negotiate terms beyond truces, nor march between kingdoms to start campaigns; they fight where they stand.
+- No sally-out by garrisons; no mining; siege towers are not modelled (ladders and rams only).
+- Officers are named per formation but have no separate delegation UI beyond standing orders.
