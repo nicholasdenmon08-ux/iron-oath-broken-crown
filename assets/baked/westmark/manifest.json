@@ -12525,7 +12525,129 @@
     3.043,
     0
    ],
-   "gate": false
+   "gate": false,
+   "lights": {
+    "evening": {
+     "file": "westmark-wallrun-0-summer-evening.webp",
+     "size": [
+      280,
+      420
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-0-summer-evening@1x.webp",
+      "size": [
+       140,
+       210
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-0-summer-evening.shadow.webp",
+      "size": [
+       946,
+       188
+      ],
+      "res": 1,
+      "anchor": [
+       27.9,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 240,
+      "elevation": 13
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "night": {
+     "file": "westmark-wallrun-0-summer-night.webp",
+     "size": [
+      280,
+      420
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-0-summer-night@1x.webp",
+      "size": [
+       140,
+       210
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-0-summer-night.shadow.webp",
+      "size": [
+       362,
+       136
+      ],
+      "res": 1,
+      "anchor": [
+       27.9,
+       67.6
+      ]
+     },
+     "sun": {
+      "azimuth": 200,
+      "elevation": 38
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "overcast": {
+     "file": "westmark-wallrun-0-summer-overcast.webp",
+     "size": [
+      280,
+      420
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-0-summer-overcast@1x.webp",
+      "size": [
+       140,
+       210
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-0-summer-overcast.shadow.webp",
+      "size": [
+       274,
+       88
+      ],
+      "res": 1,
+      "anchor": [
+       27.9,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 225,
+      "elevation": 55
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    }
+   }
   },
   {
    "key": "baked:Westmark:wallrun:0:winter",
@@ -12663,7 +12785,129 @@
     3.043,
     0
    ],
-   "gate": false
+   "gate": false,
+   "lights": {
+    "evening": {
+     "file": "westmark-wallrun-0-winter-evening.webp",
+     "size": [
+      280,
+      428
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-0-winter-evening@1x.webp",
+      "size": [
+       140,
+       214
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-0-winter-evening.shadow.webp",
+      "size": [
+       946,
+       188
+      ],
+      "res": 1,
+      "anchor": [
+       27.9,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 240,
+      "elevation": 13
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "night": {
+     "file": "westmark-wallrun-0-winter-night.webp",
+     "size": [
+      280,
+      428
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-0-winter-night@1x.webp",
+      "size": [
+       140,
+       214
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-0-winter-night.shadow.webp",
+      "size": [
+       362,
+       136
+      ],
+      "res": 1,
+      "anchor": [
+       27.9,
+       67.6
+      ]
+     },
+     "sun": {
+      "azimuth": 200,
+      "elevation": 38
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "overcast": {
+     "file": "westmark-wallrun-0-winter-overcast.webp",
+     "size": [
+      280,
+      428
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-0-winter-overcast@1x.webp",
+      "size": [
+       140,
+       214
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-0-winter-overcast.shadow.webp",
+      "size": [
+       274,
+       88
+      ],
+      "res": 1,
+      "anchor": [
+       27.9,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 225,
+      "elevation": 55
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    }
+   }
   },
   {
    "key": "baked:Westmark:wallrun:1:summer",
@@ -12805,7 +13049,129 @@
     0,
     3.067
    ],
-   "gate": false
+   "gate": false,
+   "lights": {
+    "evening": {
+     "file": "westmark-wallrun-1-summer-evening.webp",
+     "size": [
+      280,
+      422
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-1-summer-evening@1x.webp",
+      "size": [
+       140,
+       211
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-1-summer-evening.shadow.webp",
+      "size": [
+       956,
+       188
+      ],
+      "res": 1,
+      "anchor": [
+       126.1,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 240,
+      "elevation": 13
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "night": {
+     "file": "westmark-wallrun-1-summer-night.webp",
+     "size": [
+      280,
+      422
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-1-summer-night@1x.webp",
+      "size": [
+       140,
+       211
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-1-summer-night.shadow.webp",
+      "size": [
+       372,
+       136
+      ],
+      "res": 1,
+      "anchor": [
+       126.1,
+       67.6
+      ]
+     },
+     "sun": {
+      "azimuth": 200,
+      "elevation": 38
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "overcast": {
+     "file": "westmark-wallrun-1-summer-overcast.webp",
+     "size": [
+      280,
+      422
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-1-summer-overcast@1x.webp",
+      "size": [
+       140,
+       211
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-1-summer-overcast.shadow.webp",
+      "size": [
+       282,
+       88
+      ],
+      "res": 1,
+      "anchor": [
+       126.1,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 225,
+      "elevation": 55
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    }
+   }
   },
   {
    "key": "baked:Westmark:wallrun:1:winter",
@@ -12943,7 +13309,129 @@
     0,
     3.067
    ],
-   "gate": false
+   "gate": false,
+   "lights": {
+    "evening": {
+     "file": "westmark-wallrun-1-winter-evening.webp",
+     "size": [
+      280,
+      428
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-1-winter-evening@1x.webp",
+      "size": [
+       140,
+       214
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-1-winter-evening.shadow.webp",
+      "size": [
+       956,
+       188
+      ],
+      "res": 1,
+      "anchor": [
+       126.1,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 240,
+      "elevation": 13
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "night": {
+     "file": "westmark-wallrun-1-winter-night.webp",
+     "size": [
+      280,
+      428
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-1-winter-night@1x.webp",
+      "size": [
+       140,
+       214
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-1-winter-night.shadow.webp",
+      "size": [
+       372,
+       136
+      ],
+      "res": 1,
+      "anchor": [
+       126.1,
+       67.6
+      ]
+     },
+     "sun": {
+      "azimuth": 200,
+      "elevation": 38
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "overcast": {
+     "file": "westmark-wallrun-1-winter-overcast.webp",
+     "size": [
+      280,
+      428
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-1-winter-overcast@1x.webp",
+      "size": [
+       140,
+       214
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-1-winter-overcast.shadow.webp",
+      "size": [
+       282,
+       88
+      ],
+      "res": 1,
+      "anchor": [
+       126.1,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 225,
+      "elevation": 55
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    }
+   }
   },
   {
    "key": "baked:Westmark:wallrun:2:summer",
@@ -13085,7 +13573,129 @@
     0,
     3.067
    ],
-   "gate": true
+   "gate": true,
+   "lights": {
+    "evening": {
+     "file": "westmark-wallrun-2-summer-evening.webp",
+     "size": [
+      280,
+      532
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-2-summer-evening@1x.webp",
+      "size": [
+       140,
+       266
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-2-summer-evening.shadow.webp",
+      "size": [
+       1272,
+       230
+      ],
+      "res": 1,
+      "anchor": [
+       126.1,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 240,
+      "elevation": 13
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "night": {
+     "file": "westmark-wallrun-2-summer-night.webp",
+     "size": [
+      280,
+      532
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-2-summer-night@1x.webp",
+      "size": [
+       140,
+       266
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-2-summer-night.shadow.webp",
+      "size": [
+       460,
+       156
+      ],
+      "res": 1,
+      "anchor": [
+       126.1,
+       88.0
+      ]
+     },
+     "sun": {
+      "azimuth": 200,
+      "elevation": 38
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "overcast": {
+     "file": "westmark-wallrun-2-summer-overcast.webp",
+     "size": [
+      280,
+      532
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-2-summer-overcast@1x.webp",
+      "size": [
+       140,
+       266
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-2-summer-overcast.shadow.webp",
+      "size": [
+       336,
+       88
+      ],
+      "res": 1,
+      "anchor": [
+       126.1,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 225,
+      "elevation": 55
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    }
+   }
   },
   {
    "key": "baked:Westmark:wallrun:2:winter",
@@ -13223,7 +13833,129 @@
     0,
     3.067
    ],
-   "gate": true
+   "gate": true,
+   "lights": {
+    "evening": {
+     "file": "westmark-wallrun-2-winter-evening.webp",
+     "size": [
+      280,
+      538
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-2-winter-evening@1x.webp",
+      "size": [
+       140,
+       269
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-2-winter-evening.shadow.webp",
+      "size": [
+       1272,
+       230
+      ],
+      "res": 1,
+      "anchor": [
+       126.1,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 240,
+      "elevation": 13
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "night": {
+     "file": "westmark-wallrun-2-winter-night.webp",
+     "size": [
+      280,
+      538
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-2-winter-night@1x.webp",
+      "size": [
+       140,
+       269
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-2-winter-night.shadow.webp",
+      "size": [
+       460,
+       156
+      ],
+      "res": 1,
+      "anchor": [
+       126.1,
+       88.0
+      ]
+     },
+     "sun": {
+      "azimuth": 200,
+      "elevation": 38
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "overcast": {
+     "file": "westmark-wallrun-2-winter-overcast.webp",
+     "size": [
+      280,
+      538
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-2-winter-overcast@1x.webp",
+      "size": [
+       140,
+       269
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-2-winter-overcast.shadow.webp",
+      "size": [
+       336,
+       88
+      ],
+      "res": 1,
+      "anchor": [
+       126.1,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 225,
+      "elevation": 55
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    }
+   }
   },
   {
    "key": "baked:Westmark:wallrun:3:summer",
@@ -13365,7 +14097,129 @@
     3.043,
     0
    ],
-   "gate": true
+   "gate": true,
+   "lights": {
+    "evening": {
+     "file": "westmark-wallrun-3-summer-evening.webp",
+     "size": [
+      280,
+      530
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-3-summer-evening@1x.webp",
+      "size": [
+       140,
+       265
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-3-summer-evening.shadow.webp",
+      "size": [
+       1262,
+       230
+      ],
+      "res": 1,
+      "anchor": [
+       27.9,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 240,
+      "elevation": 13
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "night": {
+     "file": "westmark-wallrun-3-summer-night.webp",
+     "size": [
+      280,
+      530
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-3-summer-night@1x.webp",
+      "size": [
+       140,
+       265
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-3-summer-night.shadow.webp",
+      "size": [
+       450,
+       156
+      ],
+      "res": 1,
+      "anchor": [
+       27.9,
+       88.0
+      ]
+     },
+     "sun": {
+      "azimuth": 200,
+      "elevation": 38
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "overcast": {
+     "file": "westmark-wallrun-3-summer-overcast.webp",
+     "size": [
+      280,
+      530
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-3-summer-overcast@1x.webp",
+      "size": [
+       140,
+       265
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-3-summer-overcast.shadow.webp",
+      "size": [
+       326,
+       88
+      ],
+      "res": 1,
+      "anchor": [
+       27.9,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 225,
+      "elevation": 55
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    }
+   }
   },
   {
    "key": "baked:Westmark:wallrun:3:winter",
@@ -13503,7 +14357,129 @@
     3.043,
     0
    ],
-   "gate": true
+   "gate": true,
+   "lights": {
+    "evening": {
+     "file": "westmark-wallrun-3-winter-evening.webp",
+     "size": [
+      280,
+      538
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-3-winter-evening@1x.webp",
+      "size": [
+       140,
+       269
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-3-winter-evening.shadow.webp",
+      "size": [
+       1262,
+       230
+      ],
+      "res": 1,
+      "anchor": [
+       27.9,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 240,
+      "elevation": 13
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "night": {
+     "file": "westmark-wallrun-3-winter-night.webp",
+     "size": [
+      280,
+      538
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-3-winter-night@1x.webp",
+      "size": [
+       140,
+       269
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-3-winter-night.shadow.webp",
+      "size": [
+       450,
+       156
+      ],
+      "res": 1,
+      "anchor": [
+       27.9,
+       88.0
+      ]
+     },
+     "sun": {
+      "azimuth": 200,
+      "elevation": 38
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    },
+    "overcast": {
+     "file": "westmark-wallrun-3-winter-overcast.webp",
+     "size": [
+      280,
+      538
+     ],
+     "res": 2,
+     "mobile": {
+      "file": "westmark-wallrun-3-winter-overcast@1x.webp",
+      "size": [
+       140,
+       269
+      ],
+      "res": 1
+     },
+     "shadow": {
+      "file": "westmark-wallrun-3-winter-overcast.shadow.webp",
+      "size": [
+       326,
+       88
+      ],
+      "res": 1,
+      "anchor": [
+       27.9,
+       19.0
+      ]
+     },
+     "sun": {
+      "azimuth": 225,
+      "elevation": 55
+     },
+     "generator": {
+      "script": "tools/blender/hd.py",
+      "commit": "f86022b6b390c984c513fb8825d533913fbb27f8",
+      "sha256_16": "82616323f672d976",
+      "blender": "5.3.1",
+      "engine": "CYCLES GPU",
+      "samples": 48
+     }
+    }
+   }
   },
   {
    "key": "baked:Westmark:walltower:0:summer",
