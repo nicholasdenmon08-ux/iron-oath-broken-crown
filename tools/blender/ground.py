@@ -1,6 +1,7 @@
 # Iron Oath -- baked town floor for the flagship settlement (Cycles), from the exported layout.
 #   node scripts/westmark-ground-layout.mjs /tmp/ground.json
 #   nice -n 15 Blender -b --factory-startup --python tools/blender/ground.py -- /tmp/ground.json [--samples 32] [--preview DIR]
+#   (or ... ground.py -- --walls layout.json, as a remote render job sends it)
 # Organic lanes (packed earth, ruts, pebbles, muddy verges), a cobbled market plaza, garden plots, trodden
 # yards under the buildings and grass with leaf-card tufts and sea pinks, all procedural. The lanes follow the
 # game's walk graph cells exactly (warped only at their edges), so walkability and ownership are untouched.
@@ -9,7 +10,10 @@ import bpy, bmesh, json, math, os, sys, random, hashlib
 from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 a = sys.argv[sys.argv.index('--') + 1:]
-LAYOUT = a[0]; sys.argv = sys.argv[:sys.argv.index('--') + 1] + a[1:]   # hd.py parses the remaining flags
+# the layout JSON: positional, or --walls FILE (the remote job packer ships that file as walls.json)
+if '--walls' in a: LAYOUT = a[a.index('--walls') + 1]
+else: LAYOUT = a[0]; a = a[1:]
+sys.argv = sys.argv[:sys.argv.index('--') + 1] + a   # hd.py parses the remaining flags
 import kit as K
 import hd as H
 import numpy as np

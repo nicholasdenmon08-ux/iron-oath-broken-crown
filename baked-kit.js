@@ -54,7 +54,7 @@ export function validateBakedManifest(m, {footprintOf = () => null} = {}) {
     if (s.shadow) { // separate cast-shadow sprite (never painted into the colour sprite)
       if (!/^[a-z0-9-]+\.shadow\.webp$/.test(s.shadow.file ?? '') || s.shadow.res !== 1) bad('shadow layer must be a 1x .shadow.webp');
       const [sw, sh] = s.shadow.size ?? [], [sx, sy] = s.shadow.anchor ?? [];
-      if (!(sw > 0 && sh > 0 && sw <= 4096 && sh <= 4096 && sx >= 0 && sy >= 0 && sx <= sw && sy <= sh)) bad('shadow layer size or anchor out of range');
+      if (!(sw > 0 && sh > 0 && sw <= 4096 && sh <= 4096 && Math.abs(sx) <= 2 * sw && Math.abs(sy) <= 2 * sh)) bad('shadow layer size or anchor out of range'); // the anchor (footprint corner) may lie beyond a shadow's own bounds
     }
     if (s.licence !== BAKED_LICENCE) bad('licence missing');
     if (s.approval !== BAKED_APPROVAL) bad('approval must be "' + BAKED_APPROVAL + '" (Claude never approves art)');

@@ -33,6 +33,7 @@ ONLY = [s for s in str(ARGS.get('only', '')).split(',') if s]
 SAMPLES = int(ARGS.get('samples', 48))
 SHADOW_SAMPLES = int(ARGS.get('shadow-samples', 24))
 QUALITY = int(ARGS.get('quality', 82))
+META_ONLY = bool(ARGS.get('meta-only'))  # rebuild manifest entries for sprites already rendered (no rendering)
 SEASONS_ON = str(ARGS.get('seasons', 'summer,autumn,winter')).split(',')
 lin = K.lin
 
@@ -592,6 +593,12 @@ def framing(sc, co, xs, ys, ppm, pad=6):
     to_px = lambda p: [round((K.proj(p)[0] - left) * ppm, 1), round((top - K.proj(p)[1]) * ppm, 1)]
     return W, H, to_px, left, top
 
+def webp_size(path):
+    b = open(path, 'rb').read(30); ch = b[12:16]
+    if ch == b'VP8X': return [1 + int.from_bytes(b[24:27], 'little'), 1 + int.from_bytes(b[27:30], 'little')]
+    if ch == b'VP8L': v = int.from_bytes(b[21:25], 'little'); return [1 + (v & 0x3fff), 1 + ((v >> 14) & 0x3fff)]
+    return [int.from_bytes(b[26:28], 'little') & 0x3fff, int.from_bytes(b[28:30], 'little') & 0x3fff]
+
 def save_webp(sc, path, quality=QUALITY):
     sc.render.image_settings.file_format = 'WEBP'; sc.render.image_settings.color_mode = 'RGBA'; sc.render.image_settings.quality = quality
     sc.render.filepath = path; bpy.ops.render.render(write_still=True)
@@ -623,6 +630,8 @@ def shadow_pass(sc, co, objs, frm, path, extent_pts):
     vs = [bm.verts.new(v) for v in ((min(gx) - 3, min(gy) - 3, 0), (max(gx) + 3, min(gy) - 3, 0), (max(gx) + 3, max(gy) + 3, 0), (min(gx) - 3, max(gy) + 3, 0))]
     bm.faces.new(vs); bm.to_mesh(me); bm.free()
     plane = bpy.data.objects.new('catcher', me); sc.collection.objects.link(plane); plane.is_shadow_catcher = True
+    if META_ONLY:
+        bpy.data.objects.remove(plane, do_unlink=True); bpy.data.meshes.remove(me); return W, H, to_px((0, 0, 0))
     saved = []
     for o in objs: saved.append((o, o.visible_camera)); o.visible_camera = False
     samples = sc.cycles.samples; sc.cycles.samples = SHADOW_SAMPLES
@@ -749,7 +758,7 @@ def main():
     if not commit:
         try: import subprocess; commit = subprocess.check_output(['git', '-C', K.REPO, 'log', '-1', '--format=%H', '--', 'tools/blender/hd.py'], text=True, stderr=subprocess.DEVNULL, timeout=10).strip() or 'uncommitted'
         except Exception: commit = 'unknown'  # no git in a job folder: the sha256_16 of the scripts still identifies them
-    generator = {'script': 'tools/blender/hd.py', 'commit': commit, 'sha256_16': sha, 'blender': bpy.app.version_string, 'engine': 'CYCLES ' + sc.cycles.device, 'samples': SAMPLES}
+    generator = {'script': 'tools/blender/hd.py', 'commit': commit, **({'metaOnly': 'entries rebuilt from the same geometry for images rendered by an interrupted run'} if META_ONLY else {}), 'sha256_16': sha, 'blender': bpy.app.version_string, 'engine': 'CYCLES ' + sc.cycles.device, 'samples': SAMPLES}
     jobs = [('building',) + j for j in catalogue()] + [('tree', 'any', sp, v, None, (1, 1)) for sp, n in TREES for v in range(n)] + [('prop', 'any', p, 0, None, (1, 1)) for p in PROPS]
     t_all = time.time(); count = 0
     for (cat, style, kind, variant, fn, foot) in jobs:
@@ -782,8 +791,13 @@ def main():
             if ARGS.get('skip-done') and ('baked:' + style + ':' + kind + ':' + str(variant) + ':' + season) in sprites and sprites['baked:' + style + ':' + kind + ':' + str(variant) + ':' + season].get('quality') == 'hd' and os.path.exists(os.path.join(out_dir, stem + '.shadow.webp')):
                 print('SKIP (already HD)', stem, flush=True); continue
             f2, f1, fs = stem + '.webp', stem + '@1x.webp', stem + '.shadow.webp'
-            save_webp(sc, os.path.join(out_dir, f2))
-            downscale(os.path.join(out_dir, f2), os.path.join(out_dir, f1), W, H)
+            if META_ONLY:
+                if not all(os.path.exists(os.path.join(out_dir, f)) for f in (f2, f1, fs)): print('META-ONLY: not rendered yet', stem, flush=True); continue
+                got = webp_size(os.path.join(out_dir, f2))
+                if got != [W, H]: print('META-ONLY: geometry differs from the rendered file', stem, got, [W, H], flush=True); continue
+            else:
+                save_webp(sc, os.path.join(out_dir, f2))
+                downscale(os.path.join(out_dir, f2), os.path.join(out_dir, f1), W, H)
             sW, sH, sA = shadow_pass(sc, co, objs, frm, os.path.join(out_dir, fs), [(rect[0], rect[1], 0), (rect[2], rect[3], 0)])
             x0, y0, x1, y1 = rect; T = K.T
             key = 'baked:' + style + ':' + kind + ':' + str(variant) + ':' + season

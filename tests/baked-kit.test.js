@@ -86,7 +86,7 @@ test('baked 1x/2x delivery and shadow layers: phones get the 1x file, shadows ar
   assert.equal(desk.shadow.key, bakedShadowKey(s)); assert.deepEqual(desk.shadow.anchor, s.shadow.anchor);
   assert.ok(validateBakedManifest({...m, sprites: [{...s, mobile: {...s.mobile, size: [s.size[0], s.size[1]]}}]}).some(e => /mobile/.test(e)));
   assert.ok(validateBakedManifest({...m, sprites: [{...s, shadow: {...s.shadow, file: 'x.webp'}}]}).some(e => /shadow/.test(e)));
-  assert.ok(validateBakedManifest({...m, sprites: [{...s, shadow: {...s.shadow, anchor: [-3, 0]}}]}).some(e => /shadow/.test(e)));
+  assert.ok(validateBakedManifest({...m, sprites: [{...s, shadow: {...s.shadow, anchor: [-5 * s.shadow.size[0], 0]}}]}).some(e => /shadow/.test(e)));
 });
 
 test('flagship Westmark seat: every building kind the kit covers is baked at its exact footprint, in summer and winter', () => {
@@ -153,7 +153,7 @@ test('iso-town draws baked sprites only when they loaded, and paints the canvas 
   assert.equal(failed.drawn.filter(k => k.startsWith('bk:')).length, 0);
   assert.equal(failed.drawn.filter(k => k.startsWith('iso-b:')).length, none.drawn.filter(k => k.startsWith('iso-b:')).length);
   // sprites loaded: baked keys drawn, painted buildings only for kinds the kit lacks, silhouettes as hit areas
-  const keys = bakedNeeds(m, L, 'clear').map(bakedTextureKey);
+  const keys = bakedNeeds(m, L, 'clear').map(s => bakedTextureKey(s));
   const ok = run(m, keys);
   assert.ok(ok.drawn.filter(k => k.startsWith('bk:')).length >= 20, 'baked draws: ' + ok.drawn.filter(k => k.startsWith('bk:')).length);
   const kinds = new Set(m.sprites.filter(s => s.style === 'Westmark').map(s => s.kind));
