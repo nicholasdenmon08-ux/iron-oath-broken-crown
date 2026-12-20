@@ -9,9 +9,8 @@
 // For a registry label this module derives a name from the person's id and kingdom: deterministic, computed
 // and never stored, so saves are untouched, every viewer sees the same name, and the name survives restarts
 // and migrations because the id does. The masculine or feminine given name agrees with the person's portrait
-// (settlement-art.js portraitParams: a beard is drawn only for masculine names). A family name is shared by
-// a married couple (the spouse whose id sorts first) and passed to children through parentIds, so households
-// read as households.
+// (settlement-art.js portraitParams: a beard is drawn only for masculine names). A family name passes to
+// children through parentIds (fixed at birth); marriage never changes a shown name, so a name is never re-rolled.
 import {createHash} from 'node:crypto';
 import {portraitParams} from './settlement-art.js';
 
@@ -49,14 +48,12 @@ export const isRegistryName = name => REGISTRY_NAME.test(String(name ?? ''));
 const kingdomOf = (w, a) => REGISTRY_NAME.exec(a?.name ?? '')?.[1] ?? a?.realm ?? w?.regions?.[a?.regionId]?.name ?? 'Westmark';
 export const feminine = id => portraitParams(id).beard < 0 && hash('given:' + id) < .82;
 
-// The family a person belongs to: a parent with a registry label passes theirs down, a married couple share one.
+// The family a person belongs to: a parent with a registry label passes theirs down.
 function familyRoot(w, a, depth = 0) {
   if (!a || depth > 4) return a?.id;
   const parent = (a.parentIds ?? []).map(id => w.actors?.[id]).find(p => p && isRegistryName(p.name));
   if (parent) return familyRoot(w, parent, depth + 1);
-  const spouse = a.spouse && w.actors?.[a.spouse];
-  if (spouse && isRegistryName(spouse.name) && String(spouse.id) < String(a.id) && !(spouse.parentIds ?? []).some(id => isRegistryName(w.actors?.[id]?.name))) return spouse.id;
-  return a.id;
+  return a.id; // a marriage never renames anyone: names stay as first shown (parentIds are fixed at birth)
 }
 
 function baseName(w, a) {

@@ -113,3 +113,9 @@ test('speaking with someone in the keep is remembered, shown on their card and w
   assert.equal(p.acquaintance.meetings, 1); assert.equal(p.acquaintance.talkedToday, true);
   assert.throws(() => tavernConversation(w, me.id, 'mccray'), /already caught up/);
 });
+
+test('a shown name never changes when the person marries', () => {
+  const w = seedWorld(600), a = w.actors['npc-5-73'], b = w.actors['npc-5-12'], before = [displayName(w, a), displayName(w, b)];
+  a.spouse = b.id; b.spouse = a.id;
+  assert.deepEqual([displayName(w, a), displayName(w, b)], before);
+});
