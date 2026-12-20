@@ -471,6 +471,34 @@
       },
       "test": "Dry-run job of 296 KB verified with ssh-keygen -Y verify; the renders collection fails gracefully while absent.",
       "scope": "Offload Blender Cycles to the RunPod 4090; blocked on Rowan installing Blender 5.3.1, the inbox key and the runner."
+    },
+    {
+      "files": [
+        "tools/blender/hd.py",
+        "tools/blender/ground.py",
+        "tools/blender/merge_results.py",
+        "tools/blender/compare_sheet.py",
+        "tools/blender/layouts/region-5-p0-c0-f0-city.json",
+        "scripts/westmark-ground-layout.mjs",
+        "baked-kit.js",
+        "iso-town.js",
+        "settlement-client.js",
+        "server.js",
+        "assets/baked/westmark/*",
+        "tests/baked-kit.test.js",
+        "tests/rate-limit.test.js",
+        "docs/westmark-baked-kit.md",
+        "docs/screenshots/westmark/compare-01.jpg",
+        "docs/screenshots/westmark/compare-02.jpg"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "npm test 432 tests: 430 pass, 0 fail, 2 skipped (town-floor tests run once the floor is baked); local headless Chrome (Metal) Juniperwatercross: desktop 1440x900 57-60 fps, phone 390x844 60 fps with 1x sprites, 293 baked sprites + 260 baked shadow sprites, 1 painted building",
+      "scope": "Westmark HD flagship phase 2, iterations 1-2: Cycles PBR kit (72 sprites, 2x + 1x + shadow layers, 5.6 MB); engine 1x/shadow/floor/wall support; baked assets moved to the static rate budget (phone reload was refused with 429). Walls, drum tower and town floor built but not rendered (RunPod runner). Art pending Rowan/Merlin review."
     }
   ],
   "remaining": [

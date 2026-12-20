@@ -229,3 +229,114 @@ Screenshots (`docs/screenshots/westmark/`):
   - softer tree canopies;
   - a painterly paint-over pass if Rowan/Merlin want one.
 - **Approval:** Rowan or Merlin must review the art. Until then it remains provisional engine art.
+
+---
+
+# Phase 2: HD flagship (Juniperwatercross), in progress
+
+Art status: **pending Rowan/Merlin review**. Nothing here is approved, deployed or merged by Claude.
+
+## Pipeline
+
+- **`tools/blender/hd.py`** reuses the `kit.py` recipes and renders them with Cycles (Metal on the Mac, OptiX on the pod).
+  - **Device:** set `IRON_OATH_CYCLES_DEVICE`, or it picks the first available of OPTIX → CUDA → METAL → CPU.
+  - **Render settings:** 48 samples, adaptive, OIDN. AgX Medium High Contrast. Sky at 0.13 plus a warm sun at azimuth 225, elevation 40.
+  - **Materials** (all procedural):
+    - granite rubble (Voronoi stones with per-stone colour, mortar relief, speckle, lichen, ground grime);
+    - coursed ashlar;
+    - whitewash over granite that flakes and darkens with damp toward the ground, with rain streaks;
+    - weathered oak grain;
+    - leaded diamond glazing;
+    - rolled thatch strands with moss;
+    - a bevel-shader edge on every material.
+  - **Roofs:** every slate roof is laid slate by slate (`lay_roof` hook). Rows are about 0.17 m apart. Each slate has random width and jitter, its own colour from Random Per Island, and lichen.
+  - **Dressing:**
+    - chimneys with drip course, lead flashing and clay pots;
+    - sea-pink window boxes;
+    - ivy, washing lines, creels, crates, nets;
+    - dry-stone garden walls and grass tufts.
+  - **Vegetation:** leaf-card trees, pines, gorse (with flowers outside winter) and grass. Foliage textures are generated in memory with numpy; nothing is downloaded.
+  - **Outputs per sprite:**
+    - a 2x colour WebP;
+    - a 1x mobile WebP (`mobile`);
+    - a separate shadow WebP from a Cycles shadow catcher (`shadow`). Shadows are never painted into the colour sprite.
+  - **Run behaviour:** the manifest is merged after every sprite. `--skip-done` resumes an interrupted run. `--meta-only` rebuilds manifest entries from geometry without rendering. It was used once, for the 17 sprites from a run that ended before writing the manifest; their sizes matched the rendered files.
+- **Curtain walls and drum tower** (`--walls <layout.json> --only wallrun,walltower`) are built but **not yet rendered**. That job goes to the RunPod render runner.
+- **`tools/blender/ground.py` (town floor)** is built but **not yet rendered**. It is driven by `scripts/westmark-ground-layout.mjs` → `tools/blender/layouts/region-5-p0-c0-f0-city.json`.
+  - Surfaces: packed-earth lanes with ruts, pebbles and wet hollows; a granite-sett plaza; muddy verges; garden plots; trodden yards; grass with leaf-card tufts and sea pinks; snow and slush in winter.
+  - Lanes follow the game's road cells exactly; only their edges are noise-warped. Walkability, IDs and ownership are unchanged.
+  - The floor is bound to the layout by `groundFingerprint` (FNV-1a over walls, lanes, plaza, gardens and footprints). If the layout changes, the painted ground is used instead.
+  - Output: desktop at 1x, about 3784×1896, which fits one atlas page; mobile at half size.
+  - `ground.py --check` builds the scene without rendering; it passed on the Mac.
+- **`tools/blender/merge_results.py`** merges a finished job's output (for example the pod's `renders/<job>/files`). It verifies `SHA256SUMS`, takes only entries the job re-rendered, refuses anything not pending review, and keeps everything else.
+- **`tools/blender/compare_sheet.py`** builds the comparison sheets. The top row is game captures: desktop close, desktop wide, phone. The bottom row is three small thumbnails of internal, unapproved Merlin mood references. Those thumbnails exist only inside the sheets; no reference file is copied into the repo.
+
+## Engine
+
+- **Phones** draw the 1x files (`bk1:` keys). If only the other resolution has loaded, the scene uses it, so resizing across the phone breakpoint keeps the bake.
+- **Baked shadow sprites** are drawn at depth −5e5, above the ground and under every object. They replace the engine's shadow for that piece only; painted pieces keep engine shadows.
+- **Baked floor:** when present, it is drawn at −9e5 over the painted countryside. `paintGround(..., {separateShadows})` then hands the remaining engine shadows back as their own layer on top.
+- **Walls and tower:** baked versions are used when present, with the painted fallback otherwise.
+- **Precedence:** approved Merlin overrides still win over baked art, including the floor (`ground:<placeId>`).
+- **Vignette:** a cinematic vignette (warm umber lens falloff) is drawn only where baked sprites are in use. It is presentation only and represents nothing in the simulation.
+- **Server:**
+  - `/assets/baked/westmark/*` (including `@1x`, `@half`, `.shadow`) now counts against the **static** rate budget (600/min).
+  - The HD town loads about 110 files in one burst. Under the general budget, a phone reload after a desktop visit got **429 on every sprite** and fell back to painted art; the capture tour found this. `tests/rate-limit.test.js` now covers it.
+
+## Measurements
+
+Juniperwatercross, `scripts/westmark-shots.mjs`, local isolated server, headless Chrome with Metal:
+
+| | Phase 1 (Eevee kit) | Phase 2 iteration 1–2 (HD Cycles) |
+|---|---|---|
+| Desktop 1440×900 fps (view from afar / town) | 55 / 59–60 | 57 / 60 |
+| Phone 390×844 DPR 2 fps | 60 | 60 (1x sprites) |
+| Baked sprites drawn / painted buildings | 293 / 1 (library) | 293 / 1 (library) |
+| Baked shadow sprites | 0 | 260 |
+| Heap (desktop / phone) | 71 / 87 MB | 72 / 57 MB |
+| Assets on disk | 1.9 MB | 5.6 MB total (2x 3.7 MB, 1x 1.0 MB, shadows 0.84 MB); budget 40 MB |
+
+**Mac render times** (48 + 24 samples, M1 Metal):
+
+| Conditions | Per sprite |
+|---|---|
+| Outside load near 0 | 6.5 s average (trees 5–10 s, keep about 30 s) |
+| Outside load 40–170 (other agents, swap) | 11–375 s |
+
+## Iterations, critique history and comparison sheets
+
+### Iteration 1: `docs/screenshots/westmark/compare-01.jpg` (captures in `iter1/`)
+
+**Better than phase 1:**
+- Roofs are real slate courses.
+- Chimneys have pots and flashing.
+- Whitewash flakes to granite.
+- Shadows are soft and grounded, from separate sprites.
+- Trees are leaf-card, not blobs.
+
+**Honest gaps against the references** (cliff-top granite castle, harbour, wet flagged square):
+1. **Ground is the worst gap.** Flat green fields and beige lanes cover most of the frame, while the references are stone, wet flags, mud and rough grass. Fix: the baked floor, built and waiting for the pod.
+2. **Walls are still the flat painted curtain wall.** Fix: baked HD walls and drum tower, built and waiting for the pod.
+3. **Palette is cool and lilac.** Roofs read lilac-grey and the whitewash is brighter than the references' weathered grey granite. Grading lacks the references' golden or overcast warmth.
+4. **Material detail is lost at game zoom.** Slate and stone detail mostly disappears at 1x desktop zoom; it only reads close up. The masonry needs stronger large-scale value variation, not only fine detail.
+5. **Canon drift.** Two inherited house variants (timber-framed, thatched) read as Ashford. `STYLES.Westmark` and the references are whitewashed or bare granite with slate. This is a proposal for Rowan/Merlin, not changed unilaterally.
+6. **Primitives remain:** the keep's flat roof reads as translucent; props (bush, shrub, haystack) are still blobs; conical roofs (spire, keep turrets) are single-material cones.
+7. **The library is still painted** (no kit recipe yet).
+
+**Bug found:** the phone capture showed 0 baked sprites. The cause was the rate limit above; it is fixed.
+
+### Iteration 2: `compare-02.jpg` (`iter2/`)
+
+Engine-only fixes made without new renders:
+- phone 1x/2x fallback;
+- rate-limit fix;
+- vignette.
+
+The vignette only slightly improves the framing. The gaps from iteration 1 remain, because gaps 1, 2, 3 and 6 need renders, which are moving to the RunPod runner.
+
+### Iteration 3: not done yet
+
+Planned:
+- render walls, tower and floor on the pod;
+- warm the slate and whitewash materials and re-render;
+- capture `compare-03.jpg`.

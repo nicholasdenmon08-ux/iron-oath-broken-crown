@@ -334,6 +334,7 @@ def gable_roof(k, st, rect, ze, pitch, ridge='x', over=.45, thick=.2, roof='slat
             n = Vector((0, s * pitch, 1)).normalized() * thick
             top = [tuple(Vector(p) + n) for p in bot]
             k.hexa(rm, bot, top)
+            if getattr(st, 'lay_roof', None): st.lay_roof(k, roof, top[0], top[1], top[3], top[2])
             if snow:
                 sn = Vector((0, s * pitch, 1)).normalized()
                 inset = lambda p, t: tuple(Vector(p) + sn * t)
@@ -361,6 +362,7 @@ def gable_roof(k, st, rect, ze, pitch, ridge='x', over=.45, thick=.2, roof='slat
             n = Vector((s * pitch, 0, 1)).normalized() * thick
             top = [tuple(Vector(p) + n) for p in bot]
             k.hexa(rm, bot, top)
+            if getattr(st, 'lay_roof', None): st.lay_roof(k, roof, top[0], top[1], top[3], top[2])
             if snow:
                 sn = Vector((s * pitch, 0, 1)).normalized()
                 b2 = [tuple(Vector(p) + sn * (thick + .005)) for p in bot]; b2[0] = tuple(Vector(b2[0]) + Vector((-s * .1, 0, .1 * pitch))); b2[1] = tuple(Vector(b2[1]) + Vector((-s * .1, 0, .1 * pitch)))
@@ -391,6 +393,11 @@ def hip_roof(k, st, rect, ze, pitch, over=.5, roof='slate', snow=True):
         else: f = [(0, 3, 2, 1), (1, 2, 5, 4), (3, 0, 4, 5), (0, 1, 4), (2, 3, 5)]
         k.poly(m, v, f, layer)
     solid(rm, X0, Y0, X1, Y1, zee, ra, rb)
+    if getattr(st, 'lay_roof', None):  # four faces, each with its eave edge first
+        c = [(X0, Y0, zee), (X1, Y0, zee), (X1, Y1, zee), (X0, Y1, zee)]
+        if (x1 - x0) >= (y1 - y0): faces = [(c[0], c[1], rb, ra), (c[2], c[3], ra, rb), (c[1], c[2], rb, rb), (c[3], c[0], ra, ra)]
+        else: faces = [(c[1], c[2], rb, ra), (c[3], c[0], ra, rb), (c[0], c[1], ra, ra), (c[2], c[3], rb, rb)]
+        for (e0, e1, r1, r0) in faces: st.lay_roof(k, roof, e0, e1, r0, r1)
     k.box(st.timber, X0, Y0, zee - .18, X1, Y1, zee)  # fascia
     if snow:
         e = .12; lift = .1
@@ -1073,4 +1080,5 @@ def main():
         with open(mpath, 'w') as f: json.dump(manifest, f, indent=1)
     print('DONE', count, 'sprites in', round(time.time() - t_all, 1), 's', flush=True)
 
-main()
+if __name__ == '__main__':
+    main()

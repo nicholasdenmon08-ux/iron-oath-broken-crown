@@ -45,3 +45,17 @@ test('cinematic routes are wired: public manifest, client modules, portraits nee
     assert.equal((await fetch(srv.base + '/cinematic/f/../../server.js')).status >= 400, true, 'no path traversal');
   } finally { await srv.stop(); }
 });
+
+// The HD flagship town loads ~110 baked sprites (2x or 1x colour + shadow layers) in one burst: they are static art
+// under the static budget, so a phone reload right after a desktop visit is never refused with 429.
+test('baked kit sprites count as static assets for rate limiting', async () => {
+  const srv = await startServer({});
+  try {
+    const m = await (await fetch(srv.base + '/assets/baked/westmark/manifest.json')).json();
+    const files = m.sprites.flatMap(s => [s.file, s.mobile?.file, s.shadow?.file].filter(Boolean)).slice(0, 180);
+    assert.ok(files.length >= 150);
+    const codes = [];
+    for (const f of files) { const r = await fetch(srv.base + '/assets/baked/westmark/' + f + '?v=t'); codes.push(r.status); await r.arrayBuffer(); }
+    assert.deepEqual([...new Set(codes)], [200]);
+  } finally { await srv.stop(); }
+});

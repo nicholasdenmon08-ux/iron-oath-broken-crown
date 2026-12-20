@@ -7,11 +7,14 @@ import {seedWorld} from '../world.js';
 import {settlementView} from '../settlement-view.js';
 import {settlementMap} from '../settlement-map.js';
 import {isoLayout} from '../iso-layout.js';
-import {validateBakedManifest, bakedBuilding, bakedTree, bakedNeeds, bakedMeta, bakedTextureKey, bakedSeason, BAKED_LICENCE, BAKED_APPROVAL} from '../baked-kit.js';
+import {validateBakedManifest, bakedBuilding, bakedTree, bakedNeeds, bakedMeta, bakedTextureKey, bakedShadowKey, bakedUrl, bakedSeason, groundFingerprint, bakedGround, bakedGroundKey, bakedWall, bakedTower, BAKED_LICENCE, BAKED_APPROVAL} from '../baked-kit.js';
 
 const DIR = new URL('../assets/baked/westmark/', import.meta.url);
 const manifest = () => JSON.parse(readFileSync(new URL('manifest.json', DIR), 'utf8'));
 const FLAGSHIP = 'region-5-p0-c0-f0-city'; // Westmark's seat (settlement-profile CAPITAL)
+// The HD (Cycles) flagship bake lands in rounds (Mac or the RunPod render runner); its checks run once it is in the manifest.
+const HD = manifest().sprites.some(s => s.quality === 'hd'), GROUND = !!manifest().grounds?.length;
+const pendingHD = !HD && 'HD flagship bake not merged yet', pendingGround = !GROUND && 'baked town floor not merged yet';
 let cached;
 function world() {
   if (cached) return cached;
@@ -44,10 +47,19 @@ test('baked manifest: schema, projection, licence and pending approval on every 
   assert.deepEqual(validateBakedManifest(null), ['manifest has no sprites']);
 });
 
-test('baked sprites: every file is a WebP of the declared size, nothing unlisted, under the 15 MB budget', () => {
-  const m = manifest(), listed = new Set(m.sprites.map(s => s.file));
+const webpSize = buf => {
+  const chunk = buf.toString('latin1', 12, 16);
+  return chunk === 'VP8X' ? [1 + buf.readUIntLE(24, 3), 1 + buf.readUIntLE(27, 3)] : chunk === 'VP8L' ? [1 + (buf.readUInt32LE(21) & 0x3fff), 1 + ((buf.readUInt32LE(21) >> 14) & 0x3fff)] : [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
+};
+test('baked sprites: every file (2x colour, 1x mobile, shadow layer) is a WebP of the declared size, nothing unlisted, within the 40 MB settlement budget', () => {
+  const m = manifest(), listed = new Set(m.sprites.flatMap(s => [s.file, s.mobile?.file, s.shadow?.file].filter(Boolean)));
   let total = 0;
   for (const s of m.sprites) {
+    for (const [f, size] of [[s.mobile?.file, s.mobile?.size], [s.shadow?.file, s.shadow?.size]]) if (f) {
+      const buf = readFileSync(new URL(f, DIR)); total += buf.length;
+      assert.equal(buf.toString('latin1', 8, 12), 'WEBP', f); assert.deepEqual(webpSize(buf), size, f + ' dimensions');
+      assert.ok(size[0] <= 4096 && size[1] <= 4096, f + ' fits an atlas page');
+    }
     const buf = readFileSync(new URL(s.file, DIR)); total += buf.length;
     assert.equal(buf.toString('latin1', 0, 4), 'RIFF', s.file); assert.equal(buf.toString('latin1', 8, 12), 'WEBP', s.file);
     const chunk = buf.toString('latin1', 12, 16);
@@ -56,7 +68,25 @@ test('baked sprites: every file is a WebP of the declared size, nothing unlisted
   }
   for (const f of readdirSync(DIR)) if (f.endsWith('.webp')) assert.ok(listed.has(f), f + ' is listed in the manifest');
   total += statSync(new URL('manifest.json', DIR)).size;
-  assert.ok(total < 15 * 1024 * 1024, 'baked assets ' + (total / 1048576).toFixed(2) + ' MB');
+  assert.ok(total < 40 * 1024 * 1024, 'baked assets ' + (total / 1048576).toFixed(2) + ' MB');
+  if (!HD) return;
+  // the HD flagship set: every Westmark building ships a 1x mobile variant and a separate shadow layer
+  for (const s of m.sprites.filter(s => s.style === 'Westmark' && s.category === 'building')) { assert.ok(s.mobile, s.key + ' mobile'); assert.ok(s.shadow, s.key + ' shadow'); assert.equal(s.quality, 'hd', s.key); }
+});
+
+test('baked 1x/2x delivery and shadow layers: phones get the 1x file, shadows are their own texture, the validator guards both', {skip: pendingHD}, () => {
+  const m = manifest(), s = m.sprites.find(s => s.mobile && s.shadow && s.category === 'building');
+  assert.ok(s, 'an HD building with mobile and shadow layers');
+  const desk = bakedMeta(s), phone = bakedMeta(s, true);
+  assert.equal(desk.res, 2); assert.equal(phone.res, 1); assert.notEqual(desk.key, phone.key);
+  assert.deepEqual(phone.anchor, desk.anchor, 'same world placement at either resolution');
+  assert.deepEqual(phone.canvas, {width: s.mobile.size[0], height: s.mobile.size[1]});
+  assert.ok(Math.abs(phone.hit[3][0] * 2 - desk.hit[3][0]) < 1.5, 'hit polygon scaled to the 1x texture');
+  assert.match(bakedUrl(m, s, true), /@1x\.webp\?v=/); assert.doesNotMatch(bakedUrl(m, s), /@1x/);
+  assert.equal(desk.shadow.key, bakedShadowKey(s)); assert.deepEqual(desk.shadow.anchor, s.shadow.anchor);
+  assert.ok(validateBakedManifest({...m, sprites: [{...s, mobile: {...s.mobile, size: [s.size[0], s.size[1]]}}]}).some(e => /mobile/.test(e)));
+  assert.ok(validateBakedManifest({...m, sprites: [{...s, shadow: {...s.shadow, file: 'x.webp'}}]}).some(e => /shadow/.test(e)));
+  assert.ok(validateBakedManifest({...m, sprites: [{...s, shadow: {...s.shadow, anchor: [-5 * s.shadow.size[0], 0]}}]}).some(e => /shadow/.test(e)));
 });
 
 test('flagship Westmark seat: every building kind the kit covers is baked at its exact footprint, in summer and winter', () => {
@@ -107,10 +137,10 @@ function fakeScene(loaded) {
 test('iso-town draws baked sprites only when they loaded, and paints the canvas fallback otherwise', async () => {
   const {buildIsoTown} = await import('../iso-town.js');
   const m = manifest(), {v, m: map, L} = world().layout(FLAGSHIP);
-  const run = (baked, loaded) => {
+  const run = (baked, loaded, res = 1.5) => {
     const {s, drawn, hits, any} = fakeScene(loaded);
     const env = {PH: new Proxy({Geom: {Polygon: function (pts) { this.points = pts; }, Rectangle: function () {}}}, {get: (t, k) => t[k] ?? any}), L, map, view: v, me: null, present: [], encounter: null, stage: any, select() {}, cameraRig: () => any, weather: () => any,
-      chimneySmoke: () => any, hearthFire: () => any, walkPath: () => null, res: 1, groundScale: .4, memory: {}, cache: new Map(), overrides: {}, baked, condition: 'clear'};
+      chimneySmoke: () => any, hearthFire: () => any, walkPath: () => null, res, groundScale: .4, memory: {}, cache: new Map(), overrides: {}, baked, condition: 'clear'};
     buildIsoTown(s, env);
     return {drawn, hits, stats: {...globalThis.__ioBaked}};
   };
@@ -123,7 +153,7 @@ test('iso-town draws baked sprites only when they loaded, and paints the canvas 
   assert.equal(failed.drawn.filter(k => k.startsWith('bk:')).length, 0);
   assert.equal(failed.drawn.filter(k => k.startsWith('iso-b:')).length, none.drawn.filter(k => k.startsWith('iso-b:')).length);
   // sprites loaded: baked keys drawn, painted buildings only for kinds the kit lacks, silhouettes as hit areas
-  const keys = bakedNeeds(m, L, 'clear').map(bakedTextureKey);
+  const keys = bakedNeeds(m, L, 'clear').map(s => bakedTextureKey(s));
   const ok = run(m, keys);
   assert.ok(ok.drawn.filter(k => k.startsWith('bk:')).length >= 20, 'baked draws: ' + ok.drawn.filter(k => k.startsWith('bk:')).length);
   const kinds = new Set(m.sprites.filter(s => s.style === 'Westmark').map(s => s.kind));
@@ -135,4 +165,46 @@ test('iso-town draws baked sprites only when they loaded, and paints the canvas 
   const partial = run(m, keys.filter(k => k !== bakedTextureKey(sp)));
   assert.ok(partial.drawn.includes('iso-b:' + v.place.id + ':' + L.season + ':' + tavern.id));
   const meta = bakedMeta(sp); assert.deepEqual(meta.anchor, sp.anchor.map(x => x / 2)); assert.equal(meta.res, 2);
+  if (!HD) return;
+  // phones (res 1) draw the 1x files instead of the 2x ones
+  const phoneKeys = bakedNeeds(m, L, 'clear').map(s => bakedTextureKey(s, true));
+  const phone = run(m, phoneKeys, 1);
+  assert.ok(phone.drawn.filter(k => k.startsWith('bk1:')).length >= 20, 'phone 1x draws'); assert.equal(phone.drawn.filter(k => k.startsWith('bk:')).length, 0);
+  // baked shadow layers are drawn as their own sprites once loaded, never otherwise
+  assert.equal(ok.drawn.filter(k => k.startsWith('bks:')).length, 0);
+  const shadowKeys = bakedNeeds(m, L, 'clear').filter(s => s.shadow).map(bakedShadowKey);
+  const shaded = run(m, [...keys, ...shadowKeys]);
+  assert.ok(shaded.drawn.filter(k => k.startsWith('bks:')).length >= 20, 'shadow sprites: ' + shaded.drawn.filter(k => k.startsWith('bks:')).length);
+  assert.equal(shaded.stats.shadows, shaded.drawn.filter(k => k.startsWith('bks:')).length);
+});
+
+test('flagship town floor and curtain walls: bound to the exact layout, 1x/half files within budget, walls match every run shape', {skip: pendingGround}, () => {
+  const m = manifest(), {L, v} = world().layout(FLAGSHIP);
+  const g = bakedGround(m, L, FLAGSHIP, 'summer', 'clear');
+  assert.ok(g, 'the flagship has a baked floor for its current layout');
+  assert.equal(g.fingerprint, groundFingerprint(L)); assert.equal(groundFingerprint(L), groundFingerprint(world().layout(FLAGSHIP).L), 'fingerprint is stable');
+  assert.equal(bakedGround(m, L, FLAGSHIP, 'winter', 'clear').season, 'winter'); assert.equal(bakedGround(m, L, FLAGSHIP, 'summer', 'snow').season, 'winter');
+  for (const season of ['summer', 'winter']) { const lay = g[season]; for (const f of [lay, lay.mobile]) { const buf = readFileSync(new URL(f.file, DIR)); assert.deepEqual(webpSize(buf), f.size, f.file); assert.ok(f.size[0] <= 4096 && f.size[1] <= 4096); } }
+  // any layout change (a building moved by one cell) invalidates the floor: the painted ground is used
+  const moved = {...L, buildings: L.buildings.map((b, i) => i ? b : {...b, tx: b.tx + 1})};
+  assert.notEqual(groundFingerprint(moved), g.fingerprint); assert.equal(bakedGround(m, moved, FLAGSHIP, 'summer', 'clear'), null);
+  assert.equal(bakedGround(m, L, 'region-5-p0-c1-f0-village', 'summer', 'clear'), null, 'only the place it was baked for');
+  assert.ok(validateBakedManifest({...m, grounds: [{...m.grounds[0], fingerprint: 'nope'}]}).some(e => /fingerprint/.test(e)));
+  assert.ok(validateBakedManifest({...m, grounds: [{...m.grounds[0], approval: 'approved'}]}).some(e => /approval/.test(e)));
+  // every curtain-wall run of the seat has a baked sprite of its exact shape, plus the drum tower
+  for (const run of L.walls.runs) { const rel = [+(run.b[0] - run.a[0]).toFixed(3), +(run.b[1] - run.a[1]).toFixed(3)], s = bakedWall(m, 'Westmark', rel, run.gate, 'summer', 'clear'); assert.ok(s, 'wall ' + rel + ' gate ' + run.gate); assert.ok(s.shadow && s.mobile); }
+  assert.ok(bakedTower(m, 'Westmark', 'winter', 'clear')?.shadow);
+});
+
+test('iso-town lays the baked floor under every shadow and keeps engine shadows on top of it', {skip: pendingGround}, async () => {
+  const {buildIsoTown} = await import('../iso-town.js');
+  const m = manifest(), {v, m: map, L} = world().layout(FLAGSHIP), g = bakedGround(m, L, FLAGSHIP, L.season, 'clear');
+  const run = loaded => { const {s, drawn, any} = fakeScene(loaded); const env = {PH: new Proxy({Geom: {Polygon: function () {}, Rectangle: function () {}}}, {get: (t, k) => t[k] ?? any}), L, map, view: v, me: null, present: [], encounter: null, stage: any, select() {}, cameraRig: () => any, weather: () => any, chimneySmoke: () => any, hearthFire: () => any, walkPath: () => null, res: 1.5, groundScale: .4, memory: {}, cache: new Map(), overrides: {}, baked: m, condition: 'clear'}; buildIsoTown(s, env); return {drawn, stats: {...globalThis.__ioBaked}}; };
+  assert.ok(!run([]).drawn.includes(bakedGroundKey(g)), 'no floor until its texture loaded');
+  const on = run([bakedGroundKey(g)]);
+  assert.ok(on.drawn.includes(bakedGroundKey(g))); assert.match(on.stats.floor, /region-5-p0-c0-f0-city:summer/);
+  // approved Merlin art for the ground outranks the bake
+  const {s, drawn, any} = fakeScene([bakedGroundKey(g), 'ov:ground:' + FLAGSHIP]);
+  buildIsoTown(s, {PH: new Proxy({Geom: {Polygon: function () {}, Rectangle: function () {}}}, {get: (t, k) => t[k] ?? any}), L, map, view: v, me: null, present: [], encounter: null, stage: any, select() {}, cameraRig: () => any, weather: () => any, chimneySmoke: () => any, hearthFire: () => any, walkPath: () => null, res: 1.5, groundScale: .4, memory: {}, cache: new Map(), overrides: {['ground:' + FLAGSHIP]: {url: 'x'}}, baked: m, condition: 'clear'});
+  assert.ok(!drawn.includes(bakedGroundKey(g)));
 });

@@ -34,7 +34,8 @@ export function validateBakedManifest(m, {footprintOf = () => null} = {}) {
     if (!(w > 0 && h > 0 && w <= 4096 && h <= 4096)) bad('size out of range');
     const [ax, ay] = s.anchor ?? [];
     if (!(ax >= 0 && ay >= 0 && ax <= w && ay <= h)) bad('anchor outside the sprite');
-    if (!['footprint-corner', 'centre'].includes(s.origin)) bad('unknown anchor origin');
+    if (!['footprint-corner', 'centre', 'run-start'].includes(s.origin)) bad('unknown anchor origin');
+    if (s.origin === 'run-start' && !(Array.isArray(s.rel) && s.rel.length === 2 && typeof s.gate === 'boolean' && s.box && s.height > 0)) bad('wall runs need rel, gate, box and height');
     const [fw, fh] = s.footprint ?? [];
     if (!(fw > 0 && fh > 0)) bad('footprint missing');
     if (s.origin === 'footprint-corner') {
@@ -46,9 +47,29 @@ export function validateBakedManifest(m, {footprintOf = () => null} = {}) {
     }
     if (!Array.isArray(s.hit) || s.hit.length < 3) bad('hit polygon missing');
     if (!Array.isArray(s.smoke) || s.smoke.some(p => !(p[0] >= 0 && p[1] >= 0 && p[0] <= w && p[1] <= h))) bad('smoke points outside the sprite');
+    if (s.mobile) { // 1x delivery for phones (PROJECTION.delivery.mobile)
+      if (!/^[a-z0-9-]+@1x\.webp$/.test(s.mobile.file ?? '') || s.mobile.res !== 1) bad('mobile variant must be a 1x .webp');
+      if (Math.abs(s.mobile.size?.[0] - Math.floor(w / 2)) > 1 || Math.abs(s.mobile.size?.[1] - Math.floor(h / 2)) > 1) bad('mobile variant must be half the 2x size');
+    }
+    if (s.shadow) { // separate cast-shadow sprite (never painted into the colour sprite)
+      if (!/^[a-z0-9-]+\.shadow\.webp$/.test(s.shadow.file ?? '') || s.shadow.res !== 1) bad('shadow layer must be a 1x .shadow.webp');
+      const [sw, sh] = s.shadow.size ?? [], [sx, sy] = s.shadow.anchor ?? [];
+      if (!(sw > 0 && sh > 0 && sw <= 4096 && sh <= 4096 && Math.abs(sx) <= 2 * sw && Math.abs(sy) <= 2 * sh)) bad('shadow layer size or anchor out of range'); // the anchor (footprint corner) may lie beyond a shadow's own bounds
+    }
     if (s.licence !== BAKED_LICENCE) bad('licence missing');
     if (s.approval !== BAKED_APPROVAL) bad('approval must be "' + BAKED_APPROVAL + '" (Claude never approves art)');
-    if (s.generator?.script !== 'tools/blender/kit.py' || !s.generator?.commit) bad('generator script and commit required');
+    if (!['tools/blender/kit.py', 'tools/blender/hd.py'].includes(s.generator?.script) || !s.generator?.commit) bad('generator script and commit required');
+  }
+  for (const g of m.grounds ?? []) { // baked town floors: bound to one exact layout by fingerprint
+    const bad = msg => errs.push('ground ' + (g?.place ?? '?') + ': ' + msg);
+    if (!/^[a-z0-9-]+$/.test(g?.place ?? '') || !/^[0-9a-f]{8}$/.test(g?.fingerprint ?? '')) bad('place and 8-hex fingerprint required');
+    if (!Array.isArray(g?.rect) || g.rect.length !== 4 || !(g.rect[2] > g.rect[0] && g.rect[3] > g.rect[1])) bad('rect must be [c0, r0, c1, r1]');
+    for (const season of ['summer', 'winter']) {
+      const v = g?.[season]; if (!v) { bad(season + ' missing'); continue; }
+      for (const f of [v, v.mobile]) if (!f || !/^[a-z0-9-]+(@half)?\.webp$/.test(f.file ?? '') || !(f.size?.[0] > 0 && f.size[0] <= 4096 && f.size[1] > 0 && f.size[1] <= 4096) || !(f.res > 0 && f.res <= 1)) bad(season + ' file, size (<= 4096) and res required');
+      if (!(v.anchor?.[0] >= 0 && v.anchor[0] <= v.size?.[0] && v.anchor?.[1] >= 0 && v.anchor[1] <= v.size?.[1])) bad(season + ' anchor outside the image');
+    }
+    if (g?.licence !== BAKED_LICENCE || g?.approval !== BAKED_APPROVAL) bad('licence and pending approval required');
   }
   return errs;
 }
@@ -62,6 +83,15 @@ function choose(m, style, kind, n, season) {
 }
 export const bakedEnabled = (m, kingdom) => !!m && BAKED_KINGDOMS.includes(kingdom) && (m.sprites ?? []).some(s => s.style === kingdom);
 
+// Curtain walls: a run sprite matches the run's shape (rel) and gate flag; towers share one sprite.
+export function bakedWall(m, kingdom, rel, gate, season, cond) {
+  if (!bakedEnabled(m, kingdom)) return null; const se = bakedSeason(season, cond);
+  return (m.sprites ?? []).find(s => s.style === kingdom && s.kind === 'wallrun' && s.season === se && s.gate === !!gate && Math.abs(s.rel[0] - rel[0]) < .01 && Math.abs(s.rel[1] - rel[1]) < .01) ?? null;
+}
+export function bakedTower(m, kingdom, season, cond) {
+  if (!bakedEnabled(m, kingdom)) return null; const se = bakedSeason(season, cond);
+  return (m.sprites ?? []).find(s => s.style === kingdom && s.kind === 'walltower' && s.season === se) ?? null;
+}
 // A finished building: same kingdom, kind and exact footprint; the variant follows the building's design seed.
 export function bakedBuilding(m, kingdom, b, season, cond) {
   if (!bakedEnabled(m, kingdom)) return null;
@@ -82,16 +112,42 @@ export function bakedNeeds(m, L, cond) {
     else if (b.kind === 'well') add(bakedWell(m, k, L.season, cond));
     else add(bakedBuilding(m, k, b, L.season, cond));
   }
+  for (const run of L.walls?.runs ?? []) add(bakedWall(m, k, [+(run.b[0] - run.a[0]).toFixed(3), +(run.b[1] - run.a[1]).toFixed(3)], run.gate, L.season, cond));
+  if (L.walls?.towers?.length) add(bakedTower(m, k, L.season, cond));
   for (const t of L.trees) add(bakedTree(m, k, t, L.season, cond));
   for (const p of L.props) add(bakedProp(m, k, p.kind));
   add(bakedProp(m, k, 'bush'));
   return [...out.values()];
 }
-export const bakedUrl = (m, s) => BAKED_BASE + s.file + '?v=' + (s.generator?.sha256_16 ?? m.generator?.sha256_16 ?? '1');
-export const bakedTextureKey = s => 'bk:' + s.key;
+// A stable hash of everything a baked town floor depends on: walls, lanes, the plaza, gardens and footprints.
+// Any change to the layout (a new building, a moved lane) changes it, and the painted ground is used instead.
+export function groundFingerprint(L) {
+  const parts = [L.cols, L.rows, JSON.stringify(L.walls?.rect ?? null), JSON.stringify(L.walls?.gates ?? null)];
+  for (let r = 0; r < L.rows; r++) { let row = ''; for (let c = 0; c < L.cols; c++) row += L.plazaAt(c, r) ? 'p' : L.roadAt(c, r) ? 'r' : '.'; parts.push(row); }
+  for (const g of L.gardens) parts.push('g' + [g.c, g.r, g.w, g.h, g.kind].join(','));
+  for (const b of L.buildings) parts.push('b' + [b.kind, b.tx, b.ty, b.tw, b.th].join(','));
+  let h = 0x811c9dc5; const str = parts.join('|');
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+export function bakedGround(m, L, placeId, season, cond) {
+  if (!bakedEnabled(m, L.style.kingdom)) return null;
+  const g = (m.grounds ?? []).find(g => g.place === placeId); if (!g || g.fingerprint !== groundFingerprint(L)) return null;
+  return {...g, layer: g[bakedSeason(season, cond)] ?? g.summer, season: bakedSeason(season, cond)};
+}
+export const bakedGroundKey = (g, mobile = false) => 'bkg' + (mobile ? '1' : '') + ':' + g.place + ':' + g.season;
+export const bakedGroundUrl = (m, g, mobile = false) => BAKED_BASE + (mobile ? g.layer.mobile.file : g.layer.file) + '?v=' + (g.generator?.sha256_16 ?? m.generator?.sha256_16 ?? '1');
+// Phones (res <= 1) take the 1x variant when the bake has one; desktops the 2x sprite.
+const useMobile = (s, mobile) => !!(mobile && s.mobile);
+export const bakedUrl = (m, s, mobile = false) => BAKED_BASE + (useMobile(s, mobile) ? s.mobile.file : s.file) + '?v=' + (s.generator?.sha256_16 ?? m.generator?.sha256_16 ?? '1');
+export const bakedTextureKey = (s, mobile = false) => (useMobile(s, mobile) ? 'bk1:' : 'bk:') + s.key;
+export const bakedShadowKey = s => 'bks:' + s.key;
+export const bakedShadowUrl = (m, s) => s.shadow ? BAKED_BASE + s.shadow.file + '?v=' + (s.generator?.sha256_16 ?? m.generator?.sha256_16 ?? '1') : null;
 
 // The scene meta for a baked sprite, in the same units as the canvas painter's output (1x pixels, res).
-export function bakedMeta(s) {
-  const r = s.res, sc = p => [p[0] / r, p[1] / r];
-  return {canvas: {width: s.size[0], height: s.size[1]}, anchor: sc(s.anchor), res: r, key: bakedTextureKey(s), baked: s.key, smoke: (s.smoke ?? []).map(sc), forge: s.forge ? sc(s.forge) : null, hit: s.hit, mass: s.mass, height: s.height};
+export function bakedMeta(s, mobile = false) {
+  const r = s.res, sc = p => [p[0] / r, p[1] / r], mob = useMobile(s, mobile), k = mob ? s.mobile.size[0] / s.size[0] : 1;
+  return {canvas: {width: mob ? s.mobile.size[0] : s.size[0], height: mob ? s.mobile.size[1] : s.size[1]}, anchor: sc(s.anchor), res: mob ? 1 : r, key: bakedTextureKey(s, mobile), baked: s.key,
+    smoke: (s.smoke ?? []).map(sc), forge: s.forge ? sc(s.forge) : null, hit: s.hit && (mob ? s.hit.map(([x, y]) => [x * k, y * k]) : s.hit), mass: s.mass, height: s.height, box: s.box ?? null,
+    shadow: s.shadow ? {key: bakedShadowKey(s), anchor: s.shadow.anchor, size: s.shadow.size} : null};
 }

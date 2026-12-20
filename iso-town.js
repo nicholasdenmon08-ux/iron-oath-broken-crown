@@ -4,7 +4,7 @@
 import {rng} from './settlement-art.js?v=3';
 import {canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=3';
 import {HW, HH, ZU} from './iso-layout.js?v=4';
-import {bakedBuilding, bakedStall, bakedWell, bakedTree, bakedProp, bakedMeta, bakedTextureKey} from './baked-kit.js?v=1';
+import {bakedBuilding, bakedStall, bakedWell, bakedTree, bakedProp, bakedMeta, bakedTextureKey, bakedGround, bakedGroundKey, bakedWall, bakedTower} from './baked-kit.js?v=2';
 
 const SUN = {spring: 42, summer: 56, autumn: 34, winter: 22}; // sun elevation (degrees) by season
 const GRADE = {clear: [null, 0], rain: ['#7a8aa2', .16], storm: ['#4a5670', .26], fog: ['#c8ccd0', .22], snow: ['#dfe8f2', .1], drought: ['#ffcf80', .1]};
@@ -29,7 +29,7 @@ function cropColour(crop, season) {
 const SPRITES = new Map();
 function softSprite() { return (hex, tone = 1) => { const key = hex + '@' + tone; if (!SPRITES.has(key)) { const c = canvas(128, 128), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, shade(hex, tone)); g.addColorStop(1, shade(hex, tone, 0)); x.fillStyle = g; x.fillRect(0, 0, 128, 128); SPRITES.set(key, c); } return SPRITES.get(key); }; }
 function treeBlob() { if (!SPRITES.has('tree')) { const c = canvas(64, 64), x = c.getContext('2d'), g = x.createRadialGradient(64 * .35, 64 * .3, 2, 32, 32, 32); g.addColorStop(0, shade('#5a7a44', 1.05)); g.addColorStop(1, shade('#2a3e26', .9)); x.fillStyle = g; x.beginPath(); x.arc(32, 32, 31, 0, 7); x.fill(); SPRITES.set('tree', c); } return SPRITES.get('tree'); }
-export function paintGround(L, GS, {weather = 'clear', casters = []} = {}) {
+export function paintGround(L, GS, {weather = 'clear', casters = [], separateShadows = false} = {}) {
   const st = L.style, pal = (st.ground[L.season] ?? st.ground.summer).map(h => h), R = rng('ground:' + L.season + ':' + st.kingdom);
   const G = {t0: performance.now()}, gm = k => { ctx.getImageData(0, 0, 1, 1); /* flushing each stage measured faster than one deferred raster at upload */ G[k] = Math.round(performance.now() - G.t0); }; globalThis.__ioGroundBreakdown = G;
   const c = canvas(L.width * GS, L.height * GS), ctx = c.getContext('2d'); ctx.scale(GS, GS); gm('alloc');
@@ -112,7 +112,7 @@ export function paintGround(L, GS, {weather = 'clear', casters = []} = {}) {
     if (cst.kind === 'box') { const {x0, y0, x1, y1, h} = cst, d = reach * h / Math.SQRT2; const base = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; fillPoly(sx, hull([...base, ...base.map(([a, b]) => [a + d, b - d])].map(([a, b]) => P(a, b)))); }
     else { const [x, y] = P(cst.c, cst.r), len = reach * cst.h * 45; sx.beginPath(); sx.ellipse(x + len * .55, y, len * .55 + 10, 10 + cst.h * 1.4, 0, 0, 7); sx.fill(); }
   }
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = L.season === 'winter' ? .2 : .3; ctx.globalCompositeOperation = 'multiply'; const bl = canvas(sh.width, sh.height), bx = bl.getContext('2d'); bx.filter = 'blur(' + Math.max(1, 7 * SS) + 'px)'; bx.drawImage(sh, 0, 0); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(bl, 0, 0, c.width, c.height); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = L.season === 'winter' ? .2 : .3; ctx.globalCompositeOperation = 'multiply'; const bl = canvas(sh.width, sh.height), bx = bl.getContext('2d'); bx.filter = 'blur(' + Math.max(1, 7 * SS) + 'px)'; bx.drawImage(sh, 0, 0); ctx.imageSmoothingQuality = 'high'; if (separateShadows) c.shadow = bl; else ctx.drawImage(bl, 0, 0, c.width, c.height); ctx.globalAlpha = 1; // a baked town floor covers the painted ground, so its shadows go on top ctx.globalCompositeOperation = 'source-over';
   gm('shadows');
   return c;
 }
@@ -171,9 +171,12 @@ export function buildIsoTown(s, env) {
   function track(img) { statics.push(img); return img; }
   // Baked kit sprites (tools/blender/kit.py; pending Rowan/Merlin review) replace the canvas painting where the
   // sprite actually loaded; an approved Merlin override still wins, and the painter stays the fallback.
-  const BK = env.baked ?? null, KD = L.style.kingdom, bakedStats = globalThis.__ioBaked = {sprites: 0, painted: 0};
+  const BK = env.baked ?? null, KD = L.style.kingdom, bakedStats = globalThis.__ioBaked = {sprites: 0, painted: 0, shadows: 0};
   const approved = keys => [].concat(keys).some(k => env.overrides?.[k] && s.textures.exists('ov:' + k));
-  const bk = (sprite, keys = []) => { if (!sprite || approved(keys) || !s.textures.exists(bakedTextureKey(sprite))) return null; used.add(sprite.key); bakedStats.sprites++; return bakedMeta(sprite); };
+  const MOBILE = (env.res ?? 1.5) <= 1; // phones draw the 1x bake
+  const bk = (sprite, keys = []) => { if (!sprite || approved(keys)) return null; const mob = s.textures.exists(bakedTextureKey(sprite, MOBILE)) ? MOBILE : s.textures.exists(bakedTextureKey(sprite, !MOBILE)) ? !MOBILE : null; if (mob === null) return null; used.add(sprite.key); bakedStats.sprites++; return bakedMeta(sprite, mob); }; // the other resolution if that is what loaded (e.g. a window resized across the phone breakpoint)
+  // Baked cast shadows: their own sprite on the ground (under every object), replacing the engine's caster for that piece.
+  const castShadow = (m, x, y, scale = 1) => { if (!m?.shadow || !s.textures.exists(m.shadow.key)) return false; track(s.add.image(x, y, m.shadow.key).setOrigin(m.shadow.anchor[0] / m.shadow.size[0], m.shadow.anchor[1] / m.shadow.size[1]).setScale(scale).setDepth(-5e5).setAlpha(.82)); bakedStats.shadows = (bakedStats.shadows ?? 0) + 1; return true; };
   const casters = [], smokes = [], labels = [];
   const T = {t0: performance.now()}, mark = k => { T[k] = Math.round(performance.now() - T.t0); }; globalThis.__ioPaintBreakdown = T;
   // buildings and market stalls
@@ -181,17 +184,17 @@ export function buildIsoTown(s, env) {
     const [x, y] = L.toWorld(b.tx, b.ty);
     if (b.kind === 'market') {
       const spots = []; for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) spots.push([b.tx + 1 + i * 2.6, b.ty + 1 + j * 3.4]);
-      spots.forEach(([cx, cy], i) => { const m = bk(bakedStall(BK, KD, i, L.season, cond), 'stall:' + L.style.kingdom + ':' + view.place.id + ':' + i) || texture('iso-stall:' + view.place.id + ':' + i, () => paintStall(view.place.id + ':' + i, L.style, {res}), 'stall:' + L.style.kingdom + ':' + view.place.id + ':' + i); const [sx, sy] = L.toWorld(cx, cy); place('iso-stall:' + view.place.id + ':' + i, m, sx, sy, L.depth(cx + 1.6, cy + 1.1)); casters.push({kind: 'box', x0: cx, y0: cy, x1: cx + 1.6, y1: cy + 1.1, h: 2.2}); });
+      spots.forEach(([cx, cy], i) => { const m = bk(bakedStall(BK, KD, i, L.season, cond), 'stall:' + L.style.kingdom + ':' + view.place.id + ':' + i) || texture('iso-stall:' + view.place.id + ':' + i, () => paintStall(view.place.id + ':' + i, L.style, {res}), 'stall:' + L.style.kingdom + ':' + view.place.id + ':' + i); const [sx, sy] = L.toWorld(cx, cy); castShadow(m, sx, sy); place('iso-stall:' + view.place.id + ':' + i, m, sx, sy, L.depth(cx + 1.6, cy + 1.1)); casters.push({kind: 'box', x0: cx, y0: cy, x1: cx + 1.6, y1: cy + 1.1, h: 2.2}); });
     } else if (b.kind === 'well') {
       const m = bk(bakedWell(BK, KD, L.season, cond), 'well:' + L.style.kingdom) || texture('iso-well:' + L.style.kingdom, () => paintWell(L.style, {res}), 'well:' + L.style.kingdom); place('iso-well:' + L.style.kingdom, m, ...L.toWorld(b.tx + (b.tw - 2.2) / 2, b.ty + (b.th - 2.2) / 2), L.depth(b.tx + b.tw, b.ty + b.th));
-      casters.push({kind: 'tree', c: b.tx + b.tw / 2, r: b.ty + b.th / 2, h: 3});
+      if (!castShadow(m, ...L.toWorld(b.tx + (b.tw - 2.2) / 2, b.ty + (b.th - 2.2) / 2))) casters.push({kind: 'tree', c: b.tx + b.tw / 2, r: b.ty + b.th / 2, h: 3});
     } else {
       const keys = ['building:' + L.style.kingdom + ':' + view.place.id + ':' + b.id, familyVariant('building:' + L.style.kingdom + ':' + b.kind, b.design.seed, [b.tw, b.th])];
       const key = 'iso-b:' + placeKey + ':' + b.id, baked = bk(bakedBuilding(BK, KD, b, L.season, cond), keys), m = baked || texture(key, () => paintBuilding(b, L.style, {res, season: L.season}), keys);
       if (!baked) bakedStats.painted++;
       const img = place(key, m, x, y, b.depth), mass = m.mass ?? massOf(b);
       if (baked && b.kind === 'house' && rng('shrub:' + b.id)() < .6) { const sb = bk(bakedProp(BK, KD, 'bush')); if (sb) { const c = b.tx + b.tw - .25, r = b.ty + b.th - .25; place(sb.key, sb, ...L.toWorld(c, r), b.depth + 1).setScale(.8 / sb.res); } } // a shrub at the front corner
-      casters.push({kind: 'box', x0: b.tx + mass.x0, y0: b.ty + mass.y0, x1: b.tx + mass.x1, y1: b.ty + mass.y1, h: mass.h * .78});
+      if (!castShadow(m, x, y)) casters.push({kind: 'box', x0: b.tx + mass.x0, y0: b.ty + mass.y0, x1: b.tx + mass.x1, y1: b.ty + mass.y1, h: mass.h * .78});
       for (const [px, py] of m.smoke) if (['house', 'tavern', 'smithy', 'hall'].includes(b.kind) && rng('smoke:' + b.id)() < (b.kind === 'house' ? .55 : 1)) smokes.push([x - m.anchor[0] + px, y - m.anchor[1] + py]);
       if (m.forge) hearthFire(s, x - m.anchor[0] + m.forge[0], y - m.anchor[1] + m.forge[1]).setDepth?.(b.depth + 1);
       if (b.interactive) {
@@ -217,10 +220,11 @@ export function buildIsoTown(s, env) {
     const shift = (b, [c, r]) => ({x0: b.x0 + c, y0: b.y0 + r, x1: b.x1 + c, y1: b.y1 + r});
     for (const run of L.walls.runs) {
       const rel = [+(run.b[0] - run.a[0]).toFixed(3), +(run.b[1] - run.a[1]).toFixed(3)];
-      const key = 'iso-wall:' + L.style.kingdom + ':' + L.walls.kind + ':' + rel + ':' + run.gate, m = texture(key, () => paintWallRun([0, 0], rel, L.style, {res, gate: run.gate, low: L.walls.low}), 'wall:' + L.style.kingdom + ':' + L.walls.kind + ':' + (run.gate ? 'gate' : 'run'));
-      const box = shift(m.box, run.a); place(key, m, ...L.toWorld(run.a[0], run.a[1]), L.depth(box.x1, box.y1)); casters.push({kind: 'box', ...box, h: m.height});
+      const wk = 'wall:' + L.style.kingdom + ':' + L.walls.kind + ':' + (run.gate ? 'gate' : 'run'), bw = !L.walls.low && L.walls.kind === 'curtain' ? bk(bakedWall(BK, KD, rel, run.gate, L.season, cond), wk) : null;
+      const key = 'iso-wall:' + L.style.kingdom + ':' + L.walls.kind + ':' + rel + ':' + run.gate, m = bw || texture(key, () => paintWallRun([0, 0], rel, L.style, {res, gate: run.gate, low: L.walls.low}), wk);
+      const box = shift(m.box, run.a), at = L.toWorld(run.a[0], run.a[1]); place(key, m, ...at, L.depth(box.x1, box.y1)); if (!castShadow(bw, ...at)) casters.push({kind: 'box', ...box, h: m.height});
     }
-    for (const t of L.walls.towers) { const key = 'iso-tower:' + L.style.kingdom, m = texture(key, () => paintWallRun([0, 0], [0, 0], L.style, {res, tower: true}), 'wall:' + L.style.kingdom + ':tower'); const box = shift(m.box, t); place(key, m, ...L.toWorld(t[0], t[1]), L.depth(box.x1, box.y1) + 1); casters.push({kind: 'box', ...box, h: m.height + 2}); }
+    for (const t of L.walls.towers) { const tk = 'wall:' + L.style.kingdom + ':tower', bt = !L.walls.low && L.walls.kind === 'curtain' ? bk(bakedTower(BK, KD, L.season, cond), tk) : null, key = 'iso-tower:' + L.style.kingdom, m = bt || texture(key, () => paintWallRun([0, 0], [0, 0], L.style, {res, tower: true}), tk); const box = shift(m.box, t), at = L.toWorld(t[0], t[1]); place(key, m, ...at, L.depth(box.x1, box.y1) + 1); if (!castShadow(bt, ...at)) casters.push({kind: 'box', ...box, h: m.height + 2}); }
   }
   mark('walls');
   // moored boats and a real siege camp
@@ -232,20 +236,25 @@ export function buildIsoTown(s, env) {
   mark('boatsCamp');
   // vegetation and props
   const sway = WIND[cond] ?? .8, trees = [];
-  for (const t of L.trees) { const key = 'iso-tree:' + L.style.kingdom + ':' + t.species + ':' + t.variant + ':' + L.season + ':' + (cond === 'snow'), ak = 'tree:' + L.style.kingdom + ':' + t.species + ':' + t.variant + ':' + L.season, bt = bk(bakedTree(BK, KD, t, L.season, cond), ak), m = bt || texture(key, () => paintTree(t.species, t.variant, L.season, {res, snow: cond === 'snow' || L.season === 'winter'}), ak); const img = place(key, m, t.world[0], t.world[1], t.depth).setScale(t.scale * (bt ? .85 : 1) / m.res); trees.push(img); casters.push({kind: 'tree', c: t.c + .5, r: t.r + .5, h: m.height * t.scale * .8}); }
+  for (const t of L.trees) { const key = 'iso-tree:' + L.style.kingdom + ':' + t.species + ':' + t.variant + ':' + L.season + ':' + (cond === 'snow'), ak = 'tree:' + L.style.kingdom + ':' + t.species + ':' + t.variant + ':' + L.season, bt = bk(bakedTree(BK, KD, t, L.season, cond), ak), m = bt || texture(key, () => paintTree(t.species, t.variant, L.season, {res, snow: cond === 'snow' || L.season === 'winter'}), ak); const img = place(key, m, t.world[0], t.world[1], t.depth).setScale(t.scale * (bt ? .85 : 1) / m.res); trees.push(img); if (!castShadow(m, t.world[0], t.world[1], t.scale * .85)) casters.push({kind: 'tree', c: t.c + .5, r: t.r + .5, h: m.height * t.scale * .8}); }
   on('update', (time) => { for (let i = 0; i < trees.length; i++) { const t = trees[i]; if (t.visible) t.angle = Math.sin(time / (900 + (i % 7) * 130) + i) * sway * .5; } });
   for (const p of L.props) { const key = 'iso-prop:' + L.style.kingdom + ':' + p.kind, m = bk(bakedProp(BK, KD, p.kind), 'prop:' + L.style.kingdom + ':' + p.kind) || texture(key, () => paintProp(p.kind, L.style, res), 'prop:' + L.style.kingdom + ':' + p.kind); place(key, m, p.world[0], p.world[1], p.depth); }
   // terrain (painted after casters are known so shadows can be baked in)
-  const gkey = 'iso-ground:' + placeKey + ':' + cond;
-  for (const k of [...cache.keys()]) if (k.startsWith('iso-ground:' + view.place.id + ':') && k !== gkey) { cache.delete(k); owners.delete(k); if (s.textures.exists(k)) s.textures.remove(k); } // same place, older weather
+  // Baked town floor (flagship only, exact layout fingerprint): drawn over the painted countryside, under every shadow.
+  const floor = bakedGround(BK, L, view.place.id, L.season, cond), floorMob = floor && (s.textures.exists(bakedGroundKey(floor, MOBILE)) ? MOBILE : !MOBILE), floorKey = floor && bakedGroundKey(floor, floorMob), hasFloor = !!(floor && s.textures.exists(floorKey) && !approved(['ground:' + view.place.id]));
+  if (hasFloor) { const lay = floor.layer, f = floorMob ? lay.mobile : lay, k2 = f.res / lay.res; track(s.add.image(...L.toWorld(floor.rect[0], floor.rect[1]), floorKey).setOrigin(lay.anchor[0] / lay.size[0], lay.anchor[1] / lay.size[1]).setScale(1 / f.res).setDepth(-9e5)); bakedStats.floor = floor.place + ':' + floor.season + (k2 < 1 ? '@half' : ''); }
+  const gkey = 'iso-ground:' + placeKey + ':' + cond + (hasFloor ? ':floor' : '');
+  for (const k of [...cache.keys()]) if (k.startsWith('iso-ground:' + view.place.id + ':') && k !== gkey) { cache.delete(k); owners.delete(k); if (s.textures.exists(k)) s.textures.remove(k); if (s.textures.exists(k + ':shadow')) s.textures.remove(k + ':shadow'); owners.delete(k + ':shadow'); } // same place, older weather
   mark('trees');
   // Progressive terrain: a regional base colour shows at once; the painted terrain (with baked shadows) replaces
   // it a moment later, so the town is never a blank canvas while the ground paints.
-  const showGround = () => { if (!s.textures.exists(gkey)) s.textures.addCanvas(gkey, cache.get(gkey).canvas); owners.set(gkey, view.place.id); return s.add.image(0, 0, gkey).setOrigin(0).setScale(1 / groundScale).setDepth(-1e6); };
+  const showGround = () => { if (!s.textures.exists(gkey)) s.textures.addCanvas(gkey, cache.get(gkey).canvas); owners.set(gkey, view.place.id);
+    const sh = cache.get(gkey).canvas.shadow; if (sh) { const sk = gkey + ':shadow'; if (!s.textures.exists(sk)) s.textures.addCanvas(sk, sh); owners.set(sk, view.place.id); s.add.image(0, 0, sk).setOrigin(0).setScale(L.width / sh.width).setDepth(-8e5).setAlpha(L.season === 'winter' ? .2 : .3); }
+    return s.add.image(0, 0, gkey).setOrigin(0).setScale(1 / groundScale).setDepth(-1e6); };
   if (cache.has(gkey)) showGround();
   else {
     const base = s.add.rectangle(0, 0, L.width, L.height, parseInt(((L.style.ground[L.season] ?? L.style.ground.summer)[0]).slice(1), 16)).setOrigin(0).setDepth(-1e6);
-    s.time.delayedCall(30, () => { if (!alive) return; const t = performance.now(); cache.set(gkey, {canvas: paintGround(L, groundScale, {weather: cond, casters})}); showGround(); base.destroy(); T.groundAsync = Math.round(performance.now() - t); });
+    s.time.delayedCall(30, () => { if (!alive) return; const t = performance.now(); cache.set(gkey, {canvas: paintGround(L, groundScale, {weather: cond, casters, separateShadows: hasFloor})}); showGround(); base.destroy(); T.groundAsync = Math.round(performance.now() - t); });
   }
   mark('ground');
   for (const [x, y] of smokes) chimneySmoke(s, x, y).setDepth?.(5e6);
@@ -374,7 +383,11 @@ export function buildIsoTown(s, env) {
   const style = L.style.light, sun = s.add.rectangle(0, 0, 10, 10, parseInt(style.grade.slice(1), 16), cond === 'clear' || cond === 'drought' ? style.strength : 0).setDepth(8.2e6);
   if (grade) grade.setBlendMode(cond === 'fog' || cond === 'snow' ? PH.BlendModes.SCREEN : PH.BlendModes.MULTIPLY);
   tone.setBlendMode(PH.BlendModes.MULTIPLY); sun.setBlendMode(PH.BlendModes.SCREEN);
-  const cover = () => { if (!tone.geom) return; const w = cam.width / cam.zoom + 8, h = cam.height / cam.zoom + 8; for (const r of [grade, tone, sun]) r?.setPosition(cam.midPoint.x, cam.midPoint.y).setSize(w, h).setOrigin(.5); };
+  // Cinematic vignette for the HD baked flagship (presentation only; it carries no simulation meaning): edges sink toward
+  // warm umber like the reference renders' lens falloff. Kingdoms still on painted art keep their current look.
+  let vignette = null;
+  if (bakedStats.sprites > 0) { if (!s.textures.exists('io-vignette')) { const c = canvas(256, 160), x = c.getContext('2d'), g = x.createRadialGradient(128, 80, 40, 128, 80, 150); g.addColorStop(0, 'rgba(20,14,8,0)'); g.addColorStop(.6, 'rgba(20,14,8,.12)'); g.addColorStop(1, 'rgba(14,10,6,.62)'); x.fillStyle = g; x.fillRect(0, 0, 256, 160); s.textures.addCanvas('io-vignette', c); } vignette = s.add.image(0, 0, 'io-vignette').setDepth(8.3e6).setOrigin(.5); }
+  const cover = () => { if (!tone.geom) return; const w = cam.width / cam.zoom + 8, h = cam.height / cam.zoom + 8; for (const r of [grade, tone, sun]) r?.setPosition(cam.midPoint.x, cam.midPoint.y).setSize(w, h).setOrigin(.5); vignette?.setPosition(cam.midPoint.x, cam.midPoint.y).setDisplaySize(w, h); };
   on('update', cover);
   if (cond === 'fog') { const c = canvas(256, 256), x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 10, 128, 128, 128); g.addColorStop(0, 'rgba(230,234,238,.55)'); g.addColorStop(1, 'rgba(230,234,238,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); if (!s.textures.exists('io-fog')) s.textures.addCanvas('io-fog', c); // fewer, broader banks: the same veil with a fraction of the overdraw (26 stacked layers stalled low-end GPUs)
   for (let i = 0; i < 9; i++) { const r = rng('fog' + i), f = s.add.image((i % 3 + .2 + r() * .6) * L.width / 3, PAD(L) + (Math.floor(i / 3) + .2 + r() * .6) * (L.height - PAD(L)) / 3, 'io-fog').setScale(7 + r() * 3, 3.5 + r() * 1.5).setDepth(7.9e6).setAlpha(.85); s.tweens.add({targets: f, x: f.x + 400 + r() * 400, duration: 40000 + r() * 30000, yoyo: true, repeat: -1, ease: 'Sine.inOut'}); } }
