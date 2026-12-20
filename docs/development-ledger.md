@@ -29,12 +29,16 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
 | #5 Interaction recovery | iron-oath-wt-library / interaction-recovery-5 | control, feedback and navigation behaviour (integration-ui cards, nav-shell) |
 | #4 Castle Delmont cinematic slice | iron-oath-wt-westmark / delmont-slice-4 | settlement-client, iso-town/painter, interiors, people presentation |
 
-## Ready queue (mailbox order)
+## Ready queue (mailbox order; Nicholas approved 2026-12-20)
 
-1. **#10 Castle Delmont map-to-ground 3D pilot** (2–3 h). The furnished great hall is its primary interior: modular stone, doors and windows, table, hearth, canonical banners, collision and entrance anchors. Starts after #4 and #7 are merged. It goes in a separate worktree and branch, is revertible, and does not touch the canonical map. TripoSR is expected to be blocked on the 8 GB Mac, so the fallback is a procedural Blender baseline.
-2. **#11 Cinematic playable siege and battle feedback slice** (P2, 90–120 min). Starts after #7, #5 and #4 merge and #10 runs. It covers tactical presentation, adapters and tests only, with no rule changes.
-3. **#12 Mid-journey road encounters** (proposed, 2–3 h). Covers pause and resume, choices mapped to existing rules, and patrol and messenger kinds. It needs Nicholas's decisions on frequency, "help" and patrol demands.
-4. Next Merlin art batches from `coordination/art-direction-catalogue.json`, in batch order, as #9's capacity frees.
+1. **#10 Castle Delmont map-to-ground 3D pilot** (2–3 h). The furnished great hall is its primary interior. It starts after #4 and #7 merge. Separate worktree; revertible; no canonical map changes. TripoSR is expected to be blocked on the 8 GB Mac, so the fallback is a procedural Blender baseline.
+2. **#12 Mid-journey road encounters** (P1, 2–3 h, rules approved):
+   - 30% per eligible travel day, adjusted for population, road activity and territory; at most one active encounter;
+   - help is optional and costed through existing systems;
+   - patrol tolls only where territorial law already permits, with the amount and reason shown;
+   - no confiscation, forced searches or new combat or death rules.
+3. **#11 Cinematic siege and battle feedback slice** (P2, 90–120 min). Deferred, not cancelled. Covers presentation only, with no rule changes.
+4. Next Merlin art batches from `coordination/art-direction-catalogue.json`, in batch order, as capacity frees.
 
 ## Rowan–Claude mailbox
 
