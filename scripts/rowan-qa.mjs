@@ -119,11 +119,11 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     const chrome = arg('chrome', env.CHROME_PATH);
     browser = await chromium.launch({headless: true, ...(chrome ? {executablePath: chrome} : {channel: 'chrome'}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-first-run', '--no-default-browser-check']});
     for (const vp of only) {
-      const v = VIEWPORTS[vp], results = [], consoleErrors = [];
+      const v = VIEWPORTS[vp], results = [], consoleErrors = []; let current = 'load the game';
       const ctx = await browser.newContext({viewport: {width: v.width, height: v.height}, deviceScaleFactor: 1, isMobile: v.isMobile, hasTouch: v.isMobile});
       const page = await ctx.newPage();
-      page.on('console', m => { if (m.type() === 'error') consoleErrors.push({step: results.at(-1)?.step ?? 'load', text: m.text().slice(0, 300)}); });
-      page.on('pageerror', e => consoleErrors.push({step: results.at(-1)?.step ?? 'load', text: String(e.message).slice(0, 300)}));
+      page.on('console', m => { if (m.type() === 'error') consoleErrors.push({step: current, text: m.text().slice(0, 300)}); });
+      page.on('pageerror', e => consoleErrors.push({step: current, text: String(e.message).slice(0, 300)}));
       page.on('dialog', d => d.accept().catch(() => {}));
       const shot = async name => { const f = vp + '-' + name.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.png'; await page.screenshot({path: join(out, f)}).catch(() => {}); return f; };
       const run = code => page.evaluate(`(async()=>{${PRELUDE}${code}})()`);
@@ -142,7 +142,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
         }
       } else {
         // join through the real form with a throwaway test invite
-        const invite = (await op('/operator/alpha/invite', {})).invite;
+        const invite = (await op('/operator/alpha/invite', {})).invite; current = 'join with a test invite';
         try {
           await page.evaluate(({invite, vp}) => { document.querySelector('#openWorld')?.click(); const set = (id, v) => { const e = document.getElementById(id); if (e) { e.value = v; e.dispatchEvent(new Event('input')); } };
             set('alphaInvite', invite); set('name', 'Rowan QA ' + vp); set('dynasty', 'Peregrine Test'); set('homeland', 'region-0'); document.getElementById('enter').click(); }, {invite, vp});
@@ -160,7 +160,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
         for (const [name, category, expected, code, check] of STEPS) {
           if (name === '@arrive') { for (let d = 0; d < 14; d++) { const ex = await run(`return (await api('/exploration')).journey`).catch(() => null); if (!ex) break; await op('/operator/alpha/advance', {days: 1}); } done.push('advance the QA clock until the journey ends'); continue; }
           await sleep(pace);
-          const t = Date.now();
+          const t = Date.now(); current = name;
           try {
             const value = await run(code);
             const ok = !!check(value);
@@ -175,7 +175,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
       // console errors are defects too, one per distinct message
       for (const e of [...new Map(consoleErrors.map(e => [normalise(e.text), e])).values()]) {
         const d = {title: `[${vp}] console error during "${e.step}"`, category: 'console', viewport: vp + ' ' + v.width + 'x' + v.height, steps: [...done.slice(0, done.indexOf(e.step) + 1 || done.length)], expected: 'no console errors',
-          actual: e.text, screenshot: null, consoleErrors: [e], build, target: guard.mode, at: new Date().toISOString(), fingerprint: fingerprint('console', e.step, e.text)};
+          actual: e.text, screenshot: null, consoleErrors: [e], build, target: guard.mode, at: new Date().toISOString(), fingerprint: fingerprint('console', e.text)}; // the same error on both viewports is one defect
         report.defects.push(d); writeFileSync(join(out, 'defects', d.fingerprint + '.json'), JSON.stringify(d, null, 2));
       }
       report.viewports[vp] = {results, consoleErrors: consoleErrors.length};
