@@ -481,14 +481,17 @@ only as thumbnails inside the sheet.
 
 | | Desktop 1440×900 | Desktop evening | Phone 390×844 DPR 2 (emulated) |
 |---|---|---|---|
-| FPS (Phaser `actualFps`) | 60 (50 while still loading from afar) | 61 | 60 |
-| Heap | 109 MB | 104 MB | 85 MB |
+| FPS (Phaser `actualFps`), with the camera colour-matrix filter | 60 | 60 | 61 |
+| Heap, final run (two earlier runs) | 127 MB (105, 109) | 115 MB (104, 119) | 47 MB (81, 85) |
+| Heap, baseline `e154ea1` (same script and machine, same session) | 60 MB | — | 50 MB |
 | Baked sprites / painted buildings / shadows | 436 / 0 / 357 | 436 / 0 / 357 | 436 / 0 / 357 |
 | Decorative townsfolk / lanterns | 17 / 0 | 9 / 27 | 13 / 0 |
 
-The 436 baked sprites include the new clutter props. Heap is above iteration 4's 71 MB desktop figure. That capture was
-taken on the round-3 branch before the overnight merges at `e154ea1`, so the baseline measurement at `e154ea1` (see
-the final report) is the fair comparison.
+The 436 baked sprites include the new clutter props. `heapMB` is the used JS heap, garbage included, so it swings
+between runs (the phone went 85 → 47 MB between two runs of the same code). The desktop figure is nonetheless
+consistently about 45–65 MB above the baseline. The likely cause is the longer desktop session (afar → travel →
+present → evening) holding more figure and pattern canvases, but it is not yet pinned down; it is worth a heap
+snapshot before release. FPS holds at 60 on both profiles.
 
 **Remaining gaps against the references, worst first:**
 1. **Drama of light.** The grade, sun wash and lanterns move toward the references, but they are post effects over

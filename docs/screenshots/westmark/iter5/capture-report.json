@@ -35,9 +35,9 @@
     "metrics": {
      "engine": "phaser 4.3.0",
      "renderer": "webgl",
-     "loadMs": 87,
+     "loadMs": 91,
      "fps": 50,
-     "heapMB": 104,
+     "heapMB": 62,
      "objects": 886
     },
     "place": "JuniperwatercrossWatching over your own landscity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 n"
@@ -83,9 +83,9 @@
     "metrics": {
      "engine": "phaser 4.3.0",
      "renderer": "webgl",
-     "loadMs": 91,
+     "loadMs": 73,
      "fps": 60,
-     "heapMB": 109,
+     "heapMB": 127,
      "objects": 886
     },
     "place": "JuniperwatercrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 named people"
@@ -111,9 +111,9 @@
     "metrics": {
      "engine": "phaser 4.3.0",
      "renderer": "webgl",
-     "loadMs": 91,
-     "fps": 61,
-     "heapMB": 104,
+     "loadMs": 73,
+     "fps": 60,
+     "heapMB": 115,
      "objects": 891
     },
     "place": "JuniperwatercrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 named people"
@@ -146,9 +146,9 @@
     "metrics": {
      "engine": "phaser 4.3.0",
      "renderer": "webgl",
-     "loadMs": 120,
-     "fps": 60,
-     "heapMB": 85,
+     "loadMs": 81,
+     "fps": 61,
+     "heapMB": 47,
      "objects": 876
     },
     "place": "JuniperwatercrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 named people"
