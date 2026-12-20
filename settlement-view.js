@@ -17,6 +17,7 @@ import {townSchedules, townBuildings, hourOf, phaseOf} from './npc-schedule.js';
 import {currentEmployment} from './employment.js';
 import {courtiers as WESTMARK_COURTIERS} from './westmark.js';
 import {displayName, occupationOf, humanize} from './npc-identity.js';
+import {socialTrust, TALK_TRUST} from './social-memory.js';
 
 export const SETTLEMENT_VIEW_VERSION = 1;
 const HOME_WEIGHT = {city: 20, fiefdom: 3, fortress: 2, village: 1, religious: 1};
@@ -178,7 +179,9 @@ export function settlementView(w, viewerId, placeId, {hour} = {}) {
       acquaintance: met ? {meetings: met.meetings ?? 0, lastDay: met.lastDay ?? null, talkedToday: met.conversationDay === w.day} : null,
       venue: e.locations?.[a.id] && e.locations[a.id] !== place.id ? e.locations[a.id] : null,
       professions: professionsOf(a), house: (h => h ? 'House ' + h.replace(/^./, c => c.toUpperCase()) : null)(houseOf(a, w)), requiresConsent: a.kind === 'player' || !!a.accountId || a.id === 'rowan', rank: a.rank ?? 0, employment: (() => { try { const j = publicEmployment(w, a.id); return j && typeof j.employer === 'string' ? {...j, employer: humanize(w, j.employer)} : j; } catch { return null; } })(), friends: (() => { try { return (publicRelationships(w, viewerId, a.id)?.friends ?? []).map(f => f && typeof f === 'object' && w.actors[f.id] ? {...f, name: displayName(w, w.actors[f.id])} : f); } catch { return []; } })(), renown: a.renown ?? 0, faith: a.faith ?? null,
-      married: !!a.spouse, trust: typeof a.trust === 'object' ? a.trust?.[viewerId] ?? 0 : 0});
+      married: !!a.spouse, trust: typeof a.trust === 'object' ? a.trust?.[viewerId] ?? 0 : 0,
+      // whether speaking is possible now, and why not (the same rule tavernConversation applies)
+      talk: a.id === viewerId ? null : (t => ({trust: t, needed: TALK_TRUST, today: met?.conversationDay === w.day, minor: (a.age ?? 0) < 18 || (viewer.age ?? 18) < 18}))(Math.round(socialTrust(a, viewerId)))});
   }
   people.sort((x, y) => Number(y.present) - Number(x.present) || y.renown - x.renown || x.name.localeCompare(y.name));
   // Daily life (npc-schedule.js): what each listed person is doing at this hour, from their own simulation.

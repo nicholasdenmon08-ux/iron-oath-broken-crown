@@ -52,11 +52,35 @@ if (typeof document !== 'undefined' && !document.getElementById('ioTownPeopleCss
 // once loaded; a 404 (no portrait, or not visible to you) keeps the unique procedural portrait. One request per
 // person per page; the image keeps its own capability URL.
 const faces = new Map();
+// "Ser Aldric Mcray" -> "Ser Aldric"; "Anselm Vosper" -> "Anselm". Buttons stay short without cutting a title off.
+const TITLES = /^(Ser|Sir|Lord|Lady|Dame|Brother|Sister|Father|Mother|Master|Mistress|King|Queen|Prince|Princess)$/;
+const shortName = n => { const w = String(n ?? '').split(' '); return TITLES.test(w[0]) && w[1] ? w[0] + ' ' + w[1] : w[0]; };
+// Why speaking is not possible now, from the same rule the server applies (social-memory.js), or null.
+const talkBlocked = p => { const t = p?.talk; if (!t) return null;
+  if (t.minor) return 'Conversations with minors are not available.';
+  if (t.today) return 'You have already spoken today. Again tomorrow.';
+  if (t.trust < t.needed) return 'Needs trust ' + t.needed + ' (currently ' + t.trust + '). Trust grows through hospitality, shared meals and introductions.';
+  return null; };
+// A visible but unavailable action: disabled button plus the reason and what unlocks it, linked for screen readers.
+let whyN = 0;
+function disabledAction(parent, label, why) {
+  const id = 'ioWhy' + (++whyN), b = el('button', {type: 'button', className: 'ioTownAct', textContent: label, disabled: true}), r = el('span', {className: 'ioTownWhy', id, textContent: why});
+  b.setAttribute('aria-describedby', id); r.style.cssText = 'display:block;font-size:12px;opacity:.8;margin-top:2px;max-width:22em';
+  parent.append(el('span', {className: 'ioTownWhyWrap'}, b, r));
+}
 function realFace(host, id, size) {
   if (!id) return;
   const token = (() => { try { return sessionStorage.getItem('token') ?? localStorage.getItem('token'); } catch { return null; } })();
   if (!faces.has(id)) faces.set(id, import('/cinematic-ui.js?v=2').then(ui => ui.portraitImage(id, token, {sizes: size + 'px'})).catch(() => null));
   faces.get(id).then(img => { if (!img || !host.isConnected) return; const im = img.cloneNode(); im.loading = 'eager'; im.className = 'ioTownFace'; im.alt = ''; im.style.cssText = 'width:' + size + 'px;height:' + size + 'px;object-fit:cover;object-position:50% 20%;border-radius:8px;display:block'; host.replaceChildren(im); host.dataset.face = 'assigned'; });
+}
+// A loaded <img> of the person's approved portrait (same cached request as realFace), else their procedural one.
+function faceImage(o) {
+  const token = (() => { try { return sessionStorage.getItem('token') ?? localStorage.getItem('token'); } catch { return null; } })();
+  if (!faces.has(o.id)) faces.set(o.id, import('/cinematic-ui.js?v=2').then(ui => ui.portraitImage(o.id, token, {sizes: '160px'})).catch(() => null));
+  const load = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  return faces.get(o.id).then(img => img ? load(img.src) : null)
+    .then(im => im ?? load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(portraitSVG(o.id, {age: o.age ?? 35, name: o.name, size: 160}))));
 }
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
 const VENUES = ['tavern', 'library'];
@@ -164,12 +188,12 @@ async function createInstance(host, ctx) {
   // --- DOM: header, accessible list, selection panel, equipment ---------------------------------
   function renderHead() {
     const r = view.region, v = view.viewer;
-    head.replaceChildren(el('h3', {textContent: view.place.name + (venue ? ' \u00b7 ' + venue.name : insideView ? ' \u00b7 ' + insideView.building.name : '')})); cinematicHeader(head, view, venue ?? (insideView && BACKDROP_VENUE[insideView.building.kind] ? {type: BACKDROP_VENUE[insideView.building.kind], name: insideView.building.name, backdrop: true} : null));
+    head.replaceChildren(el('h3', {textContent: view.place.name + (venue ? ' \u00b7 ' + venue.name : insideView ? ' \u00b7 ' + insideView.building.name : '')})); if (!insideView) cinematicHeader(head, view, venue); // inside, the backdrop is the scene itself: keep it above the fold
     const remote = view.access === 'remote';
     head.append(el('p', {className: 'ioTownStatus ioTownStatus-' + (view.access ?? 'observed'), textContent: view.status ?? (v.present ? 'Currently present' : 'Viewing from afar')}));
-    head.append(el('p', {className: 'ioNote', textContent: (remote ? [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), view.public?.terrain, r.season]
+    if (!insideView) head.append(el('p', {className: 'ioNote', textContent: (remote ? [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), view.public?.terrain, r.season]
       : [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), r.prosperity, r.season, r.weather, r.war ? 'at war' : null, view.presentCount + ' named ' + (view.presentCount === 1 ? 'person' : 'people') + ' here now, ' + view.residents + ' living here']).filter(Boolean).join(' \u00b7 ')}));
-    if (view.life && v.present) { // the hour of the game day (one day per real hour) and what the town is doing
+    if (view.life && v.present && !insideView) { // the hour of the game day (one day per real hour) and what the town is doing
       const here = view.people.filter(p => p.present && p.schedule), out = here.filter(p => !p.schedule.indoors).length;
       head.append(el('p', {className: 'ioTownLife', textContent: view.life.label + (view.life.holyDay ? ', a holy day' : '') + ' \u00b7 ' + out + ' about the streets, ' + (here.length - out) + ' indoors at work, at prayer or at home'}));
     }
@@ -204,7 +228,8 @@ async function createInstance(host, ctx) {
     }
     const gear = el('button', {type: 'button', className: 'ioTownGearBtn', textContent: 'Equipment'}); gear.setAttribute('aria-expanded', 'false');
     gear.onclick = () => { const open = gear.getAttribute('aria-expanded') !== 'true'; gear.setAttribute('aria-expanded', String(open)); open ? renderGear() : root.querySelector('.ioGear')?.remove(); };
-    head.append(gear);
+    if (insideView) { const bar = root.querySelector('.ioTownBar') ?? el('div', {className: 'ioTownBar'}); bar.replaceChildren(gear); stage.after(bar); } // controls below the scene
+    else { root.querySelector('.ioTownBar')?.remove(); head.append(gear); }
   }
   function renderList() {
     list.replaceChildren();
@@ -268,7 +293,9 @@ async function createInstance(host, ctx) {
   // Talking: the avatar walks over, the other person stops, and what they say is shown here. A refusal is
   // explained (wariness, travel, consent), never silent.
   function speakButton(parent, p) {
-    const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Approach and speak with ' + p.name});
+    const why = talkBlocked(p);
+    if (why) { disabledAction(parent, 'Speak with ' + shortName(p.name), why); return; }
+    const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Speak with ' + shortName(p.name)});
     const out = el('div', {className: 'ioTownTalk', role: 'log', 'aria-live': 'polite'});
     b.onclick = async () => {
       b.disabled = true; out.replaceChildren(el('p', {className: 'ioNote', textContent: 'You approach ' + p.name + '…'}));
@@ -515,6 +542,31 @@ async function createInstance(host, ctx) {
   // A painted room (interior-art.js): the same light as the town outside, the real occupants at the places their
   // role gives them (the lord on the dais, the council at the table, guards at the walls), names under each figure,
   // and a lit doorway out. Every person is a hit target that opens their card; the doorway leaves.
+  // Backdrop mode: until #9's figure art arrives, each present person is a framed portrait card standing on the
+  // backdrop's floor (scaled by depth, with a contact shadow), using their approved portrait or, failing that, their
+  // procedural one. Same click target as the figures; the name shows on hover or tap.
+  function medallions(s, W, H, occupants) {
+    const SLOTS = [[.5, .72], [.35, .78], [.65, .78], [.22, .86], [.78, .86], [.42, .92], [.58, .92], [.12, .94], [.88, .94], [.3, .70], [.7, .70], [.5, .97]];
+    occupants.slice(0, SLOTS.length).forEach((o, i) => {
+      const [u, v] = SLOTS[i], x = u * W, y = v * H, ch = H * (.17 + (v - .7) * .55), cw = ch * .78;
+      faceImage(o).then(img => {
+        if (!s.sys?.isActive()) return;
+        const k = 'medal:' + o.id + ':' + Math.round(ch), c = document.createElement('canvas'), q = 2; c.width = Math.ceil(cw * q); c.height = Math.ceil(ch * q);
+        const g = c.getContext('2d'), b = 5 * q;
+        g.fillStyle = '#16181c'; g.fillRect(0, 0, c.width, c.height); // weathered iron frame
+        if (img) { const r = Math.max((c.width - 2 * b) / img.naturalWidth, (c.height - 2 * b) / img.naturalHeight), dw = img.naturalWidth * r, dh = img.naturalHeight * r;
+          g.save(); g.beginPath(); g.rect(b, b, c.width - 2 * b, c.height - 2 * b); g.clip(); g.drawImage(img, (c.width - dw) / 2, b - (dh - (c.height - 2 * b)) * .15, dw, dh); g.restore(); }
+        g.strokeStyle = '#9c7f45'; g.lineWidth = 1.5 * q; g.strokeRect(b - q, b - q, c.width - 2 * b + 2 * q, c.height - 2 * b + 2 * q); // antique-gold fillet
+        if (s.textures.exists(k)) s.textures.remove(k); s.textures.addCanvas(k, c);
+        s.add.ellipse(x + 4, y + 2, cw * 1.05, cw * .22, 0x050608, .55).setDepth(y - 1);
+        const card = s.add.image(x, y, k).setOrigin(.5, 1).setScale(1 / q).setDepth(y + 10);
+        const tag = s.add.text(x, y + 6, o.name + (isCoarse() ? '\n' + (o.role ?? o.occupation ?? '') : ''), {fontFamily: 'Georgia, serif', fontSize: '22px', color: '#f6ead0', align: 'center', backgroundColor: 'rgba(14,12,10,.8)', padding: {x: 8, y: 3}}).setOrigin(.5, 0).setDepth(9e5).setVisible(false);
+        card.setInteractive({useHandCursor: true}); card.on('pointerover', () => tag.setVisible(true)); card.on('pointerout', () => tag.setVisible(false));
+        card.on('pointerup', () => { tag.setVisible(true); select('patron', o); });
+        s.__objects.set(o.id, card);
+      });
+    });
+  }
   function buildPaintedInterior(s) {
     s.__objects = new Map(); s.__follow = null; s.cameras.main.setBackgroundColor('#0c0a08');
     const iv = insideView, phase = view.life?.phase ?? 'morning', weather = String(view.region.weather ?? 'clear'), res = isCoarse() ? 1 : 1.5;
@@ -522,14 +574,17 @@ async function createInstance(host, ctx) {
     const W = room.width, H = room.height, key = 'room:' + view.place.id + ':' + iv.building.id + ':' + room.light;
     for (const [k, c] of [[key + ':bg', room.background], [key + ':fg', room.foreground]]) { if (s.textures.exists(k)) s.textures.remove(k); s.textures.addCanvas(k, c); }
     s.add.image(0, 0, key + ':bg').setOrigin(0).setScale(1 / res).setDepth(0);
-    let fgImage = null;
+    let fgImage = null; const drawn = []; // the drawn-room people and labels, replaced in backdrop mode
     backdropFor(view, iv.building.kind).then(pick => { // the approved backdrop replaces the drawn room once loaded
       const url = pick?.srcset?.at(-1)?.url ?? pick?.src; if (!url || !s.sys?.isActive()) return;
       const bk = 'backdrop:' + pick.id, show = () => {
         if (!s.sys?.isActive()) return;
         const img = s.add.image(W / 2, H / 2, bk).setDepth(1), sc = Math.max(W / img.width, H / img.height); img.setScale(sc);
         s.add.rectangle(0, H * .55, W, H * .45, 0x07080b, .38).setOrigin(0).setDepth(2); // floor band keeps the live people readable
-        fgImage?.setVisible(false);
+        fgImage?.setVisible(false); drawn.forEach(o => o.setVisible(false)); s.__backdrop = true;
+        medallions(s, W, H, occupants);
+        const out = s.add.text(18, H - 18, '\u2190 Leave the ' + iv.building.name.toLowerCase().replace(/^the /, ''), {fontFamily: 'Georgia, serif', fontSize: '26px', color: '#fff3d6', backgroundColor: 'rgba(24,16,8,.8)', padding: {x: 12, y: 6}}).setOrigin(0, 1).setDepth(9e5).setInteractive({useHandCursor: true}).on('pointerup', () => leaveBuilding());
+        s.__objects.get('exit')?.setPosition(out.x, out.y - out.height).setSize(out.width, out.height);
         s.add.text(16, 14, 'Backdrop illustration \u00b7 the people here are live', {fontFamily: 'Georgia, serif', fontSize: '22px', color: '#e9dcc0', backgroundColor: 'rgba(10,9,8,.6)', padding: {x: 8, y: 4}}).setDepth(9e5);
       };
       if (s.textures.exists(bk)) return show();
@@ -545,18 +600,18 @@ async function createInstance(host, ctx) {
     const L0 = styleFor(view.region);
     placed.forEach(({id, at}, i) => {
       const o = occupants.find(x => x.id === id), h = figureHeightAt(at[1]);
-      s.add.ellipse(at[0] + 6, at[1], h * .42, h * .1, 0x06080c, .5).setDepth(at[1] - 1); // contact shadow
+      drawn.push(s.add.ellipse(at[0] + 6, at[1], h * .42, h * .1, 0x06080c, .5).setDepth(at[1] - 1)); // contact shadow
       const spr = s.add.image(at[0], at[1], figure(o, h)).setOrigin(.5, 1).setScale(1 / res).setDepth(at[1]);
       spr.setInteractive({useHandCursor: true}); spr.on('pointerup', () => select('patron', o)); s.__objects.set(o.id, spr);
       s.tweens.add({targets: spr, scaleY: spr.scaleY * 1.008, duration: 1600 + (i % 4) * 230, yoyo: true, repeat: -1, delay: i * 150}); // breathing
       const tag = s.add.text(at[0], at[1] + 6, o.name + '\n' + (o.role ?? o.occupation ?? ''), {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#f6ead0', align: 'center', backgroundColor: 'rgba(14,12,10,.72)', padding: {x: 10, y: 4}}).setOrigin(.5, 0).setScale(.5).setDepth(9e5).setResolution(2);
-      tag.setInteractive({useHandCursor: true}); tag.on('pointerup', () => select('patron', o));
+      tag.setInteractive({useHandCursor: true}); tag.on('pointerup', () => select('patron', o)); drawn.push(spr, tag);
     });
     fgImage = s.add.image(0, 0, key + ':fg').setOrigin(0).setScale(1 / res).setDepth(H - 120); // the table's near edge, stall partitions, pews
-    if (me) { const at = [210, H - 40], h = figureHeightAt(at[1]); s.add.ellipse(at[0] + 6, at[1], h * .42, h * .1, 0x06080c, .5).setDepth(at[1] - 1); s.add.image(at[0], at[1], figure(me, h, true)).setOrigin(.5, 1).setScale(1 / res).setDepth(at[1]); }
+    if (me) { const at = [210, H - 40], h = figureHeightAt(at[1]); drawn.push(s.add.ellipse(at[0] + 6, at[1], h * .42, h * .1, 0x06080c, .5).setDepth(at[1] - 1), s.add.image(at[0], at[1], figure(me, h, true)).setOrigin(.5, 1).setScale(1 / res).setDepth(at[1])); }
     const ex = room.exit, exit = s.add.zone(ex.x, ex.y, ex.w, ex.h).setOrigin(0).setInteractive({useHandCursor: true}); 
     s.__objects.set('exit', exit); exit.on('pointerup', () => leaveBuilding());
-    s.add.text(ex.x + ex.w / 2 + 30, ex.y - 8, '\u2190 ' + ex.label, {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#fff3d6', backgroundColor: 'rgba(24,16,8,.78)', padding: {x: 12, y: 6}}).setOrigin(.3, 1).setScale(.55).setDepth(9e5).setResolution(2).setInteractive({useHandCursor: true}).on('pointerup', () => leaveBuilding());
+    drawn[drawn.length] = s.add.text(ex.x + ex.w / 2 + 30, ex.y - 8, '\u2190 ' + ex.label, {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#fff3d6', backgroundColor: 'rgba(24,16,8,.78)', padding: {x: 12, y: 6}}).setOrigin(.3, 1).setScale(.55).setDepth(9e5).setResolution(2).setInteractive({useHandCursor: true}).on('pointerup', () => leaveBuilding());
     if (!occupants.length) { const next = iv.expected?.[0]; s.add.text(W / 2, H - 70, next ? 'Nobody is here at this hour. ' + next.name + ' is usually here in the ' + next.phase.toLowerCase() + '.' : 'Nobody is here at this hour.', {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#f6ead0', backgroundColor: 'rgba(14,12,10,.7)', padding: {x: 14, y: 6}}).setOrigin(.5).setScale(.6).setDepth(9e5).setResolution(2); }
     const fitZoom = Math.min(stage.clientWidth / W, stage.clientHeight / H), fill = Math.max(stage.clientWidth / W, stage.clientHeight / H);
     const rig = cameraRig(s, stage, {width: W, height: H, minZoom: fitZoom});
@@ -617,15 +672,17 @@ async function createInstance(host, ctx) {
   // Who is inside, as people: portrait, name, what they are known as and doing. An empty room says when its people
   // come and where the town's people are now, with a way to go there (settlement-interiors.js expected/elsewhere).
   function personRow(o, sub, onclick, label) {
+    const why = talkBlocked(o);
     const row = el('div', {className: 'ioTownWhoRow'}), pic = el('span', {className: 'ioTownWhoPic'}); pic.innerHTML = portraitSVG(o.id, {age: o.age ?? 35, name: o.name, size: 48}); realFace(pic, o.id, 48);
     row.append(pic, el('span', {className: 'ioTownWhoText'}, el('strong', {textContent: o.name}), el('span', {textContent: sub})));
-    if (onclick) row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: label, onclick}));
+    if (onclick && why) { row.querySelector('.ioTownWhoText').onclick = onclick; row.querySelector('.ioTownWhoText').style.cursor = 'pointer'; disabledAction(row, label, why); }
+    else if (onclick) row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: label, onclick}));
     return row;
   }
   function renderInsidePanel() {
     const iv = insideView;
     panel.replaceChildren(el('h4', {textContent: 'Inside the ' + iv.building.name.toLowerCase().replace(/^the /, '') + ' \u00b7 ' + (iv.life?.label ?? 'Now')}));
-    if (iv.occupants.length) for (const o of iv.occupants.slice(0, 10)) panel.append(personRow(o, [o.role ?? o.occupation, o.activity].filter(Boolean).join(' \u00b7 '), () => select('patron', o), 'Speak with ' + o.name.split(' ')[0]));
+    if (iv.occupants.length) for (const o of iv.occupants.slice(0, 10)) panel.append(personRow(o, [o.role ?? o.occupation, o.activity].filter(Boolean).join(' \u00b7 '), () => select('patron', o), 'Speak with ' + shortName(o.name)));
     else {
       const card = el('div', {className: 'ioTownEmpty ioCard'}, el('p', {className: 'ioTownLife', textContent: 'Nobody is in the ' + iv.building.name.toLowerCase() + ' at this hour.'}));
       if (iv.expected?.length) { card.append(el('p', {className: 'ioNote', textContent: 'Who comes here, and when (a game hour is about two and a half minutes):'}));

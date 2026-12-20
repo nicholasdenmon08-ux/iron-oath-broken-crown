@@ -33,7 +33,7 @@ export function interiorView(w, viewerId, placeId, buildingId, opts = {}) {
   const place = w.geography.places[placeId], b = resolve(w, place, buildingId);
   if (!b) throw Error('There is no such building to enter here');
   const occupants = view.people.filter(p => p.present && p.schedule?.building === b.id)
-    .map(p => ({id: p.id, name: p.name, age: p.age, stage: stageOf(p.age), kind: p.kind, professions: p.professions, rank: p.rank, trust: p.trust, requiresConsent: p.requiresConsent,
+    .map(p => ({id: p.id, name: p.name, age: p.age, stage: stageOf(p.age), kind: p.kind, professions: p.professions, rank: p.rank, trust: p.trust, talk: p.talk, requiresConsent: p.requiresConsent,
       activity: p.schedule.activity, calling: p.schedule.calling ?? null, apprenticeOf: p.schedule.apprenticeOf ?? null, house: p.house,
       occupation: p.occupation ?? null, role: p.schedule.role ?? p.duty?.role ?? null, acquaintance: p.acquaintance ?? null}));
   let name = b.name;

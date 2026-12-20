@@ -151,3 +151,17 @@ test('Castle Delmont backdrops come from the approved collection and resolve for
   }
   assert.ok(approved.has(settlementIllustration(lib, {id: castle, type: 'castle', kingdom: 'Westmark'})?.sha256));
 });
+
+test('the settlement view says in advance whether someone will talk, by the same trust rule the server applies', () => {
+  const {w, me} = world(); working(w);
+  const mc = w.actors.mccray; mc.trust = {...(typeof mc.trust === 'object' ? mc.trust : {}), [me.id]: 5}; mc.relationships = {...(mc.relationships ?? {}), [me.id]: {trust: 5}};
+  delete mc.travelContacts?.[me.id];
+  let p = settlementView(w, me.id, CASTLE, {hour: 10}).people.find(x => x.id === 'mccray');
+  assert.deepEqual([p.talk.trust, p.talk.needed, p.talk.today], [5, 25, false]);
+  assert.throws(() => tavernConversation(w, me.id, 'mccray'), /wary/);
+  mc.trust[me.id] = 60; mc.relationships[me.id].trust = 60;
+  p = settlementView(w, me.id, CASTLE, {hour: 10}).people.find(x => x.id === 'mccray');
+  assert.ok(p.talk.trust >= 25); tavernConversation(w, me.id, 'mccray');
+  p = settlementView(w, me.id, CASTLE, {hour: 10}).people.find(x => x.id === 'mccray');
+  assert.equal(p.talk.today, true);
+});

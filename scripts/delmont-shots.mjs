@@ -92,12 +92,25 @@ try {
   note('keep', await run(`return await enter('keep');`));
   await run(`await stageView();`); note('shot', await shot('desktop-2-keep')); note('faces:desktop-2-keep', await run(`await sleep(2000);return [...document.querySelectorAll('img.ioTownFace')].map(i=>(i.closest('.ioTownWhoRow,.ioTownPerson')?.innerText??'').split('\\n').filter(Boolean)[0]+' = '+i.currentSrc.split('?')[0].split('/').pop().slice(0,16));`));
   // talk to someone inside (or, if nobody is, to someone present in the castle) and read back what persisted
-  const talk = note('talk', await run(`const before=await api('/state');const iv=$a('.ioTownList button').find(b=>b.dataset.kind==='patron');let who=iv?.dataset.id??null;if(!who){const v=await api('/settlement?place=${CASTLE}');who=v.people.find(p=>p.present&&p.kind==='npc')?.id??null;if(!who)return {nobody:true};}
-    const v0=await api('/settlement?place=${CASTLE}');const p0=v0.people.find(p=>p.id===who);
-    if(iv)iv.click();else{await leave();$a('.ioTownList button').find(b=>b.dataset.id===who)?.click();}await sleep(600);
-    const sp=$a('.ioTownPanel button').find(x=>/speak/i.test(x.textContent));sp?.click();await sleep(3000);
+  // speak with the people in the keep; anyone who declines (the game's trust rule) is recorded, and the next
+  // present person is tried, ending with people elsewhere in the castle. Then read back what persisted.
+  const tryTalk = async (who, inKeep) => run(`const who=${JSON.stringify(who)};const v0=await api('/settlement?place=${CASTLE}');const p0=v0.people.find(p=>p.id===who);
+    if(!${inKeep}){if(active('interior'))await leave();}const b=$a('.ioTownList button').find(b=>b.dataset.id===who);b?.click();await sleep(700);
+    const w0=(p0?.name??'').split(' '),short=/^(Ser|Sir|Lord|Lady|Dame)$/.test(w0[0])&&w0[1]?w0[0]+' '+w0[1]:w0[0];
+    const sps=$a('.ioTownPanel button').filter(x=>x.textContent==='Speak with '+short),sp=sps.at(-1);
+    if(!sp||sp.disabled)return {who:p0?.name,id:who,declined:true,reason:sp?.parentElement?.querySelector('.ioTownWhy')?.textContent??'no speak action'};
+    sp.click();await sleep(3000);
     const v1=await api('/settlement?place=${CASTLE}');const p1=v1.people.find(p=>p.id===who);const s=await api('/state');const j=(s.journal??s.actionJournal??[]);
-    return {who:p1?.name,trustBefore:p0?.trust,trustAfter:p1?.trust,met:p1?.acquaintance??null,said:($q('.ioTownTalk')?.textContent??'').slice(0,240),dayBefore:before.day,dayAfter:s.day,journal:(Array.isArray(j)?j:[]).slice(0,2)};`));
+    return {who:p1?.name,id:who,trustBefore:p0?.trust,trustAfter:p1?.trust,met:p1?.acquaintance??null,said:($q('.ioTownTalk')?.textContent??'').slice(0,240),day:s.day,journal:(Array.isArray(j)?j:[]).slice(0,2)};`);
+  const keepIds = await run(`return $a('.ioTownList button').filter(b=>b.dataset.kind==='patron').map(b=>b.dataset.id);`);
+  const others = await run(`const v=await api('/settlement?place=${CASTLE}');return v.people.filter(p=>p.present&&p.kind==='npc').map(p=>p.id);`);
+  let talk = null, declined = [];
+  for (const [who, inKeep] of [...(keepIds ?? []).map(x => [x, true]), ...(others ?? []).filter(x => !(keepIds ?? []).includes(x)).map(x => [x, false])]) {
+    const r = await tryTalk(who, inKeep);
+    if (r?.declined || /wary of you|declines/.test(r?.said ?? '')) { declined.push(r); if (declined.length === 1) { await run(`$q('.ioTownPanel')?.scrollIntoView({block:'center'});await sleep(500);`); note('shot', await shot('desktop-3a-declined')); } continue; }
+    talk = r; break;
+  }
+  note('declined', declined); note('talk', talk);
   await run(`$q('.ioTownPanel')?.scrollIntoView({block:'center'});await sleep(700);`); note('shot', await shot('desktop-3-interaction'));
   await run(`await stageView();`); note('shot', await shot('desktop-3b-interaction-scene'));
   await run(`if(active('interior'))await leave();`);
@@ -106,7 +119,7 @@ try {
   await run(`if(active('interior'))await leave();`);
   // navigate away and back: the same castle, the same person, the same remembered conversation
   note('away-and-back', await run(`await page('Overview');await sleep(1500);await page('Daily life');await sceneReady();const v=await api('/settlement?place=${CASTLE}');const p=v.people.find(p=>p.name===${JSON.stringify(talk?.who ?? '')});return {place:$q('.ioTownHead h3')?.textContent,present:v.viewer.present,who:p?.name,trust:p?.trust,met:p?.acquaintance??null,day:v.day};`));
-  await run(`await stageView();`); note('shot', await shot('desktop-5-returned')); note('faces:desktop-5-returned', await run(`await sleep(2000);return [...document.querySelectorAll('img.ioTownFace')].map(i=>(i.closest('.ioTownWhoRow,.ioTownPerson')?.innerText??'').split('\\n').filter(Boolean)[0]+' = '+i.currentSrc.split('?')[0].split('/').pop().slice(0,16));`));
+  await run(`await stageView();`); note('shot', await shot('desktop-5-returned')); note('keep-again', await run(`return await enter('keep');`)); note('faces:desktop-5-returned', await run(`await sleep(2000);return [...document.querySelectorAll('img.ioTownFace')].map(i=>(i.closest('.ioTownWhoRow,.ioTownPerson')?.innerText??'').split('\\n').filter(Boolean)[0]+' = '+i.currentSrc.split('?')[0].split('/').pop().slice(0,16));`));
   // phone
   await viewport(390, 844, 2);
   await send('Page.reload'); await sleep(3500);
