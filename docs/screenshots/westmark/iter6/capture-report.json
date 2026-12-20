@@ -1,0 +1,448 @@
+{
+ "place": "region-5-p0-c0-f0-city",
+ "steps": [
+  {
+   "k": "join",
+   "v": {
+    "region": "Westmark",
+    "day": 0
+   }
+  },
+  {
+   "k": "pick",
+   "v": {
+    "picked": "region-5-p0-c0-f0-city",
+    "options": 16
+   }
+  },
+  {
+   "k": "afar",
+   "v": {
+    "baked": 487,
+    "bakedTextures": 78,
+    "coarse": false,
+    "painted": 0,
+    "stats": {
+     "sprites": 487,
+     "painted": 0,
+     "shadows": 357,
+     "prosperity": "steady",
+     "water": 0,
+     "tiles": "Westmark:summer",
+     "placed": {
+      "stall": 3,
+      "work": 0,
+      "home": 0,
+      "patrol": 0,
+      "about": 0
+     },
+     "decor": 18,
+     "banners": 8,
+     "holder": "Crown of Westmark",
+     "damaged": 0,
+     "sky": "day",
+     "lightSet": "day",
+     "grade": "morning",
+     "lanterns": 0,
+     "atmosphere": "haze+4 clouds"
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 92,
+     "fps": 49,
+     "heapMB": 70,
+     "objects": 947
+    },
+    "place": "JuniperwatercrossWatching over your own landscity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 n"
+   }
+  },
+  {
+   "k": "travel",
+   "v": {
+    "sheet": true,
+    "closed": true
+   }
+  },
+  {
+   "k": "arrived",
+   "v": {
+    "location": "region-5-p0-c0-f0-city"
+   }
+  },
+  {
+   "k": "present",
+   "v": {
+    "picked": "region-5-p0-c0-f0-city",
+    "options": 16
+   }
+  },
+  {
+   "k": "desktop",
+   "v": {
+    "baked": 487,
+    "bakedTextures": 78,
+    "coarse": false,
+    "painted": 0,
+    "stats": {
+     "sprites": 487,
+     "painted": 0,
+     "shadows": 357,
+     "prosperity": "steady",
+     "water": 0,
+     "tiles": "Westmark:summer",
+     "placed": {
+      "stall": 3,
+      "work": 0,
+      "home": 0,
+      "patrol": 0,
+      "about": 0
+     },
+     "decor": 17,
+     "banners": 8,
+     "holder": "Crown of Westmark",
+     "damaged": 0,
+     "sky": "day",
+     "lightSet": "day",
+     "grade": "morning",
+     "lanterns": 0,
+     "atmosphere": "haze+4 clouds"
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 93,
+     "fps": 60,
+     "heapMB": 127,
+     "objects": 947
+    },
+    "place": "JuniperwatercrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 named people"
+   }
+  },
+  {
+   "k": "heap",
+   "v": {
+    "tag": "desktop",
+    "usedMB": 117,
+    "afterGcMB": 64,
+    "canvasTextures": 36,
+    "canvasMP": 7.7,
+    "imageTextures": 84,
+    "imageMP": null,
+    "keys": {
+     "__NORMAL": 1,
+     "__DEFAULT": 1,
+     "__MISSING": 1,
+     "__WHITE": 1,
+     "town": 1,
+     "bks": 37,
+     "dungeon": 1,
+     "bk": 37,
+     "bkt": 4,
+     "io-dot": 1,
+     "io-drop": 1,
+     "iso-prop": 1,
+     "iso-ground": 1,
+     "io-shadow": 1,
+     "iso-fig": 15,
+     "io-banner": 1,
+     "io-vignette": 1,
+     "io-sky": 1,
+     "io-ridge": 1,
+     "io-haze": 1,
+     "io-cloud": 1,
+     "io-sunwash": 1,
+     "0ed845b6-ebfc-42e4-a2a0-6baee4478fd5": 1,
+     "0946b552-3c10-48ed-8d4f-7eab7f880a2a": 1,
+     "f3384c36-2a93-44e5-adad-4c1b77d25b0c": 1,
+     "aa22158c-9160-4dc2-949f-8608ff6becc2": 1,
+     "39b4ae71-3d1c-42cc-a007-1085b6a2262c": 1,
+     "49fb6227-8495-43d5-bf8f-79b1c614f4d3": 1,
+     "e78ff160-558d-4c92-8c10-20092ec0b230": 1,
+     "6fb8d039-eeec-4e2e-90cf-0f0edb530e10": 1,
+     "5c307da5-2fbf-4f89-9029-b80d761306da": 1
+    },
+    "objects": 947,
+    "domCanvases": 1
+   }
+  },
+  {
+   "k": "dusk",
+   "v": {
+    "baked": 487,
+    "bakedTextures": 78,
+    "coarse": false,
+    "painted": 0,
+    "stats": {
+     "sprites": 487,
+     "painted": 0,
+     "shadows": 357,
+     "prosperity": "steady",
+     "water": 0,
+     "tiles": "Westmark:summer",
+     "placed": {
+      "stall": 0,
+      "work": 0,
+      "home": 0,
+      "patrol": 0,
+      "about": 0
+     },
+     "decor": 9,
+     "banners": 8,
+     "holder": "Crown of Westmark",
+     "damaged": 0,
+     "sky": "evening",
+     "lightSet": "evening",
+     "grade": "evening",
+     "lanterns": 27,
+     "atmosphere": "haze+4 clouds"
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 93,
+     "fps": 60,
+     "heapMB": 67,
+     "objects": 952
+    },
+    "place": "JuniperwatercrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 named people"
+   }
+  },
+  {
+   "k": "heap-dusk",
+   "v": {
+    "tag": "dusk",
+    "usedMB": 69,
+    "afterGcMB": 65,
+    "canvasTextures": 40,
+    "canvasMP": 7.7,
+    "imageTextures": 84,
+    "imageMP": null,
+    "keys": {
+     "__NORMAL": 1,
+     "__DEFAULT": 1,
+     "__MISSING": 1,
+     "__WHITE": 1,
+     "town": 1,
+     "dungeon": 1,
+     "bkt": 4,
+     "io-dot": 1,
+     "io-drop": 1,
+     "iso-prop": 1,
+     "iso-ground": 1,
+     "io-shadow": 1,
+     "iso-fig": 15,
+     "io-banner": 1,
+     "io-vignette": 1,
+     "io-sky": 2,
+     "io-ridge": 2,
+     "io-haze": 2,
+     "io-cloud": 1,
+     "io-sunwash": 1,
+     "bk": 37,
+     "bks": 37,
+     "762b417b-8e9f-4491-8d21-f64e3a1a9e79": 1,
+     "1b987bea-18f6-4b30-aeb9-e01ed97db07f": 1,
+     "545169cb-6831-4483-b97c-d9f4ed2ad392": 1,
+     "9b74cc27-2f51-4ddc-bee5-352314158c5e": 1,
+     "678c4363-3311-458b-bb4b-111ea18617b4": 1,
+     "8e77274a-c0bb-440d-bb65-aa44de97c8d8": 1,
+     "763bfe60-26c1-46bc-8abe-11a39812303a": 1,
+     "a28a2b35-158b-48a7-914f-afe60c4052e9": 1,
+     "a3a16512-2823-4a3c-80dc-452c4ed87698": 1,
+     "io-glow": 1
+    },
+    "objects": 952,
+    "domCanvases": 1
+   }
+  },
+  {
+   "k": "night",
+   "v": {
+    "baked": 487,
+    "bakedTextures": 78,
+    "coarse": false,
+    "painted": 0,
+    "stats": {
+     "sprites": 487,
+     "painted": 0,
+     "shadows": 357,
+     "prosperity": "steady",
+     "water": 0,
+     "tiles": "Westmark:summer",
+     "placed": {
+      "stall": 0,
+      "work": 0,
+      "home": 0,
+      "patrol": 0,
+      "about": 0
+     },
+     "decor": 3,
+     "banners": 8,
+     "holder": "Crown of Westmark",
+     "damaged": 0,
+     "sky": "night",
+     "lightSet": "night",
+     "grade": "night",
+     "lanterns": 27,
+     "atmosphere": "haze+4 clouds"
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 93,
+     "fps": 60,
+     "heapMB": 67,
+     "objects": 967
+    },
+    "place": "JuniperwatercrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 named people"
+   }
+  },
+  {
+   "k": "heap-night",
+   "v": {
+    "tag": "night",
+    "usedMB": 70,
+    "afterGcMB": 66,
+    "canvasTextures": 44,
+    "canvasMP": 7.9,
+    "imageTextures": 84,
+    "imageMP": null,
+    "keys": {
+     "__NORMAL": 1,
+     "__DEFAULT": 1,
+     "__MISSING": 1,
+     "__WHITE": 1,
+     "town": 1,
+     "dungeon": 1,
+     "bkt": 4,
+     "io-dot": 1,
+     "io-drop": 1,
+     "iso-prop": 1,
+     "iso-ground": 1,
+     "io-shadow": 1,
+     "iso-fig": 15,
+     "io-banner": 1,
+     "io-vignette": 1,
+     "io-sky": 3,
+     "io-ridge": 3,
+     "io-haze": 3,
+     "io-cloud": 1,
+     "io-sunwash": 1,
+     "io-glow": 1,
+     "bk": 37,
+     "bks": 37,
+     "df605ff0-01d7-442e-af50-1d54cac3d827": 1,
+     "83526784-67ef-46b6-a8de-a4f9d0f6dc78": 1,
+     "9eace340-76f2-461b-9c70-73177aeafcce": 1,
+     "b5606535-68f9-488a-ab4d-3b8358be7f55": 1,
+     "72590eac-785f-4802-8fac-fc6975e87787": 1,
+     "ee845d62-e7ea-4dbc-af84-34b802a100cb": 1,
+     "74fa5aab-9633-4b43-8011-e2d5aa5b9930": 1,
+     "ba24d9c0-2a75-4be1-bc4b-2494cafddf5f": 1,
+     "2c609762-7766-42e0-954b-0d7526e9eeaf": 1,
+     "io-stars": 1
+    },
+    "objects": 967,
+    "domCanvases": 1
+   }
+  },
+  {
+   "k": "phone",
+   "v": {
+    "picked": "region-5-p0-c0-f0-city",
+    "options": 16
+   }
+  },
+  {
+   "k": "phone-metrics",
+   "v": {
+    "baked": 487,
+    "bakedTextures": 78,
+    "coarse": false,
+    "painted": 0,
+    "stats": {
+     "sprites": 487,
+     "painted": 0,
+     "shadows": 357,
+     "prosperity": "steady",
+     "water": 0,
+     "tiles": "Westmark:summer",
+     "placed": {
+      "stall": 3,
+      "work": 0,
+      "home": 0,
+      "patrol": 0,
+      "about": 0
+     },
+     "decor": 13,
+     "banners": 8,
+     "holder": "Crown of Westmark",
+     "damaged": 0,
+     "sky": "day",
+     "lightSet": "day",
+     "grade": "morning",
+     "lanterns": 0,
+     "atmosphere": "haze+2 clouds"
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 88,
+     "fps": 60,
+     "heapMB": 78,
+     "objects": 937
+    },
+    "place": "JuniperwatercrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 named people"
+   }
+  },
+  {
+   "k": "heap-phone",
+   "v": {
+    "tag": "phone",
+    "usedMB": 82,
+    "afterGcMB": 46,
+    "canvasTextures": 34,
+    "canvasMP": 4.1,
+    "imageTextures": 84,
+    "imageMP": null,
+    "keys": {
+     "__NORMAL": 1,
+     "__DEFAULT": 1,
+     "__MISSING": 1,
+     "__WHITE": 1,
+     "town": 1,
+     "bks": 37,
+     "dungeon": 1,
+     "bk1": 37,
+     "bkt": 4,
+     "04d332ac-75f9-438a-a071-58c2a03c08a1": 1,
+     "2f9096c0-4a10-4eea-9fb7-32dfd037d679": 1,
+     "949e0baa-0867-40b7-a00c-933fcb285b56": 1,
+     "96008023-e1a3-4378-917e-202aba59654e": 1,
+     "e28a5e80-bc5b-4994-9a10-aa20adc4999e": 1,
+     "io-dot": 1,
+     "io-drop": 1,
+     "4669a7a8-b840-4856-a004-459ee2d3316a": 1,
+     "b1453845-5d1c-4f81-8540-426b6e36b6c8": 1,
+     "158e1179-d4f5-43dd-be21-410ed056dead": 1,
+     "iso-prop": 1,
+     "iso-ground": 1,
+     "io-shadow": 1,
+     "iso-fig": 13,
+     "io-banner": 1,
+     "f993b1c2-2b77-4484-9013-084f793f6bff": 1,
+     "io-vignette": 1,
+     "io-sky": 1,
+     "io-ridge": 1,
+     "io-haze": 1,
+     "io-cloud": 1,
+     "io-sunwash": 1
+    },
+    "objects": 937,
+    "domCanvases": 1
+   }
+  }
+ ],
+ "console": []
+}

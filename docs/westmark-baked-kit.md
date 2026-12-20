@@ -505,3 +505,140 @@ snapshot before release. FPS holds at 60 on both profiles.
    The next step is a baked figure set.
 5. **Night was not captured** (only the evening shot); the night grade and the light pools are untested visually.
 6. **The plaza tile shows a faint double joint** where the seamless cross-fade overlaps flags.
+
+### Round 5: light baked into the sprites, water, yards, people by schedule (iteration 6, `compare-06.jpg`, captures in `iter6/`)
+
+All Blender work ran on the RunPod RTX 4090 (OptiX) through signed jobs. Every job's `SHA256SUMS` was verified file by
+file (`shasum -a 256 -c`) before `merge_results.py` merged it:
+
+| Job | Content | Files | Checksums |
+|---|---|---|---|
+| `westmark-20261220T162854Z-39958d68` | preview: house and tavern under evening, night and overcast (32 samples); not merged | 19 | 19/19 verified |
+| `westmark-20261220T163336Z-f536578a` | evening, night and overcast sets for every HD sprite: 82 sprites × 3 = 246 entries, 645 s | 739 | 739/739 verified, merged |
+| `westmark-20261220T164625Z-f86022b6` | the same three sets for the four curtain-wall runs (`--walls` layout), 54 s | 73 | 73/73 verified, merged |
+
+#### 1. Desktop heap: no retained regression; the round 4 figure was uncollected garbage
+
+`westmark-shots.mjs --heap 1` now records, at each step, the used heap before and after two forced collections
+(`HeapProfiler.collectGarbage`), a census of the scene's canvas textures and, with `--heap-snapshot`, a full V8
+snapshot (`scripts/heap-summary.mjs` summarises one). Baseline `e154ea1` and round 4 were measured back to back on
+the same machine and script (desktop, after arriving in Juniperwatercross):
+
+| | used heap (as Phaser reports it) | after forced GC | snapshot self size | canvas textures |
+|---|---|---|---|---|
+| `e154ea1` (before round 4) | 112 MB | **61 MB** | 72.3 MB | 19 (7.5 MP) |
+| round 4 + round 5 engine | 131 MB | **63 MB** | 74.9 MB | 35 (7.7 MP) |
+
+- The retained heap differs by about 2 MB: 16 more small canvases (named-figure strips, sky, haze, cloud, sun-wash,
+  banner) and their Phaser frame objects. The snapshot's top constructors are the same in both, in the same
+  proportions (38 MB of `JSArrayBufferData` in 36–59 buffers, compiled code, strings).
+- `heapMB` in `__ioSettlementMetrics` is `performance.memory.usedJSHeapSize`, garbage included. The same baseline that
+  read 60 MB in round 4 read 112 MB here; the 105–127 MB figures were GC timing, not a leak. Round 4 allocates more
+  short-lived garbage while the town builds (the ground painter's phase-shifted grass copies, kerb paths, more figures),
+  which raises the peak before a collection, but nothing is kept.
+- Desktop after-GC heap stays ~65 MB through midday → evening → night rebuilds; the phone reads 46 MB after GC.
+- Still worth knowing: about 5,700 `<option>` shadow roots (≈2 MB) come from the settlement picker's full list. That
+  predates this work and is a UI matter.
+
+#### 2. Light baked, not only graded
+
+- **`hd.py --light evening,night,overcast`** renders each HD sprite again under another rig and writes it into that
+  sprite's `lights.<set>` (same framing, anchor, hit polygon and smoke points as the day sprite, so only textures change;
+  a sprite of another size is refused):
+  - *evening*: sun at azimuth 240°, elevation 13°, warm `#ffbe80` against a cool sky fill; long shadows (their own shadow
+    sprites); the first windows lit;
+  - *night*: a weak cool moon over an even blue dome, every hearth lit;
+  - *overcast*: a 40° soft sun under a bright grey dome, almost shadowless (Westmark sea weather).
+  Windows glow per room (3 m bay × one storey, white noise per cell), so a window is lit or dark as a whole.
+- **Selection** (`baked-kit.js` v4 `bakedLightSet`): night by the server's phase; rain, storm, fog or snow → overcast;
+  dawn or evening → evening; otherwise day. `bakedLightView` gives a manifest view whose sprites carry the set's files;
+  texture keys gain `~<set>` so a set never aliases the day texture. Sprites without the set (Ashford kit sprites) keep
+  their day bake.
+- **Memory stays one set deep.** The scene's Boot loads only the active set. When the hour or weather turns during a
+  visit, `settlement-client.js` v40 loads the new set into the running game, restarts the town on it and then removes
+  every baked colour and shadow texture the new set does not use.
+- **The camera grade only finishes a baked set** (milder night and evening matrices, half the evening sun-wash).
+- **Sky and horizon:** a gradient sky at the far edge of the world, two seamless ridges of hills (the sea's horizon at
+  ports) and stars at night, coloured by the set. The haze takes the set's colour too.
+- Disk: 23 MB of baked assets in all (budget 40 MB).
+
+#### 3. Water
+
+Ports and river towns (`L.river`): the ground painter adds depth (shallows over sand, deep slate-blue offshore), wet
+sand, foam, shore rocks and, at the harbour, a granite quay apron with a dark weeded face and bollards from which the
+timber pier runs on. Over it: additive light glints that swell and fade (110 on desktop, 46 on phones, fewer at night or
+overcast), slow swell lines rolling to the shore on the coast, and boat reflections (a flipped, squashed, tinted copy
+rocking with the boat). One 32×6 texture, no masks or shaders. All countryside: the walk graph is untouched.
+
+#### 4. Density
+
+- **Yards** (`yardsOf(L)`): each house claims the free grass beside and behind it, up to two cells deep (never its
+  front, a lane, the square, a footprint, a garden or the three-by-three approach to any door), as trodden earth inside a
+  dry-stone wall (wattle outside Westmark), with a woodpile, hay, a cart or barrels in it. Juniperwatercross gets 30 yards
+  over 432 cells that were lawn. Deterministic per place; presentation only.
+- **Wares** stacked beside each market stall.
+- Tested: yard cells never touch lanes, the square, footprints, gardens or door approaches; one owner per cell; the
+  same place gives the same yards; door-to-door paths still route.
+
+#### 5. People reflect the simulation
+
+- The named person's own schedule decides where and how they move: merchants keep a stall (pacing a step or two),
+  workers stay at their workshop's door, people at home or at prayer linger by that door, soldiers on watch patrol the
+  lanes under the walls between towers, and only people out and about walk across town. `__ioBaked.placed` counts each.
+- Persistent people are drawn 15% larger than decorative passers-by on a firmer shadow and stay selectable; decorative
+  figures never are (round 4 test still passes).
+
+#### 6. Contextual interaction
+
+Most of it already existed and is wired to real server actions: entering the tavern or library (`/personal-travel` to
+the venue), walkable interiors for smithy, chapel, barracks, keep, hall, house and stable (`/settlement-interior`; no
+time passes), talk, befriend, gift, teach, letters, hospitality, market buy and sell. New: **market stalls are
+tappable**, selecting the market's buy and sell actions and walking the avatar to the stall front.
+
+#### 7. Visible state
+
+- **Ownership:** banners at the hall and keep doors and on the gates in a colour derived from the place's holder
+  (`place.owner`, else the region's ruler), so a change of lord changes the banners.
+- **Prosperity** (`view.region.prosperity`): thriving towns have more people about and fuller yards; struggling towns
+  are thinner and some yards stand empty.
+- **Damage:** a real siege camp outside (`view.encampment`) leaves smoke over the three houses nearest the besiegers.
+- **Season:** the kit's summer, autumn and winter variants, as before.
+
+#### Measured (`westmark-shots.mjs --gpu 1 --heap 1`, local isolated server, headless Chrome with Metal, through `heavy.sh`)
+
+| | FPS | heap as reported | heap after forced GC | light set | baked textures |
+|---|---|---|---|---|---|
+| Juniperwatercross desktop, midday | 60 | 127 MB | 64 MB | day | 78 |
+| the same, evening (hour 19) | 60 | 67 MB | 65 MB | evening | 78 |
+| the same, night (hour 23) | 60 | 67 MB | 66 MB | night | 78 |
+| phone 390×844 DPR 2 (emulated) | 60 | 82 MB | 46 MB | day | 78 |
+| port city `region-5-p2-c2-f0-city`, desktop (raining) | 59 | 77 MB | — | overcast | 74 |
+| the same at night | 60 | 78 MB | — | night | 74 |
+
+The baked texture count stays the same across midday → evening → night: each swap drops the previous set. The port's
+water layer is 74 glints and swell lines on desktop and 32 on the phone (fewer in the rain and at night).
+
+**`compare-06.jpg`.** Top row: iteration 6 at the Rusty Hare at midday, evening and night (each the baked set the
+server's hour chose). Bottom row: the port city's coast and quay in the rain (overcast set), the phone view, and three
+approved Merlin references (river market town, harbour, timber village) as thumbnails inside the sheet.
+
+**Remaining gaps against the references, worst first:**
+1. **Water is still flat.** Depth, foam, rocks, quay, glints and boat reflections help, but the references' water
+   carries reflections of the town, lit windows and sky. The next step is a cheap reflection strip (flipped, blurred copy
+   of shoreline sprites) or a Phaser filter pass on the water band; the harbour building itself sits outside the capture.
+2. **Evening is too uniformly warm.** The roofs go rosy brown; the references keep cool slate against warm light. A
+   cooler sky fill or a lower exposure on the evening rig is a single pod re-run (about 11 minutes).
+3. **The sky is rarely in frame.** It is drawn at the world's far edge, which the default framing does not show; a
+   gentle tilt of the default camera toward the horizon would let it read.
+4. **Lanes and lawns still dominate wide views.** Yards and walls fill a third of the lawn; the plot spacing itself is
+   the layout's (`settlement-art.js`), and closing it needs a walk-graph change with its own tests.
+5. **People are still small and simple.** They now stand where their schedule says and persistent figures are larger,
+   but the figures are still the painted canvas people, not paperdoll-dressed NPCs (NPC appearance is not in the view).
+6. **Construction is not shown:** no construction state reaches the settlement view yet.
+7. **Interaction:** worship and library are reached through interiors and venues; there is no single "pray" server
+   action, and only stalls (not props) are tappable.
+8. The Ashford kit sprites and the painted pieces have no light sets; they keep the day bake under the grade.
+
+Tests: `npm test` 550/550 and 552/552 in its two passes (was 546): `tests/westmark-round5.test.js` (yards, people
+placement by schedule, banners, prosperity, damage, one light set per scene) and a light-set test in
+`tests/baked-kit.test.js`.
