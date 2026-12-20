@@ -1,0 +1,403 @@
+{
+  "width": 1440,
+  "height": 900,
+  "passed": 9,
+  "total": 9,
+  "results": [
+    {
+      "step": "first view after sign-in",
+      "ok": true,
+      "ms": 8424,
+      "detail": {
+        "page": "Map",
+        "hash": "#/world/strategic-atlas",
+        "atlasShare": 77,
+        "zoom": 6.711404575256868,
+        "base": 4.611404575256867
+      }
+    },
+    {
+      "step": "continent",
+      "ok": true,
+      "ms": 4014,
+      "detail": {
+        "band": "continent",
+        "atlasShare": 77,
+        "realms": 6,
+        "clusters": 1,
+        "movers": 2,
+        "settlementSymbols": 8,
+        "placeLabels": 7,
+        "terrain": "3d"
+      }
+    },
+    {
+      "step": "local zoom with people",
+      "ok": true,
+      "ms": 6264,
+      "detail": {
+        "here": "Redwoodham",
+        "band": "local",
+        "people": 1,
+        "tiles": [],
+        "named": [
+          "You"
+        ],
+        "placeLabels": 7,
+        "settlementSymbols": 9,
+        "pitch": 50,
+        "movers": 4
+      }
+    },
+    {
+      "step": "click a settlement: inspection sheet with actions",
+      "ok": true,
+      "ms": 1006,
+      "detail": {
+        "clicked": "Windmerecross Estate",
+        "title": "Windmerecross Estate",
+        "actions": [
+          "View Windmerecross Estate (walk its streets when you are there)",
+          "Travel here…",
+          "Buy a home here (60 gold)",
+          "Buy a farm here (120 gold)",
+          "Buy a shop here (180 gold)",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "travel here: route preview",
+      "ok": true,
+      "ms": 1826,
+      "detail": {
+        "chips": [
+          "2 dayson the road",
+          "2food",
+          "highwaymostly"
+        ],
+        "drawn": 1,
+        "go": "Set out",
+        "enabled": true
+      }
+    },
+    {
+      "step": "click a named person: who, where, and an action",
+      "ok": true,
+      "ms": 848,
+      "detail": {
+        "person": "Lord Delmont",
+        "title": "Lord Delmont",
+        "text": "PERSON\nLord Delmont\n\nGovernor of Castle Delmont · Of your realm\n\nSomewhere in Ashford (exact whereabouts not known to you)\n\nShow Ashford on the map\nPeople of the realm\nClose",
+        "actions": [
+          "Show Ashford on the map",
+          "People of the realm",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "regional view 7-region",
+      "ok": true,
+      "ms": 7919,
+      "detail": {
+        "realm": "Ashford",
+        "band": "region",
+        "pitch": 40,
+        "settlementSymbols": 8,
+        "placeLabels": 8,
+        "terrain": "3d",
+        "people": [
+          "You",
+          "Lord Delmont"
+        ],
+        "debug": {
+          "landmarks": {
+            "sprites": 16,
+            "settlements": 896,
+            "approval": "iron-oath-dev-mailbox#7 comment 7893372268 (Rowan; contact sheet kit-summer.jpg, manifest 1108f45)"
+          },
+          "requests": {
+            "raster-tile": 38,
+            "raster-dem": 137,
+            "baked/westmark": 28
+          }
+        },
+        "symbols": [
+          {
+            "name": "Silverenbridge",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Ashford:hall:0:summer",
+            "off": "[-234.45,-195.25]",
+            "ss": 0.10233668770254135,
+            "has": true,
+            "img": [
+              533,
+              451
+            ],
+            "px": [
+              82,
+              125
+            ],
+            "elev": 58823
+          },
+          {
+            "name": "Silverergate",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Ashford:hall:0:summer",
+            "off": "[-234.45,-195.25]",
+            "ss": 0.10233668770254135,
+            "has": true,
+            "img": [
+              533,
+              451
+            ],
+            "px": [
+              559,
+              154
+            ],
+            "elev": 19620
+          },
+          {
+            "name": "Stonewatercombe",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Ashford:hall:0:summer",
+            "off": "[-234.45,-195.25]",
+            "ss": 0.10233668770254135,
+            "has": true,
+            "img": [
+              533,
+              451
+            ],
+            "px": [
+              320,
+              134
+            ],
+            "elev": 34439
+          },
+          {
+            "name": "Aldermerecombe",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Ashford:hall:0:summer",
+            "off": "[-234.45,-195.25]",
+            "ss": 0.10233668770254135,
+            "has": true,
+            "img": [
+              533,
+              451
+            ],
+            "px": [
+              887,
+              133
+            ],
+            "elev": 30807
+          },
+          {
+            "name": "Oakwickham",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Ashford:hall:0:summer",
+            "off": "[-234.45,-195.25]",
+            "ss": 0.10233668770254135,
+            "has": true,
+            "img": [
+              533,
+              451
+            ],
+            "px": [
+              316,
+              264
+            ],
+            "elev": 152099
+          },
+          {
+            "name": "Cedarridgestead",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Ashford:hall:0:summer",
+            "off": "[-234.45,-195.25]",
+            "ss": 0.10233668770254135,
+            "has": true,
+            "img": [
+              533,
+              451
+            ],
+            "px": [
+              1036,
+              559
+            ],
+            "elev": 90401
+          }
+        ],
+        "elevCrest": 224893,
+        "elevLow": 68817
+      }
+    },
+    {
+      "step": "regional view 8-westmark",
+      "ok": true,
+      "ms": 9919,
+      "detail": {
+        "realm": "Westmark",
+        "band": "region",
+        "pitch": 45,
+        "settlementSymbols": 8,
+        "placeLabels": 0,
+        "terrain": "3d",
+        "people": [
+          "You"
+        ],
+        "debug": {
+          "landmarks": {
+            "sprites": 16,
+            "settlements": 896,
+            "approval": "iron-oath-dev-mailbox#7 comment 7893372268 (Rowan; contact sheet kit-summer.jpg, manifest 1108f45)"
+          },
+          "requests": {
+            "raster-tile": 38,
+            "raster-dem": 137,
+            "baked/westmark": 28
+          }
+        },
+        "symbols": [
+          {
+            "name": "Fernfieldton",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-241.5,-197.55]",
+            "ss": 0.10233668770254135,
+            "has": true,
+            "img": [
+              834,
+              479
+            ],
+            "px": [
+              401,
+              5
+            ],
+            "elev": 88029
+          },
+          {
+            "name": "Larkvalecombe",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-241.5,-197.55]",
+            "ss": 0.10233668770254135,
+            "has": true,
+            "img": [
+              834,
+              479
+            ],
+            "px": [
+              114,
+              130
+            ],
+            "elev": 58767
+          },
+          {
+            "name": "Cedarwatergate",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-241.5,-197.55]",
+            "ss": 0.10233668770254135,
+            "has": true,
+            "img": [
+              834,
+              479
+            ],
+            "px": [
+              818,
+              191
+            ],
+            "elev": 19980
+          },
+          {
+            "name": "Larkhillhurst",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-241.5,-197.55]",
+            "ss": 0.10233668770254135,
+            "has": true,
+            "img": [
+              834,
+              479
+            ],
+            "px": [
+              597,
+              -13
+            ],
+            "elev": 99017
+          },
+          {
+            "name": "Cedarhillcombe",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-241.5,-197.55]",
+            "ss": 0.10233668770254135,
+            "has": true,
+            "img": [
+              834,
+              479
+            ],
+            "px": [
+              341,
+              296
+            ],
+            "elev": 56226
+          },
+          {
+            "name": "Goldingstead",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-241.5,-197.55]",
+            "ss": 0.10233668770254135,
+            "has": true,
+            "img": [
+              834,
+              479
+            ],
+            "px": [
+              -14,
+              314
+            ],
+            "elev": 64138
+          }
+        ],
+        "elevCrest": 224893,
+        "elevLow": 69456
+      }
+    },
+    {
+      "step": "fps (zoom and pan)",
+      "ok": true,
+      "ms": 12636,
+      "detail": {
+        "fps": 44,
+        "idleFps": 50,
+        "markers": 12,
+        "heapMB": 296
+      }
+    }
+  ],
+  "shots": [
+    "t3-desktop-1-first.png",
+    "t3-desktop-2-continent.png",
+    "t3-desktop-3-local.png",
+    "t3-desktop-4-inspect.png",
+    "t3-desktop-5-route.png",
+    "t3-desktop-6-person.png",
+    "t3-desktop-7-region.png",
+    "t3-desktop-8-westmark.png"
+  ],
+  "console": []
+}
