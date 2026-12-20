@@ -6,7 +6,7 @@ import {agricultureYieldMultiplier} from './knowledge-influence.js';
 const valid=(w,a)=>a?.alive&&a.age>=18&&!w.warLedger?.captives?.[a.id];
 const positive=n=>Number.isSafeInteger(n)&&n>0&&n<=100000;
 export function economy(w){return w.economy??={leases:{},claims:{},votes:{},rivals:{},history:[],serial:0,lastDay:-1};}
-export function marketPrice(r,good,buy=true){const stock=r.market[good],target=({food:1000,wood:500,iron:200})[good]??500;const base=Math.max(2,Math.min(50,Math.ceil(5*target/(stock+target/4))));return buy?base:Math.max(1,base-1);}
+export {MARKET_TARGETS,DEFAULT_MARKET_TARGET,unitPrice,marketPrice,marketQuote,affordableLot} from './market-price.js';
 function log(w,event,data){const h=economy(w).history;h.push({day:w.day,event,...data});if(h.length>1000)h.shift();}
 export function economicAction(w,id,b){const s=economy(w),a=w.actors[id],t=w.actors[b.other],r=w.estates?.records[b.property],l=s.leases[b.lease],g=w.advancement?.guilds[b.guild];if(!valid(w,a))throw Error('available adult required');switch(b.action){
 case 'lease':{if(r?.owner!==id||!valid(w,t)||t.id===id||!positive(b.rent)||r.condition||Object.values(s.leases).some(x=>x.property===r.id&&['pending','active'].includes(x.status)))throw Error('lease unavailable');const key=String(++s.serial);s.leases[key]={id:key,property:r.id,landlord:id,tenant:t.id,rent:b.rent,status:'pending',expires:w.day+14,arrears:0};break;}

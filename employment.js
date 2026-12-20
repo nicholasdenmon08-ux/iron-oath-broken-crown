@@ -216,7 +216,7 @@ function autonomousHiring(w, secret) {
   const seekers = regionIndex(w, a => isAutonomousNpc(a) && a.alive && !isMinor(w, a) && !isCaptive(w, a.id) && !a.retired && open(a.id) && Object.values(a.professions ?? {}).some(c => c.active));
   const employers = {};
   for (const i of Object.values(w.institutions?.records ?? {})) if (isAutonomousNpc(w.actors[i.leader]) && i.treasury >= 40) (employers[i.region] ??= []).push({type: 'institution', id: i.id, wants: null});
-  for (const e of Object.values(w.enterprises?.records ?? {})) if (e.status === 'active' && isAutonomousNpc(w.actors[e.owner]) && w.actors[e.owner].gold >= 80) (employers[e.region] ??= []).push({type: 'enterprise', id: e.id, wants: ['merchant', 'artisan', 'sailor', 'miner']});
+  for (const e of Object.values(w.enterprises?.records ?? {})) if (e.status === 'active' && isAutonomousNpc(w.actors[e.owner]) && w.actors[e.owner].gold >= 80) (employers[e.region] ??= []).push({type: 'enterprise', id: e.id, wants: ['merchant', 'artisan', 'sailor', 'miner', 'soldier', 'swordsman']});
   for (const a of Object.values(w.actors)) if (isAutonomousNpc(a) && a.alive && !isMinor(w, a) && (a.rank ?? 0) >= 3 && a.gold >= Math.max(150, (a.livingReserve ?? 100) * 2)) (employers[a.regionId] ??= []).push({type: 'household', id: a.id, wants: ['household', 'soldier', 'farmer']});
   for (const [region, list] of Object.entries(employers)) {
     const pool = seekers[region] ?? [];

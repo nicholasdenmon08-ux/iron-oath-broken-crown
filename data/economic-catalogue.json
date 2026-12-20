@@ -1,0 +1,7802 @@
+{
+ "generated": "scripts/economic-catalogue.mjs (do not edit by hand)",
+ "clock": {
+  "gameDayMs": 3600000,
+  "realHoursPerGameDay": 1,
+  "note": "world-clock.js: one game day per real hour; 730 game days ≈ 30.4 real days"
+ },
+ "simulation": {
+  "source": "after",
+  "npcs": 600,
+  "days": 730,
+  "seed": "economic-audit-1"
+ },
+ "archetypeIncome": {
+  "worker": {
+   "label": "ordinary worker",
+   "inflowPerDay": 1.081,
+   "outflowPerDay": 0.838,
+   "netPerDay": 0.243,
+   "namedFlowsPerDay": {
+    "daily wage": 0.7029,
+    "goods sale": 0.2643,
+    "estate purchase": -0.2406,
+    "daily tax": -0.2133,
+    "materials purchase": -0.1655,
+    "estate revenue": 0.0616,
+    "professional:artisan": 0.048,
+    "research": -0.0134,
+    "professional:soldier": 0.0072,
+    "professional:household": 0.0056,
+    "professional:farmer": 0.0044,
+    "professional:swordsman": 0.0035,
+    "wage:household": 0.0024,
+    "wage:farmer": 0.0012,
+    "wage:soldier": 0.0008
+   }
+  },
+  "professional": {
+   "label": "skilled professional",
+   "inflowPerDay": 1.457,
+   "outflowPerDay": 1.378,
+   "netPerDay": 0.079,
+   "namedFlowsPerDay": {
+    "daily tax": -1.0973,
+    "professional:artisan": 0.5855,
+    "daily wage": 0.5151,
+    "estate revenue": 0.4865,
+    "professional:soldier": 0.099,
+    "wage:artisan": 0.0836,
+    "professional:household": 0.0797,
+    "professional:farmer": 0.0601,
+    "professional:swordsman": 0.0467,
+    "wage:soldier": 0.0236,
+    "goods sale": 0.0147,
+    "materials purchase": -0.0127,
+    "wage:household": 0.0127,
+    "wage:farmer": 0.0111,
+    "wage:swordsman": 0.0105
+   }
+  },
+  "merchant": {
+   "label": "merchant",
+   "inflowPerDay": 1.54,
+   "outflowPerDay": 1.5,
+   "netPerDay": 0.04,
+   "namedFlowsPerDay": {
+    "daily tax": -0.8532,
+    "professional:merchant": 0.8486,
+    "daily wage": 0.6852,
+    "estate revenue": 0.6331,
+    "wage:artisan": -0.1571,
+    "estate purchase": -0.0965,
+    "wage:soldier": -0.0445,
+    "materials purchase": -0.038,
+    "remote goods sale": 0.0289,
+    "wage:swordsman": -0.0217,
+    "wage:merchant": -0.0213,
+    "freight": -0.0028,
+    "branch upkeep": -0.0015,
+    "copying materials": -0.0014,
+    "fertility service": -0.0011
+   }
+  },
+  "noble": {
+   "label": "noble",
+   "inflowPerDay": 1.18,
+   "outflowPerDay": 1.29,
+   "netPerDay": -0.11,
+   "namedFlowsPerDay": {
+    "daily wage": 0.6969,
+    "estate revenue": 0.2995,
+    "daily tax": -0.2843,
+    "professional:artisan": 0.2487,
+    "professional:merchant": 0.2428,
+    "professional:soldier": 0.1938,
+    "estate purchase": -0.0548,
+    "professional:swordsman": 0.0533,
+    "goods sale": 0.0492,
+    "materials purchase": -0.0444,
+    "wage:household": -0.0232,
+    "wage:merchant": 0.0218,
+    "professional:physician": 0.0215,
+    "wage:farmer": -0.0198,
+    "wage:artisan": 0.0189
+   }
+  },
+  "ruler": {
+   "label": "ruler",
+   "inflowPerDay": 95.336,
+   "outflowPerDay": 205.992,
+   "netPerDay": -110.655,
+   "namedFlowsPerDay": {},
+   "basis": "regional treasury (named ledger flows per region-day)"
+  }
+ },
+ "counts": {
+  "entries": 125,
+  "siteGroups": 85,
+  "sites": 262
+ },
+ "entries": [
+  {
+   "id": "resource:food",
+   "category": "resource",
+   "name": "food",
+   "basePrice": 4,
+   "priceRange": [
+    2,
+    50
+   ],
+   "marketTarget": 1000,
+   "pricing": "unit price ceil(5·target/(stock+target/4)) clamped to 2..50; lots priced unit by unit (market-price.js marketQuote); sale = price − 1",
+   "regionalPrices": {
+    "firstDay": {
+     "avg": 4,
+     "min": 4,
+     "max": 4
+    },
+    "lastDay": {
+     "avg": 2,
+     "min": 2,
+     "max": 2
+    }
+   },
+   "purchase": {
+    "units10AtTarget": 49,
+    "units100AtTarget": 499,
+    "units10Scarce": 150
+   },
+   "resale": {
+    "units10AtTarget": 30,
+    "units100AtTarget": 300
+   },
+   "materials": null,
+   "labour": null,
+   "productionTime": "harvest daily; market production daily (economy.js, layers.js)",
+   "supplyDemand": {
+    "marketProductionPerDay": "workers/0.6 × 0.018 × harvest × fertility (economy.js) + population/100 (layers.js)",
+    "marketConsumptionPerDay": "population/90 (economy.js) + population/120 (layers.js)"
+   },
+   "scarcity": "price doubles roughly when stock falls to a third of target; floor 2 at gluts",
+   "transport": {
+    "freight10": 2,
+    "freight100": 14,
+    "rule": "first 20 units 1 per 5, then 1 per 8, per 3 road days, ÷ efficiency (commerce.js)"
+   },
+   "storage": {
+    "per50UnitsWeek": 1,
+    "guildPer100UnitsWeek": 1,
+    "spoilagePerWeek": 0.03
+   },
+   "profitability": {
+    "note": "trade profit = price gap between markets − spread − freight − toll − storage"
+   },
+   "source": "market-price.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 4,
+     "savingDays": 17,
+     "realHoursAtSaving": 17
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 51,
+     "realHoursAtSaving": 51
+    },
+    "merchant": {
+     "grossIncomeDays": 3,
+     "savingDays": 100,
+     "realHoursAtSaving": 100
+    },
+    "noble": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "resource:wood",
+   "category": "resource",
+   "name": "wood",
+   "basePrice": 4,
+   "priceRange": [
+    2,
+    50
+   ],
+   "marketTarget": 500,
+   "pricing": "unit price ceil(5·target/(stock+target/4)) clamped to 2..50; lots priced unit by unit (market-price.js marketQuote); sale = price − 1",
+   "regionalPrices": {
+    "firstDay": {
+     "avg": 4,
+     "min": 4,
+     "max": 4
+    },
+    "lastDay": {
+     "avg": 2,
+     "min": 2,
+     "max": 2
+    }
+   },
+   "purchase": {
+    "units10AtTarget": 49,
+    "units100AtTarget": 499,
+    "units10Scarce": 151
+   },
+   "resale": {
+    "units10AtTarget": 30,
+    "units100AtTarget": 300
+   },
+   "materials": null,
+   "labour": null,
+   "productionTime": "background extraction daily",
+   "supplyDemand": {
+    "marketProductionPerDay": "timber 5 (economy.js) + population/300 (layers.js)",
+    "marketConsumptionPerDay": "4 + population/400"
+   },
+   "scarcity": "price doubles roughly when stock falls to a third of target; floor 2 at gluts",
+   "transport": {
+    "freight10": 2,
+    "freight100": 14,
+    "rule": "first 20 units 1 per 5, then 1 per 8, per 3 road days, ÷ efficiency (commerce.js)"
+   },
+   "storage": {
+    "per50UnitsWeek": 1,
+    "guildPer100UnitsWeek": 1,
+    "spoilagePerWeek": 0
+   },
+   "profitability": {
+    "note": "trade profit = price gap between markets − spread − freight − toll − storage"
+   },
+   "source": "market-price.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 4,
+     "savingDays": 17,
+     "realHoursAtSaving": 17
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 51,
+     "realHoursAtSaving": 51
+    },
+    "merchant": {
+     "grossIncomeDays": 3,
+     "savingDays": 100,
+     "realHoursAtSaving": 100
+    },
+    "noble": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "resource:iron",
+   "category": "resource",
+   "name": "iron",
+   "basePrice": 4,
+   "priceRange": [
+    2,
+    50
+   ],
+   "marketTarget": 200,
+   "pricing": "unit price ceil(5·target/(stock+target/4)) clamped to 2..50; lots priced unit by unit (market-price.js marketQuote); sale = price − 1",
+   "regionalPrices": {
+    "firstDay": {
+     "avg": 4,
+     "min": 4,
+     "max": 4
+    },
+    "lastDay": {
+     "avg": 2,
+     "min": 2,
+     "max": 2
+    }
+   },
+   "purchase": {
+    "units10AtTarget": 49,
+    "units100AtTarget": 564,
+    "units10Scarce": 158
+   },
+   "resale": {
+    "units10AtTarget": 30,
+    "units100AtTarget": 283
+   },
+   "materials": null,
+   "labour": null,
+   "productionTime": "background extraction daily",
+   "supplyDemand": {
+    "marketProductionPerDay": "background iron 2 + population/600",
+    "marketConsumptionPerDay": "2 + population/900"
+   },
+   "scarcity": "price doubles roughly when stock falls to a third of target; floor 2 at gluts",
+   "transport": {
+    "freight10": 2,
+    "freight100": 14,
+    "rule": "first 20 units 1 per 5, then 1 per 8, per 3 road days, ÷ efficiency (commerce.js)"
+   },
+   "storage": {
+    "per50UnitsWeek": 1,
+    "guildPer100UnitsWeek": 1,
+    "spoilagePerWeek": 0
+   },
+   "profitability": {
+    "note": "trade profit = price gap between markets − spread − freight − toll − storage"
+   },
+   "source": "market-price.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 4,
+     "savingDays": 17,
+     "realHoursAtSaving": 17
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 51,
+     "realHoursAtSaving": 51
+    },
+    "merchant": {
+     "grossIncomeDays": 3,
+     "savingDays": 100,
+     "realHoursAtSaving": 100
+    },
+    "noble": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "resource:flour",
+   "category": "processed good",
+   "name": "flour",
+   "basePrice": 4,
+   "priceRange": [
+    2,
+    50
+   ],
+   "marketTarget": 500,
+   "pricing": "unit price ceil(5·target/(stock+target/4)) clamped to 2..50; lots priced unit by unit (market-price.js marketQuote); sale = price − 1",
+   "regionalPrices": null,
+   "purchase": {
+    "units10AtTarget": 49,
+    "units100AtTarget": 499,
+    "units10Scarce": 151
+   },
+   "resale": {
+    "units10AtTarget": 30,
+    "units100AtTarget": 300
+   },
+   "materials": {
+    "food": 3
+   },
+   "labour": {
+    "profession": "farmer",
+    "actionsPerBatch": 1,
+    "batchOutput": 2
+   },
+   "productionTime": "1 process action (once per actor turn)",
+   "supplyDemand": {
+    "marketProductionPerDay": "player and NPC processing only",
+    "marketConsumptionPerDay": "none"
+   },
+   "scarcity": "price doubles roughly when stock falls to a third of target; floor 2 at gluts",
+   "transport": {
+    "freight10": 2,
+    "freight100": 14,
+    "rule": "first 20 units 1 per 5, then 1 per 8, per 3 road days, ÷ efficiency (commerce.js)"
+   },
+   "storage": {
+    "per50UnitsWeek": 1,
+    "guildPer100UnitsWeek": 1,
+    "spoilagePerWeek": 0
+   },
+   "profitability": {
+    "inputsAtTarget": 12,
+    "outputAtTarget": 6,
+    "note": "processed-goods markets start empty, so early batches sell high and saturate"
+   },
+   "source": "production-chain.js recipes",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 4,
+     "savingDays": 17,
+     "realHoursAtSaving": 17
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 51,
+     "realHoursAtSaving": 51
+    },
+    "merchant": {
+     "grossIncomeDays": 3,
+     "savingDays": 100,
+     "realHoursAtSaving": 100
+    },
+    "noble": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "resource:bread",
+   "category": "processed good",
+   "name": "bread",
+   "basePrice": 4,
+   "priceRange": [
+    2,
+    50
+   ],
+   "marketTarget": 500,
+   "pricing": "unit price ceil(5·target/(stock+target/4)) clamped to 2..50; lots priced unit by unit (market-price.js marketQuote); sale = price − 1",
+   "regionalPrices": null,
+   "purchase": {
+    "units10AtTarget": 49,
+    "units100AtTarget": 499,
+    "units10Scarce": 151
+   },
+   "resale": {
+    "units10AtTarget": 30,
+    "units100AtTarget": 300
+   },
+   "materials": {
+    "flour": 2,
+    "wood": 1
+   },
+   "labour": {
+    "profession": "artisan",
+    "actionsPerBatch": 1,
+    "batchOutput": 3
+   },
+   "productionTime": "1 process action (once per actor turn)",
+   "supplyDemand": {
+    "marketProductionPerDay": "player and NPC processing only",
+    "marketConsumptionPerDay": "none"
+   },
+   "scarcity": "price doubles roughly when stock falls to a third of target; floor 2 at gluts",
+   "transport": {
+    "freight10": 2,
+    "freight100": 14,
+    "rule": "first 20 units 1 per 5, then 1 per 8, per 3 road days, ÷ efficiency (commerce.js)"
+   },
+   "storage": {
+    "per50UnitsWeek": 1,
+    "guildPer100UnitsWeek": 1,
+    "spoilagePerWeek": 0
+   },
+   "profitability": {
+    "inputsAtTarget": 12,
+    "outputAtTarget": 9,
+    "note": "processed-goods markets start empty, so early batches sell high and saturate"
+   },
+   "source": "production-chain.js recipes",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 4,
+     "savingDays": 17,
+     "realHoursAtSaving": 17
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 51,
+     "realHoursAtSaving": 51
+    },
+    "merchant": {
+     "grossIncomeDays": 3,
+     "savingDays": 100,
+     "realHoursAtSaving": 100
+    },
+    "noble": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "resource:steel",
+   "category": "processed good",
+   "name": "steel",
+   "basePrice": 4,
+   "priceRange": [
+    2,
+    50
+   ],
+   "marketTarget": 500,
+   "pricing": "unit price ceil(5·target/(stock+target/4)) clamped to 2..50; lots priced unit by unit (market-price.js marketQuote); sale = price − 1",
+   "regionalPrices": null,
+   "purchase": {
+    "units10AtTarget": 49,
+    "units100AtTarget": 499,
+    "units10Scarce": 151
+   },
+   "resale": {
+    "units10AtTarget": 30,
+    "units100AtTarget": 300
+   },
+   "materials": {
+    "iron": 3,
+    "wood": 1
+   },
+   "labour": {
+    "profession": "artisan",
+    "actionsPerBatch": 1,
+    "batchOutput": 2
+   },
+   "productionTime": "1 process action (once per actor turn)",
+   "supplyDemand": {
+    "marketProductionPerDay": "player and NPC processing only",
+    "marketConsumptionPerDay": "none"
+   },
+   "scarcity": "price doubles roughly when stock falls to a third of target; floor 2 at gluts",
+   "transport": {
+    "freight10": 2,
+    "freight100": 14,
+    "rule": "first 20 units 1 per 5, then 1 per 8, per 3 road days, ÷ efficiency (commerce.js)"
+   },
+   "storage": {
+    "per50UnitsWeek": 1,
+    "guildPer100UnitsWeek": 1,
+    "spoilagePerWeek": 0
+   },
+   "profitability": {
+    "inputsAtTarget": 16,
+    "outputAtTarget": 6,
+    "note": "processed-goods markets start empty, so early batches sell high and saturate"
+   },
+   "source": "production-chain.js recipes",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 4,
+     "savingDays": 17,
+     "realHoursAtSaving": 17
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 51,
+     "realHoursAtSaving": 51
+    },
+    "merchant": {
+     "grossIncomeDays": 3,
+     "savingDays": 100,
+     "realHoursAtSaving": 100
+    },
+    "noble": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "resource:planks",
+   "category": "processed good",
+   "name": "planks",
+   "basePrice": 4,
+   "priceRange": [
+    2,
+    50
+   ],
+   "marketTarget": 500,
+   "pricing": "unit price ceil(5·target/(stock+target/4)) clamped to 2..50; lots priced unit by unit (market-price.js marketQuote); sale = price − 1",
+   "regionalPrices": null,
+   "purchase": {
+    "units10AtTarget": 49,
+    "units100AtTarget": 499,
+    "units10Scarce": 151
+   },
+   "resale": {
+    "units10AtTarget": 30,
+    "units100AtTarget": 300
+   },
+   "materials": {
+    "wood": 3
+   },
+   "labour": {
+    "profession": "artisan",
+    "actionsPerBatch": 1,
+    "batchOutput": 2
+   },
+   "productionTime": "1 process action (once per actor turn)",
+   "supplyDemand": {
+    "marketProductionPerDay": "player and NPC processing only",
+    "marketConsumptionPerDay": "none"
+   },
+   "scarcity": "price doubles roughly when stock falls to a third of target; floor 2 at gluts",
+   "transport": {
+    "freight10": 2,
+    "freight100": 14,
+    "rule": "first 20 units 1 per 5, then 1 per 8, per 3 road days, ÷ efficiency (commerce.js)"
+   },
+   "storage": {
+    "per50UnitsWeek": 1,
+    "guildPer100UnitsWeek": 1,
+    "spoilagePerWeek": 0
+   },
+   "profitability": {
+    "inputsAtTarget": 12,
+    "outputAtTarget": 6,
+    "note": "processed-goods markets start empty, so early batches sell high and saturate"
+   },
+   "source": "production-chain.js recipes",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 4,
+     "savingDays": 17,
+     "realHoursAtSaving": 17
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 51,
+     "realHoursAtSaving": 51
+    },
+    "merchant": {
+     "grossIncomeDays": 3,
+     "savingDays": 100,
+     "realHoursAtSaving": 100
+    },
+    "noble": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "resource:tools",
+   "category": "processed good",
+   "name": "tools",
+   "basePrice": 4,
+   "priceRange": [
+    2,
+    50
+   ],
+   "marketTarget": 500,
+   "pricing": "unit price ceil(5·target/(stock+target/4)) clamped to 2..50; lots priced unit by unit (market-price.js marketQuote); sale = price − 1",
+   "regionalPrices": null,
+   "purchase": {
+    "units10AtTarget": 49,
+    "units100AtTarget": 499,
+    "units10Scarce": 151
+   },
+   "resale": {
+    "units10AtTarget": 30,
+    "units100AtTarget": 300
+   },
+   "materials": {
+    "steel": 2,
+    "planks": 1
+   },
+   "labour": {
+    "profession": "artisan",
+    "actionsPerBatch": 1,
+    "batchOutput": 1
+   },
+   "productionTime": "1 process action (once per actor turn)",
+   "supplyDemand": {
+    "marketProductionPerDay": "player and NPC processing only",
+    "marketConsumptionPerDay": "none"
+   },
+   "scarcity": "price doubles roughly when stock falls to a third of target; floor 2 at gluts",
+   "transport": {
+    "freight10": 2,
+    "freight100": 14,
+    "rule": "first 20 units 1 per 5, then 1 per 8, per 3 road days, ÷ efficiency (commerce.js)"
+   },
+   "storage": {
+    "per50UnitsWeek": 1,
+    "guildPer100UnitsWeek": 1,
+    "spoilagePerWeek": 0
+   },
+   "profitability": {
+    "inputsAtTarget": 12,
+    "outputAtTarget": 3,
+    "note": "processed-goods markets start empty, so early batches sell high and saturate"
+   },
+   "source": "production-chain.js recipes",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 4,
+     "savingDays": 17,
+     "realHoursAtSaving": 17
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 51,
+     "realHoursAtSaving": 51
+    },
+    "merchant": {
+     "grossIncomeDays": 3,
+     "savingDays": 100,
+     "realHoursAtSaving": 100
+    },
+    "noble": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "property:home",
+   "category": "property",
+   "name": "home",
+   "price": 60,
+   "purchase": {
+    "price": 60,
+    "payee": "region treasury"
+   },
+   "resale": {
+    "price": "negotiated (advancement resale/purchase, same region)"
+   },
+   "recurringIncome": {
+    "weeklyRevenue": 1,
+    "estateTaxPercentDefault": 5,
+    "netWeekly": 1,
+    "paidFrom": "region treasury (only while it can pay)"
+   },
+   "profitability": {
+    "paybackWeeks": 60,
+    "annualReturnPercent": 87
+   },
+   "supply": "one of each kind per site, fiefdom or village place",
+   "source": "estates.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 56,
+     "savingDays": 247,
+     "realHoursAtSaving": 247
+    },
+    "professional": {
+     "grossIncomeDays": 42,
+     "savingDays": 760,
+     "realHoursAtSaving": 760
+    },
+    "merchant": {
+     "grossIncomeDays": 39,
+     "savingDays": 1500,
+     "realHoursAtSaving": 1500
+    },
+    "noble": {
+     "grossIncomeDays": 51,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "property:farm",
+   "category": "property",
+   "name": "farm",
+   "price": 120,
+   "purchase": {
+    "price": 120,
+    "payee": "region treasury"
+   },
+   "resale": {
+    "price": "negotiated (advancement resale/purchase, same region)"
+   },
+   "recurringIncome": {
+    "weeklyRevenue": 8,
+    "estateTaxPercentDefault": 5,
+    "netWeekly": 8,
+    "paidFrom": "region treasury (only while it can pay)"
+   },
+   "profitability": {
+    "paybackWeeks": 15,
+    "annualReturnPercent": 347
+   },
+   "supply": "one of each kind per site, fiefdom or village place",
+   "source": "estates.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 112,
+     "savingDays": 494,
+     "realHoursAtSaving": 494
+    },
+    "professional": {
+     "grossIncomeDays": 83,
+     "savingDays": 1519,
+     "realHoursAtSaving": 1519
+    },
+    "merchant": {
+     "grossIncomeDays": 78,
+     "savingDays": 3000,
+     "realHoursAtSaving": 3000
+    },
+    "noble": {
+     "grossIncomeDays": 102,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "property:shop",
+   "category": "property",
+   "name": "shop",
+   "price": 180,
+   "purchase": {
+    "price": 180,
+    "payee": "region treasury"
+   },
+   "resale": {
+    "price": "negotiated (advancement resale/purchase, same region)"
+   },
+   "recurringIncome": {
+    "weeklyRevenue": 12,
+    "estateTaxPercentDefault": 5,
+    "netWeekly": 12,
+    "paidFrom": "region treasury (only while it can pay)"
+   },
+   "profitability": {
+    "paybackWeeks": 15,
+    "annualReturnPercent": 347
+   },
+   "supply": "one of each kind per site, fiefdom or village place",
+   "source": "estates.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 167,
+     "savingDays": 741,
+     "realHoursAtSaving": 741
+    },
+    "professional": {
+     "grossIncomeDays": 124,
+     "savingDays": 2279,
+     "realHoursAtSaving": 2279
+    },
+    "merchant": {
+     "grossIncomeDays": 117,
+     "savingDays": 4500,
+     "realHoursAtSaving": 4500
+    },
+    "noble": {
+     "grossIncomeDays": 153,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "property:estate",
+   "category": "property",
+   "name": "estate",
+   "price": 400,
+   "purchase": {
+    "price": 400,
+    "payee": "region treasury"
+   },
+   "resale": {
+    "price": "negotiated (advancement resale/purchase, same region)"
+   },
+   "recurringIncome": {
+    "weeklyRevenue": 20,
+    "estateTaxPercentDefault": 5,
+    "netWeekly": 19,
+    "paidFrom": "region treasury (only while it can pay)"
+   },
+   "profitability": {
+    "paybackWeeks": 22,
+    "annualReturnPercent": 247
+   },
+   "supply": "one of each kind per site, fiefdom or village place",
+   "source": "estates.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 371,
+     "savingDays": 1647,
+     "realHoursAtSaving": 1647
+    },
+    "professional": {
+     "grossIncomeDays": 275,
+     "savingDays": 5064,
+     "realHoursAtSaving": 5064
+    },
+    "merchant": {
+     "grossIncomeDays": 260,
+     "savingDays": 10000,
+     "realHoursAtSaving": 10000
+    },
+    "noble": {
+     "grossIncomeDays": 339,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 5,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "business:trading-house",
+   "category": "business",
+   "name": "Trading house",
+   "price": 100,
+   "purchase": {
+    "price": 100,
+    "payee": "region treasury"
+   },
+   "resale": {
+    "price": "shares sold by consent (offerShare/acceptShare)"
+   },
+   "recurring": {
+    "seat": 0
+   },
+   "capacity": {
+    "staff": 5,
+    "activeHousesPerOwner": 1
+   },
+   "source": "enterprise.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 93,
+     "savingDays": 412,
+     "realHoursAtSaving": 412
+    },
+    "professional": {
+     "grossIncomeDays": 69,
+     "savingDays": 1266,
+     "realHoursAtSaving": 1266
+    },
+    "merchant": {
+     "grossIncomeDays": 65,
+     "savingDays": 2500,
+     "realHoursAtSaving": 2500
+    },
+    "noble": {
+     "grossIncomeDays": 85,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "business:branch",
+   "category": "business",
+   "name": "Branch (second or further location)",
+   "price": 100,
+   "purchase": {
+    "price": 100,
+    "payee": "branch region treasury"
+   },
+   "recurring": {
+    "upkeepPerWeek": 3,
+    "closesAfterUnpaidWeeks": 3
+   },
+   "capacity": {
+    "maxBranches": 3
+   },
+   "benefit": "warehouse; factor buys, ships, sells and fills contracts without the owner travelling",
+   "source": "commerce.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 93,
+     "savingDays": 412,
+     "realHoursAtSaving": 412
+    },
+    "professional": {
+     "grossIncomeDays": 69,
+     "savingDays": 1266,
+     "realHoursAtSaving": 1266
+    },
+    "merchant": {
+     "grossIncomeDays": 65,
+     "savingDays": 2500,
+     "realHoursAtSaving": 2500
+    },
+    "noble": {
+     "grossIncomeDays": 85,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "recurring:storage",
+   "category": "recurring expense",
+   "name": "Warehouse storage",
+   "price": 1,
+   "unit": "per 50 units a week (guild members: per 100, plus 1 gold dues)",
+   "examples": {
+    "units100": 2,
+    "units100Guild": 2
+   },
+   "source": "commerce.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 1,
+     "savingDays": 5,
+     "realHoursAtSaving": 5
+    },
+    "professional": {
+     "grossIncomeDays": 1,
+     "savingDays": 13,
+     "realHoursAtSaving": 13
+    },
+    "merchant": {
+     "grossIncomeDays": 1,
+     "savingDays": 25,
+     "realHoursAtSaving": 25
+    },
+    "noble": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:freight",
+   "category": "service",
+   "name": "Freight",
+   "price": 2,
+   "unit": "10 units, 3 road days",
+   "examples": {
+    "units20": 4,
+    "units100": 14,
+    "units100Efficient": 10,
+    "units100SixDays": 28
+   },
+   "source": "commerce.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 2,
+     "savingDays": 9,
+     "realHoursAtSaving": 9
+    },
+    "professional": {
+     "grossIncomeDays": 2,
+     "savingDays": 26,
+     "realHoursAtSaving": 26
+    },
+    "merchant": {
+     "grossIncomeDays": 2,
+     "savingDays": 50,
+     "realHoursAtSaving": 50
+    },
+    "noble": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "contract:market-supply",
+   "category": "contract",
+   "name": "Market supply contract",
+   "price": null,
+   "terms": {
+    "quantityPerWeek": [
+     5,
+     100
+    ],
+    "weeks": [
+     1,
+     8
+    ],
+    "price": "average market quote of the whole volume at signing",
+    "penaltyShare": 0.1,
+    "breachAfterMisses": 2,
+    "availability": "only while that market is short of the good; one per region and good"
+   },
+   "source": "commerce.js",
+   "acquisition": null
+  },
+  {
+   "id": "tax:market-toll",
+   "category": "tax",
+   "name": "Market toll on enterprise sales",
+   "price": null,
+   "rate": "region tax rate (default 5 %) of the sale",
+   "payee": "the region where goods are sold",
+   "source": "commerce.js marketToll",
+   "acquisition": null
+  },
+  {
+   "id": "wage:subsistence",
+   "category": "wage",
+   "name": "Daily subsistence wage",
+   "price": 3,
+   "unit": "gold a day at most",
+   "rule": "one seventh of the treasury above its reserve, shared equally, max 3 (public-finance.js wagePlan)",
+   "payer": "region treasury",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 3,
+     "savingDays": 13,
+     "realHoursAtSaving": 13
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 38,
+     "realHoursAtSaving": 38
+    },
+    "merchant": {
+     "grossIncomeDays": 2,
+     "savingDays": 75,
+     "realHoursAtSaving": 75
+    },
+    "noble": {
+     "grossIncomeDays": 3,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "wage:employment",
+   "category": "wage",
+   "name": "Employment wage (weekly)",
+   "price": null,
+   "rule": "fair wage 3 + 2·tier + local demand/20, 1..100 a week (employment.js fairWage)",
+   "terms": [
+    28,
+    91,
+    182,
+    364
+   ],
+   "payer": "employer purse or institution treasury",
+   "acquisition": null
+  },
+  {
+   "id": "wage:professional",
+   "category": "wage",
+   "name": "Professional pay (careerTick)",
+   "price": null,
+   "rule": "paid from the region treasury for each practised day; scales with level and local demand (professions.js)",
+   "simulatedPerDay": null,
+   "acquisition": null
+  },
+  {
+   "id": "tax:daily-purse",
+   "category": "tax",
+   "name": "Daily purse tax",
+   "price": null,
+   "rate": "region tax/1000 of the purse a day (default 5 → 0.5 % a day)",
+   "payee": "region treasury",
+   "source": "world.js tick",
+   "acquisition": null
+  },
+  {
+   "id": "tax:estate",
+   "category": "tax",
+   "name": "Estate tax",
+   "price": null,
+   "rate": "estate tax rate (default 5 %) withheld from weekly estate revenue",
+   "source": "estates.js",
+   "acquisition": null
+  },
+  {
+   "id": "recurring:army-upkeep",
+   "category": "recurring expense",
+   "name": "Army upkeep",
+   "price": 1,
+   "unit": "gold per soldier a day",
+   "payee": "region treasury",
+   "source": "world.js tick",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 1,
+     "savingDays": 5,
+     "realHoursAtSaving": 5
+    },
+    "professional": {
+     "grossIncomeDays": 1,
+     "savingDays": 13,
+     "realHoursAtSaving": 13
+    },
+    "merchant": {
+     "grossIncomeDays": 1,
+     "savingDays": 25,
+     "realHoursAtSaving": 25
+    },
+    "noble": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "recurring:household-food",
+   "category": "recurring expense",
+   "name": "Household food",
+   "price": null,
+   "rule": "1 food a week plus 1 per dependent child, bought at the market quote above the living reserve (livelihood.js)",
+   "acquisition": null
+  },
+  {
+   "id": "item:wardrobe:linen_coif",
+   "category": "item",
+   "name": "Linen coif",
+   "price": 4,
+   "purchase": {
+    "price": 4,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 4,
+     "savingDays": 17,
+     "realHoursAtSaving": 17
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 51,
+     "realHoursAtSaving": 51
+    },
+    "merchant": {
+     "grossIncomeDays": 3,
+     "savingDays": 100,
+     "realHoursAtSaving": 100
+    },
+    "noble": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:kettle_hat",
+   "category": "item",
+   "name": "Kettle hat",
+   "price": 30,
+   "purchase": {
+    "price": 30,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 28,
+     "savingDays": 124,
+     "realHoursAtSaving": 124
+    },
+    "professional": {
+     "grossIncomeDays": 21,
+     "savingDays": 380,
+     "realHoursAtSaving": 380
+    },
+    "merchant": {
+     "grossIncomeDays": 20,
+     "savingDays": 750,
+     "realHoursAtSaving": 750
+    },
+    "noble": {
+     "grossIncomeDays": 26,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:nasal_helm",
+   "category": "item",
+   "name": "Nasal helm",
+   "price": 40,
+   "purchase": {
+    "price": 40,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 38,
+     "savingDays": 165,
+     "realHoursAtSaving": 165
+    },
+    "professional": {
+     "grossIncomeDays": 28,
+     "savingDays": 507,
+     "realHoursAtSaving": 507
+    },
+    "merchant": {
+     "grossIncomeDays": 26,
+     "savingDays": 1000,
+     "realHoursAtSaving": 1000
+    },
+    "noble": {
+     "grossIncomeDays": 34,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:great_helm",
+   "category": "item",
+   "name": "Great helm",
+   "price": 90,
+   "purchase": {
+    "price": 90,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 84,
+     "savingDays": 371,
+     "realHoursAtSaving": 371
+    },
+    "professional": {
+     "grossIncomeDays": 62,
+     "savingDays": 1140,
+     "realHoursAtSaving": 1140
+    },
+    "merchant": {
+     "grossIncomeDays": 59,
+     "savingDays": 2250,
+     "realHoursAtSaving": 2250
+    },
+    "noble": {
+     "grossIncomeDays": 77,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:wool_tunic",
+   "category": "item",
+   "name": "Wool tunic",
+   "price": 5,
+   "purchase": {
+    "price": 5,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 5,
+     "savingDays": 21,
+     "realHoursAtSaving": 21
+    },
+    "professional": {
+     "grossIncomeDays": 4,
+     "savingDays": 64,
+     "realHoursAtSaving": 64
+    },
+    "merchant": {
+     "grossIncomeDays": 4,
+     "savingDays": 125,
+     "realHoursAtSaving": 125
+    },
+    "noble": {
+     "grossIncomeDays": 5,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:padded_gambeson",
+   "category": "item",
+   "name": "Padded gambeson",
+   "price": 25,
+   "purchase": {
+    "price": 25,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 24,
+     "savingDays": 103,
+     "realHoursAtSaving": 103
+    },
+    "professional": {
+     "grossIncomeDays": 18,
+     "savingDays": 317,
+     "realHoursAtSaving": 317
+    },
+    "merchant": {
+     "grossIncomeDays": 17,
+     "savingDays": 625,
+     "realHoursAtSaving": 625
+    },
+    "noble": {
+     "grossIncomeDays": 22,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:mail_hauberk",
+   "category": "item",
+   "name": "Mail hauberk",
+   "price": 120,
+   "purchase": {
+    "price": 120,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 112,
+     "savingDays": 494,
+     "realHoursAtSaving": 494
+    },
+    "professional": {
+     "grossIncomeDays": 83,
+     "savingDays": 1519,
+     "realHoursAtSaving": 1519
+    },
+    "merchant": {
+     "grossIncomeDays": 78,
+     "savingDays": 3000,
+     "realHoursAtSaving": 3000
+    },
+    "noble": {
+     "grossIncomeDays": 102,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:coat_of_plates",
+   "category": "item",
+   "name": "Coat of plates",
+   "price": 200,
+   "purchase": {
+    "price": 200,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 186,
+     "savingDays": 824,
+     "realHoursAtSaving": 824
+    },
+    "professional": {
+     "grossIncomeDays": 138,
+     "savingDays": 2532,
+     "realHoursAtSaving": 2532
+    },
+    "merchant": {
+     "grossIncomeDays": 130,
+     "savingDays": 5000,
+     "realHoursAtSaving": 5000
+    },
+    "noble": {
+     "grossIncomeDays": 170,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 3,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:leather_pauldrons",
+   "category": "item",
+   "name": "Leather pauldrons",
+   "price": 18,
+   "purchase": {
+    "price": 18,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 17,
+     "savingDays": 75,
+     "realHoursAtSaving": 75
+    },
+    "professional": {
+     "grossIncomeDays": 13,
+     "savingDays": 228,
+     "realHoursAtSaving": 228
+    },
+    "merchant": {
+     "grossIncomeDays": 12,
+     "savingDays": 450,
+     "realHoursAtSaving": 450
+    },
+    "noble": {
+     "grossIncomeDays": 16,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:steel_spaulders",
+   "category": "item",
+   "name": "Steel spaulders",
+   "price": 60,
+   "purchase": {
+    "price": 60,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 56,
+     "savingDays": 247,
+     "realHoursAtSaving": 247
+    },
+    "professional": {
+     "grossIncomeDays": 42,
+     "savingDays": 760,
+     "realHoursAtSaving": 760
+    },
+    "merchant": {
+     "grossIncomeDays": 39,
+     "savingDays": 1500,
+     "realHoursAtSaving": 1500
+    },
+    "noble": {
+     "grossIncomeDays": 51,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:leather_bracers",
+   "category": "item",
+   "name": "Leather bracers",
+   "price": 8,
+   "purchase": {
+    "price": 8,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 8,
+     "savingDays": 33,
+     "realHoursAtSaving": 33
+    },
+    "professional": {
+     "grossIncomeDays": 6,
+     "savingDays": 102,
+     "realHoursAtSaving": 102
+    },
+    "merchant": {
+     "grossIncomeDays": 6,
+     "savingDays": 200,
+     "realHoursAtSaving": 200
+    },
+    "noble": {
+     "grossIncomeDays": 7,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:vambraces",
+   "category": "item",
+   "name": "Vambraces",
+   "price": 45,
+   "purchase": {
+    "price": 45,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 42,
+     "savingDays": 186,
+     "realHoursAtSaving": 186
+    },
+    "professional": {
+     "grossIncomeDays": 31,
+     "savingDays": 570,
+     "realHoursAtSaving": 570
+    },
+    "merchant": {
+     "grossIncomeDays": 30,
+     "savingDays": 1125,
+     "realHoursAtSaving": 1125
+    },
+    "noble": {
+     "grossIncomeDays": 39,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:wool_gloves",
+   "category": "item",
+   "name": "Wool gloves",
+   "price": 3,
+   "purchase": {
+    "price": 3,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 3,
+     "savingDays": 13,
+     "realHoursAtSaving": 13
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 38,
+     "realHoursAtSaving": 38
+    },
+    "merchant": {
+     "grossIncomeDays": 2,
+     "savingDays": 75,
+     "realHoursAtSaving": 75
+    },
+    "noble": {
+     "grossIncomeDays": 3,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:gauntlets",
+   "category": "item",
+   "name": "Gauntlets",
+   "price": 50,
+   "purchase": {
+    "price": 50,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 47,
+     "savingDays": 206,
+     "realHoursAtSaving": 206
+    },
+    "professional": {
+     "grossIncomeDays": 35,
+     "savingDays": 633,
+     "realHoursAtSaving": 633
+    },
+    "merchant": {
+     "grossIncomeDays": 33,
+     "savingDays": 1250,
+     "realHoursAtSaving": 1250
+    },
+    "noble": {
+     "grossIncomeDays": 43,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:wool_hose",
+   "category": "item",
+   "name": "Wool hose",
+   "price": 4,
+   "purchase": {
+    "price": 4,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 4,
+     "savingDays": 17,
+     "realHoursAtSaving": 17
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 51,
+     "realHoursAtSaving": 51
+    },
+    "merchant": {
+     "grossIncomeDays": 3,
+     "savingDays": 100,
+     "realHoursAtSaving": 100
+    },
+    "noble": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:mail_chausses",
+   "category": "item",
+   "name": "Mail chausses",
+   "price": 70,
+   "purchase": {
+    "price": 70,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 65,
+     "savingDays": 289,
+     "realHoursAtSaving": 289
+    },
+    "professional": {
+     "grossIncomeDays": 49,
+     "savingDays": 887,
+     "realHoursAtSaving": 887
+    },
+    "merchant": {
+     "grossIncomeDays": 46,
+     "savingDays": 1750,
+     "realHoursAtSaving": 1750
+    },
+    "noble": {
+     "grossIncomeDays": 60,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:turnshoes",
+   "category": "item",
+   "name": "Turnshoes",
+   "price": 4,
+   "purchase": {
+    "price": 4,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 4,
+     "savingDays": 17,
+     "realHoursAtSaving": 17
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 51,
+     "realHoursAtSaving": 51
+    },
+    "merchant": {
+     "grossIncomeDays": 3,
+     "savingDays": 100,
+     "realHoursAtSaving": 100
+    },
+    "noble": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:riding_boots",
+   "category": "item",
+   "name": "Riding boots",
+   "price": 14,
+   "purchase": {
+    "price": 14,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:travel_cloak",
+   "category": "item",
+   "name": "Travelling cloak",
+   "price": 10,
+   "purchase": {
+    "price": 10,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 10,
+     "savingDays": 42,
+     "realHoursAtSaving": 42
+    },
+    "professional": {
+     "grossIncomeDays": 7,
+     "savingDays": 127,
+     "realHoursAtSaving": 127
+    },
+    "merchant": {
+     "grossIncomeDays": 7,
+     "savingDays": 250,
+     "realHoursAtSaving": 250
+    },
+    "noble": {
+     "grossIncomeDays": 9,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:heraldic_surcoat",
+   "category": "item",
+   "name": "Heraldic surcoat",
+   "price": 16,
+   "purchase": {
+    "price": 16,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 15,
+     "savingDays": 66,
+     "realHoursAtSaving": 66
+    },
+    "professional": {
+     "grossIncomeDays": 11,
+     "savingDays": 203,
+     "realHoursAtSaving": 203
+    },
+    "merchant": {
+     "grossIncomeDays": 11,
+     "savingDays": 400,
+     "realHoursAtSaving": 400
+    },
+    "noble": {
+     "grossIncomeDays": 14,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:arming_sword",
+   "category": "item",
+   "name": "Arming sword",
+   "price": 40,
+   "purchase": {
+    "price": 40,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 38,
+     "savingDays": 165,
+     "realHoursAtSaving": 165
+    },
+    "professional": {
+     "grossIncomeDays": 28,
+     "savingDays": 507,
+     "realHoursAtSaving": 507
+    },
+    "merchant": {
+     "grossIncomeDays": 26,
+     "savingDays": 1000,
+     "realHoursAtSaving": 1000
+    },
+    "noble": {
+     "grossIncomeDays": 34,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:bearded_axe",
+   "category": "item",
+   "name": "Bearded axe",
+   "price": 28,
+   "purchase": {
+    "price": 28,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 26,
+     "savingDays": 116,
+     "realHoursAtSaving": 116
+    },
+    "professional": {
+     "grossIncomeDays": 20,
+     "savingDays": 355,
+     "realHoursAtSaving": 355
+    },
+    "merchant": {
+     "grossIncomeDays": 19,
+     "savingDays": 700,
+     "realHoursAtSaving": 700
+    },
+    "noble": {
+     "grossIncomeDays": 24,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:war_spear",
+   "category": "item",
+   "name": "War spear",
+   "price": 18,
+   "purchase": {
+    "price": 18,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 17,
+     "savingDays": 75,
+     "realHoursAtSaving": 75
+    },
+    "professional": {
+     "grossIncomeDays": 13,
+     "savingDays": 228,
+     "realHoursAtSaving": 228
+    },
+    "merchant": {
+     "grossIncomeDays": 12,
+     "savingDays": 450,
+     "realHoursAtSaving": 450
+    },
+    "noble": {
+     "grossIncomeDays": 16,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:pollaxe",
+   "category": "item",
+   "name": "Pollaxe",
+   "price": 70,
+   "purchase": {
+    "price": 70,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 65,
+     "savingDays": 289,
+     "realHoursAtSaving": 289
+    },
+    "professional": {
+     "grossIncomeDays": 49,
+     "savingDays": 887,
+     "realHoursAtSaving": 887
+    },
+    "merchant": {
+     "grossIncomeDays": 46,
+     "savingDays": 1750,
+     "realHoursAtSaving": 1750
+    },
+    "noble": {
+     "grossIncomeDays": 60,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:round_shield",
+   "category": "item",
+   "name": "Round shield",
+   "price": 25,
+   "purchase": {
+    "price": 25,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 24,
+     "savingDays": 103,
+     "realHoursAtSaving": 103
+    },
+    "professional": {
+     "grossIncomeDays": 18,
+     "savingDays": 317,
+     "realHoursAtSaving": 317
+    },
+    "merchant": {
+     "grossIncomeDays": 17,
+     "savingDays": 625,
+     "realHoursAtSaving": 625
+    },
+    "noble": {
+     "grossIncomeDays": 22,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:heater_shield",
+   "category": "item",
+   "name": "Heater shield",
+   "price": 35,
+   "purchase": {
+    "price": 35,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 33,
+     "savingDays": 145,
+     "realHoursAtSaving": 145
+    },
+    "professional": {
+     "grossIncomeDays": 25,
+     "savingDays": 444,
+     "realHoursAtSaving": 444
+    },
+    "merchant": {
+     "grossIncomeDays": 23,
+     "savingDays": 875,
+     "realHoursAtSaving": 875
+    },
+    "noble": {
+     "grossIncomeDays": 30,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:belt_pouch",
+   "category": "item",
+   "name": "Belt and pouch",
+   "price": 3,
+   "purchase": {
+    "price": 3,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 3,
+     "savingDays": 13,
+     "realHoursAtSaving": 13
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 38,
+     "realHoursAtSaving": 38
+    },
+    "merchant": {
+     "grossIncomeDays": 2,
+     "savingDays": 75,
+     "realHoursAtSaving": 75
+    },
+    "noble": {
+     "grossIncomeDays": 3,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:signet_ring",
+   "category": "item",
+   "name": "Signet ring",
+   "price": 45,
+   "purchase": {
+    "price": 45,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 42,
+     "savingDays": 186,
+     "realHoursAtSaving": 186
+    },
+    "professional": {
+     "grossIncomeDays": 31,
+     "savingDays": 570,
+     "realHoursAtSaving": 570
+    },
+    "merchant": {
+     "grossIncomeDays": 30,
+     "savingDays": 1125,
+     "realHoursAtSaving": 1125
+    },
+    "noble": {
+     "grossIncomeDays": 39,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:palfrey",
+   "category": "item",
+   "name": "Palfrey",
+   "price": 150,
+   "purchase": {
+    "price": 150,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 139,
+     "savingDays": 618,
+     "realHoursAtSaving": 618
+    },
+    "professional": {
+     "grossIncomeDays": 103,
+     "savingDays": 1899,
+     "realHoursAtSaving": 1899
+    },
+    "merchant": {
+     "grossIncomeDays": 98,
+     "savingDays": 3750,
+     "realHoursAtSaving": 3750
+    },
+    "noble": {
+     "grossIncomeDays": 128,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:wardrobe:destrier",
+   "category": "item",
+   "name": "Destrier",
+   "price": 320,
+   "purchase": {
+    "price": 320,
+    "payee": "region market"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "apparel.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 297,
+     "savingDays": 1317,
+     "realHoursAtSaving": 1317
+    },
+    "professional": {
+     "grossIncomeDays": 220,
+     "savingDays": 4051,
+     "realHoursAtSaving": 4051
+    },
+    "merchant": {
+     "grossIncomeDays": 208,
+     "savingDays": 8000,
+     "realHoursAtSaving": 8000
+    },
+    "noble": {
+     "grossIncomeDays": 272,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:dueling_blade",
+   "category": "item",
+   "name": "dueling blade",
+   "basePrice": 14,
+   "materials": {
+    "iron": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "swordsman",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:heraldic_shield",
+   "category": "item",
+   "name": "heraldic shield",
+   "basePrice": 14,
+   "materials": {
+    "wood": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "soldier",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:shadow_cloak",
+   "category": "item",
+   "name": "shadow cloak",
+   "basePrice": 14,
+   "materials": {
+    "wood": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "assassin",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:grimoire",
+   "category": "item",
+   "name": "grimoire",
+   "basePrice": 14,
+   "materials": {
+    "wood": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "witch",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:oracle_stone",
+   "category": "item",
+   "name": "oracle stone",
+   "basePrice": 14,
+   "materials": {
+    "wood": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "seer",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:runic_staff",
+   "category": "item",
+   "name": "runic staff",
+   "basePrice": 14,
+   "materials": {
+    "wood": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "sorcerer",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:forge_hammer",
+   "category": "item",
+   "name": "forge hammer",
+   "basePrice": 14,
+   "materials": {
+    "iron": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "artisan",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:trade_ledger",
+   "category": "item",
+   "name": "trade ledger",
+   "basePrice": 14,
+   "materials": {
+    "wood": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "merchant",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:medical_case",
+   "category": "item",
+   "name": "medical case",
+   "basePrice": 14,
+   "materials": {
+    "wood": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "physician",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:survey_compass",
+   "category": "item",
+   "name": "survey compass",
+   "basePrice": 14,
+   "materials": {
+    "iron": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "explorer",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:rare_manuscript",
+   "category": "item",
+   "name": "rare manuscript",
+   "basePrice": 14,
+   "materials": {
+    "wood": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "scholar",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:diplomatic_seal",
+   "category": "item",
+   "name": "diplomatic seal",
+   "basePrice": 14,
+   "materials": {
+    "iron": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "diplomat",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:farm_tools",
+   "category": "item",
+   "name": "farm tools",
+   "basePrice": 14,
+   "materials": {
+    "iron": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "farmer",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:sacred_relic",
+   "category": "item",
+   "name": "sacred relic",
+   "basePrice": 14,
+   "materials": {
+    "wood": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "clergy",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:steward_ledger",
+   "category": "item",
+   "name": "steward ledger",
+   "basePrice": 14,
+   "materials": {
+    "wood": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "household",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:cipher_book",
+   "category": "item",
+   "name": "cipher book",
+   "basePrice": 14,
+   "materials": {
+    "wood": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "spy",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:navigation_chart",
+   "category": "item",
+   "name": "navigation chart",
+   "basePrice": 14,
+   "materials": {
+    "wood": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "sailor",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:crafted:guild_token",
+   "category": "item",
+   "name": "guild token",
+   "basePrice": 14,
+   "materials": {
+    "iron": 3
+   },
+   "labour": {
+    "profession": "artisan (crafter)",
+    "usedBy": "criminal",
+    "perDay": 1
+   },
+   "purchase": {
+    "price": "max(10, market quote of 3 materials)",
+    "payee": "region"
+   },
+   "resale": {
+    "price": null,
+    "note": "no resale route"
+   },
+   "source": "possessions.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 13,
+     "savingDays": 58,
+     "realHoursAtSaving": 58
+    },
+    "professional": {
+     "grossIncomeDays": 10,
+     "savingDays": 178,
+     "realHoursAtSaving": 178
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 350,
+     "realHoursAtSaving": 350
+    },
+    "noble": {
+     "grossIncomeDays": 12,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:recruit:levy",
+   "category": "military",
+   "name": "levy",
+   "price": 50,
+   "unit": "per soldier",
+   "stats": {
+    "cost": 10,
+    "power": 8,
+    "upkeep": 1
+   },
+   "recurring": {
+    "upkeepPerDay": 1
+   },
+   "payee": "region treasury",
+   "source": "world.js units",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 47,
+     "savingDays": 206,
+     "realHoursAtSaving": 206
+    },
+    "professional": {
+     "grossIncomeDays": 35,
+     "savingDays": 633,
+     "realHoursAtSaving": 633
+    },
+    "merchant": {
+     "grossIncomeDays": 33,
+     "savingDays": 1250,
+     "realHoursAtSaving": 1250
+    },
+    "noble": {
+     "grossIncomeDays": 43,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:recruit:spear",
+   "category": "military",
+   "name": "spear",
+   "price": 110,
+   "unit": "per soldier",
+   "stats": {
+    "cost": 22,
+    "power": 30,
+    "upkeep": 2
+   },
+   "recurring": {
+    "upkeepPerDay": 1
+   },
+   "payee": "region treasury",
+   "source": "world.js units",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 102,
+     "savingDays": 453,
+     "realHoursAtSaving": 453
+    },
+    "professional": {
+     "grossIncomeDays": 76,
+     "savingDays": 1393,
+     "realHoursAtSaving": 1393
+    },
+    "merchant": {
+     "grossIncomeDays": 72,
+     "savingDays": 2750,
+     "realHoursAtSaving": 2750
+    },
+    "noble": {
+     "grossIncomeDays": 94,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:recruit:sword",
+   "category": "military",
+   "name": "sword",
+   "price": 175,
+   "unit": "per soldier",
+   "stats": {
+    "cost": 35,
+    "power": 25,
+    "upkeep": 3
+   },
+   "recurring": {
+    "upkeepPerDay": 1
+   },
+   "payee": "region treasury",
+   "source": "world.js units",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 162,
+     "savingDays": 721,
+     "realHoursAtSaving": 721
+    },
+    "professional": {
+     "grossIncomeDays": 121,
+     "savingDays": 2216,
+     "realHoursAtSaving": 2216
+    },
+    "merchant": {
+     "grossIncomeDays": 114,
+     "savingDays": 4375,
+     "realHoursAtSaving": 4375
+    },
+    "noble": {
+     "grossIncomeDays": 149,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:recruit:archer",
+   "category": "military",
+   "name": "archer",
+   "price": 150,
+   "unit": "per soldier",
+   "stats": {
+    "cost": 30,
+    "power": 10,
+    "upkeep": 3
+   },
+   "recurring": {
+    "upkeepPerDay": 1
+   },
+   "payee": "region treasury",
+   "source": "world.js units",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 139,
+     "savingDays": 618,
+     "realHoursAtSaving": 618
+    },
+    "professional": {
+     "grossIncomeDays": 103,
+     "savingDays": 1899,
+     "realHoursAtSaving": 1899
+    },
+    "merchant": {
+     "grossIncomeDays": 98,
+     "savingDays": 3750,
+     "realHoursAtSaving": 3750
+    },
+    "noble": {
+     "grossIncomeDays": 128,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:recruit:crossbow",
+   "category": "military",
+   "name": "crossbow",
+   "price": 225,
+   "unit": "per soldier",
+   "stats": {
+    "cost": 45,
+    "power": 15,
+    "upkeep": 4
+   },
+   "recurring": {
+    "upkeepPerDay": 1
+   },
+   "payee": "region treasury",
+   "source": "world.js units",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 209,
+     "savingDays": 926,
+     "realHoursAtSaving": 926
+    },
+    "professional": {
+     "grossIncomeDays": 155,
+     "savingDays": 2849,
+     "realHoursAtSaving": 2849
+    },
+    "merchant": {
+     "grossIncomeDays": 147,
+     "savingDays": 5625,
+     "realHoursAtSaving": 5625
+    },
+    "noble": {
+     "grossIncomeDays": 191,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 3,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:recruit:lightCavalry",
+   "category": "military",
+   "name": "lightCavalry",
+   "price": 200,
+   "unit": "per soldier",
+   "stats": {
+    "cost": 40,
+    "power": 20,
+    "upkeep": 5
+   },
+   "recurring": {
+    "upkeepPerDay": 1
+   },
+   "payee": "region treasury",
+   "source": "world.js units",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 186,
+     "savingDays": 824,
+     "realHoursAtSaving": 824
+    },
+    "professional": {
+     "grossIncomeDays": 138,
+     "savingDays": 2532,
+     "realHoursAtSaving": 2532
+    },
+    "merchant": {
+     "grossIncomeDays": 130,
+     "savingDays": 5000,
+     "realHoursAtSaving": 5000
+    },
+    "noble": {
+     "grossIncomeDays": 170,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 3,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:recruit:heavyCavalry",
+   "category": "military",
+   "name": "heavyCavalry",
+   "price": 325,
+   "unit": "per soldier",
+   "stats": {
+    "cost": 65,
+    "power": 55,
+    "upkeep": 8
+   },
+   "recurring": {
+    "upkeepPerDay": 1
+   },
+   "payee": "region treasury",
+   "source": "world.js units",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 301,
+     "savingDays": 1338,
+     "realHoursAtSaving": 1338
+    },
+    "professional": {
+     "grossIncomeDays": 224,
+     "savingDays": 4114,
+     "realHoursAtSaving": 4114
+    },
+    "merchant": {
+     "grossIncomeDays": 212,
+     "savingDays": 8125,
+     "realHoursAtSaving": 8125
+    },
+    "noble": {
+     "grossIncomeDays": 276,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:recruit:guard",
+   "category": "military",
+   "name": "guard",
+   "price": 375,
+   "unit": "per soldier",
+   "stats": {
+    "cost": 75,
+    "power": 70,
+    "upkeep": 10
+   },
+   "recurring": {
+    "upkeepPerDay": 1
+   },
+   "payee": "region treasury",
+   "source": "world.js units",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 347,
+     "savingDays": 1544,
+     "realHoursAtSaving": 1544
+    },
+    "professional": {
+     "grossIncomeDays": 258,
+     "savingDays": 4747,
+     "realHoursAtSaving": 4747
+    },
+    "merchant": {
+     "grossIncomeDays": 244,
+     "savingDays": 9375,
+     "realHoursAtSaving": 9375
+    },
+    "noble": {
+     "grossIncomeDays": 318,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 4,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:recruit:engineer",
+   "category": "military",
+   "name": "engineer",
+   "price": 75,
+   "unit": "per soldier",
+   "stats": {
+    "cost": 15,
+    "power": 20,
+    "upkeep": 6
+   },
+   "recurring": {
+    "upkeepPerDay": 1
+   },
+   "payee": "region treasury",
+   "source": "world.js units",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 70,
+     "savingDays": 309,
+     "realHoursAtSaving": 309
+    },
+    "professional": {
+     "grossIncomeDays": 52,
+     "savingDays": 950,
+     "realHoursAtSaving": 950
+    },
+    "merchant": {
+     "grossIncomeDays": 49,
+     "savingDays": 1875,
+     "realHoursAtSaving": 1875
+    },
+    "noble": {
+     "grossIncomeDays": 64,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:recruit:mercenary",
+   "category": "military",
+   "name": "mercenary",
+   "price": 225,
+   "unit": "per soldier",
+   "stats": {
+    "cost": 45,
+    "power": 35,
+    "upkeep": 9
+   },
+   "recurring": {
+    "upkeepPerDay": 1
+   },
+   "payee": "region treasury",
+   "source": "world.js units",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 209,
+     "savingDays": 926,
+     "realHoursAtSaving": 926
+    },
+    "professional": {
+     "grossIncomeDays": 155,
+     "savingDays": 2849,
+     "realHoursAtSaving": 2849
+    },
+    "merchant": {
+     "grossIncomeDays": 147,
+     "savingDays": 5625,
+     "realHoursAtSaving": 5625
+    },
+    "noble": {
+     "grossIncomeDays": 191,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 3,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:healer:physician",
+   "category": "service",
+   "name": "physician healer",
+   "price": 12,
+   "source": "life.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 12,
+     "savingDays": 50,
+     "realHoursAtSaving": 50
+    },
+    "professional": {
+     "grossIncomeDays": 9,
+     "savingDays": 152,
+     "realHoursAtSaving": 152
+    },
+    "merchant": {
+     "grossIncomeDays": 8,
+     "savingDays": 300,
+     "realHoursAtSaving": 300
+    },
+    "noble": {
+     "grossIncomeDays": 11,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:healer:medic",
+   "category": "service",
+   "name": "medic healer",
+   "price": 6,
+   "source": "life.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 6,
+     "savingDays": 25,
+     "realHoursAtSaving": 25
+    },
+    "professional": {
+     "grossIncomeDays": 5,
+     "savingDays": 76,
+     "realHoursAtSaving": 76
+    },
+    "merchant": {
+     "grossIncomeDays": 4,
+     "savingDays": 150,
+     "realHoursAtSaving": 150
+    },
+    "noble": {
+     "grossIncomeDays": 6,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:healer:cleric",
+   "category": "service",
+   "name": "cleric healer",
+   "price": 8,
+   "source": "life.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 8,
+     "savingDays": 33,
+     "realHoursAtSaving": 33
+    },
+    "professional": {
+     "grossIncomeDays": 6,
+     "savingDays": 102,
+     "realHoursAtSaving": 102
+    },
+    "merchant": {
+     "grossIncomeDays": 6,
+     "savingDays": 200,
+     "realHoursAtSaving": 200
+    },
+    "noble": {
+     "grossIncomeDays": 7,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:healer:family",
+   "category": "service",
+   "name": "family healer",
+   "price": 0,
+   "source": "life.js",
+   "acquisition": null
+  },
+  {
+   "id": "service:healer:rest",
+   "category": "service",
+   "name": "rest healer",
+   "price": 0,
+   "source": "life.js",
+   "acquisition": null
+  },
+  {
+   "id": "item:companion:dog",
+   "category": "item",
+   "name": "dog",
+   "price": 20,
+   "recurring": {
+    "lifeYears": 12
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 19,
+     "savingDays": 83,
+     "realHoursAtSaving": 83
+    },
+    "professional": {
+     "grossIncomeDays": 14,
+     "savingDays": 254,
+     "realHoursAtSaving": 254
+    },
+    "merchant": {
+     "grossIncomeDays": 13,
+     "savingDays": 500,
+     "realHoursAtSaving": 500
+    },
+    "noble": {
+     "grossIncomeDays": 17,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:cat",
+   "category": "item",
+   "name": "cat",
+   "price": 10,
+   "recurring": {
+    "lifeYears": 15
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 10,
+     "savingDays": 42,
+     "realHoursAtSaving": 42
+    },
+    "professional": {
+     "grossIncomeDays": 7,
+     "savingDays": 127,
+     "realHoursAtSaving": 127
+    },
+    "merchant": {
+     "grossIncomeDays": 7,
+     "savingDays": 250,
+     "realHoursAtSaving": 250
+    },
+    "noble": {
+     "grossIncomeDays": 9,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:falcon",
+   "category": "item",
+   "name": "falcon",
+   "price": 40,
+   "recurring": {
+    "lifeYears": 15
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 38,
+     "savingDays": 165,
+     "realHoursAtSaving": 165
+    },
+    "professional": {
+     "grossIncomeDays": 28,
+     "savingDays": 507,
+     "realHoursAtSaving": 507
+    },
+    "merchant": {
+     "grossIncomeDays": 26,
+     "savingDays": 1000,
+     "realHoursAtSaving": 1000
+    },
+    "noble": {
+     "grossIncomeDays": 34,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:horse",
+   "category": "item",
+   "name": "horse",
+   "price": 60,
+   "recurring": {
+    "lifeYears": 25
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 56,
+     "savingDays": 247,
+     "realHoursAtSaving": 247
+    },
+    "professional": {
+     "grossIncomeDays": 42,
+     "savingDays": 760,
+     "realHoursAtSaving": 760
+    },
+    "merchant": {
+     "grossIncomeDays": 39,
+     "savingDays": 1500,
+     "realHoursAtSaving": 1500
+    },
+    "noble": {
+     "grossIncomeDays": 51,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:raven",
+   "category": "item",
+   "name": "raven",
+   "price": 30,
+   "recurring": {
+    "lifeYears": 20
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 28,
+     "savingDays": 124,
+     "realHoursAtSaving": 124
+    },
+    "professional": {
+     "grossIncomeDays": 21,
+     "savingDays": 380,
+     "realHoursAtSaving": 380
+    },
+    "merchant": {
+     "grossIncomeDays": 20,
+     "savingDays": 750,
+     "realHoursAtSaving": 750
+    },
+    "noble": {
+     "grossIncomeDays": 26,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:owl",
+   "category": "item",
+   "name": "owl",
+   "price": 35,
+   "recurring": {
+    "lifeYears": 15
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 33,
+     "savingDays": 145,
+     "realHoursAtSaving": 145
+    },
+    "professional": {
+     "grossIncomeDays": 25,
+     "savingDays": 444,
+     "realHoursAtSaving": 444
+    },
+    "merchant": {
+     "grossIncomeDays": 23,
+     "savingDays": 875,
+     "realHoursAtSaving": 875
+    },
+    "noble": {
+     "grossIncomeDays": 30,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:wolf",
+   "category": "item",
+   "name": "wolf",
+   "price": 100,
+   "recurring": {
+    "lifeYears": 14
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 93,
+     "savingDays": 412,
+     "realHoursAtSaving": 412
+    },
+    "professional": {
+     "grossIncomeDays": 69,
+     "savingDays": 1266,
+     "realHoursAtSaving": 1266
+    },
+    "merchant": {
+     "grossIncomeDays": 65,
+     "savingDays": 2500,
+     "realHoursAtSaving": 2500
+    },
+    "noble": {
+     "grossIncomeDays": 85,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:fox",
+   "category": "item",
+   "name": "fox",
+   "price": 35,
+   "recurring": {
+    "lifeYears": 10
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 33,
+     "savingDays": 145,
+     "realHoursAtSaving": 145
+    },
+    "professional": {
+     "grossIncomeDays": 25,
+     "savingDays": 444,
+     "realHoursAtSaving": 444
+    },
+    "merchant": {
+     "grossIncomeDays": 23,
+     "savingDays": 875,
+     "realHoursAtSaving": 875
+    },
+    "noble": {
+     "grossIncomeDays": 30,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:bear",
+   "category": "item",
+   "name": "bear",
+   "price": 180,
+   "recurring": {
+    "lifeYears": 25
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 167,
+     "savingDays": 741,
+     "realHoursAtSaving": 741
+    },
+    "professional": {
+     "grossIncomeDays": 124,
+     "savingDays": 2279,
+     "realHoursAtSaving": 2279
+    },
+    "merchant": {
+     "grossIncomeDays": 117,
+     "savingDays": 4500,
+     "realHoursAtSaving": 4500
+    },
+    "noble": {
+     "grossIncomeDays": 153,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:lion",
+   "category": "item",
+   "name": "lion",
+   "price": 250,
+   "recurring": {
+    "lifeYears": 20
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 232,
+     "savingDays": 1029,
+     "realHoursAtSaving": 1029
+    },
+    "professional": {
+     "grossIncomeDays": 172,
+     "savingDays": 3165,
+     "realHoursAtSaving": 3165
+    },
+    "merchant": {
+     "grossIncomeDays": 163,
+     "savingDays": 6250,
+     "realHoursAtSaving": 6250
+    },
+    "noble": {
+     "grossIncomeDays": 212,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 3,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:eagle",
+   "category": "item",
+   "name": "eagle",
+   "price": 70,
+   "recurring": {
+    "lifeYears": 25
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 65,
+     "savingDays": 289,
+     "realHoursAtSaving": 289
+    },
+    "professional": {
+     "grossIncomeDays": 49,
+     "savingDays": 887,
+     "realHoursAtSaving": 887
+    },
+    "merchant": {
+     "grossIncomeDays": 46,
+     "savingDays": 1750,
+     "realHoursAtSaving": 1750
+    },
+    "noble": {
+     "grossIncomeDays": 60,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:hawk",
+   "category": "item",
+   "name": "hawk",
+   "price": 45,
+   "recurring": {
+    "lifeYears": 15
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 42,
+     "savingDays": 186,
+     "realHoursAtSaving": 186
+    },
+    "professional": {
+     "grossIncomeDays": 31,
+     "savingDays": 570,
+     "realHoursAtSaving": 570
+    },
+    "merchant": {
+     "grossIncomeDays": 30,
+     "savingDays": 1125,
+     "realHoursAtSaving": 1125
+    },
+    "noble": {
+     "grossIncomeDays": 39,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:pigeon",
+   "category": "item",
+   "name": "pigeon",
+   "price": 10,
+   "recurring": {
+    "lifeYears": 12
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 10,
+     "savingDays": 42,
+     "realHoursAtSaving": 42
+    },
+    "professional": {
+     "grossIncomeDays": 7,
+     "savingDays": 127,
+     "realHoursAtSaving": 127
+    },
+    "merchant": {
+     "grossIncomeDays": 7,
+     "savingDays": 250,
+     "realHoursAtSaving": 250
+    },
+    "noble": {
+     "grossIncomeDays": 9,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:ferret",
+   "category": "item",
+   "name": "ferret",
+   "price": 15,
+   "recurring": {
+    "lifeYears": 8
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 14,
+     "savingDays": 62,
+     "realHoursAtSaving": 62
+    },
+    "professional": {
+     "grossIncomeDays": 11,
+     "savingDays": 190,
+     "realHoursAtSaving": 190
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 375,
+     "realHoursAtSaving": 375
+    },
+    "noble": {
+     "grossIncomeDays": 13,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:rabbit",
+   "category": "item",
+   "name": "rabbit",
+   "price": 8,
+   "recurring": {
+    "lifeYears": 9
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 8,
+     "savingDays": 33,
+     "realHoursAtSaving": 33
+    },
+    "professional": {
+     "grossIncomeDays": 6,
+     "savingDays": 102,
+     "realHoursAtSaving": 102
+    },
+    "merchant": {
+     "grossIncomeDays": 6,
+     "savingDays": 200,
+     "realHoursAtSaving": 200
+    },
+    "noble": {
+     "grossIncomeDays": 7,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:donkey",
+   "category": "item",
+   "name": "donkey",
+   "price": 30,
+   "recurring": {
+    "lifeYears": 30
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 28,
+     "savingDays": 124,
+     "realHoursAtSaving": 124
+    },
+    "professional": {
+     "grossIncomeDays": 21,
+     "savingDays": 380,
+     "realHoursAtSaving": 380
+    },
+    "merchant": {
+     "grossIncomeDays": 20,
+     "savingDays": 750,
+     "realHoursAtSaving": 750
+    },
+    "noble": {
+     "grossIncomeDays": 26,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:mule",
+   "category": "item",
+   "name": "mule",
+   "price": 45,
+   "recurring": {
+    "lifeYears": 30
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 42,
+     "savingDays": 186,
+     "realHoursAtSaving": 186
+    },
+    "professional": {
+     "grossIncomeDays": 31,
+     "savingDays": 570,
+     "realHoursAtSaving": 570
+    },
+    "merchant": {
+     "grossIncomeDays": 30,
+     "savingDays": 1125,
+     "realHoursAtSaving": 1125
+    },
+    "noble": {
+     "grossIncomeDays": 39,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:camel",
+   "category": "item",
+   "name": "camel",
+   "price": 80,
+   "recurring": {
+    "lifeYears": 40
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 75,
+     "savingDays": 330,
+     "realHoursAtSaving": 330
+    },
+    "professional": {
+     "grossIncomeDays": 55,
+     "savingDays": 1013,
+     "realHoursAtSaving": 1013
+    },
+    "merchant": {
+     "grossIncomeDays": 52,
+     "savingDays": 2000,
+     "realHoursAtSaving": 2000
+    },
+    "noble": {
+     "grossIncomeDays": 68,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:parrot",
+   "category": "item",
+   "name": "parrot",
+   "price": 50,
+   "recurring": {
+    "lifeYears": 45
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 47,
+     "savingDays": 206,
+     "realHoursAtSaving": 206
+    },
+    "professional": {
+     "grossIncomeDays": 35,
+     "savingDays": 633,
+     "realHoursAtSaving": 633
+    },
+    "merchant": {
+     "grossIncomeDays": 33,
+     "savingDays": 1250,
+     "realHoursAtSaving": 1250
+    },
+    "noble": {
+     "grossIncomeDays": 43,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:monkey",
+   "category": "item",
+   "name": "monkey",
+   "price": 65,
+   "recurring": {
+    "lifeYears": 25
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 61,
+     "savingDays": 268,
+     "realHoursAtSaving": 268
+    },
+    "professional": {
+     "grossIncomeDays": 45,
+     "savingDays": 823,
+     "realHoursAtSaving": 823
+    },
+    "merchant": {
+     "grossIncomeDays": 43,
+     "savingDays": 1625,
+     "realHoursAtSaving": 1625
+    },
+    "noble": {
+     "grossIncomeDays": 56,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:elephant",
+   "category": "item",
+   "name": "elephant",
+   "price": 400,
+   "recurring": {
+    "lifeYears": 60
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 371,
+     "savingDays": 1647,
+     "realHoursAtSaving": 1647
+    },
+    "professional": {
+     "grossIncomeDays": 275,
+     "savingDays": 5064,
+     "realHoursAtSaving": 5064
+    },
+    "merchant": {
+     "grossIncomeDays": 260,
+     "savingDays": 10000,
+     "realHoursAtSaving": 10000
+    },
+    "noble": {
+     "grossIncomeDays": 339,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 5,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:tiger",
+   "category": "item",
+   "name": "tiger",
+   "price": 250,
+   "recurring": {
+    "lifeYears": 20
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 232,
+     "savingDays": 1029,
+     "realHoursAtSaving": 1029
+    },
+    "professional": {
+     "grossIncomeDays": 172,
+     "savingDays": 3165,
+     "realHoursAtSaving": 3165
+    },
+    "merchant": {
+     "grossIncomeDays": 163,
+     "savingDays": 6250,
+     "realHoursAtSaving": 6250
+    },
+    "noble": {
+     "grossIncomeDays": 212,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 3,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "item:companion:unicorn",
+   "category": "item",
+   "name": "unicorn",
+   "price": 500,
+   "recurring": {
+    "lifeYears": 100
+   },
+   "source": "household.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 463,
+     "savingDays": 2058,
+     "realHoursAtSaving": 2058
+    },
+    "professional": {
+     "grossIncomeDays": 344,
+     "savingDays": 6330,
+     "realHoursAtSaving": 6330
+    },
+    "merchant": {
+     "grossIncomeDays": 325,
+     "savingDays": 12500,
+     "realHoursAtSaving": 12500
+    },
+    "noble": {
+     "grossIncomeDays": 424,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 6,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:hospitality:dinner",
+   "category": "service",
+   "name": "dinner",
+   "price": 5,
+   "unit": "plus 2 gold and 2 food a guest",
+   "materials": {
+    "food": 5
+   },
+   "benefit": {
+    "trust": 2
+   },
+   "reward": null,
+   "source": "hospitality.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 5,
+     "savingDays": 21,
+     "realHoursAtSaving": 21
+    },
+    "professional": {
+     "grossIncomeDays": 4,
+     "savingDays": 64,
+     "realHoursAtSaving": 64
+    },
+    "merchant": {
+     "grossIncomeDays": 4,
+     "savingDays": 125,
+     "realHoursAtSaving": 125
+    },
+    "noble": {
+     "grossIncomeDays": 5,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:hospitality:banquet",
+   "category": "service",
+   "name": "banquet",
+   "price": 20,
+   "unit": "plus 2 gold and 2 food a guest",
+   "materials": {
+    "food": 20
+   },
+   "benefit": {
+    "trust": 5
+   },
+   "reward": null,
+   "source": "hospitality.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 19,
+     "savingDays": 83,
+     "realHoursAtSaving": 83
+    },
+    "professional": {
+     "grossIncomeDays": 14,
+     "savingDays": 254,
+     "realHoursAtSaving": 254
+    },
+    "merchant": {
+     "grossIncomeDays": 13,
+     "savingDays": 500,
+     "realHoursAtSaving": 500
+    },
+    "noble": {
+     "grossIncomeDays": 17,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:hospitality:festival",
+   "category": "service",
+   "name": "festival",
+   "price": 40,
+   "unit": "plus 2 gold and 2 food a guest",
+   "materials": {
+    "food": 40
+   },
+   "benefit": {
+    "trust": 7
+   },
+   "reward": null,
+   "source": "hospitality.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 38,
+     "savingDays": 165,
+     "realHoursAtSaving": 165
+    },
+    "professional": {
+     "grossIncomeDays": 28,
+     "savingDays": 507,
+     "realHoursAtSaving": 507
+    },
+    "merchant": {
+     "grossIncomeDays": 26,
+     "savingDays": 1000,
+     "realHoursAtSaving": 1000
+    },
+    "noble": {
+     "grossIncomeDays": 34,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:hospitality:memorial",
+   "category": "service",
+   "name": "memorial",
+   "price": 15,
+   "unit": "plus 2 gold and 2 food a guest",
+   "materials": {
+    "food": 15
+   },
+   "benefit": {
+    "trust": 4
+   },
+   "reward": null,
+   "source": "hospitality.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 14,
+     "savingDays": 62,
+     "realHoursAtSaving": 62
+    },
+    "professional": {
+     "grossIncomeDays": 11,
+     "savingDays": 190,
+     "realHoursAtSaving": 190
+    },
+    "merchant": {
+     "grossIncomeDays": 10,
+     "savingDays": 375,
+     "realHoursAtSaving": 375
+    },
+    "noble": {
+     "grossIncomeDays": 13,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:hospitality:wedding",
+   "category": "service",
+   "name": "wedding",
+   "price": 30,
+   "unit": "plus 2 gold and 2 food a guest",
+   "materials": {
+    "food": 30
+   },
+   "benefit": {
+    "trust": 6
+   },
+   "reward": null,
+   "source": "hospitality.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 28,
+     "savingDays": 124,
+     "realHoursAtSaving": 124
+    },
+    "professional": {
+     "grossIncomeDays": 21,
+     "savingDays": 380,
+     "realHoursAtSaving": 380
+    },
+    "merchant": {
+     "grossIncomeDays": 20,
+     "savingDays": 750,
+     "realHoursAtSaving": 750
+    },
+    "noble": {
+     "grossIncomeDays": 26,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:hospitality:tournament",
+   "category": "service",
+   "name": "tournament",
+   "price": 50,
+   "unit": "plus 2 gold and 2 food a guest",
+   "materials": {
+    "food": 25
+   },
+   "benefit": {
+    "trust": 4
+   },
+   "reward": {
+    "prize": 20,
+    "from": "region treasury"
+   },
+   "source": "hospitality.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 47,
+     "savingDays": 206,
+     "realHoursAtSaving": 206
+    },
+    "professional": {
+     "grossIncomeDays": 35,
+     "savingDays": 633,
+     "realHoursAtSaving": 633
+    },
+    "merchant": {
+     "grossIncomeDays": 33,
+     "savingDays": 1250,
+     "realHoursAtSaving": 1250
+    },
+    "noble": {
+     "grossIncomeDays": 43,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:hospitality:hunt",
+   "category": "service",
+   "name": "hunt",
+   "price": 10,
+   "unit": "plus 2 gold and 2 food a guest",
+   "materials": {
+    "food": 10
+   },
+   "benefit": {
+    "trust": 3
+   },
+   "reward": null,
+   "source": "hospitality.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 10,
+     "savingDays": 42,
+     "realHoursAtSaving": 42
+    },
+    "professional": {
+     "grossIncomeDays": 7,
+     "savingDays": 127,
+     "realHoursAtSaving": 127
+    },
+    "merchant": {
+     "grossIncomeDays": 7,
+     "savingDays": 250,
+     "realHoursAtSaving": 250
+    },
+    "noble": {
+     "grossIncomeDays": 9,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:library:tutor",
+   "category": "service",
+   "name": "Grand Library tutor",
+   "price": 2,
+   "source": "library.js FEES",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 2,
+     "savingDays": 9,
+     "realHoursAtSaving": 9
+    },
+    "professional": {
+     "grossIncomeDays": 2,
+     "savingDays": 26,
+     "realHoursAtSaving": 26
+    },
+    "merchant": {
+     "grossIncomeDays": 2,
+     "savingDays": 50,
+     "realHoursAtSaving": 50
+    },
+    "noble": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:library:scribeWage",
+   "category": "service",
+   "name": "Grand Library scribeWage",
+   "price": 2,
+   "source": "library.js FEES",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 2,
+     "savingDays": 9,
+     "realHoursAtSaving": 9
+    },
+    "professional": {
+     "grossIncomeDays": 2,
+     "savingDays": 26,
+     "realHoursAtSaving": 26
+    },
+    "merchant": {
+     "grossIncomeDays": 2,
+     "savingDays": 50,
+     "realHoursAtSaving": 50
+    },
+    "noble": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:library:stipend",
+   "category": "service",
+   "name": "Grand Library stipend",
+   "price": 1,
+   "source": "library.js FEES",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 1,
+     "savingDays": 5,
+     "realHoursAtSaving": 5
+    },
+    "professional": {
+     "grossIncomeDays": 1,
+     "savingDays": 13,
+     "realHoursAtSaving": 13
+    },
+    "merchant": {
+     "grossIncomeDays": 1,
+     "savingDays": 25,
+     "realHoursAtSaving": 25
+    },
+    "noble": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:library:summonsStipend",
+   "category": "service",
+   "name": "Grand Library summonsStipend",
+   "price": 5,
+   "source": "library.js FEES",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 5,
+     "savingDays": 21,
+     "realHoursAtSaving": 21
+    },
+    "professional": {
+     "grossIncomeDays": 4,
+     "savingDays": 64,
+     "realHoursAtSaving": 64
+    },
+    "merchant": {
+     "grossIncomeDays": 4,
+     "savingDays": 125,
+     "realHoursAtSaving": 125
+    },
+    "noble": {
+     "grossIncomeDays": 5,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "reward:missions",
+   "category": "reward",
+   "name": "Mission rewards",
+   "price": null,
+   "templates": 9816,
+   "withGold": 7641,
+   "gold": {
+    "min": 8,
+    "median": 15,
+    "p90": 23,
+    "max": 500
+   },
+   "rule": "escrowed from the issuer when offered; paid once by outcome (success 100 %, partial or failure less), remainder back to the issuer (engine.js)",
+   "acquisition": null
+  },
+  {
+   "id": "reward:estate-revenue",
+   "category": "reward",
+   "name": "Estate revenue",
+   "price": null,
+   "rule": "weekly from the region treasury (see property:*)",
+   "acquisition": null
+  },
+  {
+   "id": "reward:tournament",
+   "category": "reward",
+   "name": "Tournament prize",
+   "price": 20,
+   "payer": "region treasury",
+   "note": "hosting costs 50 gold + 2 a guest",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 19,
+     "savingDays": 83,
+     "realHoursAtSaving": 83
+    },
+    "professional": {
+     "grossIncomeDays": 14,
+     "savingDays": 254,
+     "realHoursAtSaving": 254
+    },
+    "merchant": {
+     "grossIncomeDays": 13,
+     "savingDays": 500,
+     "realHoursAtSaving": 500
+    },
+    "noble": {
+     "grossIncomeDays": 17,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  }
+ ],
+ "codeSites": [
+  {
+   "id": "site:advancement.js|advancementAction:guild",
+   "category": "fee",
+   "description": "Guild membership: 5 gold to the guild treasury",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:advancement.js|advancementTick",
+   "category": "threshold",
+   "description": "NPC career choices: joining a guild (15), entering service (10), buying a home (240)",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "15",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "240",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:alpha-life.js|lifeTick",
+   "category": "price",
+   "description": "Alpha daily life: household provisions 5 food for 5 gold to the region; family legacy 10 gold to a child; goal thresholds 50/300/350/100/1000",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "50",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "300",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "350",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "100",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "1000",
+     "count": 1
+    },
+    {
+     "kind": "transfer",
+     "label": "household provisions",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "transfer",
+     "label": "family legacy",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:ambition.js|pursue",
+   "category": "threshold",
+   "description": "NPC life aims: buy a farm (120) or home (60) above their reserve; office aim pays the 5-gold guild fee above 15",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "120",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "60",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "15",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:apparel.js|module",
+   "category": "table",
+   "description": "Wardrobe price list (see entries \"item:wardrobe:*\"); paid to the region market",
+   "literals": [
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "4",
+     "count": 3
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "30",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "40",
+     "count": 2
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "90",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "25",
+     "count": 2
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "120",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "200",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "18",
+     "count": 2
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "60",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "8",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "45",
+     "count": 2
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "3",
+     "count": 2
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "50",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "70",
+     "count": 2
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "14",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "16",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "28",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "35",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "150",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "320",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:bloodlines.js|bloodlineTick",
+   "category": "transfer",
+   "description": "Bloodline aid: an NPC with 250+ gives 10 gold to a kin member under 75",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "250",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "75",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:demography.js|demographicTick",
+   "category": "threshold",
+   "description": "Migration and household formation consider NPCs under 300 gold as poor",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "300",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:diplomacy.js|diplomacyTick",
+   "category": "relief",
+   "description": "Diplomatic relief: 10 gold to a troubled region (needs 110, at most 200 a campaign)",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "110",
+     "count": 1
+    },
+    {
+     "kind": "transfer",
+     "label": "diplomatic relief",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:employment.js|autonomousHiring",
+   "category": "threshold",
+   "description": "An NPC trading house hires only while its owner has 80 gold",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "80",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:enterprise.js|autonomousTrade",
+   "category": "threshold",
+   "description": "An NPC house trades only above a 200 gold reserve (300 in autumn and winter)",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "200",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:enterprise.js|enterpriseAction:found",
+   "category": "fee",
+   "description": "Founding a trading house: 100 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "100",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "100",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "100",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:enterprise.js|enterpriseTick",
+   "category": "threshold",
+   "description": "An NPC merchant founds a trading house at 300 gold",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "300",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:enterprise.js|investmentTick",
+   "category": "threshold",
+   "description": "NPC minority holders under 100 gold sell their shares back",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "100",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:estates.js|estateAction:service",
+   "category": "fee",
+   "description": "Granted-estate service: 1 gold a day to the region",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "1",
+     "count": 1
+    },
+    {
+     "kind": "transfer",
+     "label": "estate service",
+     "amount": "1",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:estates.js|estates",
+   "category": "table",
+   "description": "Estate prices: home 60, farm 120, shop 180, estate 400 (see \"property:*\")",
+   "literals": [
+    {
+     "kind": "table",
+     "label": "prices",
+     "amount": "60,120,180,400",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:fealty.js|compactAction",
+   "category": "threshold",
+   "description": "A relief petition requires 30 gold",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "30",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:fertility-services.js|fertilityServiceTick",
+   "category": "service",
+   "description": "Fertility support: 10 gold fee between NPCs with 100+ gold",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "100",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "fee",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:formations.js|formationAction",
+   "category": "service",
+   "description": "War animals: treatment 8 gold and 2 food; training 10 gold; paid to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "8",
+     "count": 1
+    },
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "8",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "8",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:hierarchy.js|hierarchyAction",
+   "category": "relief",
+   "description": "Seat relief: 10 gold to the region, unrest −3",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:higher-sacred.js|higherAction:relic",
+   "category": "price",
+   "description": "Moonstone seal relic: 30 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "30",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "30",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "30",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:higher-sacred.js|higherAction:relief",
+   "category": "relief",
+   "description": "Order relief: 10 gold from the order to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:hospitality.js|hospitalityTick",
+   "category": "threshold",
+   "description": "NPCs host gatherings with 100 gold and 60 food",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "100",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:hospitality.js|module",
+   "category": "table",
+   "description": "Gathering costs (gold, food, trust): see \"service:hospitality:*\"",
+   "literals": [
+    {
+     "kind": "table",
+     "label": "types",
+     "amount": "5,5,2",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:house-legacy.js|houseLegacyTick",
+   "category": "transfer",
+   "description": "House legacy: NPC patriarchs fund children (10 gold) or regional stability (10 gold); thresholds 100/200/210/310",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 3
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 3
+    },
+    {
+     "kind": "threshold",
+     "amount": "1",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "210",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "200",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "310",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "100",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:household.js|householdAction",
+   "category": "price",
+   "description": "Household: facilities 100, handler 25, counterwatch 15, unicorn quest 500, forgery 12, authentication 5, watch 10; paid to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "100",
+     "count": 1
+    },
+    {
+     "kind": "debit",
+     "amount": "25",
+     "count": 1
+    },
+    {
+     "kind": "debit",
+     "amount": "15",
+     "count": 1
+    },
+    {
+     "kind": "debit",
+     "amount": "500",
+     "count": 1
+    },
+    {
+     "kind": "debit",
+     "amount": "12",
+     "count": 1
+    },
+    {
+     "kind": "debit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "100",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "25",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "15",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "500",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "12",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "100",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "25",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "15",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "500",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "12",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|archiveCampaignTick",
+   "category": "threshold",
+   "description": "Archive campaign threshold 102",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "102",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionAction",
+   "category": "fee",
+   "description": "Founding an institution: 100 gold becomes its treasury",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "100",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "100",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionAction:archiveTurn",
+   "category": "fee",
+   "description": "Archive preservation: 2 gold to the region",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "2",
+     "count": 1
+    },
+    {
+     "kind": "transfer",
+     "label": "archive preservation",
+     "amount": "2",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionAction:build",
+   "category": "fee",
+   "description": "Institution building: 150 gold",
+   "literals": [
+    {
+     "kind": "credit",
+     "amount": "150",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionAction:dispatchDefense",
+   "category": "fee",
+   "description": "Expedition to defend an institution: 10 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionAction:evacuate",
+   "category": "fee",
+   "description": "Evacuating an institution: 20 gold",
+   "literals": [
+    {
+     "kind": "credit",
+     "amount": "20",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionAction:project",
+   "category": "fee",
+   "description": "Institution project: 50 gold from its treasury to the region",
+   "literals": [
+    {
+     "kind": "credit",
+     "amount": "50",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionAction:rebuild",
+   "category": "fee",
+   "description": "Rebuilding an institution: 150 gold from its treasury",
+   "literals": [
+    {
+     "kind": "credit",
+     "amount": "150",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionAction:recoverManuscript",
+   "category": "fee",
+   "description": "Manuscript recovery: 10 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionAction:relocate",
+   "category": "fee",
+   "description": "Relocating an institution: 50 gold from its treasury",
+   "literals": [
+    {
+     "kind": "credit",
+     "amount": "50",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionAction:suspendServices",
+   "category": "fee",
+   "description": "Suspending services: 25 gold",
+   "literals": [
+    {
+     "kind": "credit",
+     "amount": "25",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionAction:train",
+   "category": "service",
+   "description": "Institution training: 5 gold to its treasury",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionCrisisTick",
+   "category": "threshold",
+   "description": "Crisis response requires 150 in the treasury",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "150",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionPoliticsTick",
+   "category": "recurring",
+   "description": "Institution politics: 5 gold upkeep",
+   "literals": [
+    {
+     "kind": "credit",
+     "amount": "5",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|institutionTick",
+   "category": "threshold",
+   "description": "NPC institution membership and founding thresholds (110, 350)",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "110",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "350",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:institutions.js|libraryTick",
+   "category": "threshold",
+   "description": "Library patronage threshold 120",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "120",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:integration.js|integrationTick",
+   "category": "threshold",
+   "description": "NPC goal \"survival\" below 50 gold",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "50",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:intelligence.js|networkAction",
+   "category": "price",
+   "description": "Spy network: recruitment offer 10 (escrow), assignment 5 to the agent, safe house 80 to the region, double-agent offer 15 (escrow)",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 2
+    },
+    {
+     "kind": "debit",
+     "amount": "5",
+     "count": 2
+    },
+    {
+     "kind": "debit",
+     "amount": "80",
+     "count": 1
+    },
+    {
+     "kind": "debit",
+     "amount": "15",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "5",
+     "count": 2
+    },
+    {
+     "kind": "credit",
+     "amount": "80",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 2
+    },
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 2
+    },
+    {
+     "kind": "threshold",
+     "amount": "80",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "15",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:intelligence.js|networkTick",
+   "category": "relief",
+   "description": "Agents spend 10 gold on unrest above 60; thresholds 5/10/25/30",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "25",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "30",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:intentions.js|intentionTick",
+   "category": "fee",
+   "description": "NPC weekly intentions: security 20, study 5, build reputation 10, all to the region; saving below 30",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "20",
+     "count": 1
+    },
+    {
+     "kind": "debit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "20",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "30",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "20",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:intrigue.js|courtAction:faction",
+   "category": "fee",
+   "description": "Founding a court faction: 20 gold held as the faction fund",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "20",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "20",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:intrigue.js|courtAction:persuade",
+   "category": "fee",
+   "description": "An audience to persuade: 5 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:intrigue.js|courtAction:scout",
+   "category": "fee",
+   "description": "Scouting at court: 5 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:intrigue.js|courtTick",
+   "category": "relief",
+   "description": "Stability plans spend 10 gold a stage to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:journeys.js|institutionOptions",
+   "category": "threshold",
+   "description": "UI shows the defence expedition when the player has 10 gold",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "id": "site:knowledge.js|npcAutonomy",
+   "category": "threshold",
+   "description": "NPC research needs 20 gold; a scribe needs 30",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "20",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "30",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:layers.js|agendaTick",
+   "category": "relief",
+   "description": "Divine agendas fund 20 gold of relief when unrest is 60+",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "20",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "20",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "20",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:legacy.js|legacyTick",
+   "category": "relief",
+   "description": "Rowan's long plan: 10 gold relief to a region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:library.js|module",
+   "category": "table",
+   "description": "Grand Library fees: tutor 2, scribe wage 2, stipend 1, summons stipend 5",
+   "literals": [
+    {
+     "kind": "named",
+     "label": "stipend",
+     "amount": "1",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:life.js|module",
+   "category": "table",
+   "description": "Healers: physician 12, medic 6, cleric 8, family 0 (see \"service:healer:*\")",
+   "literals": [
+    {
+     "kind": "named",
+     "label": "cost",
+     "amount": "12",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "cost",
+     "amount": "6",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "cost",
+     "amount": "8",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:livelihood.js|livelihoodTick",
+   "category": "wage",
+   "description": "NPC commissions offer 10 gold; materials are bought from the market out of the fee",
+   "literals": [
+    {
+     "kind": "named",
+     "label": "pay",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:living-complete.js|completeAction:workshop",
+   "category": "price",
+   "description": "Workshop: 40 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "40",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "40",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "40",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:living-complete.js|completeTick",
+   "category": "fee",
+   "description": "Retainers buy 2 goods (2 gold, 1 to the retainer and 1 to the region); Rowan relief 15; thresholds 100/250",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "2",
+     "count": 1
+    },
+    {
+     "kind": "debit",
+     "amount": "15",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "15",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "2",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "100",
+     "count": 2
+    },
+    {
+     "kind": "threshold",
+     "amount": "250",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:living.js|livingTick",
+   "category": "threshold",
+   "description": "Letters authentication (5) and provisions strategy (35) thresholds",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "35",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:npc-schedule.js|townSchedules",
+   "category": "threshold",
+   "description": "NPCs visit the tavern with 2–3 gold (schedule only; no gold moves)",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "3",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "2",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:politics.js|politicalAction:respond",
+   "category": "transfer",
+   "description": "Feudal aid: resources 20 gold lord → vassal; protection garrison 10 gold to the lord's region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "20",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "20",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "20",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "transfer",
+     "label": "protection garrison",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:portfolio.js|portfolioView",
+   "category": "threshold",
+   "description": "Portfolio warns below a 200 gold reserve",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "200",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:possessions.js|craftItemAction",
+   "category": "service",
+   "description": "Item repair: 5 gold to the region (crafting itself costs max(10, market value of 3 materials))",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:possessions.js|module",
+   "category": "table",
+   "description": "Item types (bonuses, not prices)",
+   "literals": [
+    {
+     "kind": "table",
+     "label": "itemTypes",
+     "amount": "5",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:professions.js|careerTick",
+   "category": "threshold",
+   "description": "A lord pays professional service from 20 gold",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "20",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:property-production.js|propertyProductionAction",
+   "category": "fee",
+   "description": "Opening a worksite craft: 15 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "15",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "15",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "15",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:property-production.js|propertyProductionTick",
+   "category": "wage",
+   "description": "Worksite operation: 2 gold a day owner → worker",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "2",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "2",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "2",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:relationships.js|gift",
+   "category": "transfer",
+   "description": "Gifts: at least 1 gold",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "1",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:religion.js|religionTick",
+   "category": "threshold",
+   "description": "Religious commissions threshold 25",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "25",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:rowan.js|rowanTick",
+   "category": "relief",
+   "description": "Rowan relief: 10 gold to a troubled region",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "transfer",
+     "label": "Rowan relief",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:sacred.js|sacredAction:mediate",
+   "category": "relief",
+   "description": "Mediation: 5 gold from the institution to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:sacred.js|sacredAction:sanctuary",
+   "category": "service",
+   "description": "Sanctuary: 3 gold to the institution",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "3",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "3",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "3",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:sacred.js|sacredAction:study",
+   "category": "service",
+   "description": "Sacred study: 2 gold to the institution",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "2",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "2",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "2",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:sacred.js|sacredTick",
+   "category": "recurring",
+   "description": "Festival contributions: 10 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "10",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:service.js|serviceAction:craft",
+   "category": "price",
+   "description": "Sacred artifact: 15 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "15",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "15",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "15",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:service.js|serviceAction:study",
+   "category": "service",
+   "description": "Religious study: 2 gold to the institution",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "2",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "2",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "2",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:service.js|serviceTick",
+   "category": "wage",
+   "description": "Retainers: up to 3 gold a week lord → retainer; institutions spend 5 on unrest",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:succession.js|successionAction:enforceClaim",
+   "category": "fee",
+   "description": "Enforcing a claim: 50 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "50",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "50",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "50",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:succession.js|successionAction:investigate",
+   "category": "fee",
+   "description": "Investigating plots: 15 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "15",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "15",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "15",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:succession.js|successionAction:plot",
+   "category": "fee",
+   "description": "Starting a plot: 20 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "20",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "20",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "20",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:succession.js|successionAction:sponsor",
+   "category": "threshold",
+   "description": "Sponsoring a claim requires 1 gold",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "1",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:succession.js|successionTick",
+   "category": "recurring",
+   "description": "An active plot costs 5 gold a week to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:weather.js|weatherRitual",
+   "category": "service",
+   "description": "Weather ritual: 30 gold and 5 food to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "30",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "30",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "30",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:world-depth.js|depthTick",
+   "category": "transfer",
+   "description": "Friends aid friends: 10 gold from NPCs with 300+ to friends under 75; thresholds 50/100",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "10",
+     "count": 3
+    },
+    {
+     "kind": "credit",
+     "amount": "10",
+     "count": 3
+    },
+    {
+     "kind": "threshold",
+     "amount": "300",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "75",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "100",
+     "count": 2
+    },
+    {
+     "kind": "threshold",
+     "amount": "50",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "id": "site:world.js|train",
+   "category": "fee",
+   "description": "Training a skill: 5 gold to the region",
+   "literals": [
+    {
+     "kind": "debit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "credit",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "threshold",
+     "amount": "5",
+     "count": 1
+    }
+   ]
+  }
+ ],
+ "siteKeys": [
+  "advancement.js|credit|advancementAction:guild||5",
+  "advancement.js|debit|advancementAction:guild||5",
+  "advancement.js|threshold|advancementAction:guild||5",
+  "advancement.js|threshold|advancementTick||10",
+  "advancement.js|threshold|advancementTick||15",
+  "advancement.js|threshold|advancementTick||240",
+  "alpha-life.js|threshold|lifeTick||10",
+  "alpha-life.js|threshold|lifeTick||100",
+  "alpha-life.js|threshold|lifeTick||1000",
+  "alpha-life.js|threshold|lifeTick||300",
+  "alpha-life.js|threshold|lifeTick||350",
+  "alpha-life.js|threshold|lifeTick||50",
+  "alpha-life.js|transfer|lifeTick|family legacy|10",
+  "alpha-life.js|transfer|lifeTick|household provisions|5",
+  "ambition.js|threshold|pursue||120",
+  "ambition.js|threshold|pursue||15",
+  "ambition.js|threshold|pursue||60",
+  "apparel.js|named|module|price|10",
+  "apparel.js|named|module|price|120",
+  "apparel.js|named|module|price|14",
+  "apparel.js|named|module|price|150",
+  "apparel.js|named|module|price|16",
+  "apparel.js|named|module|price|18",
+  "apparel.js|named|module|price|200",
+  "apparel.js|named|module|price|25",
+  "apparel.js|named|module|price|28",
+  "apparel.js|named|module|price|3",
+  "apparel.js|named|module|price|30",
+  "apparel.js|named|module|price|320",
+  "apparel.js|named|module|price|35",
+  "apparel.js|named|module|price|4",
+  "apparel.js|named|module|price|40",
+  "apparel.js|named|module|price|45",
+  "apparel.js|named|module|price|5",
+  "apparel.js|named|module|price|50",
+  "apparel.js|named|module|price|60",
+  "apparel.js|named|module|price|70",
+  "apparel.js|named|module|price|8",
+  "apparel.js|named|module|price|90",
+  "bloodlines.js|credit|bloodlineTick||10",
+  "bloodlines.js|debit|bloodlineTick||10",
+  "bloodlines.js|threshold|bloodlineTick||250",
+  "bloodlines.js|threshold|bloodlineTick||75",
+  "demography.js|threshold|demographicTick||300",
+  "diplomacy.js|threshold|diplomacyTick||110",
+  "diplomacy.js|transfer|diplomacyTick|diplomatic relief|10",
+  "employment.js|threshold|autonomousHiring||80",
+  "enterprise.js|credit|enterpriseAction:found||100",
+  "enterprise.js|debit|enterpriseAction:found||100",
+  "enterprise.js|threshold|autonomousTrade||200",
+  "enterprise.js|threshold|enterpriseAction:found||100",
+  "enterprise.js|threshold|enterpriseTick||300",
+  "enterprise.js|threshold|investmentTick||100",
+  "estates.js|table|estates|prices|60,120,180,400",
+  "estates.js|threshold|estateAction:service||1",
+  "estates.js|transfer|estateAction:service|estate service|1",
+  "fealty.js|threshold|compactAction||30",
+  "fertility-services.js|named|fertilityServiceTick|fee|10",
+  "fertility-services.js|threshold|fertilityServiceTick||100",
+  "formations.js|credit|formationAction||10",
+  "formations.js|credit|formationAction||8",
+  "formations.js|debit|formationAction||10",
+  "formations.js|debit|formationAction||8",
+  "formations.js|threshold|formationAction||10",
+  "formations.js|threshold|formationAction||8",
+  "hierarchy.js|credit|hierarchyAction||10",
+  "hierarchy.js|debit|hierarchyAction||10",
+  "hierarchy.js|threshold|hierarchyAction||10",
+  "higher-sacred.js|credit|higherAction:relic||30",
+  "higher-sacred.js|credit|higherAction:relief||10",
+  "higher-sacred.js|debit|higherAction:relic||30",
+  "higher-sacred.js|debit|higherAction:relief||10",
+  "higher-sacred.js|threshold|higherAction:relic||30",
+  "higher-sacred.js|threshold|higherAction:relief||10",
+  "hospitality.js|table|module|types|5,5,2",
+  "hospitality.js|threshold|hospitalityTick||100",
+  "house-legacy.js|credit|houseLegacyTick||10",
+  "house-legacy.js|debit|houseLegacyTick||10",
+  "house-legacy.js|threshold|houseLegacyTick||1",
+  "house-legacy.js|threshold|houseLegacyTick||100",
+  "house-legacy.js|threshold|houseLegacyTick||200",
+  "house-legacy.js|threshold|houseLegacyTick||210",
+  "house-legacy.js|threshold|houseLegacyTick||310",
+  "household.js|credit|householdAction||10",
+  "household.js|credit|householdAction||100",
+  "household.js|credit|householdAction||12",
+  "household.js|credit|householdAction||15",
+  "household.js|credit|householdAction||25",
+  "household.js|credit|householdAction||5",
+  "household.js|credit|householdAction||500",
+  "household.js|debit|householdAction||10",
+  "household.js|debit|householdAction||100",
+  "household.js|debit|householdAction||12",
+  "household.js|debit|householdAction||15",
+  "household.js|debit|householdAction||25",
+  "household.js|debit|householdAction||5",
+  "household.js|debit|householdAction||500",
+  "household.js|threshold|householdAction||10",
+  "household.js|threshold|householdAction||100",
+  "household.js|threshold|householdAction||12",
+  "household.js|threshold|householdAction||15",
+  "household.js|threshold|householdAction||25",
+  "household.js|threshold|householdAction||5",
+  "household.js|threshold|householdAction||500",
+  "institutions.js|credit|institutionAction:build||150",
+  "institutions.js|credit|institutionAction:dispatchDefense||10",
+  "institutions.js|credit|institutionAction:evacuate||20",
+  "institutions.js|credit|institutionAction:project||50",
+  "institutions.js|credit|institutionAction:rebuild||150",
+  "institutions.js|credit|institutionAction:recoverManuscript||10",
+  "institutions.js|credit|institutionAction:relocate||50",
+  "institutions.js|credit|institutionAction:suspendServices||25",
+  "institutions.js|credit|institutionAction:train||5",
+  "institutions.js|credit|institutionPoliticsTick||5",
+  "institutions.js|debit|institutionAction:dispatchDefense||10",
+  "institutions.js|debit|institutionAction:recoverManuscript||10",
+  "institutions.js|debit|institutionAction:train||5",
+  "institutions.js|debit|institutionAction||100",
+  "institutions.js|threshold|archiveCampaignTick||102",
+  "institutions.js|threshold|institutionAction:archiveTurn||2",
+  "institutions.js|threshold|institutionAction:dispatchDefense||10",
+  "institutions.js|threshold|institutionAction:recoverManuscript||10",
+  "institutions.js|threshold|institutionAction:train||5",
+  "institutions.js|threshold|institutionAction||100",
+  "institutions.js|threshold|institutionCrisisTick||150",
+  "institutions.js|threshold|institutionTick||110",
+  "institutions.js|threshold|institutionTick||350",
+  "institutions.js|threshold|libraryTick||120",
+  "institutions.js|transfer|institutionAction:archiveTurn|archive preservation|2",
+  "integration.js|threshold|integrationTick||50",
+  "intelligence.js|credit|networkAction||10",
+  "intelligence.js|credit|networkAction||5",
+  "intelligence.js|credit|networkAction||80",
+  "intelligence.js|credit|networkTick||10",
+  "intelligence.js|debit|networkAction||10",
+  "intelligence.js|debit|networkAction||15",
+  "intelligence.js|debit|networkAction||5",
+  "intelligence.js|debit|networkAction||80",
+  "intelligence.js|debit|networkTick||10",
+  "intelligence.js|threshold|networkAction||10",
+  "intelligence.js|threshold|networkAction||15",
+  "intelligence.js|threshold|networkAction||5",
+  "intelligence.js|threshold|networkAction||80",
+  "intelligence.js|threshold|networkTick||10",
+  "intelligence.js|threshold|networkTick||25",
+  "intelligence.js|threshold|networkTick||30",
+  "intelligence.js|threshold|networkTick||5",
+  "intentions.js|credit|intentionTick||10",
+  "intentions.js|credit|intentionTick||20",
+  "intentions.js|credit|intentionTick||5",
+  "intentions.js|debit|intentionTick||10",
+  "intentions.js|debit|intentionTick||20",
+  "intentions.js|debit|intentionTick||5",
+  "intentions.js|threshold|intentionTick||10",
+  "intentions.js|threshold|intentionTick||20",
+  "intentions.js|threshold|intentionTick||30",
+  "intentions.js|threshold|intentionTick||5",
+  "intrigue.js|credit|courtAction:persuade||5",
+  "intrigue.js|credit|courtAction:scout||5",
+  "intrigue.js|credit|courtTick||10",
+  "intrigue.js|debit|courtAction:faction||20",
+  "intrigue.js|debit|courtAction:persuade||5",
+  "intrigue.js|debit|courtAction:scout||5",
+  "intrigue.js|debit|courtTick||10",
+  "intrigue.js|threshold|courtAction:faction||20",
+  "intrigue.js|threshold|courtAction:persuade||5",
+  "intrigue.js|threshold|courtAction:scout||5",
+  "intrigue.js|threshold|courtTick||10",
+  "journeys.js|threshold|institutionOptions||10",
+  "knowledge.js|threshold|npcAutonomy||20",
+  "knowledge.js|threshold|npcAutonomy||30",
+  "layers.js|credit|agendaTick||20",
+  "layers.js|debit|agendaTick||20",
+  "layers.js|threshold|agendaTick||20",
+  "legacy.js|credit|legacyTick||10",
+  "legacy.js|debit|legacyTick||10",
+  "legacy.js|threshold|legacyTick||10",
+  "library.js|named|module|stipend|1",
+  "life.js|named|module|cost|12",
+  "life.js|named|module|cost|6",
+  "life.js|named|module|cost|8",
+  "livelihood.js|named|livelihoodTick|pay|10",
+  "living-complete.js|credit|completeAction:workshop||40",
+  "living-complete.js|credit|completeTick||15",
+  "living-complete.js|debit|completeAction:workshop||40",
+  "living-complete.js|debit|completeTick||15",
+  "living-complete.js|debit|completeTick||2",
+  "living-complete.js|threshold|completeAction:workshop||40",
+  "living-complete.js|threshold|completeTick||100",
+  "living-complete.js|threshold|completeTick||2",
+  "living-complete.js|threshold|completeTick||250",
+  "living.js|threshold|livingTick||35",
+  "living.js|threshold|livingTick||5",
+  "npc-schedule.js|threshold|townSchedules||2",
+  "npc-schedule.js|threshold|townSchedules||3",
+  "politics.js|credit|politicalAction:respond||20",
+  "politics.js|debit|politicalAction:respond||20",
+  "politics.js|threshold|politicalAction:respond||10",
+  "politics.js|threshold|politicalAction:respond||20",
+  "politics.js|transfer|politicalAction:respond|protection garrison|10",
+  "portfolio.js|threshold|portfolioView||200",
+  "possessions.js|credit|craftItemAction||5",
+  "possessions.js|debit|craftItemAction||5",
+  "possessions.js|table|module|itemTypes|5",
+  "possessions.js|threshold|craftItemAction||5",
+  "professions.js|threshold|careerTick||20",
+  "property-production.js|credit|propertyProductionAction||15",
+  "property-production.js|credit|propertyProductionTick||2",
+  "property-production.js|debit|propertyProductionAction||15",
+  "property-production.js|debit|propertyProductionTick||2",
+  "property-production.js|threshold|propertyProductionAction||15",
+  "property-production.js|threshold|propertyProductionTick||2",
+  "relationships.js|threshold|gift||1",
+  "religion.js|threshold|religionTick||25",
+  "rowan.js|threshold|rowanTick||10",
+  "rowan.js|transfer|rowanTick|Rowan relief|10",
+  "sacred.js|credit|sacredAction:mediate||5",
+  "sacred.js|credit|sacredAction:sanctuary||3",
+  "sacred.js|credit|sacredAction:study||2",
+  "sacred.js|credit|sacredTick||10",
+  "sacred.js|debit|sacredAction:mediate||5",
+  "sacred.js|debit|sacredAction:sanctuary||3",
+  "sacred.js|debit|sacredAction:study||2",
+  "sacred.js|debit|sacredTick||10",
+  "sacred.js|threshold|sacredAction:mediate||5",
+  "sacred.js|threshold|sacredAction:sanctuary||3",
+  "sacred.js|threshold|sacredAction:study||2",
+  "sacred.js|threshold|sacredTick||10",
+  "service.js|credit|serviceAction:craft||15",
+  "service.js|credit|serviceAction:study||2",
+  "service.js|credit|serviceTick||5",
+  "service.js|debit|serviceAction:craft||15",
+  "service.js|debit|serviceAction:study||2",
+  "service.js|debit|serviceTick||5",
+  "service.js|threshold|serviceAction:craft||15",
+  "service.js|threshold|serviceAction:study||2",
+  "service.js|threshold|serviceTick||5",
+  "succession.js|credit|successionAction:enforceClaim||50",
+  "succession.js|credit|successionAction:investigate||15",
+  "succession.js|credit|successionAction:plot||20",
+  "succession.js|credit|successionTick||5",
+  "succession.js|debit|successionAction:enforceClaim||50",
+  "succession.js|debit|successionAction:investigate||15",
+  "succession.js|debit|successionAction:plot||20",
+  "succession.js|debit|successionTick||5",
+  "succession.js|threshold|successionAction:enforceClaim||50",
+  "succession.js|threshold|successionAction:investigate||15",
+  "succession.js|threshold|successionAction:plot||20",
+  "succession.js|threshold|successionAction:sponsor||1",
+  "succession.js|threshold|successionTick||5",
+  "weather.js|credit|weatherRitual||30",
+  "weather.js|debit|weatherRitual||30",
+  "weather.js|threshold|weatherRitual||30",
+  "world-depth.js|credit|depthTick||10",
+  "world-depth.js|debit|depthTick||10",
+  "world-depth.js|threshold|depthTick||100",
+  "world-depth.js|threshold|depthTick||300",
+  "world-depth.js|threshold|depthTick||50",
+  "world-depth.js|threshold|depthTick||75",
+  "world.js|credit|train||5",
+  "world.js|debit|train||5",
+  "world.js|threshold|train||5"
+ ]
+}

@@ -1,0 +1,583 @@
+{
+ "source": "after",
+ "seed": "economic-audit-1",
+ "npcs": 600,
+ "days": 730,
+ "clock": {
+  "realHoursPerGameDay": 1
+ },
+ "archetypes": {
+  "worker": {
+   "label": "ordinary worker",
+   "inflowPerDay": 1.081,
+   "outflowPerDay": 0.838,
+   "netPerDay": 0.243,
+   "namedFlowsPerDay": {
+    "daily wage": 0.7029,
+    "goods sale": 0.2643,
+    "estate purchase": -0.2406,
+    "daily tax": -0.2133,
+    "materials purchase": -0.1655,
+    "estate revenue": 0.0616,
+    "professional:artisan": 0.048,
+    "research": -0.0134,
+    "professional:soldier": 0.0072,
+    "professional:household": 0.0056,
+    "professional:farmer": 0.0044,
+    "professional:swordsman": 0.0035,
+    "wage:household": 0.0024,
+    "wage:farmer": 0.0012,
+    "wage:soldier": 0.0008
+   }
+  },
+  "professional": {
+   "label": "skilled professional",
+   "inflowPerDay": 1.457,
+   "outflowPerDay": 1.378,
+   "netPerDay": 0.079,
+   "namedFlowsPerDay": {
+    "daily tax": -1.0973,
+    "professional:artisan": 0.5855,
+    "daily wage": 0.5151,
+    "estate revenue": 0.4865,
+    "professional:soldier": 0.099,
+    "wage:artisan": 0.0836,
+    "professional:household": 0.0797,
+    "professional:farmer": 0.0601,
+    "professional:swordsman": 0.0467,
+    "wage:soldier": 0.0236,
+    "goods sale": 0.0147,
+    "materials purchase": -0.0127,
+    "wage:household": 0.0127,
+    "wage:farmer": 0.0111,
+    "wage:swordsman": 0.0105
+   }
+  },
+  "merchant": {
+   "label": "merchant",
+   "inflowPerDay": 1.54,
+   "outflowPerDay": 1.5,
+   "netPerDay": 0.04,
+   "namedFlowsPerDay": {
+    "daily tax": -0.8532,
+    "professional:merchant": 0.8486,
+    "daily wage": 0.6852,
+    "estate revenue": 0.6331,
+    "wage:artisan": -0.1571,
+    "estate purchase": -0.0965,
+    "wage:soldier": -0.0445,
+    "materials purchase": -0.038,
+    "remote goods sale": 0.0289,
+    "wage:swordsman": -0.0217,
+    "wage:merchant": -0.0213,
+    "freight": -0.0028,
+    "branch upkeep": -0.0015,
+    "copying materials": -0.0014,
+    "fertility service": -0.0011
+   }
+  },
+  "noble": {
+   "label": "noble",
+   "inflowPerDay": 1.18,
+   "outflowPerDay": 1.29,
+   "netPerDay": -0.11,
+   "namedFlowsPerDay": {
+    "daily wage": 0.6969,
+    "estate revenue": 0.2995,
+    "daily tax": -0.2843,
+    "professional:artisan": 0.2487,
+    "professional:merchant": 0.2428,
+    "professional:soldier": 0.1938,
+    "estate purchase": -0.0548,
+    "professional:swordsman": 0.0533,
+    "goods sale": 0.0492,
+    "materials purchase": -0.0444,
+    "wage:household": -0.0232,
+    "wage:merchant": 0.0218,
+    "professional:physician": 0.0215,
+    "wage:farmer": -0.0198,
+    "wage:artisan": 0.0189
+   }
+  },
+  "ruler": {
+   "label": "ruler",
+   "inflowPerDay": 95.336,
+   "outflowPerDay": 205.992,
+   "netPerDay": -110.655,
+   "namedFlowsPerDay": {},
+   "basis": "regional treasury (named ledger flows per region-day)"
+  }
+ },
+ "horizons": {
+  "7": {
+   "realTime": "7 hours",
+   "day": 7,
+   "archetypes": {
+    "worker": {
+     "people": 364,
+     "medianPurse": 218,
+     "medianSaved": 0,
+     "grossIncome": 8,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop"
+     ],
+     "affordableFromSavings": []
+    },
+    "professional": {
+     "people": 0,
+     "medianPurse": 0,
+     "medianSaved": 0,
+     "grossIncome": 10,
+     "affordableFromPurse": [],
+     "affordableFromSavings": []
+    },
+    "merchant": {
+     "people": 158,
+     "medianPurse": 199,
+     "medianSaved": -1,
+     "grossIncome": 11,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop"
+     ],
+     "affordableFromSavings": []
+    },
+    "noble": {
+     "people": 153,
+     "medianPurse": 199,
+     "medianSaved": -1,
+     "grossIncome": 8,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop"
+     ],
+     "affordableFromSavings": []
+    },
+    "ruler": {
+     "people": 6,
+     "medianPurse": 6666,
+     "medianSaved": -3334,
+     "grossIncome": 667,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop",
+      "branch + a year of upkeep",
+      "estate",
+      "ten levy soldiers"
+     ],
+     "affordableFromSavings": []
+    }
+   }
+  },
+  "30": {
+   "realTime": "30 hours",
+   "day": 30,
+   "archetypes": {
+    "worker": {
+     "people": 364,
+     "medianPurse": 223,
+     "medianSaved": 8,
+     "grossIncome": 32,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop"
+     ],
+     "affordableFromSavings": []
+    },
+    "professional": {
+     "people": 0,
+     "medianPurse": 0,
+     "medianSaved": 0,
+     "grossIncome": 44,
+     "affordableFromPurse": [],
+     "affordableFromSavings": []
+    },
+    "merchant": {
+     "people": 158,
+     "medianPurse": 198,
+     "medianSaved": -2,
+     "grossIncome": 46,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop"
+     ],
+     "affordableFromSavings": []
+    },
+    "noble": {
+     "people": 153,
+     "medianPurse": 202,
+     "medianSaved": 3,
+     "grossIncome": 35,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop"
+     ],
+     "affordableFromSavings": []
+    },
+    "ruler": {
+     "people": 6,
+     "medianPurse": 6210,
+     "medianSaved": -3790,
+     "grossIncome": 2860,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop",
+      "branch + a year of upkeep",
+      "estate",
+      "ten levy soldiers"
+     ],
+     "affordableFromSavings": []
+    }
+   }
+  },
+  "90": {
+   "realTime": "3.8 days",
+   "day": 90,
+   "archetypes": {
+    "worker": {
+     "people": 80,
+     "medianPurse": 265,
+     "medianSaved": -29,
+     "grossIncome": 97,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop",
+      "branch + a year of upkeep"
+     ],
+     "affordableFromSavings": []
+    },
+    "professional": {
+     "people": 284,
+     "medianPurse": 261,
+     "medianSaved": 63,
+     "grossIncome": 131,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop",
+      "branch + a year of upkeep"
+     ],
+     "affordableFromSavings": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse"
+     ]
+    },
+    "merchant": {
+     "people": 158,
+     "medianPurse": 233,
+     "medianSaved": 33,
+     "grossIncome": 139,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop"
+     ],
+     "affordableFromSavings": [
+      "a week of food (7 units)"
+     ]
+    },
+    "noble": {
+     "people": 153,
+     "medianPurse": 181,
+     "medianSaved": -19,
+     "grossIncome": 106,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop"
+     ],
+     "affordableFromSavings": []
+    },
+    "ruler": {
+     "people": 6,
+     "medianPurse": 7246,
+     "medianSaved": -2754,
+     "grossIncome": 8580,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop",
+      "branch + a year of upkeep",
+      "estate",
+      "ten levy soldiers"
+     ],
+     "affordableFromSavings": []
+    }
+   }
+  },
+  "365": {
+   "realTime": "15.2 days",
+   "day": 365,
+   "archetypes": {
+    "worker": {
+     "people": 81,
+     "medianPurse": 195,
+     "medianSaved": -57,
+     "grossIncome": 395,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop"
+     ],
+     "affordableFromSavings": []
+    },
+    "professional": {
+     "people": 284,
+     "medianPurse": 255,
+     "medianSaved": 61,
+     "grossIncome": 532,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop"
+     ],
+     "affordableFromSavings": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse"
+     ]
+    },
+    "merchant": {
+     "people": 158,
+     "medianPurse": 211,
+     "medianSaved": 11,
+     "grossIncome": 562,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop"
+     ],
+     "affordableFromSavings": []
+    },
+    "noble": {
+     "people": 153,
+     "medianPurse": 85,
+     "medianSaved": -115,
+     "grossIncome": 431,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse"
+     ],
+     "affordableFromSavings": []
+    },
+    "ruler": {
+     "people": 6,
+     "medianPurse": 832,
+     "medianSaved": -9168,
+     "grossIncome": 34798,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop",
+      "branch + a year of upkeep",
+      "estate",
+      "ten levy soldiers"
+     ],
+     "affordableFromSavings": []
+    }
+   }
+  },
+  "730": {
+   "realTime": "30.4 days",
+   "day": 730,
+   "archetypes": {
+    "worker": {
+     "people": 80,
+     "medianPurse": 95,
+     "medianSaved": -112,
+     "grossIncome": 789,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse"
+     ],
+     "affordableFromSavings": []
+    },
+    "professional": {
+     "people": 285,
+     "medianPurse": 217,
+     "medianSaved": 27,
+     "grossIncome": 1064,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop"
+     ],
+     "affordableFromSavings": [
+      "a week of food (7 units)"
+     ]
+    },
+    "merchant": {
+     "people": 158,
+     "medianPurse": 198,
+     "medianSaved": -2,
+     "grossIncome": 1124,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm",
+      "shop"
+     ],
+     "affordableFromSavings": []
+    },
+    "noble": {
+     "people": 153,
+     "medianPurse": 87,
+     "medianSaved": -113,
+     "grossIncome": 861,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse"
+     ],
+     "affordableFromSavings": []
+    },
+    "ruler": {
+     "people": 6,
+     "medianPurse": 164,
+     "medianSaved": -9836,
+     "grossIncome": 69595,
+     "affordableFromPurse": [
+      "a week of food (7 units)",
+      "arming sword",
+      "home",
+      "horse",
+      "trading house",
+      "farm"
+     ],
+     "affordableFromSavings": []
+    }
+   }
+  }
+ },
+ "regionalPrices": {
+  "food": {
+   "firstDay": {
+    "avg": 4,
+    "min": 4,
+    "max": 4
+   },
+   "lastDay": {
+    "avg": 2,
+    "min": 2,
+    "max": 2
+   }
+  },
+  "wood": {
+   "firstDay": {
+    "avg": 4,
+    "min": 4,
+    "max": 4
+   },
+   "lastDay": {
+    "avg": 2,
+    "min": 2,
+    "max": 2
+   }
+  },
+  "iron": {
+   "firstDay": {
+    "avg": 4,
+    "min": 4,
+    "max": 4
+   },
+   "lastDay": {
+    "avg": 2,
+    "min": 2,
+    "max": 2
+   }
+  }
+ }
+}
