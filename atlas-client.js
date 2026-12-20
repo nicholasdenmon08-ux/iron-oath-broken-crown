@@ -1063,6 +1063,7 @@ export async function mountAtlas(ctx) {
 
   // Development diagnostics (no visible UI): ids and coordinates of what is drawn, for checking alignment across
   // zooms and refreshes. Read it from the console or a test: globalThis.__ioAtlasDebug().
+  globalThis.__ioAtlasShowSettlement = id => showSettlement(id); // test hook: open a settlement's sheet
   globalThis.__ioAtlasDebug = () => {
     const box = mapEl.getBoundingClientRect(), hit = el => { const r = el.getBoundingClientRect(); return [Math.round(r.left - box.left), Math.round(r.top - box.top), Math.round(r.width), Math.round(r.height)]; };
     let tiles = null; try { const sc = map.style.sourceCaches?.terrainDetail ?? map.style.tileManagers?.terrainDetail; tiles = sc ? Object.values(sc._tiles ?? {}).map(t => t.tileID.canonical.z + '/' + t.tileID.canonical.x + '/' + t.tileID.canonical.y + ':' + t.state) : null; } catch {}
