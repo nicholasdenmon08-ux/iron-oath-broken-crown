@@ -17,6 +17,7 @@ import {hospitality, profileOf, publicKnowledge, prosperity, travelEstimate, enc
 import {armyMovementView} from './army-movement.js';
 import {strengthLabel, hashString} from './atlas-live.js';
 import {WARDROBE} from './apparel.js';
+import {itemFame} from './tactical/heirlooms.js';
 
 export const INSPECT_VERSION = 1;
 const INTEL_DAYS = 7;
@@ -85,7 +86,8 @@ export function inspectArmy(w, viewerId, actorId) {
     allegiance: {realm: a.realm ?? null, region: regionName(a.regionId), hostile: !own && atWar(w, viewer.regionId, a.regionId)},
     strength: {label: strengthLabel(a.soldiers)}, orders, location: {region: a.regionId, regionName: regionName(a.regionId)}};
   if (own) {
-    const perDay = Math.max(1, Math.ceil(a.soldiers / 3)), worn = Object.entries(a.equipment ?? {}).map(([slot, itemId]) => ({slot, name: WARDROBE[a.items?.[itemId]?.type]?.name ?? word(a.items?.[itemId]?.type)})).filter(x => x.name);
+    const perDay = Math.max(1, Math.ceil(a.soldiers / 3)), worn = Object.entries(a.equipment ?? {}).map(([slot, itemId]) => { const item = a.items?.[itemId], fame = item ? itemFame(item).tier : 'ordinary', base = WARDROBE[item?.type]?.name ?? word(item?.type);
+      return {slot, id: itemId, fame, name: base && fame !== 'ordinary' ? '\u2726 ' + base + ' (' + fame + ')' : base}; }).filter(x => x.name); // \u2726 marks an earned, storied item
     out.strength = {...out.strength, soldiers: a.soldiers, composition: Object.entries(a.army ?? {}).filter(([, n]) => n > 0).map(([type, n]) => ({type: word(type), count: n}))};
     out.supplies = {food: a.food ?? 0, perDay, days: Math.floor((a.food ?? 0) / perDay), gold: a.gold ?? 0};
     out.morale = {value: a.morale ?? 70, label: moraleLabel(a.morale ?? 70)};

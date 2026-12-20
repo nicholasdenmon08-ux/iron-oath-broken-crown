@@ -5,7 +5,7 @@
 // GET /settlement, /exploration and /state; every action is an existing route. The DOM list beside the
 // canvas mirrors the scene for keyboards and screen readers, and is the whole UI if WebGL fails.
 import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=6';
-import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=2';
+import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=3';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=4';
 import {buildIsoTown, prepaintTown} from './iso-town.js?v=14';
@@ -72,7 +72,7 @@ async function createInstance(host, ctx) {
   const root = el('section', {className: 'ioTown'}); root.setAttribute('aria-label', 'Settlement view');
   root.innerHTML = '<div class="ioTownHead"></div><div class="ioTownStage" tabindex="0" aria-label="Settlement scene. Arrow keys move you, or pan when you are not here. Plus and minus zoom. Enter uses the nearest door."></div><div class="ioTownPanel" aria-live="polite"></div><details class="ioTownList" open><summary>Places and people here</summary><div></div></details>';
   const head = root.querySelector('.ioTownHead'), stage = root.querySelector('.ioTownStage'), panel = root.querySelector('.ioTownPanel'), list = root.querySelector('.ioTownList div');
-  let view = null, ex = null, map = null, room = null, venue = null, game = null, selected = null, destroyed = false;
+  let view = null, ex = null, map = null, room = null, venue = null, game = null, selected = null, destroyed = false, libView = null;
   const api = (p, b) => ctx.api(p, b);
   const self = {placeId: ctx.placeId, root, loadedAt: 0,
     attach(h, c) { ctx = c; if (root.parentNode !== h) h.append(root); },
@@ -83,11 +83,12 @@ async function createInstance(host, ctx) {
   async function load() {
     self.loadedAt = performance.now();
     view = await api('/settlement?place=' + encodeURIComponent(self.placeId)); ex = view.exploration ?? {}; // one request: the route includes your journey, encounter and company
-    if (view.viewer.present && !myLook) try { const [ap, pd] = await Promise.all([api('/appearance'), import('/paperdoll.js?v=1')]); myLook = {ap, pd}; } catch (e) { console.warn('appearance unavailable', e); } // once per visit; the wardrobe announces changes
+    if (view.viewer.present && !myLook) try { const [ap, pd] = await Promise.all([api('/appearance'), import('/paperdoll.js?v=2')]); myLook = {ap, pd}; } catch (e) { console.warn('appearance unavailable', e); } // once per visit; the wardrobe announces changes
     venue = view.establishments.find(e => e.id === view.viewer.venue && VENUES.includes(e.type)) ?? null;
     map = settlementMap(view);
     if (view.place.type === 'religious') for (const b of map.buildings) if (b.kind === 'stable' || b.kind === 'library') b.interactive = true; // the guest house and scriptorium serve visitors
-    room = venue ? interiorMap(venue.type, venue.id) : null;
+    libView = venue?.type === 'library' ? await api('/library?place=' + encodeURIComponent(venue.id)).catch(() => null) : null; // the Grand Library's seat has three rooms
+    room = venue ? interiorMap(venue.type, venue.id, {grand: !!libView?.grand}) : null;
     const sig = JSON.stringify([mode(), view.day, view.viewer, view.people.map(p => p.id + p.present), ex.encounter?.contact, ex.journey?.due, (ex.contacts ?? []).map(c => c.id), view.region.weather, view.region.season]);
     const changed = sig !== lastSig; lastSig = sig;
     if (!changed && game) return; // nothing visible changed: keep the camera where the player left it
@@ -96,7 +97,7 @@ async function createInstance(host, ctx) {
     if (venue && changed) renderInteriorPanel(); // the venue's actions do not wait for the interior scene to draw
     if (game) show();
   }
-  let lastSig = null, myLook = null;
+  let lastSig = null, myLook = null, libUi = null;
   const lookChanged = () => { if (!root.isConnected) return window.removeEventListener('io:appearance-changed', lookChanged); myLook = null; lastSig = null; };
   window.addEventListener('io:appearance-changed', lookChanged);
   const mode = () => venue ? 'interior' : 'town';
@@ -408,7 +409,20 @@ async function createInstance(host, ctx) {
       spr.on('pointerup', () => select('patron', c));
       s.tweens.add({targets: spr, y: spr.y - 1, duration: 500 + (i % 5) * 90, yoyo: true, repeat: -1, delay: i * 70});
     });
-    if (!patrons.length) label(s, W / 2, H / 2 - 6, 'The room is quiet. Nobody you could speak with is here.', W - 40);
+    if (room.zones) { // the Grand Library: name each room; tapping a room opens its part of the panel
+      for (const z of room.zones) {
+        label(s, (z.x + z.w / 2) * TILE, (z.y + .2) * TILE, z.label, z.w * TILE);
+        const zone = s.add.zone(z.x * TILE, (z.y + 1) * TILE, z.w * TILE, (z.h - 1) * TILE).setOrigin(0).setInteractive({useHandCursor: true}).setDepth(-1);
+        zone.on('pointerup', () => libUi?.openRoom(panel, z.id));
+      }
+      const scholars = libView?.rooms?.scholars?.scholars ?? [], desk = room.roomSeats.scriptorium, spare = room.roomSeats.reading.slice(patrons.length);
+      scholars.slice(0, desk.length + spare.length).forEach((sch, i) => {
+        const seat = i < desk.length ? desk[i] : spare[i - desk.length], spr = addPerson(s, {id: sch.id, name: sch.name, professions: ['scholar']}, seat);
+        s.__objects.set(sch.id, spr); spr.on('pointerup', () => libUi?.openRoom(panel, 'scholars'));
+      });
+      if (libView?.keeper?.inResidence) { const k = addPerson(s, {id: 'rowan', name: libView.keeper.name, professions: ['scholar']}, room.roomSeats.archive[0]); k.on('pointerup', () => libUi?.openRoom(panel, 'archive')); label(s, k.x, k.y + 2, 'The Keeper', 3 * TILE); }
+    }
+    if (!patrons.length && !room.zones) label(s, W / 2, H / 2 - 6, 'The room is quiet. Nobody you could speak with is here.', W - 40);
     const me = ctx.state?.actor;
     if (me) { const a = addPerson(s, me, room.door, frameFor(me)).clearTint(); s.tweens.add({targets: a, y: a.y - 3 * TILE, duration: 700}); }
     const exit = s.add.zone(room.door[0] * TILE - 8, room.door[1] * TILE, TILE * 2, TILE).setOrigin(0).setInteractive({useHandCursor: true}); exit.footprint = {tx: room.door[0], ty: room.door[1], tw: 1, th: 1};
@@ -424,6 +438,10 @@ async function createInstance(host, ctx) {
     if (!venue) return;
     panel.replaceChildren(el('h4', {textContent: 'Inside ' + venue.name}));
     if (venue.type === 'tavern') { actionButton(panel, 'Buy a meal (3 gold)', () => api('/venue', {action: 'meal'})); actionButton(panel, 'Take a room for the night (5 gold)', () => api('/venue', {action: 'lodging'})); }
+    else if (libView?.grand) { // the Grand Library of Nicholi De'mon: rooms, catalogue, scriptorium, archive, scholars (library-ui.js)
+      const host = el('div'); panel.append(host);
+      import('/library-ui.js?v=1').then(m => { libUi = m; return m.renderLibraryPanel(host, {api, el, actionButton, flash, nav, venue, placeName: view.place.name, view: libView}); }).catch(e => host.append(el('p', {className: 'ioTownError', textContent: 'The library\u2019s catalogue could not be opened: ' + e.message})));
+    }
     else { actionButton(panel, 'Research in the stacks (2 gold)', () => api('/venue', {action: 'research'})); panel.append(nav('Patronage and scholars (Guilds)', 'Guilds & contracts')); }
     actionButton(panel, 'Step back out into ' + view.place.name, () => api('/personal-travel', {destination: view.place.id}));
   }

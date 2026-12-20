@@ -3,7 +3,7 @@ import {careerCredit} from './professions.js';
 import {apprenticeshipConflict,withApprenticeshipIndex,noteApprenticeship} from './apprenticeship.js';
 export const institutionTypes={guild:['artisan','merchant','miner','farmer'],academy:['scholar','physician','explorer','diplomat'],coven:['witch','sorcerer','seer'],militaryOrder:['soldier','swordsman','sailor'],religiousOrder:['clergy'],householdSchool:['household','spy']};
 const state=w=>{const s=w.institutions??={};s.records??={};s.serial??=0;s.lastDay??=-1;return s;};
-const adult=a=>a?.alive&&a.age>=18&&!a.provisionalAge;
+const adult=a=>a?.alive&&(a.age>=18||a.kind==='authority'&&a.age==null)&&!a.provisionalAge; // canonical authorities (Rowan) carry no age
 const npc=a=>adult(a)&&a.kind==='npc'&&a.id!=='rowan'&&!a.accountId;
 const qualified=(a,type)=>institutionTypes[type]?.some(p=>a.professions?.[p]?.active);
 const log=(i,w,event,detail={})=>{i.history.push({day:w.day,event,...detail});if(i.history.length>500)i.history.shift();};

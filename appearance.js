@@ -6,6 +6,7 @@
 // (surname), so a family shares arms; a stored a.heraldry (chosen later in the house screen) overrides it.
 import {portraitParams} from './settlement-art.js';
 import {WARDROBE, SLOTS} from './apparel.js';
+import {notable} from './tactical/heirlooms.js';
 
 export const APPEARANCE_VERSION = 1;
 const TINCTURES = {or: '#d4a93a', argent: '#e8e4d8', gules: '#a3272a', azure: '#2b4f8c', vert: '#2f6b3a', sable: '#23201d', purpure: '#5e3570'};
@@ -48,7 +49,7 @@ export function appearanceOf(w, actorId) {
   const worn = {};
   for (const slot of SLOTS) {
     const item = a.items?.[a.equipment?.[slot]], t = WARDROBE[item?.type];
-    if (t) worn[slot] = {item: item.id, type: item.type, name: t.name, part: t.look.part, mat: t.look.mat, heraldic: !!t.heraldic, hands: t.hands ?? null, worn: (item.durability ?? 100) < 35};
+    if (t) worn[slot] = {item: item.id, type: item.type, name: t.name, part: t.look.part, mat: t.look.mat, heraldic: !!t.heraldic, hands: t.hands ?? null, worn: (item.durability ?? 100) < 35, storied: notable(item)};
   }
   return {
     version: APPEARANCE_VERSION, id: actorId, name: a.name,

@@ -12,7 +12,7 @@ let doll = null;
 function crest(arms, size = 52) {
   const c = h('canvas', {class: 'ioCrest', width: size * 2, height: Math.round(size * 2.3), 'aria-hidden': 'true'});
   c.style.width = size + 'px'; c.style.height = Math.round(size * 1.15) + 'px';
-  (doll ??= import('/paperdoll.js?v=1')).then(m => { const ctx = c.getContext('2d'); ctx.lineWidth = 3; m.drawArms(ctx, arms, 6, 6, c.width - 12, c.height - 12); });
+  (doll ??= import('/paperdoll.js?v=2')).then(m => { const ctx = c.getContext('2d'); ctx.lineWidth = 3; m.drawArms(ctx, arms, 6, 6, c.width - 12, c.height - 12); });
   return c;
 }
 const section = (title, ...kids) => { const body = kids.flat().filter(Boolean); return body.length ? h('section', {class: 'ioInspectSec'}, h('h4', {text: title}), ...body) : null; };

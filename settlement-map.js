@@ -150,7 +150,9 @@ function bfs(map, from, to, allowed) {
 }
 
 // Tavern or library interior: a room of 20 x 12 tiles from the dungeon sheet, with seats for patrons.
-export function interiorMap(kind, id) {
+// The Grand Library's seat ({grand: true}) is a wider hall of three rooms: reading room, scriptorium, archive.
+export function interiorMap(kind, id, opts = {}) {
+  if (kind === 'library' && opts.grand) return grandLibraryInterior(id);
   const W = 20, H = 12, r = rng('interior:' + id), floor = [], deco = [], seats = [];
   for (let y = 0; y < H; y++) { floor.push([]); deco.push([]); for (let x = 0; x < W; x++) { const wall = y < 2 || x === 0 || x === W - 1; floor[y].push(wall ? (y === 0 ? D.wallTop : D.wall) : r() < .1 ? D.floorAlt[Math.floor(r() * 2)] : D.floor); deco[y].push(-1); } }
   deco[H - 1][Math.floor(W / 2)] = D.door;
@@ -164,4 +166,28 @@ export function interiorMap(kind, id) {
     deco[3][1] = D.barrel; deco[4][1] = D.barrel; deco[H - 2][W - 2] = D.chest;
   }
   return {cols: W, rows: H, floor, deco, seats, hearth: kind === 'library' ? null : [Math.floor(W / 2), 1], door: [Math.floor(W / 2), H - 1]};
+}
+
+// The Grand Library of Nicholi De'mon: 30 x 14 tiles. Partition walls with open arches split three rooms;
+// zones carry the room ids that the library panel uses (reading, scriptorium, archive).
+function grandLibraryInterior(id) {
+  const W = 30, H = 14, r = rng('interior:' + id), floor = [], deco = [];
+  for (let y = 0; y < H; y++) { floor.push([]); deco.push([]); for (let x = 0; x < W; x++) { const wall = y < 2 || x === 0 || x === W - 1; floor[y].push(wall ? (y === 0 ? D.wallTop : D.wall) : r() < .08 ? D.floorAlt[Math.floor(r() * 2)] : D.floor); deco[y].push(-1); } }
+  for (const px of [10, 20]) for (let y = 2; y < H - 1; y++) if (y !== 7 && y !== 8) floor[y][px] = D.wall; // partitions with an arch
+  const door = [15, H - 1]; deco[door[1]][door[0]] = D.door;
+  const seats = {reading: [], scriptorium: [], archive: []};
+  // reading room: tall cases on the north wall, four reading tables
+  for (let x = 2; x <= 8; x += 2) deco[1][x] = D.shelfTall;
+  for (const [x, y] of [[3, 4], [7, 4], [3, 10], [7, 10]]) { deco[y][x] = D.table; seats.reading.push([x - 1, y], [x + 1, y]); }
+  deco[1][5] = D.banner;
+  // scriptorium: copying desks with stools, an ink chest
+  for (const [x, y] of [[12, 4], [16, 4], [12, 9], [16, 9], [18, 6]]) { deco[y][x] = D.table; deco[y + 1][x] = D.stool; seats.scriptorium.push([x, y + 1]); }
+  deco[2][19] = D.chest; deco[1][15] = D.banner;
+  // archive: ranks of cases, a strongbox for the records
+  for (let x = 21; x <= 28; x++) deco[1][x] = x % 2 ? D.shelfTall : D.shelf;
+  for (const y of [4, 7, 10]) for (let x = 22; x <= 27; x++) if (x !== 24) deco[y][x] = D.shelf;
+  deco[12][28] = D.chest;
+  seats.archive.push([24, 5], [24, 8], [24, 11]);
+  const zones = [{id: 'reading', label: 'Reading room', x: 1, y: 2, w: 9, h: 11}, {id: 'scriptorium', label: 'Scriptorium', x: 11, y: 2, w: 9, h: 11}, {id: 'archive', label: 'Archive', x: 21, y: 2, w: 8, h: 11}];
+  return {cols: W, rows: H, floor, deco, seats: seats.reading, roomSeats: seats, zones, hearth: null, door, grand: true};
 }

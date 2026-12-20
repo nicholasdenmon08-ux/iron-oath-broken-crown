@@ -1,0 +1,135 @@
+{
+  "base": "isolated local server",
+  "days": 120,
+  "pass": 9,
+  "total": 9,
+  "results": [
+    {
+      "step": "create a character in the Grand Library's kingdom",
+      "ok": true,
+      "ms": 2746,
+      "detail": {
+        "name": "Library Reader",
+        "region": "Yamamah",
+        "day": 0
+      }
+    },
+    {
+      "step": "find the Grand Library's seat",
+      "ok": true,
+      "ms": 42,
+      "detail": {
+        "seat": "region-0-p6-c0-f0-city-library",
+        "first": "region-0-p0-c0-f0-city-library"
+      }
+    },
+    {
+      "step": "walk to the Grand Library (personal travel through the real route)",
+      "ok": true,
+      "ms": 311,
+      "detail": {
+        "ok": true,
+        "journey": {
+          "destination": "region-0-p6-c0-f0-city-library",
+          "origin": "region-0",
+          "due": 121,
+          "departed": 120,
+          "food": 1,
+          "route": {
+            "model": 1,
+            "mode": "foot",
+            "from": "region-0-p6-c0-f0-fort",
+            "to": "region-0-p6-c0-f0-city",
+            "days": 1,
+            "edges": [
+              327
+            ],
+            "via": [
+              "region-0-p6-c0-f0-fort",
+              "region-0-p6-c0-f0-city"
+            ],
+            "length": 4.3
+          }
+        }
+      }
+    },
+    {
+      "step": "inside: three rooms, scholars and the keeper, catalogue by reliability class",
+      "ok": true,
+      "ms": 2038,
+      "detail": {
+        "scene": true,
+        "grand": true,
+        "present": true,
+        "rooms": [
+          "reading",
+          "scriptorium",
+          "archive",
+          "scholars"
+        ],
+        "scholars": 5,
+        "works": {
+          "documented": 3,
+          "recollection": 2,
+          "disputed": 1,
+          "scholarly": 2
+        },
+        "keeper": {
+          "name": "Sir Rowan Peregrine",
+          "oath": "preserve-grand-library",
+          "inResidence": true
+        },
+        "title": "Alderwoodhaven · Alderwoodhaven Library"
+      }
+    },
+    {
+      "step": "read a work in the reading room (no turn, no time)",
+      "ok": true,
+      "ms": 318,
+      "detail": {
+        "title": "Chronicle of Valewood, Days 0 to 35",
+        "day": 121,
+        "dayBefore": 121
+      }
+    },
+    {
+      "step": "study under a resident scholar (fee to the scholar, one turn)",
+      "ok": true,
+      "ms": 5274,
+      "detail": {
+        "gold": 445,
+        "goldBefore": 447
+      }
+    },
+    {
+      "step": "commission a copy in the scriptorium (materials and a wage)",
+      "ok": true,
+      "ms": 4566,
+      "detail": {
+        "gold": 440,
+        "goldBefore": 445
+      }
+    },
+    {
+      "step": "archive: records, memoirs and disputed accounts side by side",
+      "ok": true,
+      "ms": 1458,
+      "detail": {
+        "columns": 3,
+        "dispute": null,
+        "memoirs": 1
+      }
+    },
+    {
+      "step": "phone: the library interior and panel",
+      "ok": true,
+      "ms": 1901,
+      "detail": {
+        "scene": true,
+        "rooms": 4,
+        "width": 390
+      }
+    }
+  ],
+  "console": []
+}
