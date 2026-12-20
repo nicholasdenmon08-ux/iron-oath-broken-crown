@@ -649,5 +649,24 @@
     "logistics.js shipments and maritime.js fleets still use their own timing, not the road network",
     "armour protection and weight are displayed but do not yet affect combat"
   ],
-  "current": "Visual Transformation cycle: artwork transferred and verified, awaiting Rowan/Merlin batch acceptance before cinematic deployment; Westmark baked kit and apprenticeship reconciliation in progress in isolated worktrees"
+  "current": "Visual Transformation cycle: artwork transferred and verified, awaiting Rowan/Merlin batch acceptance before cinematic deployment; Westmark baked kit and apprenticeship reconciliation in progress in isolated worktrees",
+  "overnight": {
+    "started": "2026-12-20T04:50Z",
+    "mandate": "Age of Living Kingdoms overnight mandate (9 priorities)",
+    "workers": {
+      "iron-oath-wt-westmark (westmark-baked)": "P1 visual round 3: walls/floor, warm palette, granite-first Westmark, keep/props/library, six-kingdom architectural standards, gameplay screenshots compare-03/04",
+      "iron-oath-wt-atlas (overnight-atlas)": "P2 living atlas: persistent moving armies/caravans/fleets/travellers with server-side fog of war, inspectable entities, terrain/borders/seasons/zoom",
+      "iron-oath-wt-battle (overnight-battle)": "P3 one playable tactical encounter built on rowan-tactical-battlefield, outcomes into real state; P4 heirloom identities with verified vs rumoured history",
+      "iron-oath-wt-economy (overnight-economy)": "P6 food/treasury/unrest root causes with conservation tests; Rowan branch review; society systems"
+    },
+    "queued": [
+      "P7 Grand Library / Age of Knowledge (after the battle worker, which touches chronicles/knowledge)",
+      "P5 character appearance, modular clothing, ageing, NPC activities"
+    ],
+    "blockers": {
+      "RunPod render inbox": "merlin_render_ed25519 not installed on the pod (Permission denied 2026-12-20T04:46Z); Rowan must install Blender 5.3.1, the inbox key and the runner (docs/remote-rendering.md). Renders run locally through scripts/heavy.sh meanwhile.",
+      "Merlin review tools for Rowan": "server lists all six tools; Rowan must refresh or reconnect the Merlin connector"
+    },
+    "rules": "Heavy jobs only via scripts/heavy.sh; workers commit on their branches; the parent session merges, tests, deploys and records results here."
+  }
 }
