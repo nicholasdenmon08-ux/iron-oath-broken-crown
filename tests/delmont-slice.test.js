@@ -156,14 +156,18 @@ test('the settlement view says in advance whether someone will talk, by the same
   const {w, me} = world(); working(w);
   const mc = w.actors.mccray; mc.trust = {...(typeof mc.trust === 'object' ? mc.trust : {}), [me.id]: 5}; mc.relationships = {...(mc.relationships ?? {}), [me.id]: {trust: 5}};
   delete mc.travelContacts?.[me.id];
+  // owner canon A (2026-12-20): a fellow Westmark citizen talks at low trust (guarded); a foreigner needs trust 25
   let p = settlementView(w, me.id, CASTLE, {hour: 10}).people.find(x => x.id === 'mccray');
-  assert.deepEqual([p.talk.trust, p.talk.needed, p.talk.today], [5, 25, false]);
+  assert.deepEqual([p.talk.trust, p.talk.needed, p.talk.today, p.talk.allowed, p.talk.tier], [5, null, false, true, 'guarded']);
+  const realm = me.realm; me.realm = 'Ashford';
+  p = settlementView(w, me.id, CASTLE, {hour: 10}).people.find(x => x.id === 'mccray');
+  assert.deepEqual([p.talk.trust, p.talk.needed, p.talk.allowed], [5, 25, false]); assert.match(p.talk.reason, /wary/);
   assert.throws(() => tavernConversation(w, me.id, 'mccray'), /wary/);
   mc.trust[me.id] = 60; mc.relationships[me.id].trust = 60;
   p = settlementView(w, me.id, CASTLE, {hour: 10}).people.find(x => x.id === 'mccray');
   assert.ok(p.talk.trust >= 25); tavernConversation(w, me.id, 'mccray');
   p = settlementView(w, me.id, CASTLE, {hour: 10}).people.find(x => x.id === 'mccray');
-  assert.equal(p.talk.today, true);
+  assert.equal(p.talk.today, true); me.realm = realm;
 });
 
 test('settlement-view keeps the Westmark courtier list in step with westmark.js', async () => {
