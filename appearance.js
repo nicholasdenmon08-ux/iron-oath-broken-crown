@@ -41,6 +41,7 @@ export function heraldryOf(w, a) {
     colours: {field: TINCTURES[field], other: TINCTURES[other]}};
 }
 
+const CRAFTED_LOOK = {dueling_blade: {slot: 'main', name: 'Duelling blade', part: 'sword', mat: 'steel'}, heraldic_shield: {slot: 'off', name: 'Heraldic shield', part: 'heater', mat: 'wood', heraldic: true}};
 export function appearanceOf(w, actorId) {
   const a = w.actors[actorId]; if (!a) return null;
   const age = a.age ?? 30, p = portraitParams(actorId, {age});
@@ -51,6 +52,10 @@ export function appearanceOf(w, actorId) {
     const item = a.items?.[a.equipment?.[slot]], t = WARDROBE[item?.type];
     if (t) worn[slot] = {item: item.id, type: item.type, name: t.name, part: t.look.part, mat: t.look.mat, heraldic: !!t.heraldic, hands: t.hands ?? null, worn: (item.durability ?? 100) < 35, storied: notable(item)};
   }
+  // Crafted combat pieces (possessions.js craftCatalog, equipped in the 'combat' slot) are visible too: a duelling
+  // blade in the hand, a heraldic shield on the arm, unless a wardrobe item already fills that place.
+  { const item = a.items?.[a.equipment?.combat], c = CRAFTED_LOOK[item?.type];
+    if (c && !worn[c.slot] && (item.durability ?? 100) > 0) worn[c.slot] = {item: item.id, type: item.type, name: c.name, part: c.part, mat: c.mat, heraldic: !!c.heraldic, hands: 1, worn: (item.durability ?? 100) < 35, storied: notable(item)}; }
   return {
     version: APPEARANCE_VERSION, id: actorId, name: a.name,
     identity: {skin: p.skin, hair: p.hair, hairStyle: p.hairStyle, beard: (age >= 17 ? p.beard : -1), eyes: p.eyes, face: p.face, jaw: p.jaw, nose: p.nose, brow: p.brow},

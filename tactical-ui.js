@@ -10,6 +10,7 @@ const GROUND = {plain: 0x8f9a5a, hill: 0xa39a66, woods: 0x4d6b3a, rough: 0x8d846
 const TYPE_LABEL = {levy: 'Levies', infantry: 'Foot', spearmen: 'Spears', archers: 'Archers', cavalry: 'Knights', lightCavalry: 'Light horse', crossbow: 'Crossbows', guard: 'Guard', engineer: 'Engineers'};
 const FORM_LABEL = {line: 'Line', shieldwall: 'Shield wall', wedge: 'Wedge', loose: 'Loose order'};
 const RANK_MARKS = {unproven: 0, distinguished: 1, renowned: 2, heroic: 3, legendary: 4};
+let dollP = null; const doll = () => dollP ??= import('/paperdoll.js?v=2');
 const hex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? parseInt(c.slice(1), 16) : null;
 const shade = (c, f) => { const ch = s => Math.max(0, Math.min(255, Math.round(((c >> s) & 255) * (1 + f)))); return (ch(16) << 16) | (ch(8) << 8) | ch(0); };
 const noise = (x, y, k = 0) => { let n = Math.imul(x * 374761393 + y * 668265263 + k * 982451653, 1274126177); n ^= n >>> 13; return ((n >>> 0) % 1000) / 1000; };
@@ -49,7 +50,11 @@ export async function openHeirlooms({api} = {}) {
 function prisonerList(o, call, reopen) {
   if (!o.prisoners?.length) return null;
   return h('div', {class: 'tbRecent'}, h('h4', {text: 'Prisoners of war'}), ...o.prisoners.map(p => h('p', {}, p.yours ? p.count + ' soldiers of ' + p.from + ' in your keeping (day ' + p.day + ') ' : p.count + ' of your soldiers held by ' + p.captor + ' ',
-    p.yours ? h('button', {type: 'button', class: 'ioBtn', text: 'Free them', onclick: async () => { await call('/tactical', {action: 'release', prisoners: p.key}); reopen(); }}) : null)));
+    ...(p.yours ? [h('button', {type: 'button', class: 'ioBtn', text: 'Free them', onclick: async () => { await call('/tactical', {action: 'release', prisoners: p.key}); reopen(); }}),
+      p.offer ? h('button', {type: 'button', class: 'ioBtn primary', text: 'Accept ' + p.offer.price + ' gold ransom', onclick: async () => { await call('/tactical', {action: 'ransom-accept', prisoners: p.key}); reopen(); }}) : null,
+      ...o.prisoners.filter(q => !q.yours && q.captor === p.from).map(q => h('button', {type: 'button', class: 'ioBtn', text: 'Exchange for your ' + q.count, onclick: async () => { await call('/tactical', {action: 'exchange-offer', prisoners: p.key, for: q.key}); reopen(); }}))]
+      : [h('button', {type: 'button', class: 'ioBtn', text: 'Ransom for ' + p.ransom + ' gold', onclick: async ev => { try { await call('/tactical', {action: 'ransom-offer', prisoners: p.key}); reopen(); } catch (e) { ev.target.textContent = e.message; ev.target.disabled = true; } }}),
+        p.exchangeFor ? h('button', {type: 'button', class: 'ioBtn primary', text: 'Agree the exchange', onclick: async () => { await call('/tactical', {action: 'exchange-accept', prisoners: p.key}); reopen(); }}) : null]))));
 }
 function recentList(o) {
   if (!o.recent?.length) return null;
@@ -62,7 +67,7 @@ async function battlefield({call, done}) {
   root.append(stage, panel); document.body.append(root);
   let view = null, game = null, scene = null, selected = null, mode = null, chargeAt = null, busy = false;
   const orders = new Map(), placements = new Map();
-  const layers = {}; let flashText = '';
+  const layers = {}, lastPos = new Map(), figures = new Map(); let flashText = '';
   const close = async () => { game?.destroy(true); root.remove(); await done?.(); };
   const refresh = async () => { const o = await call('/tactical'); view = o.battle ?? (o.last && view ? {...o.last.view, result: o.last.result} : null); return o; };
   await refresh();
@@ -79,7 +84,7 @@ async function battlefield({call, done}) {
     const W = view.width * T, H = view.height * T;
     layers.ground = scene.add.graphics(); layers.zone = scene.add.graphics(); layers.marks = scene.add.graphics(); layers.orders = scene.add.graphics();
     layers.units = scene.add.container(0, 0); layers.labels = scene.add.container(0, 0);
-    drawGround(); const rig = cameraRig(scene, stage, {width: W, height: H, minZoom: .35, maxZoom: 2.5});
+    drawGround(); prepareFigures(); const rig = cameraRig(scene, stage, {width: W, height: H, minZoom: .35, maxZoom: 2.5});
     rig.cam.setZoom(Math.min(stage.clientWidth / W, stage.clientHeight / H) * .98); rig.cam.centerOn(W / 2, H / 2);
     scene.input.on('pointerup', p => { if (rig.dragging) return; const wp = rig.cam.getWorldPoint(p.x, p.y); tap(Math.floor(wp.x / T), Math.floor(wp.y / T)); });
     if (['rain', 'snow'].includes(view.weather)) import('./game-engine.js').then(m => m.weather(scene, view.weather));
@@ -119,15 +124,37 @@ async function battlefield({call, done}) {
     if (u.formation === 'shieldwall') { g.fillStyle(col.other, 1); for (const [a, b] of slots.filter(s => s[0] === 6)) { const px = fx ? (a + 3) * fx : b, py = fx ? b : (a + 3) * fy; g.fillRect(px - 2, py - 3, 3, 5); } }
     g.lineStyle(2, u.side === view.side ? 0xf0e2b8 : 0x2a1a14, .9).strokeRoundedRect(-T / 2 + 3, -T / 2 + 3, T - 6, T - 6, 6);
     if (u.routed) c.setAlpha(.45);
-    if (u.commander) drawCommander(c, u.commander, col);
+    if (u.commander) drawCommander(c, u.commander, col, u.side);
     else if (u.officer) { const p = scene.add.graphics(); p.lineStyle(1.5, 0x3b2a18, 1).lineBetween(-16, 14, -16, -6); p.fillStyle(col.other, 1).fillTriangle(-16, -6, -6, -3, -16, 0); c.add(p); }
     return c;
   }
   // The commander: their own heraldic banner, horse if mounted, and earned distinctions (never bought).
-  function drawCommander(c, cmd, col) {
+  // The commander's own figure, baked by the paper-doll renderer from their real appearance and worn items
+  // (surcoat in their arms, helm shape, shield, weapon, horse colour and caparison), idle or walking.
+  async function prepareFigures() {
+    const pd = await doll().catch(() => null); if (!pd || !scene) return;
+    for (const u of view.units) {
+      const cmd = u.commander; if (!cmd?.look || figures.has(cmd.id)) continue;
+      const mounted = !!cmd.look.worn?.mount, anims = mounted ? ['mounted'] : ['idle', 'walk'], key = 'cmdfig:' + cmd.id;
+      try {
+        const sheet = pd.bakeSheet(cmd.look, {anims, scale: .5});
+        if (!scene.textures.exists(key)) { scene.textures.addCanvas(key, sheet.canvas); const tex = scene.textures.get(key); for (const a of anims) sheet.frames[a].forEach(([x, y, w, h], i) => tex.add(a + i, 0, x, y, w, h)); }
+        const seq = a => sheet.frames[a].map((_, i) => ({key, frame: a + i}));
+        scene.anims.create({key: key + ':idle', frames: seq(mounted ? 'mounted' : 'idle'), frameRate: mounted ? 4 : 6, repeat: -1});
+        scene.anims.create({key: key + ':walk', frames: seq(mounted ? 'mounted' : 'walk'), frameRate: 10, repeat: -1});
+        figures.set(cmd.id, {key, first: anims[0] + '0', h: sheet.frameHeight, w: sheet.frameWidth});
+      } catch (e) { console.warn('commander figure unavailable', e.message); figures.set(cmd.id, null); }
+    }
+    render();
+  }
+  function drawCommander(c, cmd, col, side) {
     const g = scene.add.graphics(); c.add(g);
+    const fig = figures.get(cmd.id);
+    if (fig) { const sp = scene.add.sprite(-11, 20, fig.key, fig.first).setOrigin(.5, 58 / 64).setFlipX(side === 1); sp.play(fig.key + ':idle'); c.add(sp); c.setData('figure', sp); c.setData('figureKey', fig.key); }
+    else {
     if (cmd.mounted) { g.fillStyle(0x6b4a2e, 1).fillEllipse(-14, 13, 16, 8); g.fillStyle(0x4a321e, 1).fillRect(-21, 12, 2, 6).fillRect(-9, 12, 2, 6); }
     g.fillStyle(col.field, 1).fillRect(-16, 4, 5, 7); g.fillStyle(0xe7c9a4, 1).fillCircle(-13.5, 2, 2.6);
+    }
     g.lineStyle(2, 0x3b2a18, 1).lineBetween(-19, 16, -19, -24);
     g.fillStyle(col.field, 1).fillRect(-18, -24, 18, 13);
     g.fillStyle(col.other, 1);
@@ -149,6 +176,9 @@ async function battlefield({call, done}) {
       const p = placements.get(u.id); const at = p && !p.reserve ? {...u, x: p.x, y: p.y, offField: false} : p?.reserve ? {...u, offField: true} : u;
       if (at.offField || at.withdrawn || at.count <= 0) continue;
       const c = drawUnit(at); layers.units.add(c);
+      const was = lastPos.get(u.id); lastPos.set(u.id, [at.x, at.y]);
+      if (was && (was[0] !== at.x || was[1] !== at.y)) { c.setPosition(was[0] * T + T / 2, was[1] * T + T / 2); const sp = c.getData('figure'), k = c.getData('figureKey'); sp?.play(k + ':walk'); if (sp) sp.setFlipX(at.x < was[0]);
+        scene.tweens.add({targets: c, x: at.x * T + T / 2, y: at.y * T + T / 2, duration: 700, ease: 'Sine.easeInOut', onComplete: () => { if (sp?.active) sp.play(k + ':idle'); }}); }
       const label = scene.add.text(at.x * T + T / 2, at.y * T + T - 2, (u.side === view.side ? '' : '⚔ ') + u.count + (u.routed ? ' ROUTED' : ''), {fontFamily: 'Georgia, serif', fontSize: '11px', color: u.side === view.side ? '#fff6e3' : '#ffd2c4', stroke: '#1a140e', strokeThickness: 3}).setOrigin(.5, 1);
       layers.labels.add(label);
     }
@@ -199,7 +229,7 @@ async function battlefield({call, done}) {
   function btn(label, fn, opts = {}) { return h('button', {type: 'button', class: 'ioBtn' + (opts.primary ? ' primary' : '') + (opts.on ? ' tbOn' : ''), disabled: opts.disabled || busy || null, title: opts.why ?? null, onclick: fn, text: label}); }
   async function send(body) {
     busy = true; renderPanel();
-    try { await call('/tactical', body); orders.clear(); placements.clear(); mode = null; chargeAt = null; flashText = ''; await refresh(); }
+    try { await call('/tactical', body); orders.clear(); placements.clear(); mode = null; chargeAt = null; flashText = ''; await refresh(); if (view?.units.some(u => u.commander?.look && !figures.has(u.commander.id))) prepareFigures(); }
     catch (e) { flashText = e.message; }
     busy = false; render();
   }

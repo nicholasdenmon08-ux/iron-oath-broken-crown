@@ -309,12 +309,23 @@ export function resolveTurn(state, turn, ordersA, ordersB) {
   const newRouts = [];
   for (const u of s.units) {
     const n = Math.min(u.count, damage.get(u.id) ?? 0); if (!n) continue;
-    u.count -= n; u.fallen += n; u.morale = clamp(u.morale - Math.ceil(75 * n / Math.max(1, u.count + n)), 0, 100); events.push(u.name + ' lost ' + n);
+    // A steady commander nearby blunts the shock of losses (leadership 50: x0.8, 90: x0.64).
+    const lead = s.units.find(v => v.side === u.side && v.commander && active(v) && dist(v, u) <= 3)?.commander, steady = lead ? 1 - (lead.leadership ?? 50) / 250 : 1;
+    u.count -= n; u.fallen += n; u.morale = clamp(u.morale - Math.ceil(75 * steady * n / Math.max(1, u.count + n)), 0, 100); events.push(u.name + ' lost ' + n);
     if (u.count > 0 && !u.routed && (u.morale <= 28 || u.count <= u.initial * .25)) { u.routed = true; newRouts.push(u); events.push(u.name + ' broke formation'); }
   }
   for (const r of newRouts) for (const u of s.units.filter(v => v.side === r.side && active(v) && dist(v, r) <= 2)) u.morale = Math.max(0, u.morale - (r.commander ? 12 : 5));
-  // Leadership steadies nearby formations; fatigue wears on everyone who fought.
-  for (const u of s.units.filter(active)) { const c = s.units.find(v => v.side === u.side && v.commander && active(v) && dist(v, u) <= 3); if (c && u.morale < 90) u.morale = Math.min(90, u.morale + 2); }
+  // Leadership steadies nearby formations (more for an abler commander).
+  for (const u of s.units.filter(active)) { const c = s.units.find(v => v.side === u.side && v.commander && active(v) && dist(v, u) <= 3); if (c && u.morale < 90) u.morale = Math.min(90, u.morale + 1 + Math.round((c.commander.leadership ?? 50) / 30)); }
+  // Army cohesion: once a host has lost a third of its men (fallen, taken, broken or fled), every formation
+  // still standing feels it, and worse past half. This is what turns attrition into a rout before nightfall.
+  for (const side of [0, 1]) {
+    const us = s.units.filter(u => u.side === side && !(u.arrives && u.offField)), initial = us.reduce((n, u) => n + u.initial, 0);
+    const gone = us.reduce((n, u) => n + u.fallen + u.captured + (u.routed || (u.withdrawn && !u.offField) ? u.count : 0), 0) / Math.max(1, initial);
+    const lost = s.units.some(u => u.side === side && u.commander && !active(u) && !u.offField);
+    const drain = (gone >= .5 ? 8 : gone >= .33 ? 4 : 0) + (lost ? 3 : 0);
+    if (drain) for (const u of s.units.filter(u => u.side === side && active(u))) { u.morale = Math.max(0, u.morale - drain); if (u.morale <= 28) { u.routed = true; events.push(u.name + ' lost heart and broke'); } }
+  }
   // Broken formations flee toward their own edge; those caught by an adjacent enemy lose men as prisoners.
   for (const u of s.units.filter(u => onField(u) && u.routed && !newRouts.includes(u))) {
     if (s.units.some(e => e.side !== u.side && active(e) && dist(e, u) <= 1)) capture(u, Math.max(1, Math.round(u.count * .1)), events, 'as they fled');
@@ -327,7 +338,15 @@ export function resolveTurn(state, turn, ordersA, ordersB) {
   for (const side of [0, 1]) if (!s.units.some(u => u.side === side && active(u))) for (const u of s.units.filter(u => u.side === side && u.reserve && u.offField && u.count > 0)) { const c = commitCells(s, side)[0]; if (!c) break; u.x = c.x; u.y = c.y; u.offField = false; u.reserve = false; events.push(u.name + ' marched up from reserve'); }
   const str = [strength(s, 0), strength(s, 1)];
   if (str.includes(0)) finish(s, str[0] === str[1] ? null : str[0] > 0 ? 0 : 1, 'field', events, actions);
-  else if (turn >= MAX_TURNS) { events.push('Night fell on an undecided field; both hosts drew off'); for (const u of s.units) if (onField(u) || u.offField) u.withdrawn = true; finish(s, null, 'nightfall', events, actions); }
+  else if (turn >= MAX_TURNS) {
+    // At nightfall a host that still clearly outnumbers the other holds the field; otherwise both draw off.
+    const hold = str[0] >= str[1] * 1.25 ? 0 : str[1] >= str[0] * 1.25 ? 1 : null;
+    events.push(hold === null ? 'Night fell on an undecided field; both hosts drew off' : 'Night fell; ' + (hold === 0 ? 'the first' : 'the second') + ' host held the field');
+    if (hold !== null) for (const u of s.units.filter(u => u.side !== hold && (onField(u) || u.offField) && u.count > 0 && !u.routed)) u.withdrawn = true;
+    for (const u of s.units.filter(u => u.side === hold && u.offField)) u.withdrawn = true;
+    if (hold === null) for (const u of s.units) if (onField(u) || u.offField) u.withdrawn = true;
+    finish(s, hold, 'nightfall', events, actions);
+  }
   return done();
 }
 
@@ -335,7 +354,7 @@ export function aiOrders(s, side) {
   const enemies = s.units.filter(u => u.side !== side && active(u)), mine = s.units.filter(u => u.side === side && active(u)), used = new Set();
   const own = strength(s, side), foe = strength(s, 1 - side);
   if (s.turn >= 3 && own < foe * .12) return [{kind: 'surrender'}];
-  if (s.turn >= 3 && own < foe * .3) return [{kind: 'retreat'}];
+  if (s.turn >= 3 && own < foe * .45) return [{kind: 'retreat'}];
   const out = mine.map(u => {
     const t = [...enemies].sort((a, b) => dist(u, a) - dist(u, b) || a.id.localeCompare(b.id))[0];
     if (!t) return {unit: u.id, kind: 'hold'};

@@ -94,11 +94,14 @@ test('fog of war: enemy in woods unseen at a distance; the seed is never exposed
   assert.equal(typeof v.units.find(u => u.id === 'x').morale, 'string'); assert.equal(v.units.find(u => u.id === 'x').initial, undefined);
   locate(s, 'b', 11, 8); assert.ok(tacticalView(s, 0).units.some(u => u.id === 'y'));
 });
-test('routed formations flee to their edge and escape; an undecided field ends at nightfall as a draw', () => {
+test('routed formations flee to their edge and escape; at nightfall a clearly larger host holds the field, a close one draws', () => {
   const s = make(); const b = s.units.find(u => u.id === 'b'); locate(s, 'b', 4, 4); b.routed = true;
   let n = resolveTurn(s, 1, [], []); assert.equal(n.units.find(u => u.id === 'b').x, 2);
   n = resolveTurn(n, 2, [], []); n = resolveTurn(n, 3, [], []); assert.ok(n.units.find(u => u.id === 'b').withdrawn);
   let q = make(); for (const u of q.units) { u.x = u.side ? 16 : 1; } q.units.forEach((u, i) => { u.y = i * 2; });
   while (q.status === 'active') q = resolveTurn(q, q.turn, [], []);
-  assert.equal(q.outcome, 'nightfall'); assert.equal(q.winner, null); conserved(q);
+  assert.equal(q.outcome, 'nightfall'); assert.equal(q.winner, 0, 'the clearly larger host (120 to 80) holds the field at night'); conserved(q);
+  let e = start(createBattle({seed: 'even', sides: [[{id: 'a', type: 'infantry', count: 50}], [{id: 'x', type: 'infantry', count: 45}]]})); e.units[0].x = 1; e.units[1].x = 16;
+  while (e.status === 'active') e = resolveTurn(e, e.turn, [], []);
+  assert.equal(e.outcome, 'nightfall'); assert.equal(e.winner, null, 'a close match that never closes is a draw'); conserved(e);
 });

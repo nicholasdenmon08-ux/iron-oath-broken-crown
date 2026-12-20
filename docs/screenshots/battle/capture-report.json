@@ -99,32 +99,32 @@
    "k": "result",
    "v": {
     "status": "resolved",
-    "winner": null,
+    "winner": "enemy",
     "report": [
      {
       "side": 0,
       "initial": 140,
-      "survivors": 72,
-      "fallen": 64,
-      "captured": 4,
-      "losses": 68
+      "survivors": 43,
+      "fallen": 55,
+      "captured": 42,
+      "losses": 97
      },
      {
       "side": 1,
       "initial": 150,
-      "survivors": 104,
-      "fallen": 46,
+      "survivors": 119,
+      "fallen": 31,
       "captured": 0,
-      "losses": 46
+      "losses": 31
      }
     ],
-    "summary": "The hosts of Aldric Penhallow and Yamamah inhabitant 1 parted with the field undecided (nightfall).",
+    "summary": "Yamamah inhabitant 1 defeated Aldric Penhallow.",
     "fates": [
      {
-      "id": "npc-0-0",
-      "name": "Yamamah inhabitant 1",
+      "id": "c171c68b329d9355e62eaae84a6c5993",
+      "name": "Aldric Penhallow",
       "fate": "wounded",
-      "severity": 34
+      "severity": 10
      }
     ]
    }
