@@ -6,7 +6,7 @@
 //   panel.append(cinematicImage(art.settlement(place, {season}), {sizes: '(max-width: 700px) 100vw, 50vw'}));
 //   cinematicBackground(dialogueEl, art.dialogue({venue: 'tavern', placeId, kingdom, season}));
 //   const img = await portraitImage(actorId, token);        // null when there is none or the viewer may not see it
-import {indexCinematic, settlementIllustration, dialogueBackground, landscape, historicalIllustration, crowdPortrait} from './cinematic-assign.js';
+import {indexCinematic, settlementIllustration, dialogueBackground, landscape, historicalIllustration, crowdPortrait} from './cinematic-assign.js?v=2';
 
 let cataloguePromise = null;
 

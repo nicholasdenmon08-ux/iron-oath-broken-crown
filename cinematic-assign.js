@@ -170,7 +170,10 @@ const resolveAssigned = (lib, value, season) => {
 
 // Walk the fallback tiers; each tier lists tag constraints. A tag that the entry leaves unset is a wildcard only
 // for `season` (seasonless art suits every season); all other constraints must match exactly.
-function tiered(entries, tiers, key, season) {
+// Regional suitability: when the caller knows the kingdom, art tagged for a different kingdom never appears, at any
+// tier (a desert citadel must not illustrate a Westmark fortress). Untagged art stays usable everywhere.
+function tiered(entries, tiers, key, season, kingdom) {
+  if (kingdom) entries = entries.filter(e => e.tags?.kingdom == null || e.tags.kingdom === kingdom);
   for (const tier of tiers) {
     const want = Object.entries(tier).filter(([, v]) => v != null);
     if (want.length !== Object.keys(tier).length) continue; // a constraint the caller cannot supply: skip the tier
@@ -190,7 +193,7 @@ export function portraitFor(lib, actorId, {canSee, season} = {}) {
 // Unnamed crowd figures only (never a named character): a stable pick from the pool for this seed.
 export function crowdPortrait(lib, seed, {kingdom} = {}) {
   const pool = lib.byCategory.portrait.filter(e => e.tags?.pool === true && !lib.assignedPortraits.has(e.id) && !restricted(e));
-  return tiered(pool, [{kingdom}, {}], `crowd:${seed}`);
+  return tiered(pool, [{kingdom}, {}], `crowd:${seed}`, null, kingdom);
 }
 
 export function settlementIllustration(lib, place, {season} = {}) {
@@ -198,24 +201,24 @@ export function settlementIllustration(lib, place, {season} = {}) {
   const kingdom = place.kingdom ?? place.culture, placeType = place.type, terrain = place.terrain;
   return resolveAssigned(lib, lib.assignments.places?.[place.id], season) ?? tiered(lib.byCategory.settlement,
     [{kingdom, placeType, season}, {kingdom, placeType}, {kingdom, terrain, season}, {kingdom, terrain}, {kingdom, season}, {kingdom}, {placeType}, {terrain}],
-    `place:${place.id}`, season);
+    `place:${place.id}`, season, kingdom);
 }
 
 export function dialogueBackground(lib, {venue, placeId, kingdom, season, time} = {}) {
   if (!VENUES.includes(venue)) return null;
   return resolveAssigned(lib, placeId ? lib.assignments.venues?.[`${placeId}:${venue}`] : null, season) ?? tiered(lib.byCategory['dialogue-background'],
-    [{venue, kingdom, time}, {venue, kingdom}, {venue, time}, {venue}], `venue:${placeId ?? kingdom ?? ''}:${venue}`, season);
+    [{venue, kingdom, time}, {venue, kingdom}, {venue, time}, {venue}], `venue:${placeId ?? kingdom ?? ''}:${venue}`, season, kingdom);
 }
 
 export function landscape(lib, {regionId, kingdom, terrain, season} = {}) {
   const a = lib.assignments.landscapes ?? {};
   return resolveAssigned(lib, regionId ? a[regionId] : null, season) ?? tiered(lib.byCategory.landscape,
-    [{kingdom, terrain, season}, {kingdom, season}, {terrain, season}, {season}, {kingdom}, {}], `landscape:${regionId ?? kingdom ?? ''}:${season ?? ''}`, season);
+    [{kingdom, terrain, season}, {kingdom, season}, {terrain, season}, {season}, {kingdom}, {}], `landscape:${regionId ?? kingdom ?? ''}:${season ?? ''}`, season, kingdom);
 }
 
 export function historicalIllustration(lib, event, {kingdom} = {}) {
   if (!event) return null;
   const eventType = EVENT_TYPES.includes(event.type) ? event.type : 'chronicle';
   return resolveAssigned(lib, event.id != null ? lib.assignments.events?.[`chronicle:${event.id}`] : null) ?? tiered(lib.byCategory.historical,
-    [{eventType, kingdom}, {eventType}, {eventType: 'chronicle', kingdom}, {eventType: 'chronicle'}], `event:${eventType}:${event.id ?? ''}`);
+    [{eventType, kingdom}, {eventType}, {eventType: 'chronicle', kingdom}, {eventType: 'chronicle'}], `event:${eventType}:${event.id ?? ''}`, null, kingdom);
 }

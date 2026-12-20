@@ -44,6 +44,28 @@ export async function mountSettlement(host, ctx) {
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
 const VENUES = ['tavern', 'library'];
+// Cinematic artwork (approved by Rowan or Merlin only; the public catalogue holds nothing else): the settlement's
+// illustration in town, the venue's scene inside. Lazy, placeholder-first; absent art leaves the header unchanged.
+const CINE_KINGDOMS = ['Yamamah', 'Ashford', 'Northreach', 'Valewood', 'Dunmere', 'Westmark'];
+let cineLib = null, cineShown = null;
+async function cinematicHeader(head, view, venue) {
+  try {
+    cineLib ??= import('/cinematic-ui.js?v=2').then(async ui => ({ui, art: await ui.loadCinematic()}));
+    const {ui, art} = await cineLib;
+    const kingdom = CINE_KINGDOMS.includes(view.region?.name) ? view.region.name : undefined, season = view.region?.season;
+    const pick = venue ? art.dialogue({venue: venue.type, placeId: view.place.id, kingdom, season})
+      : art.settlement({id: view.place.id, type: view.place.type, terrain: view.place.terrain ?? undefined, kingdom}, {season});
+    if (!pick || !head.isConnected) return;
+    const key = pick.id + '|' + view.place.id;
+    let fig = cineShown?.key === key ? cineShown.fig : null;
+    if (!fig) {
+      fig = document.createElement('figure'); fig.className = 'ioCinematic';
+      fig.append(ui.cinematicImage(pick, {sizes: '(max-width: 700px) 100vw, 900px', alt: venue ? venue.name : view.place.name, className: 'ioCinematicImg'}));
+      cineShown = {key, fig};
+    }
+    head.querySelector('h3')?.after(fig);
+  } catch (e) { console.warn('cinematic art unavailable', e); }
+}
 
 async function createInstance(host, ctx) {
   const started = performance.now(), trace = globalThis.__ioLoadTrace = {}, tr = k => { trace[k] = Math.round(performance.now() - started); };
@@ -82,7 +104,7 @@ async function createInstance(host, ctx) {
   // --- DOM: header, accessible list, selection panel, equipment ---------------------------------
   function renderHead() {
     const r = view.region, v = view.viewer;
-    head.replaceChildren(el('h3', {textContent: view.place.name + (venue ? ' \u00b7 ' + venue.name : '')}));
+    head.replaceChildren(el('h3', {textContent: view.place.name + (venue ? ' \u00b7 ' + venue.name : '')})); cinematicHeader(head, view, venue);
     const remote = view.access === 'remote';
     head.append(el('p', {className: 'ioTownStatus ioTownStatus-' + (view.access ?? 'observed'), textContent: view.status ?? (v.present ? 'Currently present' : 'Viewing from afar')}));
     head.append(el('p', {className: 'ioNote', textContent: (remote ? [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), view.public?.terrain, r.season]

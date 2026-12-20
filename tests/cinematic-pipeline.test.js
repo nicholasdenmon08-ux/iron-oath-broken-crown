@@ -301,3 +301,11 @@ test('client helper: catalogue lookups and lazy, responsive, placeholder-first i
   observed.cb([{isIntersecting: true}]);
   assert.equal(panel.style.backgroundImage, `url("${art.srcset[0].url}")`);
 });
+
+test('fallback tiers never show art tagged for another kingdom', () => {
+  const e = (sha, tags, category = 'settlement') => ({id: entryId(category, sha), category, sha256: sha, tags, approval: {status: 'approved'}});
+  const lib = indexCinematic({schema: 'iron-oath-cinematic/1', entries: [e('a'.repeat(64), {kingdom: 'Yamamah', placeType: 'fortress'}), e('b'.repeat(64), {terrain: 'coast'})], assignments: {}});
+  assert.equal(settlementIllustration(lib, {id: 'wm-keep', kingdom: 'Westmark', type: 'fortress', terrain: 'mountains'}), null, 'desert citadel must not illustrate a Westmark fortress');
+  assert.equal(settlementIllustration(lib, {id: 'wm-port', kingdom: 'Westmark', type: 'city', terrain: 'coast'})?.sha256, 'b'.repeat(64), 'untagged art remains usable');
+  assert.equal(settlementIllustration(lib, {id: 'ya-keep', kingdom: 'Yamamah', type: 'fortress'})?.sha256, 'a'.repeat(64));
+});
