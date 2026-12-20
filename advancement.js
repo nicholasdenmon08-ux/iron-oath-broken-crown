@@ -1,13 +1,14 @@
 import {professions,careerAction,careerCredit} from './professions.js';
 import {estateAction} from './estates.js';
 import {serviceAction} from './service.js';
+import {apprenticeshipConflict,mentorHasRoom,noteApprenticeship} from './apprenticeship.js';
 const eligible=(w,a)=>a?.alive&&a.age>=18&&!w.warLedger?.captives?.[a.id];
 const active=(a,p)=>a.professions?.[p]?.active;
 export function advancement(w){return w.advancement??={guilds:{},apprentices:{},offers:{},jobs:{},wills:{},plans:{},chronicles:{},serial:0,lastDay:-1};}
 function record(w,id,event,detail={}){const s=advancement(w),h=s.chronicles[id]??=[];h.push({day:w.day,event,...detail});if(h.length>200)h.shift();}
 export function advancementAction(w,id,b){const s=advancement(w),a=w.actors[id],t=w.actors[b.other],p=b.profession;if(!eligible(w,a))throw Error('available adult required');switch(b.action){
 case 'guild':{if(!active(a,p)||!Object.hasOwn(professions,p)||a.gold<5)throw Error('guild unavailable');const key=a.regionId+':'+p,g=s.guilds[key]??={region:a.regionId,profession:p,members:{},treasury:0};if(g.members[id])throw Error('already member');a.gold-=5;g.treasury+=5;g.members[id]={joined:w.day};break;}
-case 'apprentice':{if(!eligible(w,t)||t.id===id||t.regionId!==a.regionId||!active(a,p)||!active(t,p)||t.professions[p].level<=a.professions[p].level||s.apprentices[id])throw Error('mentor unavailable');s.apprentices[id]={mentor:t.id,profession:p,status:'pending'};break;}
+case 'apprentice':{if(!eligible(w,t)||t.id===id||t.regionId!==a.regionId||!active(a,p)||!active(t,p)||t.professions[p].level<=a.professions[p].level||s.apprentices[id]||apprenticeshipConflict(w,id,p)||!mentorHasRoom(w,t,p))throw Error('mentor unavailable');s.apprentices[id]={mentor:t.id,profession:p,status:'pending'};noteApprenticeship(w,'advancement',id,s.apprentices[id]);break;}
 case 'teach':{const q=s.apprentices[b.other];if(q?.mentor!==id||q.status!=='pending'||!eligible(w,t)||!active(a,q.profession)||!active(t,q.profession)||t.regionId!==a.regionId)throw Error('apprenticeship unavailable');q.status='active';break;}
 case 'offer':{if(!eligible(w,t)||t.id===id||t.regionId!==a.regionId||!active(t,p)||!Number.isSafeInteger(b.wage)||b.wage<1||b.wage>100||a.gold<b.wage)throw Error('invalid offer');if(Object.values(s.offers).some(o=>o.employer===id&&o.worker===t.id&&o.status==='pending'))throw Error('offer exists');const key=String(++s.serial);a.gold-=b.wage;s.offers[key]={id:key,employer:id,worker:t.id,profession:p,wage:b.wage,escrow:b.wage,status:'pending',expires:w.day+14};break;}
 case 'accept':{const o=s.offers[b.offer];if(o?.kind==='property'||o?.worker!==id||o.status!=='pending'||o.expires<w.day||!eligible(w,w.actors[o.employer])||w.actors[o.employer].regionId!==a.regionId||!active(a,o.profession))throw Error('offer unavailable');const old=s.jobs[id];if(old)s.offers[old].status='ended';s.jobs[id]=o.id;o.status='active';a.gold+=o.escrow;o.escrow=0;o.next=w.day+7;break;}

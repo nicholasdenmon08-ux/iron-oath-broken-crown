@@ -55,6 +55,8 @@ Gaps closed: no trust requirement, no capacity limit, no hook for other knowledg
 Risk: three apprenticeship systems now coexist. `mentorship.js` counts `advancement` apprentices against
 capacity and refuses a second mentor in one profession. A later consolidation could migrate
 `advancement.apprentices` into `w.society.mentorship.bonds` (a schema bump).
+Reconciled on `phase3-reconcile`: `apprenticeship.js` derives one read model from all three stores (no
+migration) and every system's conflict/capacity check consults it; see `docs/phase-3-reconcile.md`.
 
 ## 4. Relationships
 

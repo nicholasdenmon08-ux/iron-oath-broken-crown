@@ -3,7 +3,9 @@
 // profession progression through careerCredit.
 //
 // Existing apprenticeships (advancement.js apprentices, institutions.js apprentices) stay as they
-// are; they count against mentor capacity and a student cannot hold two mentors in one profession.
+// are. Cross-system rules come from the unified model in apprenticeship.js: advancement apprentices
+// count against mentor capacity, and a student cannot hold two live apprenticeships in one profession
+// in any combination of the three systems.
 //
 // teach(w, mentorId, studentId, field) is the hook for other systems (e.g. a knowledge/manuscript
 // module): professions are handled here; other fields are delegated to registered appliers.
@@ -11,18 +13,15 @@ import {professions, careerCredit} from './professions.js';
 import {socialTrust} from './social-memory.js';
 import {draw} from './variation.js';
 import {society, refuse, Refusal, isMinor, isCaptive, isAutonomousNpc, adjustTrust} from './society-common.js';
+import {mentorCapacity, mentorLoad, apprenticeshipConflict, withApprenticeshipIndex, noteApprenticeship, apprenticeshipView} from './apprenticeship.js';
+export {mentorCapacity};
 
 export const STUDENT_TRUST = 40, MENTOR_TRUST = 30, MIN_GAP = 10, OFFER_DAYS = 14;
 const mastery = (a, p) => Math.max(0, Math.min(100, Math.floor((a?.professions?.[p]?.xp ?? 0) / 2)));
-export const mentorCapacity = (a, p) => Math.min(3, 1 + Math.floor(mastery(a, p) / 40));
 
 const live = b => ['proposed', 'active'].includes(b.status);
-function load(w, mentorId) {
-  const s = society(w).mentorship;
-  let n = Object.values(s.bonds).filter(b => live(b) && b.mentor === mentorId).length;
-  n += Object.values(w.advancement?.apprentices ?? {}).filter(q => q.mentor === mentorId).length;
-  return n;
-}
+// Live mentorship bonds plus advancement apprentices of this mentor (unified model, indexed).
+const load = (w, mentorId) => mentorLoad(w, mentorId);
 export function activeBond(w, mentorId, studentId) {
   return Object.values(society(w).mentorship.bonds).find(b => b.status === 'active' && b.mentor === mentorId && b.student === studentId) ?? null;
 }
@@ -42,8 +41,7 @@ export function mentorshipEligibility(w, mentorId, studentId, p) {
   if (socialTrust(st, mentorId) < STUDENT_TRUST) add('trust', `${st.name} does not yet trust ${m.name} as a teacher`);
   if (socialTrust(m, studentId) < MENTOR_TRUST) add('trust', `${m.name} does not trust ${st.name} enough to teach them`);
   if (load(w, mentorId) >= mentorCapacity(m, p)) add('capacity', `${m.name} has no room for another apprentice`);
-  const s = society(w).mentorship;
-  if (Object.values(s.bonds).some(b => live(b) && b.student === studentId && b.profession === p) || (w.advancement?.apprentices?.[studentId]?.profession === p))
+  if (apprenticeshipConflict(w, studentId, p))
     add('duplicate', `${st.name} already has a mentor in this profession`);
   return reasons;
 }
@@ -56,7 +54,9 @@ export function mentorshipAction(w, id, b = {}) {
     const reasons = mentorshipEligibility(w, mentor, student, b.profession);
     if (reasons.length) throw new Refusal(reasons[0].code, reasons[0].text);
     const k = String(++s.serial);
-    return s.bonds[k] = {id: k, mentor, student, profession: b.profession, status: 'proposed', proposer: id, day: w.day, expires: w.day + OFFER_DAYS, progress: 0, xpGiven: 0};
+    s.bonds[k] = {id: k, mentor, student, profession: b.profession, status: 'proposed', proposer: id, day: w.day, expires: w.day + OFFER_DAYS, progress: 0, xpGiven: 0};
+    noteApprenticeship(w, 'mentorship', s.bonds[k]);
+    return s.bonds[k];
   }
   const bond = s.bonds[b.bond];
   if (!bond) refuse('unknown', 'Unknown mentorship');
@@ -67,7 +67,9 @@ export function mentorshipAction(w, id, b = {}) {
     if (b.action === 'decline') return end(w, bond, 'declined');
     const reasons = mentorshipEligibility(w, bond.mentor, bond.student, bond.profession).filter(r => !['duplicate', 'capacity'].includes(r.code) || r.code === 'capacity' && load(w, bond.mentor) > mentorCapacity(w.actors[bond.mentor], bond.profession));
     if (reasons.length) throw new Refusal(reasons[0].code, reasons[0].text);
+    if (apprenticeshipConflict(w, bond.student, bond.profession, 'mentorship:' + bond.id)) refuse('duplicate', `${w.actors[bond.student].name} already has a mentor in this profession`);
     bond.status = 'active'; bond.started = w.day; adjustTrust(w, id, other, 2);
+    noteApprenticeship(w, 'mentorship', bond);
     return bond;
   }
   if (b.action === 'end') {
@@ -76,7 +78,7 @@ export function mentorshipAction(w, id, b = {}) {
   }
   refuse('action', 'Unknown mentorship action');
 }
-function end(w, bond, status) { bond.status = status; bond.closed = w.day; return bond; }
+function end(w, bond, status) { bond.status = status; bond.closed = w.day; noteApprenticeship(w, 'mentorship', bond); return bond; }
 
 // Daily: co-located active bonds accrue progress; each whole point is 1 career xp for the student.
 // Rate: 0.25 + mentor mastery/400 per day (about 1.75-3.5 xp a week; an advancement apprenticeship
@@ -85,6 +87,9 @@ export function mentorshipTick(w, secret = w.seed ?? 'iron-oath') {
   const s = society(w).mentorship;
   if (s.lastDay === w.day) return;
   s.lastDay = w.day;
+  withApprenticeshipIndex(w, () => mentorshipDay(w, s, secret));
+}
+function mentorshipDay(w, s, secret) {
   for (const bond of Object.values(s.bonds)) {
     if (!live(bond)) { if (w.day - (bond.closed ?? w.day) > 180) delete s.bonds[bond.id]; continue; }
     const m = w.actors[bond.mentor], st = w.actors[bond.student], p = bond.profession;
@@ -172,7 +177,11 @@ export function teach(w, mentorId, studentId, field) {
     const gap = Number(f.level(w, m)) - Number(f.level(w, st));
     if (!(gap >= MIN_GAP)) return no('skill', 'The teacher has nothing more to teach in this field');
     amount = Math.max(1, Math.min(4, Math.floor(gap / 15)));
-    f.apply(w, st, amount, {mentorId, field, day: w.day});
+    // An applier may refuse by throwing (e.g. knowledge.js: already taught today by another teacher) and may
+    // return the amount it actually applied (knowledge.js applies its own learning curve).
+    let applied;
+    try { applied = f.apply(w, st, amount, {mentorId, field, day: w.day}); } catch (e) { return no(e.code ?? 'refused', e.message); }
+    if (Number.isFinite(applied)) amount = applied;
   }
   s.taught[k] = w.day;
   if (Object.keys(s.taught).length > 5000) for (const [x, d] of Object.entries(s.taught)) if (d < w.day) delete s.taught[x];
@@ -185,5 +194,6 @@ export function mentorshipView(w, id) {
   return {bonds: Object.values(s.bonds).filter(b => b.mentor === id || b.student === id).map(b => ({id: b.id, role: b.mentor === id ? 'mentor' : 'apprentice',
     mentor: b.mentor, mentorName: name(b.mentor), student: b.student, studentName: name(b.student), profession: b.profession, status: b.status,
     awaitingYou: b.status === 'proposed' && b.proposer !== id, started: b.started ?? null, days: b.days ?? 0, xpGiven: b.xpGiven, closed: b.closed ?? null})),
-    rules: {studentTrust: STUDENT_TRUST, mentorTrust: MENTOR_TRUST, masteryGap: MIN_GAP}};
+    rules: {studentTrust: STUDENT_TRUST, mentorTrust: MENTOR_TRUST, masteryGap: MIN_GAP},
+    apprenticeships: apprenticeshipView(w, id)};
 }
