@@ -61,14 +61,14 @@ Live world: there have been no resets. Day 17 began at about 15:47Z on 2026-12-2
 ## Queue (in order; started as capacity frees up)
 
 1. *(Notifications: now active, see above.)*
-2. *(Rowan inhabitant and playtest agent: now active, see above.)*
+2. *(Rowan bridge: merged, see above. Next: run Rowan in the live world once Nicholas mints the token.)*
 4. **Exploration-first settlements, phase 2:**
    - NPC schedules shown in their actual graphical locations;
    - walkable interiors;
    - graphical markets, workshops and courts;
    - visible prosperity, damage and seasons.
 
-   Starts after Westmark round 4 lands, then rolls out to the other kingdoms.
+   Westmark round 5 (active) covers Westmark. Next comes the rollout to the other five kingdoms.
 5. **Atlas phase 3:**
    - continuous zoom into settlements;
    - siege effects;
@@ -77,8 +77,6 @@ Live world: there have been no resets. Day 17 began at about 15:47Z on 2026-12-2
 
    Starts after round 2.
 6. *(Tactical round 2: now active, see above.)*
-
-   Waits for TECH-ACQ-013 so we don't build infrastructure that a library already provides.
 7. **TECH-ACQ-013 adoption:** adopt only commercially compatible, lightweight wins; escalate the rest.
 
 ## Resource rules (8 GB Mac)
