@@ -184,8 +184,10 @@ Enactment calls `displaceCrown()`:
 ## 6. Persistence
 
 State lives in `w.absence` (`presence`, `orders`, `delegates`, `vacations`, `proceedings`, `exiles`, `stages`,
-`audit`). `migrateWorld()` calls `migrateAbsence()`: additive, idempotent, no schema bump, and nothing existing is
-modified. Tested with JSON round-trips and repeated migration.
+`audit`). `migrateWorld()` calls `migrateAbsence()`: idempotent and without a schema bump. A save from before
+this system loads exactly as it was; the state is created on first use (the first request or tick), and
+inactivity counts from then. A save that already has the state gets missing or malformed parts repaired, with its
+history kept. Tested with JSON round-trips, repeated migration and a damaged save.
 
 ## 7. Off by default, and decisions for Nicholas
 

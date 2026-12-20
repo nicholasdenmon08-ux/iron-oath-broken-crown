@@ -89,8 +89,11 @@ export function absenceState(w, now = Date.now()) {
   return s;
 }
 
-// Additive and idempotent: existing accounts, characters, possessions and histories are untouched.
-export function migrateAbsence(w, now = Date.now()) { absenceState(w, now); return w; }
+// Additive and idempotent: existing accounts, characters, possessions and histories are untouched. A save that
+// predates this system loads byte-for-byte as it was; its state is created on first use (the first request or
+// tick after loading), and inactivity is counted from that moment, never from the past. A save that has the
+// state gets any missing or malformed parts repaired.
+export function migrateAbsence(w, now = Date.now()) { if (w.absence !== undefined) { if (!w.absence || typeof w.absence !== 'object' || Array.isArray(w.absence)) w.absence = {}; absenceState(w, now); } return w; }
 
 // ---- Presence ----------------------------------------------------------------------------------------------
 

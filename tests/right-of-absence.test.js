@@ -357,8 +357,12 @@ test('save round-trip and idempotent migration preserve accounts, characters, po
   const before = JSON.parse(JSON.stringify(legacy)); delete before.absence;
   const old = JSON.parse(JSON.stringify(before));
   migrateWorld(old);
+  assert.deepEqual(old, {...before, schemaVersion: 1}, 'an old save loads exactly as it was');
+  absenceState(old); // first use after loading
   assert.ok(old.absence && Number.isFinite(old.absence.since));
   assert.deepEqual(old.accounts, before.accounts); assert.deepEqual(old.actors, before.actors); assert.deepEqual(old.regions, before.regions);
+  const damaged = migrateWorld({...structuredClone(saved), absence: {since: 5, presence: [], audit: 'x'}});
+  assert.deepEqual([damaged.absence.since, damaged.absence.presence, damaged.absence.audit], [5, {}, []], 'malformed parts repaired, history kept');
   // An old save is never judged inactive from before the system existed.
   assert.equal(sovereignStage({...old, regions: {...old.regions, 'region-0': {...old.regions['region-0'], owner: 'npc-0-0'}}}, 'npc-0-0', at(old.absence.since + D)).stage, 'active');
 });
