@@ -7,9 +7,9 @@
     {
       "step": "first view after sign-in",
       "ok": true,
-      "ms": 2893,
+      "ms": 2883,
       "detail": {
-        "coldStartMs": 2887,
+        "coldStartMs": 2872,
         "page": "Map",
         "hash": "#/world/strategic-atlas",
         "atlasShare": 81,
@@ -20,7 +20,7 @@
     {
       "step": "continent",
       "ok": true,
-      "ms": 3432,
+      "ms": 3429,
       "detail": {
         "band": "continent",
         "atlasShare": 81,
@@ -35,7 +35,7 @@
     {
       "step": "local zoom with people",
       "ok": true,
-      "ms": 6292,
+      "ms": 6266,
       "detail": {
         "here": "Redwoodham",
         "band": "local",
@@ -53,7 +53,7 @@
     {
       "step": "click a settlement: inspection sheet with actions",
       "ok": true,
-      "ms": 1059,
+      "ms": 1023,
       "detail": {
         "clicked": "Windmerecross Estate",
         "title": "Windmerecross Estate",
@@ -70,7 +70,7 @@
     {
       "step": "travel here: route preview",
       "ok": true,
-      "ms": 1842,
+      "ms": 1755,
       "detail": {
         "chips": [
           "2 dayson the road",
@@ -85,7 +85,7 @@
     {
       "step": "click a named person: who, where, and an action",
       "ok": true,
-      "ms": 852,
+      "ms": 842,
       "detail": {
         "person": "Lord Delmont",
         "title": "Sir Thomas Humphreys",
@@ -100,7 +100,7 @@
     {
       "step": "regional view 7-region",
       "ok": true,
-      "ms": 3926,
+      "ms": 3571,
       "detail": {
         "realm": "Ashford",
         "band": "region",
@@ -119,8 +119,8 @@
             "approval": "iron-oath-dev-mailbox#7 comment 7893372268 (Rowan; contact sheet kit-summer.jpg, manifest 1108f45)"
           },
           "requests": {
-            "raster-tile": 28,
-            "raster-dem": 139,
+            "raster-tile": 25,
+            "raster-dem": 132,
             "baked/westmark": 28
           }
         },
@@ -241,7 +241,7 @@
     {
       "step": "regional view 8-westmark",
       "ok": true,
-      "ms": 3627,
+      "ms": 3114,
       "detail": {
         "realm": "Westmark",
         "band": "region",
@@ -259,8 +259,8 @@
             "approval": "iron-oath-dev-mailbox#7 comment 7893372268 (Rowan; contact sheet kit-summer.jpg, manifest 1108f45)"
           },
           "requests": {
-            "raster-tile": 28,
-            "raster-dem": 140,
+            "raster-tile": 25,
+            "raster-dem": 143,
             "baked/westmark": 28
           }
         },
@@ -395,11 +395,11 @@
       "ok": true,
       "detail": {
         "regional": {
-          "changedPixels": 12280,
+          "changedPixels": 12285,
           "share": 0.077
         },
         "local": {
-          "changedPixels": 15506,
+          "changedPixels": 15520,
           "share": 0.097
         }
       }
@@ -407,7 +407,7 @@
     {
       "step": "Castle Delmont: sheet, travel, route on the terrain",
       "ok": true,
-      "ms": 937,
+      "ms": 811,
       "detail": {
         "title": "Castle Delmont",
         "travel": false,
@@ -422,7 +422,7 @@
     {
       "step": "enter the settlement you stand in, from the map",
       "ok": true,
-      "ms": 4738,
+      "ms": 4681,
       "detail": {
         "place": "Redwoodham",
         "action": "View Redwoodham (walk its streets when you are there)",
@@ -433,12 +433,12 @@
     {
       "step": "fps (zoom and pan)",
       "ok": true,
-      "ms": 8133,
+      "ms": 8151,
       "detail": {
         "fps": 60,
-        "idleFps": 60,
+        "idleFps": 61,
         "markers": 22,
-        "heapMB": 216
+        "heapMB": 178
       }
     }
   ],

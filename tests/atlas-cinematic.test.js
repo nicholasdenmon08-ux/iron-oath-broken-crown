@@ -209,4 +209,7 @@ test('3D terrain is skipped on software WebGL renderers', async () => {
   assert.equal(softwareRenderer(mapWith('llvmpipe (LLVM 15.0.7, 256 bits)')), true);
   assert.equal(softwareRenderer(mapWith('ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)')), false);
   assert.equal(softwareRenderer({}), false);
+  assert.equal(softwareRenderer(mapWith('ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)')), false, 'integrated GPUs keep 3D');
+  assert.equal(softwareRenderer(mapWith('ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0, D3D11)')), true);
+  assert.equal(softwareRenderer(mapWith('Mali-G78')), false);
 });
