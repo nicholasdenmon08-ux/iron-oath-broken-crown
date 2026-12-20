@@ -134,7 +134,7 @@ export function motionPoint(item, nowMs) {
 // travellers, sieges and campaigns, weather; stale sightings lowest. Higher is drawn on top (and tapped first).
 export function moverLayer(item) {
   if (item.stale) return 1;
-  const base = {army: 6, column: 6, fleet: 6, caravan: 5, ship: 5, traveller: 5, siege: 4, campaign: 4, weather: 2}[item.kind] ?? 3;
+  const base = {army: 7, column: 6, fleet: 6, caravan: 5, ship: 5, traveller: 5, siege: 4, campaign: 4, weather: 2}[item.kind] ?? 3;
   return base + (item.own ? 20 : item.relation === 'allied' ? 10 : 0);
 }
 // Seasonal ground (atlas-season.js codes) as RGBA pixels, with a little grain so it reads as painted.

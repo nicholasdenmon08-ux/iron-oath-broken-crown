@@ -196,6 +196,7 @@ test('mover markers stay absolutely positioned, so each is drawn where it really
   assert.match(src, /entry\.node\.classList\.add\(\.\.\.cls\)/);
   const c = await import('../atlas-client.js');
   assert.ok(c.moverLayer({kind: 'army', own: true}) > c.moverLayer({kind: 'siege'}), 'your own army is tapped before a siege on the same spot');
+  assert.ok(c.moverLayer({kind: 'army', own: true}) > c.moverLayer({kind: 'column', own: true}), 'your army above reinforcements arriving to it');
   assert.ok(c.moverLayer({kind: 'caravan', relation: 'allied'}) > c.moverLayer({kind: 'army', relation: 'observed'}));
   assert.ok(c.moverLayer({kind: 'army', stale: true}) < c.moverLayer({kind: 'weather'}), 'stale sightings lie underneath');
 });
