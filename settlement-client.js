@@ -8,13 +8,17 @@ import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, ch
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=2';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=4';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=10';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=11';
+import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey} from './baked-kit.js?v=1';
 import {styleFor} from './regional-styles.js?v=1';
 
 let instance = null, PH = null, refreshing = null;
 // Painted art outlives a settlement's scene: revisiting (or returning to the previous place) only re-uploads it.
 // iso-town.js keeps place-specific art for the current and previous settlement; shared kingdom art stays.
 const isoCache = new Map(), camMemory = {};
+// Baked architecture kit manifest: fetched once per page, only for kingdoms that use the kit; any failure means canvas art.
+let bakedManifest = null;
+const loadBaked = kingdom => !BAKED_KINGDOMS.includes(kingdom) ? Promise.resolve(null) : (bakedManifest ??= fetch(BAKED_MANIFEST).then(r => r.ok ? r.json() : null).then(m => m && !validateBakedManifest(m).length ? m : null).catch(() => null));
 // Re-read the authoritative view (after travel, a new day, an encounter). Coalesces bursts of refreshes and
 // defers any within 4 s of the last load until that window has passed (never drops it), to stay well inside
 // the API rate limit.
@@ -329,7 +333,7 @@ async function createInstance(host, ctx) {
   }
 
   // The town is drawn by the isometric renderer (iso-town.js); gameplay handlers stay here.
-  let overrides = {};
+  let overrides = {}, baked = null;
   const isCoarse = () => matchMedia?.('(pointer: coarse)').matches || stage.clientWidth < 700;
   // Loading card: the settlement's name, kingdom and progress over a regional illustration, never a blank canvas.
   function loadingCard(text) {
@@ -346,13 +350,13 @@ async function createInstance(host, ctx) {
   }
   const loadingProgress = (done, total) => { const c = loadingCard('Drawing ' + view.place.name + ': ' + done + ' of ' + total + ' buildings and trees'); c.querySelector('.ioTownLoadingBar span').style.width = Math.round(100 * done / Math.max(1, total)) + '%'; };
   const clearLoading = () => stage.querySelector('.ioTownLoading')?.remove();
-  function townEnvBase() { const coarse = isCoarse(); return {L: isoLayout(view, map), view, res: coarse ? 1 : 1.5, cache: isoCache, abort: () => destroyed || (ctx.isCurrent && !ctx.isCurrent()), condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear')}; }
+  function townEnvBase() { const coarse = isCoarse(); return {L: isoLayout(view, map), view, res: coarse ? 1 : 1.5, cache: isoCache, baked, abort: () => destroyed || (ctx.isCurrent && !ctx.isCurrent()), condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear')}; }
   function buildTown(s) {
     const me = ctx.state?.actor, v = view.viewer, coarse = isCoarse();
     const gl = game?.renderer?.gl, maxTex = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 4096;
     const L = isoLayout(view, map), groundScale = Math.min(coarse ? .42 : .6, (maxTex - 8) / L.width, (maxTex - 8) / L.height);
     const env = {PH, L, map, view, me: v.present && me ? me : null, present: view.people.filter(p => p.present && p.id !== me?.id), encounter: v.present ? ex?.encounter : null,
-      stage, select, cameraRig, weather, chimneySmoke, hearthFire, walkPath, res: coarse ? 1 : 1.5, groundScale, memory: camMemory, cache: isoCache, overrides,
+      stage, select, cameraRig, weather, chimneySmoke, hearthFire, walkPath, res: coarse ? 1 : 1.5, groundScale, memory: camMemory, cache: isoCache, overrides, baked,
       condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear'), // live weather elsewhere is intelligence
       onEncounterTap: () => { head.querySelector('.ioTownEncounter')?.scrollIntoView({block: 'nearest'}); head.querySelector('.ioTownEncounter button')?.focus(); }};
     if (v.present && me && myLook) { env.appearance = myLook.ap; env.paperdoll = myLook.pd; env.appearanceKey = Object.values(myLook.ap.worn).map(x => x.type).join(',') || 'plain'; }
@@ -406,7 +410,7 @@ async function createInstance(host, ctx) {
     const Phaser = PH = await loadPhaser();
     // Approved Merlin art for this kingdom replaces engine painting by asset key (no per-file code).
     overrides = await fetch('/assets/overrides.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
-    class Boot extends Phaser.Scene { constructor() { super('boot'); } preload() { loadSheets(this, {town: SHEETS.town, dungeon: SHEETS.dungeon}); for (const [id, o] of Object.entries(overrides)) if (id.split(':')[1] === view.region.name) this.load.image('ov:' + id, o.url); } create() { this.scene.start(mode()); } }
+    class Boot extends Phaser.Scene { constructor() { super('boot'); } preload() { loadSheets(this, {town: SHEETS.town, dungeon: SHEETS.dungeon}); for (const [id, o] of Object.entries(overrides)) if (id.split(':')[1] === view.region.name) this.load.image('ov:' + id, o.url); if (baked && !venue) for (const sp of bakedNeeds(baked, isoLayout(view, map), view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear'))) if (!this.textures.exists(bakedTextureKey(sp))) this.load.image(bakedTextureKey(sp), bakedUrl(baked, sp)); } create() { this.scene.start(mode()); } }
     class Town extends Phaser.Scene { constructor() { super('town'); } create() { buildTown(this); } }
     class Interior extends Phaser.Scene { constructor() { super('interior'); } create() { buildInterior(this); } }
     game = await createGame(stage, [Boot, Town, Interior]);
@@ -418,6 +422,7 @@ async function createInstance(host, ctx) {
   try { await load(); tr('fetched'); } catch (e) { panel.textContent = 'This settlement cannot be shown: ' + e.message; throw e; }
   if (ctx.isCurrent && !ctx.isCurrent()) { destroyed = true; root.remove(); return self; }
   // Paint the town's art in time slices before the scene starts (controls stay responsive; nearest first).
+  baked = await loadBaked(view.region?.name); // lazy: only settlements of a kit kingdom fetch it
   if (!venue) { try { const t = performance.now(); loadingCard('Drawing ' + view.place.name + '\u2026'); await prepaintTown(townEnvBase(), loadingProgress); globalThis.__ioSettlementPrepaintMs = Math.round(performance.now() - t); } catch (e) { console.warn('prepaint', e); } }
   tr('prepainted');
   if (destroyed || (ctx.isCurrent && !ctx.isCurrent())) { destroyed = true; root.remove(); return self; }
