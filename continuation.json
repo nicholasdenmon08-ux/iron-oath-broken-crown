@@ -436,6 +436,41 @@
       },
       "test": "npm test 428/428 after merge; agent capture 59-60 fps desktop, 60 fps emulated phone",
       "scope": "Provisional Blender-baked Westmark/Ashford building kit (engine art, pending Rowan/Merlin review); premium-fidelity pass for Juniperwatercross now in progress"
+    },
+    {
+      "files": [
+        "cinematic-assign.js",
+        "cinematic-ui.js",
+        "settlement-client.js",
+        "mobile.html",
+        "~/Downloads/merlin-bridge/merlin_runpod_review.py import-approvals",
+        "scripts/deploy-approved-art.sh"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": true,
+        "liveVerified": true
+      },
+      "test": "Rowan's rowan_visual_approvals_001.json (sha256 11a79482...): 10 approved entries matched by SHA-256, re-hashed and checked (no lettering, licence recorded, game tagProblems clean), 2 held entries left unapproved; auto-deploy b9b93fb live manifest 0 -> 10, all derivatives HTTP 200; desktop settlement tour 14/14 with the illustration shown in the settlement and tavern headers; kingdom-safe fallback test; npm 429/429; live v0.40.39, day 5.",
+      "scope": "First real cinematic art on the alpha: 5 settlement, 2 landscape and 3 dialogue-background images, approved by Rowan."
+    },
+    {
+      "files": [
+        "tools/blender/remote/submit-job.sh",
+        "tools/blender/remote/pod-render-runner.sh",
+        "docs/remote-rendering.md",
+        "~/.ssh/merlin_render_ed25519.pub",
+        "merlin_runpod_sync.py renders collection"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": "dry run and signature verification only",
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "Dry-run job of 296 KB verified with ssh-keygen -Y verify; the renders collection fails gracefully while absent.",
+      "scope": "Offload Blender Cycles to the RunPod 4090; blocked on Rowan installing Blender 5.3.1, the inbox key and the runner."
     }
   ],
   "remaining": [
