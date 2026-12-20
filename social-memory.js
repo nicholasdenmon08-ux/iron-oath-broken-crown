@@ -1,5 +1,6 @@
 import {presentAt,townOf} from './settlement-view.js';
 import {canSpendTurn,spendTurn} from './integration.js';
+import {displayName} from './npc-identity.js';
 const clamp=n=>Math.max(0,Math.min(100,n));
 export function socialTrust(a,id){const values=[a?.relationships?.[id]?.trust,a?.trust?.[id],a?.travelContacts?.[id]?.trust].filter(Number.isFinite);return values.length?clamp(values.reduce((s,n)=>s+n,0)/values.length):50;}
 export function rememberMeeting(w,id,other,kind='conversation'){
@@ -29,7 +30,7 @@ export function tavernConversation(w,id,other){
  const previous=a.travelContacts?.[other]?.lastDay??w.day-30;
  if(a.travelContacts?.[other]?.conversationDay===w.day)throw Error('You have already caught up with '+b.name+' today');
  if(socialTrust(b,id)<25)throw Error(b.name+' is wary of you and declines to talk for now. Trust grows through hospitality, shared meals and introductions.');
- const result={day:w.day,place:p.id,other,name:b.name,since:previous,news:b.shareLifeNews===true?news(w,b,previous):[],shared:a.shareLifeNews===true?news(w,a,previous):[]};
+ const result={day:w.day,place:p.id,other,name:displayName(w,b),since:previous,news:b.shareLifeNews===true?news(w,b,previous):[],shared:a.shareLifeNews===true?news(w,a,previous):[]};
  rememberMeeting(w,id,other,'tavern conversation');a.travelContacts[other].conversationDay=w.day;
  if(e.consent)delete e.consent[id+':'+other];
  const place=w.geography?.places?.[town],region=w.regions?.[a.regionId];

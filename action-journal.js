@@ -1,3 +1,4 @@
+import {displayName} from './npc-identity.js';
 // Player action journal (v0.40). After every successful player action the server records what the
 // player did and the visible effect on their own character, so consequences persist across devices and
 // sessions instead of living only in the browser. Free text from request bodies is never stored.
@@ -18,7 +19,7 @@ const LABELS = {
   '/heal': 'Healing', '/equip': 'Equipment', '/estate/tax': 'Estate tax', '/region/tax': 'Regional tax', '/rebellion': 'Rebellion',
   '/world-depth': 'Pacts and councils', '/higher-sacred': 'Sacred studies', '/formation': 'Companions', '/service': 'Service',
   '/hierarchy': 'Fealty', '/compact': 'Compact', '/venue': 'Venue', '/conservation': 'Conservation', '/advancement': 'Advancement',
-  '/settlement': 'Settlement', '/rite': 'Rite of Becoming', '/childhood': 'Childhood', '/duty': 'Duty',
+  '/settlement': 'Settlement', '/tavern-conversation': 'Conversation', '/settlement-interior': 'Settlement', '/rite': 'Rite of Becoming', '/childhood': 'Childhood', '/duty': 'Duty',
 };
 // Routes that only change preferences, sessions or reading state are not gameplay events.
 const SKIP = new Set(['/logout', '/notices/read', '/report', '/character/select', '/conversation-consent', '/life-news-privacy', '/alpha-life']);
@@ -51,6 +52,8 @@ export function recordAction(w, actorId, route, body, beforeWorld) {
     .filter(x => typeof x === 'string' && SAFE.test(x)).map(pretty);
   const place = typeof body?.destination === 'string' && w.geography?.places?.[body.destination]; // canonical names only
   if (place) detail.push('to ' + place.name);
+  const other = route === '/tavern-conversation' && typeof body?.other === 'string' && w.actors[body.other]; // whom you spoke with (a name, never message text)
+  if (other) detail.push('with ' + displayName(w, other));
   const item = typeof body?.item === 'string' && w.actors[actorId]?.items?.[body.item];
   if (item && SAFE.test(String(item.type).replace(/_/g, ' '))) detail.push(pretty(String(item.type).replace(/_/g, ' ')));
   const entry = {day: w.day, route, label: LABELS[route] ?? pretty(route.replace(/^\//, '')),

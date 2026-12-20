@@ -113,7 +113,9 @@ export function townSchedules(w, place, people, {hour = hourOf(w)} = {}) {
   for (const p of people) {
     const a = w.actors[p.id], home = homeOf(w, a ?? {id: p.id}, B.houses);
     if (!a || p.kind !== 'npc') { out[p.id] = null; continue; } // players and canonical figures live their own lives
-    if (!p.present) { out[p.id] = {phase, hour, activity: 'away from home', at: 'away', building: null, indoors: false, with: []}; continue; }
+    if (!p.present) { // away: on duty in another town, or coming here only for their working hours, or travelling
+      const d = p.duty, activity = d?.onDuty && d.town !== place.id ? d.activity.replace(/ in the (keep|hall|barracks)$/, '') + ' at ' + (d.townName ?? 'another town') : p.commuter && d ? 'not here now: comes to the ' + d.at + ' ' + d.when : 'away from home';
+      out[p.id] = {phase, hour, activity, at: 'away', building: null, indoors: false, with: [], ...(p.commuter && d ? {expected: {at: d.at, building: building(d.at)?.id ?? null, buildingName: building(d.at)?.name ?? null, when: d.when, phases: d.phases}} : {})}; continue; }
     const r = k => hash(p.id + ':' + day + ':' + k), wk = workOf.get(p.id), with_ = [];
     const set = (at, activity, extra = {}) => { const b = at.startsWith('house:') ? {id: at, kind: 'house', name: at === home ? 'Home' : 'A dwelling'} : building(at === 'home' ? home : at) ?? (at === 'home' ? {id: home, kind: 'house', name: 'Home'} : null);
       out[p.id] = {phase, hour, activity, at: b?.kind ?? at, building: b?.id ?? null, buildingName: b?.name ?? null, indoors: !!b && !OUTDOOR.has(b.kind), with: with_.filter(Boolean), ...extra}; };
@@ -121,6 +123,8 @@ export function townSchedules(w, place, people, {hour = hourOf(w)} = {}) {
     if (p.venue) { const v = w.geography.places[p.venue]; if (v?.type === 'tavern' || v?.type === 'library') { set(v.type, v.type === 'tavern' ? 'at the inn' : 'reading in the library'); continue; } }
     const ill = (a.health ?? 100) < 35 || a.injured === true || (a.wounds ?? 0) > 2;
     if (ill) { set('home', 'resting at home to recover'); continue; }
+    // A duty in this town (household service, an office, the lord's court: settlement-view.js dutyOf) fills its hours.
+    if (p.duty?.onDuty && p.duty.town === place.id && building(p.duty.at)) { set(p.duty.at, p.duty.activity, {calling: p.duty.calling, role: p.duty.role}); continue; }
     const martial = MARTIAL.has(wk.calling), nightWatch = martial && hash(p.id + ':watch:' + Math.floor(day / 7)) < .34;
     if (phase === 'night') {
       if (nightWatch) { set(has('keep') ? 'keep' : has('barracks') ? 'barracks' : 'gate', 'on the night watch'); continue; }
@@ -158,6 +162,7 @@ export function townSchedules(w, place, people, {hour = hourOf(w)} = {}) {
       continue;
     }
     if (phase === 'midday') {
+      if (p.duty && p.duty.town === place.id && building(p.duty.at) && r('lunch') < .7) { set(p.duty.at, 'dining in the ' + building(p.duty.at).name.toLowerCase(), {calling: p.duty.calling, role: p.duty.role}); continue; }
       if (has('tavern') && r('lunch') < .25 && a.gold >= 3) { set('tavern', 'taking a meal at the inn'); continue; }
       if (wk.place && wk.place !== 'home' && r('lunch') < .6) { set(wk.place, 'eating at their work'); continue; }
       set('home', 'eating at home'); continue;

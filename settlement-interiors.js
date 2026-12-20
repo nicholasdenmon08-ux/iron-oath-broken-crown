@@ -8,7 +8,7 @@
 // offered are existing routes (repairs at /craft-item, mentorship at /society, training at /train); the one
 // new action, alms at the chapel, moves real gold into the region's treasury through the ledger.
 import {settlementView} from './settlement-view.js';
-import {townBuildings, homeOf} from './npc-schedule.js';
+import {townBuildings, homeOf, townSchedules, phaseOf, PHASE_LABEL} from './npc-schedule.js';
 import {transferGold} from './integration.js';
 import {rememberMeeting} from './social-memory.js';
 
@@ -33,7 +33,8 @@ export function interiorView(w, viewerId, placeId, buildingId, opts = {}) {
   if (!b) throw Error('There is no such building to enter here');
   const occupants = view.people.filter(p => p.present && p.schedule?.building === b.id)
     .map(p => ({id: p.id, name: p.name, age: p.age, stage: stageOf(p.age), kind: p.kind, professions: p.professions, rank: p.rank, trust: p.trust, requiresConsent: p.requiresConsent,
-      activity: p.schedule.activity, calling: p.schedule.calling ?? null, apprenticeOf: p.schedule.apprenticeOf ?? null, house: p.house}));
+      activity: p.schedule.activity, calling: p.schedule.calling ?? null, apprenticeOf: p.schedule.apprenticeOf ?? null, house: p.house,
+      occupation: p.occupation ?? null, role: p.schedule.role ?? p.duty?.role ?? null, acquaintance: p.acquaintance ?? null}));
   let name = b.name;
   if (b.kind === 'house') { const houses = townBuildings(w, place).houses, host = view.people.find(p => p.kind === 'npc' && p.resident && w.actors[p.id] && homeOf(w, w.actors[p.id], houses) === b.id); name = host ? 'The home of ' + host.name : 'A dwelling'; }
   const me = w.actors[viewerId], actions = [];
@@ -52,7 +53,7 @@ export function interiorView(w, viewerId, placeId, buildingId, opts = {}) {
   }
   const pages = {chapel: ['Faith and rites', 'Beliefs'], barracks: ['Muster and command', 'Military'], keep: ['Court and fealty', 'Fealty'], hall: ['Court and fealty', 'Fealty'], smithy: ['Crafts and guild work', 'Professions'], stable: ['Mounts and travel', 'Strategic atlas']};
   return {building: {id: b.id, kind: b.kind, name}, place: {id: place.id, name: place.name, type: place.type}, life: view.life, day: view.day,
-    occupants, actions, page: pages[b.kind] ?? null, almsGiven: me.almsDay === w.day,
+    occupants, actions, page: pages[b.kind] ?? null, almsGiven: me.almsDay === w.day, expected: occupants.length ? [] : expectedHere(w, place, view, b), elsewhere: occupants.length ? [] : elsewhereNow(view, b),
     note: 'Walking in and out of buildings takes no time.'};
 }
 
@@ -70,4 +71,30 @@ export function interiorAction(w, id, body = {}) {
   const priest = v.occupants.find(o => /clergy/.test(o.calling ?? (o.professions ?? []).join(' ')));
   if (priest) rememberMeeting(w, id, priest.id, 'alms');
   return {given: ALMS, thanked: priest?.name ?? null};
+}
+
+// An empty room says when and where its people can be found (mailbox task #4). Who comes here, and at what
+// hour, is read from the same schedules at the day's other hours: the people listed for the town, with their
+// presence at that hour from their duty (settlement-view.js dutyOf). Nothing is invented: a room nobody uses
+// says so. Times are game hours (one game day per real hour, so an hour is two and a half real minutes).
+export const PROBE_HOURS = Object.freeze([7, 10, 12, 15, 19, 23]);
+export function expectedHere(w, place, view, b) {
+  const now = view.life?.hour ?? 12, order = PROBE_HOURS.map(h => [h, (h - now + 24) % 24]).filter(([, d]) => d > 0).sort((x, y) => x[1] - y[1]).map(([h]) => h);
+  const found = new Map();
+  for (const h of order) {
+    const phase = phaseOf(h);
+    const people = view.people.filter(p => p.kind === 'npc' && (p.present || p.commuter || p.duty)).map(p => {
+      const d = p.duty, onDuty = !!d && d.phases.includes(phase);
+      const present = p.commuter ? onDuty : p.resident && !(onDuty && d.town !== place.id) && (p.present || !!d);
+      return {...p, present, duty: d ? {...d, onDuty} : null};
+    });
+    const life = townSchedules(w, place, people, {hour: h});
+    for (const p of people) { const sc = life.schedules[p.id]; if (sc?.building === b.id && !found.has(p.id)) found.set(p.id, {id: p.id, name: p.name, occupation: p.occupation ?? null, hour: h, phase: PHASE_LABEL[phase], activity: sc.activity, inHours: (h - now + 24) % 24}); }
+  }
+  return [...found.values()].sort((x, y) => x.inHours - y.inHours).slice(0, 6);
+}
+// Where the people of the town are right now, so the visitor has somewhere to go next.
+export function elsewhereNow(view, b) {
+  return view.people.filter(p => p.present && p.schedule && p.schedule.building !== b.id).slice(0, 6)
+    .map(p => ({id: p.id, name: p.name, occupation: p.occupation ?? null, activity: p.schedule.activity, building: p.schedule.building, buildingName: p.schedule.buildingName, at: p.schedule.at, indoors: p.schedule.indoors}));
 }
