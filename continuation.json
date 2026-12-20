@@ -405,6 +405,37 @@
       },
       "test": "npm test 419/419 (4 new baked-kit tests); local headless Chrome (Metal) Juniperwatercross: desktop 1440x900 59-60 fps, phone 390x844 emulated 60 fps, 293 baked sprites drawn, 1 painted building",
       "scope": "Blender 3D master -> baked 2.5D -> Phaser 4: procedural modular medieval kit (Westmark + Ashford variants, trees, props; summer/autumn/winter), 90 WebP sprites 1.48 MB, manifest with anchors/footprints/collision/hit/smoke/forge/door, licence and approval pending Rowan/Merlin review; iso-town draws baked art only when loaded, approved Merlin overrides win, canvas painting remains the fallback"
+    },
+    {
+      "files": [
+        "scripts/deploy-approved-art.sh",
+        "tests/cinematic-pipeline.test.js",
+        "~/Library/LaunchAgents/com.merlin.art-deploy.plist",
+        "~/Downloads/merlin-bridge/merlin_runpod_review.py (export, accept-item, holding areas)",
+        "~/Downloads/merlin-bridge/merlin_mcp.py (sheet, manifest, image, accept-batch, accept-item)",
+        "~/Downloads/merlin-bridge/tools/contactsheet.swift"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": "deploy pipeline installed; no art approved yet",
+        "liveVerified": false
+      },
+      "test": "48 review groups cover all 2,083 images (43 clean batches incl. the delivery-only pilot castle, 3 repairable lettering groups, 2 needs-classification); numbered sheets + manifest.json/csv per group; bundle ~/Movies/Merlin Studios/Review/runpod-review-bundle.zip (41 MB); MCP tools tested plan-only; individual approval validated by the game tagProblems; deploy script dry-run on a throwaway approved workspace reached commit (192 entries) after the manifest test was changed from \"empty\" to \"approved by delegated reviewer, rights, derivative checksums\"; npm test 428/428.",
+      "scope": "Incremental deployment every 15 min of batches Rowan or Merlin accept (deliver -> game pull -> verify -> npm test -> commit assets/cinematic -> push -> live manifest check). Rejected and repairable art kept apart as symlinks in ~/Movies/Merlin Studios/Review."
+    },
+    {
+      "files": [
+        "westmark-baked merge 5964be3"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": true,
+        "liveVerified": "assets served (manifest 200, baked-kit.js 200); visual check in a live session pending"
+      },
+      "test": "npm test 428/428 after merge; agent capture 59-60 fps desktop, 60 fps emulated phone",
+      "scope": "Provisional Blender-baked Westmark/Ashford building kit (engine art, pending Rowan/Merlin review); premium-fidelity pass for Juniperwatercross now in progress"
     }
   ],
   "remaining": [
