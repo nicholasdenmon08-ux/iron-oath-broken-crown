@@ -47,6 +47,9 @@ export async function openHeirlooms({api} = {}) {
   const ev = e => [e.day !== null ? 'Day ' + e.day : null, e.event, e.owner ? '(' + e.owner + ')' : null, e.outcome, e.deed, e.opponent ? 'against ' + e.opponent : null].filter(Boolean).join(' ');
   const card = i => h('div', {class: 'tbUnit'}, h('div', {class: 'tbUnitHead'}, h('b', {text: '\u2726 ' + i.name}), h('span', {text: i.fame.tier})),
     h('p', {class: 'tbSmall', text: ['Held by ' + i.holder, i.creator ? 'made by ' + i.creator : null, i.battles.length + ' battle(s)', i.confirmedPersonalKills ? i.confirmedPersonalKills + ' confirmed in single combat' : null, i.repairs ? i.repairs + ' repair(s)' : null, 'condition ' + i.durability].filter(Boolean).join(' · ')}),
+    i.epithet ? h('p', {class: 'tbHonor', text: i.epithet}) : null,
+    i.record ? h('p', {class: 'tbSmall', text: 'Documented record: ' + [i.record.battles + ' battle(s), ' + i.record.victories + ' won, ' + i.record.defeats + ' lost', i.record.bestedInSingleCombat ? i.record.bestedInSingleCombat + ' single combat(s) won' : null, i.record.lostSingleCombats ? i.record.lostSingleCombats + ' lost' : null, i.record.generations ? 'inherited ' + i.record.generations + ' time(s)' : null].filter(Boolean).join(' · ') +
+      (i.record.wielders.length ? '. Borne by ' + i.record.wielders.map(x => x.name + ' (' + x.battles + ')').join(', ') : '') + (i.record.line.length ? '. Keepers: ' + i.record.line.map(l => l.owner + ' (' + l.event + ')').join(' → ') : '')}) : null,
     h('p', {class: 'tbSmall', text: 'Recorded: ' + i.verified.slice(-6).map(ev).join('; ')}),
     i.said.length ? h('p', {class: 'tbHonor', text: 'Said of it (unverified): ' + i.said.map(l => l.claim).join(' ')}) : null);
   box.setBody([consequence({notes: ['Fame comes only from what is recorded: inheritance, battles, deeds and single combat. It cannot be bought.']}),
