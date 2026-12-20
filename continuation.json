@@ -551,6 +551,112 @@
       },
       "test": "npm 481: 479 pass, 0 fail, 2 skipped. Soldier conservation per formation and per world; no gold or items created; world day unchanged; minors never engaged; HTTP battle with clock unchanged. Worker browser capture desktop and phone (docs/screenshots/battle).",
       "scope": "One playable field battle built from Rowan's rowan-tactical-battlefield engine (ported with tests; preview not ported): engage a real hostile army, escrowed forces, real terrain and weather, deployment and reserves, orders, morale and fatigue, rally, retreat, surrender, server-resolved seeded turns, fog for the player, outcomes written to soldiers, prisoners, captives, injuries, equipment, renown and chronicle, deposits in the Grand Library. Heirloom identities with verified history apart from legends, earned fame only, no combat bonus. Gaps: AI defender only (no live PvP), NPC-NPC battles still abstract, frequent nightfall draws, procedural tile art, no ransom for rank-and-file prisoners."
+    },
+    {
+      "files": [
+        "merge overnight-atlas 2b578ff",
+        "atlas-sight.js",
+        "atlas-season.js",
+        "atlas-client.js",
+        "tests/atlas-overnight.test.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": true,
+        "liveVerified": "v0.40.45 served; /atlas/live requires login; coastline 200"
+      },
+      "test": "npm 491: 489 pass, 0 fail, 2 skipped at merge. Worker tours desktop and phone 22/22, 60 fps, heap 107/99 MB (Metal).",
+      "scope": "Living atlas: one sight model for /atlas/live and /inspect (own, allied, observed, reported; other players' journeys and minors never sent), persistent movers (armies, caravans, shipments, NPC travellers, reinforcement columns, fleets) gliding along stored routes in real time, stale scout and agent reports, seasons and coastline, heraldic markers, three zoom bands, hand-off event io:military-encounter. Gaps: new movers not yet seen in a browser capture; fleets sail straight lines; no new hillshade."
+    },
+    {
+      "files": [
+        "merge overnight-economy 53ed77d",
+        "public-finance.js",
+        "scripts/economy-health.mjs",
+        "docs/economy-health.md",
+        "tests/economy-health.test.js",
+        "tests/marriage-choice.test.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": true,
+        "liveVerified": "deployed 924e6b0 v0.40.46; first live day under the new rules due 09:08Z"
+      },
+      "test": "Seeded runs before/after: 600x730 days treasury<50 region-days 2165->1, famine 26->0, unrest>=60 43->0; 10k x 30 days 1.21 vs 1.22 days/s. Gold conserved daily; food changes only in 14 named subsystems.",
+      "scope": "Structural fixes: wage pool (a seventh of treasury above reserve), granary surplus released to markets, neighbour market relief, daily reserve draw, mission-lapse unrest capped once a day, NPC escheat. Society: competing employment offers, inheritance disputes, NPC guild votes, marriage choice. Rowan branches: realism-trade remaining 6 commits rejected with reasons; rowan-queue tests added."
+    },
+    {
+      "files": [
+        "merge overnight-settlements 924e6b0",
+        "npc-schedule.js",
+        "settlement-interiors.js",
+        "tests/settlement-life.test.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": true,
+        "liveVerified": "v0.40.46; /settlement-interior requires login"
+      },
+      "test": "npm 519: 517 pass at merge; worker capture 12/13 (barracks capture failed; unit tests cover it). Time test: walking, entering, leaving, talking leave the world byte-identical.",
+      "scope": "Deterministic NPC daily schedules from professions, contracts, apprenticeships, family, intentions; smithy, chapel, barracks, keep, hall, house, stables interiors; chapel alms via transferGold; desktop crop fix. Gaps: iso-town should read schedules directly; age thresholds differ between iso-town and appearance.js."
+    },
+    {
+      "files": [
+        "merge overnight-characters 5d216e2",
+        "tactical/engine.js",
+        "tactical/prisoners.js",
+        "scripts/tactical-balance.mjs",
+        "tests/tactical-balance.test.js",
+        "tests/prisoners.test.js",
+        "tests/characters.test.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": true,
+        "liveVerified": "v0.40.47; tactical-ui v2 served"
+      },
+      "test": "648 seeded battles conserved: 1:1 49/42/9 draws; 1.3:1 stronger wins 91%; 2:1 100%. npm 526: 524 pass.",
+      "scope": "Decisive battles (leadership steadies morale, cohesion collapse, nightfall holds the field at 1.25x), animated paper-doll commanders from real appearance and heraldry, prisoner ransom and exchange via transferGold and restore. Gaps: river terrain still often reaches nightfall; commander figures small; PvP and NPC-NPC still abstract."
+    },
+    {
+      "files": [
+        "merge westmark-baked round 3",
+        "regional-architecture.js",
+        "docs/regional-architecture.md",
+        "tools/blender/ground_tiles.py",
+        "assets/baked/westmark"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": true,
+        "liveVerified": "v0.40.48; live manifest 108 sprites with grounds"
+      },
+      "test": "npm 544: 544 pass, 0 skipped (floor tests now run). Worker iteration 4: desktop 55-60 fps, phone 60 fps, heap 71/99 MB; 6.44 MB of 40 MB budget. RunPod round trip verified (OptiX on RTX 4090, 2 min 20 s, SHA256SUMS ok).",
+      "scope": "Warm granite Westmark (granite-first with justified thatch and timber, test-guarded), walls and drum towers, baked library (0 painted buildings), keep roof, shrubs, haystacks, layout-free seamless ground tiles (an exact-layout floor rarely matches the live layout), six-kingdom architectural standards. Gaps: grass too saturated, tile repeat visible, plaza not distinct, blotchy limewash, no weather or atmosphere, few people. All art pending Rowan/Merlin review."
+    },
+    {
+      "files": [
+        "merge overnight-ambitions 56d074d",
+        "ambition.js",
+        "wills.js",
+        "tests/life-aims.test.js",
+        "tests/npc-wills.test.js",
+        "tests/knowledge-wiring.test.js",
+        "docs/npc-ambitions.md"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": true,
+        "liveVerified": "v0.40.48 deployed"
+      },
+      "test": "npm 544 pass. Stacking probe at learned level 100: food production ratio 1.0389 (cap 1.04), gold conserved. 10k x 30 days +0.6 to +4.7% ms/day.",
+      "scope": "Knowledge influences wired (agriculture market production, governance unrest relief, diplomacy trust, commander morale), two-year NPC aims, NPC-founded claims (parent added guard: never against canonical authority rulers until Nicholas decides), NPC wills; death now honours a player's own will among their children."
     }
   ],
   "remaining": [
@@ -703,9 +809,19 @@
       "P5 character appearance, modular clothing, ageing, NPC activities"
     ],
     "blockers": {
-      "RunPod render inbox": "merlin_render_ed25519 not installed on the pod (Permission denied 2026-12-20T04:46Z); Rowan must install Blender 5.3.1, the inbox key and the runner (docs/remote-rendering.md). Renders run locally through scripts/heavy.sh meanwhile.",
+      "RunPod render inbox": "RESOLVED: Rowan installed the pod side; test job rendered on the 4090 and verified (07:29-07:32Z)",
       "Merlin review tools for Rowan": "server lists all six tools; Rowan must refresh or reconnect the Merlin connector"
     },
-    "rules": "Heavy jobs only via scripts/heavy.sh; workers commit on their branches; the parent session merges, tests, deploys and records results here."
+    "rules": "Heavy jobs only via scripts/heavy.sh; workers commit on their branches; the parent session merges, tests, deploys and records results here.",
+    "merged": [
+      "7f361d9 library",
+      "5e7ffec battle+heirlooms",
+      "2b578ff atlas",
+      "53ed77d economy",
+      "924e6b0 settlements",
+      "5d216e2 characters",
+      "westmark round 3",
+      "56d074d ambitions"
+    ]
   }
 }
