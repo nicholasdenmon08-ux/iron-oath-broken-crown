@@ -18,16 +18,25 @@ Status words:
 
 Live world: there have been no resets. Day 17 began at about 15:47Z on 2026-12-20, with no clock failures. The day counter carried on across every deploy.
 
+## Merged, awaiting deploy (combined test run and full desktop/phone tours in progress)
+
+| Merge | What | Branch tests |
+|---|---|---|
+| 6a25733 + 7960585 | Westmark round 5: heap regression, baked evening light, sky, water, density, schedule-true people, contextual interaction | P1 | iron-oath-wt-westmark / westmark-round5 | RunPod renders |
+| 6f87c3e (fix) | Town encounters were hidden by an inline `//` comment (since c7529ea); the tour now views your own town | 57/57 tour steps |
+| 0621778 | P0 password sign-in, operator setup links, character selection, sign out everywhere, optional recovery keys | 556/556 |
+| 5ebca68 | Real-world notifications: SSE, Web Push (no new service), preferences, quiet hours, queue, delivery records | P1 | iron-oath-wt-auth / phase3-notifications | Email and SMS transports disabled pending Nicholas |
+| Tactical warfare round 2: commanders, terrain, sieges, standing orders, NPC battles through the tactical engine, heirloom records | P1 | iron-oath-wt-battle / phase3-tactical | |
+| 519b17d 
 ## Active assignments (isolated worktrees)
 
 | Workstream | Priority | Worktree / branch | Notes |
 |---|---|---|---|
-| Authentication: password login, operator-assisted recovery, character selection | P0 | iron-oath-wt-auth / auth-login | No email provider exists, so reset is by signed-in change, recovery key or an operator one-time link |
-| Westmark round 4: lighting, haze, ground, density, materials, against the Merlin references | P1 | iron-oath-wt-westmark / westmark-round4 | Blender renders on RunPod |
-| Atlas round 2: phone labels, sea-lane fleets, mover verification, hillshade, seasons | P1 | iron-oath-wt-atlas / atlas-round2 | |
+| Westmark round 5: heap regression, baked evening light, sky, water, density, schedule-true people, contextual interaction | P1 | iron-oath-wt-westmark / westmark-round5 | RunPod renders |
 | Right of Absence and Law of the Displaced Crown | P1 | iron-oath-wt-library / phase3-absence | |
 | Economic audit, catalogue and economies of scale | P1 | iron-oath-wt-economy / phase3-economy | |
-| Rowan autonomous player and QA bridge: account, scoped token, limits, pause, memory, journal, runner, Playwright QA, GitHub reporting | P1 | iron-oath-wt-battle / rowan-agent | Includes verifying and repairing Keeper of History |
+| Real-world notifications: SSE, Web Push (no new service), preferences, quiet hours, queue, delivery records | P1 | iron-oath-wt-auth / phase3-notifications | Email and SMS transports disabled pending Nicholas |
+| Tactical warfare round 2: commanders, terrain, sieges, standing orders, NPC battles through the tactical engine, heirloom records | P1 | iron-oath-wt-battle / phase3-tactical | |
 
 ## Completed (not runtime)
 
@@ -51,9 +60,7 @@ Live world: there have been no resets. Day 17 began at about 15:47Z on 2026-12-2
 
 ## Queue (in order; started as capacity frees up)
 
-1. **Real-world notifications:** SSE `/events`, Web Push/VAPID, a delivery queue, preferences, quiet hours and delivery records. Waits for the authentication merge.
-   - Email has no authorised provider in the code or environment, so Nicholas decides (TECH-ACQ-013 §1.7).
-   - SMS needs a cost approval.
+1. *(Notifications: now active, see above.)*
 2. *(Rowan inhabitant and playtest agent: now active, see above.)*
 4. **Exploration-first settlements, phase 2:**
    - NPC schedules shown in their actual graphical locations;
@@ -69,12 +76,7 @@ Live world: there have been no resets. Day 17 began at about 15:47Z on 2026-12-2
    - historical ownership.
 
    Starts after round 2.
-6. **Tactical warfare round 2:**
-   - recognisable commanders;
-   - standing orders;
-   - autonomous NPC campaigns;
-   - siege warfare;
-   - visible troop identity.
+6. *(Tactical round 2: now active, see above.)*
 
    Waits for TECH-ACQ-013 so we don't build infrastructure that a library already provides.
 7. **TECH-ACQ-013 adoption:** adopt only commercially compatible, lightweight wins; escalate the rest.
@@ -86,6 +88,9 @@ Live world: there have been no resets. Day 17 began at about 15:47Z on 2026-12-2
 - The tour script stops its own Chrome and server on exit. Worker agents must kill only the processes they started.
 
 ## Blockers and decisions for Nicholas
+
+- **Rowan:** set his token and schedule (docs/rowan-agent-setup.md). Does he get a canonical age? Does he count as present for Right of Absence while the agent is driving him?
+- **Atlas:** phone fps measured 17–19 under heavy load during zoom and pan, against a bar of 20. Re-measure on a quiet machine or a real phone.
 
 - **Login recovery:** run `scripts/operator-login-setup.mjs` with the operator secret once the authentication work is deployed. Claude has no operator secret or Railway access.
 - **Email delivery:** no authorised provider exists. Choose one, or accept Web Push plus in-game mail only.
