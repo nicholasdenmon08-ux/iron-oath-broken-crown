@@ -108,11 +108,14 @@ try {
     report.pages.push({page: pageName, area, back, controls: rows.length});
     await shot(width + '-' + pageName.replace(/\W+/g, '-').toLowerCase());
     const counts = new Map();
-    let pressed = 0;
+    let pressed = 0; const shapes = new Map();
+    // repeated controls of one shape ("<place> · Travel", "Speak with <name>", "Map marker") are sampled twice, not all
+    const shape = l => { const t = l.replace(/^.*?( · | — )/, '$1'), i = t.indexOf(' '); return i < 0 ? t : t.slice(0, i) + t.slice(i).replace(/\b[A-Z][a-z]+(?: [A-Z][a-z]+)*\b/g, 'N').replace(/\d+/g, '#'); };
     for (const c of rows) {
       const nth = counts.get(c.label) ?? 0; counts.set(c.label, nth + 1);
       if (c.disabled) { report.rows.push({page: pageName, area, label: c.label, cls: c.reason ? 'disabled-reason' : 'disabled-silent', reason: c.reason}); continue; }
-      if (!c.label || UNSAFE.test(c.label) || /→$/.test(c.label) || pressed >= maxPer) { report.rows.push({page: pageName, area, label: c.label, cls: 'not-pressed'}); continue; }
+      const sh = shape(c.label); shapes.set(sh, (shapes.get(sh) ?? 0) + 1);
+      if (!c.label || UNSAFE.test(c.label) || /→$/.test(c.label) || pressed >= maxPer || shapes.get(sh) > 2) { report.rows.push({page: pageName, area, label: c.label, cls: 'not-pressed'}); continue; }
       pressed++;
       await sleep(900); // human pacing (the server allows 60 requests a minute)
       const r = await press(pageName, c.label, nth);

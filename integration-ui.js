@@ -102,6 +102,93 @@ function militaryControls(ctx, section) {
   }
 }
 
+// --- War chest (warplus.js), #21: the Campaigns page offered seven bare words ("garrison", "ship", "surrender"…)
+// that all read the same two typed ids and one number, and printed the war ledger as raw JSON. Each action is now
+// a labelled control next to what it acts on, with its cost, and disabled with the server's rule when it cannot
+// succeed. The server (warAction) still decides.
+const WAR_WORDS = ['garrison', 'withdraw', 'equipment', 'ship', 'surrender', 'ransom', 'release'];
+export function warRules(s) {
+  const a = s.actor ?? {}, gold = a.gold ?? 0;
+  return {
+    build: n => (Number.isSafeInteger(n) && n > 0 && n <= 10000) ? (gold >= n * 20 ? null : 'You have ' + gold + ' gold; ' + n + ' cost ' + n * 20 + '.') : 'Choose how many.',
+    ships: n => s.naval && !s.naval.coastal ? 'Ships are built on a coast; ' + (s.region?.name ?? 'this region') + ' has none.' : null,
+    garrison: n => !(a.soldiers > 0) ? 'You have no soldiers to station. Recruit on the Armies page first.' : n > a.soldiers ? 'You have only ' + a.soldiers + ' soldiers.' : null,
+  };
+}
+function warChestControls(ctx, section) {
+  const {s, api} = ctx, c = controls(ctx), mil = s.military;
+  if (!mil || (s.actor.age ?? 0) < 18) return;
+  const raw = [...section.querySelectorAll(':scope > button')].filter(b => WAR_WORDS.includes((b.dataset.ioRaw ?? b.textContent).trim()));
+  if (raw.length !== WAR_WORDS.length) return; // the classic form changed: leave it as it is
+  const json = [...section.querySelectorAll(':scope > p')].find(p => p.textContent.trim() === JSON.stringify(mil));
+  const names = new Map([...(s.characters ?? []), ...(s.localContacts ?? []), ...(s.opponents ?? [])].filter(x => x?.id).map(x => [x.id, x.name]));
+  const who = id => names.get(id) ?? 'another lord';
+  const box = c.el('div', '', section); box.className = 'ioCard ioWarChest';
+  c.heading(box, 'War chest');
+  const hon = mil.honors;
+  c.note(box, 'Equipment ' + (mil.equipment ?? 0) + ' · Ships ' + (mil.ships ?? 0) + ' · Soldiers ' + (s.actor.soldiers ?? 0) + (hon ? ' · ' + hon.rank + ' (' + hon.victories + ' of ' + hon.battles + ' battles won)' : ''));
+  const rules = warRules(s);
+  const n = c.number(box, 'How many', 1, 10000);
+  const equip = c.button(box, 'Forge equipment (20 gold each)', () => api('/military', {action: 'equipment', count: Number(n.value)}));
+  const ships = c.button(box, 'Build ships (20 gold each)', () => api('/military', {action: 'ship', count: Number(n.value)}));
+  const why = c.note(box, ''); why.classList.add('ioWhy');
+  const sync = () => {
+    const k = Number(n.value), e = rules.build(k), sh = e ?? rules.ships(k);
+    for (const [b, r] of [[equip, e], [ships, sh]]) { b.disabled = !!r; b.title = r ?? ''; }
+    why.textContent = [...new Set([e, sh].filter(Boolean))].join(' '); why.hidden = !why.textContent;
+  };
+  n.addEventListener('input', sync); sync();
+  // garrisons you hold here, and your captives (either way)
+  for (const [place] of mil.garrisons ?? []) c.button(box, 'Withdraw the garrison from ' + (placesCache?.places?.find(q => q.id === place)?.name ?? 'your fortress'), () => api('/military', {action: 'withdraw', place}));
+  for (const [captive, cap] of mil.captives ?? []) {
+    if (captive === s.actor.id) { const b = c.button(box, 'Pay your ransom to ' + who(cap.captor) + ' (' + cap.ransom + ' gold)', () => api('/military', {action: 'ransom'})); if (cap.political) gate(b, 'You are held as a political prisoner: no ransom is accepted until day ' + cap.until + '.'); else if ((s.actor.gold ?? 0) < cap.ransom) gate(b, 'The ransom is ' + cap.ransom + ' gold; you have ' + (s.actor.gold ?? 0) + '.'); }
+    else c.button(box, 'Release ' + who(captive) + ' and return their soldiers', () => api('/military', {action: 'release', other: captive}));
+  }
+  // stationing a garrison needs a fortress you own or command in this region: offered only where that is true
+  localPlaces(api, s).then(places => {
+    if (!box.isConnected) return;
+    const forts = places.filter(q => q.type === 'fortress' && [q.owner, q.commander].includes(s.actor.id) && !(mil.garrisons ?? []).some(([id]) => id === q.id));
+    for (const q of forts) { const b = c.button(box, 'Station soldiers in ' + q.name, () => api('/military', {action: 'garrison', place: q.id, count: Number(n.value)})); const r = rules.garrison(Number(n.value)); if (r) gate(b, r); }
+    if (!forts.length && !(mil.garrisons ?? []).length) c.note(box, 'Garrisons: you hold no fortress in ' + (s.region?.name ?? 'this region') + '. A castle you own or command can be garrisoned from here.');
+  }).catch(e => c.note(box, 'Your fortresses could not be read: ' + e.message));
+  // the surrender order stays available while at war with a hostile force here, behind a confirmation
+  for (const o of (s.opponents ?? []).filter(o => o.soldiers !== 0)) if (s.actor.soldiers > 0) c.button(box, 'Surrender to ' + o.name + '…', async () => { if (await (await import('/ui-kit.js')).askConfirm('Surrender your army to ' + o.name + '? You become their captive until ransomed (20 gold); your soldiers are held with you.', {confirmLabel: 'Surrender'})) return api('/military', {action: 'surrender', other: o.id}); });
+  raw[0].before(box);
+  for (const b of raw) b.remove();
+  json?.remove();
+}
+
+// Family links (dynasty.js linkFamily), #21: three long buttons per house member, including the player themself
+// (always refused: "invalid family link"), become one compact row per relative. The buttons keep their handlers.
+function familyLinkRows(ctx, section) {
+  const {s} = ctx;
+  const groups = new Map();
+  for (const b of section.querySelectorAll(':scope > button')) {
+    const m = /^Request (sibling|parent|child) link with (.+)$/.exec((b.dataset.ioRaw ?? b.textContent).trim());
+    if (m) (groups.get(m[2]) ?? groups.set(m[2], []).get(m[2])).push([m[1], b]);
+  }
+  if (!groups.size) return;
+  const box = document.createElement('div'); box.className = 'ioCard ioFamilyLinks';
+  const h = document.createElement('h3'); h.className = 'ioHeading'; h.textContent = 'Record family ties'; box.append(h);
+  const n = document.createElement('p'); n.className = 'ioNote'; n.textContent = 'A tie is recorded when both of you ask for it the same way round (one says parent, the other child; or both sibling). Until then your request waits for them.'; box.append(n);
+  [...groups.values()][0][0][1].before(box);
+  for (const [name, list] of groups) {
+    if (name === s.actor.name) { for (const [, b] of list) b.remove(); continue; } // you cannot be your own relative
+    const row = document.createElement('div'); row.className = 'ioRow ioFamilyLink';
+    const who = document.createElement('strong'); who.textContent = name; row.append(who, ' — I am their ');
+    for (const [rel, b] of list) { b.dataset.ioKey = b.dataset.ioRaw ?? b.textContent.trim(); b.setAttribute('aria-label', b.dataset.ioKey); b.textContent = rel; row.append(b); }
+    box.append(row);
+  }
+}
+// The army line printed the raw composition object ({"levy":5}); say it in words.
+function readableArmy(s, section) {
+  const raw = JSON.stringify(s.actor?.army ?? {});
+  const p = [...section.querySelectorAll(':scope > p')].find(x => x.textContent.trim() === raw);
+  if (!p) return;
+  const parts = Object.entries(s.actor.army ?? {}).filter(([, n]) => n > 0).map(([k, n]) => n + ' ' + PRETTY(k).toLowerCase());
+  p.textContent = parts.length ? 'Your army: ' + parts.join(', ') + ' (' + (s.actor.soldiers ?? 0) + ' soldiers).' : 'You have no soldiers yet.';
+}
+
 function productionControls(ctx, section) {
   const {s, api} = ctx, c = controls(ctx), prod = s.production;
   if (!prod || (s.actor.age ?? 0) < 18) return;
@@ -638,6 +725,9 @@ function gateTurns(main, s) {
 }
 function gateKnownRules(main, s) {
   gateTurns(main, s);
+  // naval.js navalAction(): every order needs ships of your own on this coast
+  const fleet = sectionOf(main, 'Fleet and ports');
+  if (fleet && !((s.military?.ships ?? 0) > 0)) for (const b of fleet.querySelectorAll('button')) if (!b.disabled && /^(Sail to |Blockade port$|Lift blockade$|Engage fleet of )/.test((b.dataset.ioRaw ?? b.textContent).trim())) gate(b, 'You have no ships. Build them under Military › Campaigns & sieges › War chest (20 gold each, on a coast).');
   const ruler = (s.regions ?? []).some(r => r.owner === s.actor?.id);
   const court = sectionOf(main, 'Court');
   const appoint = court && [...court.querySelectorAll('button')].find(b => (b.dataset.ioRaw ?? b.textContent).trim() === 'Appoint officer');
@@ -769,11 +859,11 @@ export function enhance(ctx) {
       else el('p', step.text, box).className = 'ioNote';
     }
   }
-  const military = sectionOf(main, 'Military'); if (military) militaryControls(wrapped, military);
+  const military = sectionOf(main, 'Military'); if (military) { readableArmy(s, military); militaryControls(wrapped, military); }
   const market = sectionOf(main, 'Market'); if (market) { marketCards(wrapped, market); productionControls(wrapped, market); }
   const trading = sectionOf(main, 'Trading houses') ?? market; if (trading) commerceControls(wrapped, trading);
   const guilds = sectionOf(main, 'Guilds & contracts') ?? sectionOf(main, 'Professions'); if (guilds) { institutionControls(wrapped, guilds); livelihoodControls(wrapped, guilds); knowledgeControls(wrapped, guilds); }
-  const family = sectionOf(main, 'Family'); if (family) familyGrantControls(wrapped, family);
+  const family = sectionOf(main, 'Family'); if (family) { familyLinkRows(wrapped, family); familyGrantControls(wrapped, family); }
   const people = sectionOf(main, 'People of the realm') ?? sectionOf(main, 'Family'); if (people) societyControls(wrapped, people);
   const realm = sectionOf(main, 'Governance') ?? sectionOf(main, 'Realm'); if (realm) rulerControls(wrapped, realm);
   const notes = {'Succession and councils': 'Claims need a bloodline tie to a realm’s ruling house; allegiance requests need a lord who will accept you. Unavailable choices explain why when pressed.',
@@ -781,6 +871,7 @@ export function enhance(ctx) {
   for (const [pageName, text] of Object.entries(notes)) { const sec = sectionOf(main, pageName); if (sec && !(s.regions ?? []).some(r => r.owner === s.actor.id)) { const n = el('p', text, sec); n.className = 'ioCard ioNote'; sec.querySelector('.pageHero')?.after(n); } }
   const missionsPage = sectionOf(main, 'Missions'); if (missionsPage) missionHelp(wrapped, missionsPage);
   const beliefs = sectionOf(main, 'Beliefs'); if (beliefs) ritualControls(wrapped, beliefs);
+  const campaigns = sectionOf(main, 'Campaigns'); if (campaigns) warChestControls(wrapped, campaigns);
   const estatesPage = sectionOf(main, 'Campaigns') ?? sectionOf(main, 'Estates'); if (estatesPage) propertyControls(wrapped, estatesPage);
   journeys(wrapped, main, s);
   clarifyChoices(main);

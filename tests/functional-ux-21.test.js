@@ -41,7 +41,7 @@ test('success shows the meaningful in-world result and the updated state, never 
 test('accepted with nothing visible changed says exactly that (no fake success)', () => {
   const o = describeOutcome({label: 'Save standing orders', before: st({}), after: st({}), responses: [{ok: true}]});
   assert.equal(o.accepted, true);
-  assert.match(o.lines[0], /Accepted by the world\. Nothing you can see has changed yet/);
+  assert.match(o.lines[0], /The world accepted it\. Your gold, provisions, soldiers and holdings are unchanged/);
   assert.doesNotMatch(o.lines.join(' '), /done/i);
 });
 
@@ -160,4 +160,18 @@ test('daily activity turns: the pages count what is left and the turn-spending a
   for (const l of ['Buy 1 for 3 gold', 'Begin a siege…', 'Demobilize soldiers', 'Recruit']) assert.doesNotMatch(l, TURN_ACTIONS, l);
   // the rule mirrored is the server's: 3 a day
   assert.match(read('integration.js'), /if\(t\.used>=3\)throw Error\('No activity turns remaining today'\)/);
+});
+
+test('war chest: the build and garrison rules mirror warplus.js, and the raw ledger is no longer printed', async () => {
+  const {warRules} = await import('../integration-ui.js');
+  const r = warRules({actor: {gold: 50, soldiers: 4}, region: {name: 'Ashford'}, naval: {coastal: false}});
+  assert.equal(r.build(2), null); assert.match(r.build(3), /You have 50 gold; 3 cost 60/); assert.match(r.build(0), /Choose how many/);
+  assert.match(r.ships(1), /Ships are built on a coast; Ashford has none/);
+  assert.equal(warRules({actor: {gold: 50}, naval: {coastal: true}}).ships(1), null);
+  assert.match(r.garrison(5), /only 4 soldiers/); assert.equal(r.garrison(4), null);
+  assert.match(warRules({actor: {soldiers: 0}}).garrison(1), /no soldiers to station/);
+  const src = read('warplus.js');
+  assert.match(src, /a\.gold<b\.count\*20/, 'equipment and ships cost 20 gold each');
+  assert.match(src, /b\.count>a\.soldiers/, 'a garrison cannot exceed your soldiers');
+  assert.match(read('integration-ui.js'), /json\?\.remove\(\)/);
 });

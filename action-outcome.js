@@ -59,7 +59,7 @@ export function describeOutcome({label, before, after, responses = []}) {
     if (!/^\//.test(e.label ?? '') && !(/\//.test(detail) && !/\s/.test(detail))) lines.push(e.label + (detail ? ': ' + detail : ''));
   }
   const accepted = !lines.length && !changes.length;
-  return {tone: 'ok', title, lines: accepted ? ['Accepted by the world. Nothing you can see has changed yet; results may arrive with the next day.'] : lines, changes: changes.map(c => c.text), accepted};
+  return {tone: 'ok', title, lines: accepted ? ['The world accepted it. Your gold, provisions, soldiers and holdings are unchanged.'] : lines, changes: changes.map(c => c.text), accepted};
 }
 
 export function describeFailure({label, message}) {
