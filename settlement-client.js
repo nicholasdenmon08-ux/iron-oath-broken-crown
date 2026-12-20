@@ -8,7 +8,7 @@ import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, ch
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=2';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=4';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=9';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=10';
 import {styleFor} from './regional-styles.js?v=1';
 
 let instance = null, PH = null, refreshing = null;
@@ -203,6 +203,11 @@ async function createInstance(host, ctx) {
   const nav = (label, page) => el('button', {type: 'button', textContent: label, onclick: () => ctx.navigate?.(page)});
 
   function select(kind, ref, fromList) {
+    if (kind === 'choose') { // several people under one tap: say who they are and let the player pick
+      panel.replaceChildren(el('h4', {textContent: 'Who do you mean?'}));
+      for (const p of ref.people) { const full = view.people.find(x => x.id === p.id) ?? p; panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: full.name + ((full.professions ?? []).length ? ' \u2014 ' + full.professions.join(', ').replaceAll('_', ' ') : ''), onclick: () => select('person', full, false)})); }
+      return;
+    }
     selected = {kind, id: ref.id};
     panel.replaceChildren();
     const v = view.viewer;

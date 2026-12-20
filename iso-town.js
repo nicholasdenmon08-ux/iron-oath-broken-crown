@@ -190,13 +190,13 @@ export function buildIsoTown(s, env) {
         const hit = hull([[mass.x0, mass.y0], [mass.x1, mass.y0], [mass.x1, mass.y1], [mass.x0, mass.y1]].flatMap(([c, r]) => [L.toWorld(b.tx + c, b.ty + r, 0), L.toWorld(b.tx + c, b.ty + r, mass.h)])).map(local);
         img.setInteractive({hitArea: new PH.Geom.Polygon(hit.flat()), hitAreaCallback: PH.Geom.Polygon.Contains, useHandCursor: true});
         img.footprint = b; s.__objects.set(b.id, img);
-        img.on('pointerup', () => { if (rig.dragging) return; select('building', b); env.goTo?.(b.door); });
+        img.on('pointerup', () => { if (rig.dragging || s.__personPress) return; select('building', b); env.goTo?.(b.door); });
         labels.push(label(L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2, mass.h * .9), b.name));
       }
     }
     if (b.kind === 'market' && b.interactive) {
       const zone = s.add.zone(...L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2), (b.tw + b.th) * HW * .8, (b.tw + b.th) * HH * .8).setInteractive({useHandCursor: true}).setDepth(1);
-      zone.footprint = b; s.__objects.set(b.id, zone); zone.on('pointerup', () => { if (rig.dragging) return; select('building', b); env.goTo?.(b.door); });
+      zone.footprint = b; s.__objects.set(b.id, zone); zone.on('pointerup', () => { if (rig.dragging || s.__personPress) return; select('building', b); env.goTo?.(b.door); });
       labels.push(label(L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2, 3.6), b.name));
     }
   }
@@ -283,8 +283,7 @@ export function buildIsoTown(s, env) {
     const spr = addFigure(p, cells[0]); s.__objects.set(p.id, spr);
     const walk = spr.__walk = isoWalker(spr, cells, {speed: .9 + r() * .7});
     spr.__name = p.name;
-    spr.on('pointerdown', () => walk.pause()); // they stop when you reach for them
-    spr.on('pointerup', () => { if (!rig.dragging) select('person', p); else if (s.__follow !== spr) walk.resume(); });
+    spr.__person = p; // picked by the scene-level person picker below (generous, drift-tolerant, wins over buildings)
   }
   let avatar = null, avatarWalk = null, avatarCell = null;
   if (me) {
@@ -310,7 +309,28 @@ export function buildIsoTown(s, env) {
     return false;
   }});
   const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
-  s.input.on('pointerup', (p, over) => { if (rig.dragging || over.length || !avatar) return; const c = L.toCell(p.worldX, p.worldY); if (c[0] >= 0 && c[1] >= 0 && c[0] < map.cols && c[1] < map.rows && !map.blocked[c[1]][c[0]]) env.goTo(c); });
+  // Person picker (2026-12-20 owner feedback + technology audit §3): on press, the nearest named person within
+  // ~30 screen px of the finger stops walking; on release they are selected unless the finger really dragged
+  // (18 px, not the camera's 6 px, so a phone tap that drifts still counts). A person beats the building behind.
+  let pressed = null;
+  s.input.on('pointerdown', ptr => {
+    const z = s.cameras.main.zoom || 1, r = Math.max(14, 30 / z), near = [];
+    for (const o of s.__objects.values()) if (o.__walk && o.active && o.visible) { const d = Math.hypot(o.x - ptr.worldX, (o.y - 14 - ptr.worldY) / 1.6); if (d < r) near.push([d, o]); }
+    near.sort((a, b) => a[0] - b[0]);
+    // Two named people under the finger: ask which one was meant instead of guessing (audit §4: guessing the
+    // nearest picked the wrong neighbour about one tap in six in crowds).
+    const close = near.filter(([d]) => d <= Math.max(near[0]?.[0] * 1.6, 6 / z)).map(([, o]) => o);
+    pressed = close.length ? close : null; s.__personPress = !!pressed; for (const o of close) o.__walk.pause();
+  });
+  s.input.on('pointerup', ptr => {
+    const list = pressed; pressed = null; if (!list) return;
+    const tap = Math.hypot(ptr.upX - ptr.downX, ptr.upY - ptr.downY) < 18;
+    if (tap && list.length === 1) select('person', list[0].__person);
+    else if (tap) { select('choose', {id: 'choose', people: list.slice(0, 5).map(o => o.__person)}); s.time.delayedCall(6000, () => { for (const o of list) if (s.__follow !== o) o.__walk.resume(); }); }
+    else for (const o of list) if (s.__follow !== o) o.__walk.resume();
+    setTimeout(() => { s.__personPress = false; }, 0);
+  });
+  s.input.on('pointerup', (p, over) => { if (s.__personPress || rig.dragging || over.length || !avatar) return; const c = L.toCell(p.worldX, p.worldY); if (c[0] >= 0 && c[1] >= 0 && c[0] < map.cols && c[1] < map.rows && !map.blocked[c[1]][c[0]]) env.goTo(c); });
   const saved = memory.place === view.place.id ? memory : null;
   if (saved) { cam.setZoom(rig.clampZoom(saved.zoom)); cam.centerOn(saved.x, saved.y); }
   else { cam.setZoom(rig.clampZoom(cam.width / (cam.width < 700 ? 1000 : 2400))); cam.centerOn(...(avatar ? [avatar.x, avatar.y - 40] : L.toWorld(map.centre[0], map.centre[1]))); }

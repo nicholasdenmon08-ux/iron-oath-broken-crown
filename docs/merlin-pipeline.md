@@ -30,7 +30,7 @@ reviewers (individually or in batches); Nicholas may still approve but is never 
 
 4. **Approval is delegated to Rowan and Merlin** (Nicholas optional). The connector has no approval tool. Approval is recorded locally:
 
-   `python3 ~/Downloads/merlin-bridge/merlin_game.py approve REQUEST SHA256 --by Nicholas --key building:Ashford:house:0 --anchor X,Y --footprint W,D --licence NAME --commercial --confirm`
+   `python3 ~/Downloads/merlin-bridge/merlin_game.py approve REQUEST SHA256 --by Rowan --key building:Ashford:house:0 --anchor X,Y --footprint W,D --licence NAME --commercial --confirm`
 
    A candidate must meet all of these before it can be approved:
    - PNG or WebP format;
@@ -78,11 +78,11 @@ image goes through the same queue, checks and approval as any other art. Priorit
    - the footprint;
    - the provenance fields.
 6. **Review**: Merlin may add `iron_oath_review` notes. These are recommendations only.
-7. **A delegated reviewer (Rowan or Merlin) approves locally** (the connector has no approval tool; until `merlin_game.py` is updated the Merlin-side command still records `--by Nicholas`, see Known limits). First check the contact sheet, then run:
+7. **A delegated reviewer (Rowan or Merlin) approves locally** (the connector has no approval tool; `--by` accepts Nicholas, Rowan or Merlin). First check the contact sheet, then run:
 
    ```
-   .venv/bin/python merlin_game.py batch-approve --by Nicholas                      # plan only (see Known limits)
-   .venv/bin/python merlin_game.py batch-approve --by Nicholas \
+   .venv/bin/python merlin_game.py batch-approve --by Rowan                         # plan only
+   .venv/bin/python merlin_game.py batch-approve --by Rowan \
        --reject 'building:Ashford:house:kit:<sha256>:roof too steep' --confirm   # approve the rest
    ```
 
@@ -106,10 +106,7 @@ image goes through the same queue, checks and approval as any other art. Priorit
 
 ## Known limits
 
-- `merlin_game.py` in the Merlin bridge still refuses any approver other than Nicholas (`batch_approve` and `approve`). Until
-  that check is relaxed to Nicholas/Rowan/Merlin, sprite approvals must be recorded with `--by Nicholas` on the Merlin side,
-  even though the game side already accepts Rowan and Merlin. The cinematic lane (`merlin_cinematic.py`) already accepts all three.
-
+- Resolved 2026-12-20: `merlin_game.py` accepts `--by Nicholas`, `Rowan` or `Merlin` in `approve` and `batch-approve` (owner delegation); the pre-change file is kept as `merlin_game.py.bak-2026-12-20`.
 - The bridge searches filenames and paths, not image content. All 8,351 indexed library items are still `unreviewed`.
 - `bridge.py`'s own `test_review_invalidation` test fails. The failure predates this work, and that file was not modified.
 - No art can be generated without spending money or using a generation service. Nothing is authorised, so production depends on studio work or tools that are already available.
