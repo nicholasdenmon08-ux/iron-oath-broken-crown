@@ -317,7 +317,9 @@ export function libraryPlaceView(w,viewer,placeId){
   const base=libraryView(w,viewer,LIBRARY);
   const reading={};for(const k of CLASSES)reading[k]=[];
   const archive={documented:[],recollection:[],disputed:[]};
-  for(const h of base.holdings){const m=s.manuscripts[h.manuscript.id];if(m.archival)archive[m.reliability]?.push(h);else reading[m.reliability??'scholarly'].push(h);}
+  // one catalogue entry per work: the best-kept shelved copy, with the number of copies on these shelves
+  const byWork=new Map();for(const h of base.holdings){const prev=byWork.get(h.manuscript.id),cond=s.copies[h.id].condition;if(!prev||cond>s.copies[prev.id].condition)byWork.set(h.manuscript.id,{...h,copiesHere:(prev?.copiesHere??0)+1});else prev.copiesHere++;}
+  for(const h of byWork.values()){const m=s.manuscripts[h.manuscript.id];if(m.archival)archive[m.reliability]?.push(h);else reading[m.reliability??'scholarly'].push(h);}
   for(const k of Object.keys(reading))reading[k]=reading[k].slice(0,LIMITS.list);for(const k of Object.keys(archive))archive[k]=archive[k].slice(0,LIMITS.list);
   const scholars=residentScholars(w).filter(id=>autonomous(w.actors[id])&&!privateActor(w.actors[id])).map(id=>scholarCard(w,id));
   const copying=Object.values(s.projects).filter(p=>p.status==='active'&&p.kind==='copy'&&(p.venue===LIBRARY||p.destination===LIBRARY)).map(p=>({id:p.id,title:canKnowExists(w,viewer,s.manuscripts[p.sourceManuscript])?s.manuscripts[p.sourceManuscript].title:null,progress:p.progress,required:p.required,mine:p.commission==='actor:'+viewer||p.destination==='actor:'+viewer}));
@@ -328,7 +330,7 @@ export function libraryPlaceView(w,viewer,placeId){
     rooms:{
       reading:{label:'Reading room',works:reading},
       scriptorium:{label:'Scriptorium',scribes:scholars.filter(x=>x.scribe),copying:copying.slice(0,20),costs:{materials:COSTS.copy,wage:FEES.scribeWage}},
-      archive:{label:'Archive',records:archive,memoirs:base.holdings.filter(h=>h.manuscript.form==='memoir').slice(0,LIMITS.list),disputes:disputedSubjects(w,viewer,12)},
+      archive:{label:'Archive',records:archive,memoirs:[...byWork.values()].filter(h=>h.manuscript.form==='memoir').slice(0,LIMITS.list),disputes:disputedSubjects(w,viewer,12)},
       scholars:{label:'Scholars\' gallery',scholars,fee:FEES.tutor}
     },
     summons:Object.values(L.summons).filter(x=>x.to===viewer&&['open','accepted'].includes(x.status)).map(x=>({id:x.id,day:x.day,expires:x.expires,reason:x.reason,status:x.status,title:x.manuscript?s.manuscripts[x.manuscript]?.title??null:null,copy:x.copy})),

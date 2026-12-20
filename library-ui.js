@@ -20,7 +20,7 @@ function ensureStyle() {
     + '.ioLib .ioLibSide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5em}.ioLib .ioLibCol{background:#2a2117;border-radius:6px;padding:.4em}'
     + '.ioLib .ioLibCol h6{margin:.1em 0 .3em;font-size:.9em}.ioLib .ioLibCol p{margin:.2em 0;font-size:.9em}'
     + '.ioLib .ioLibRead{background:#2a2117;border-left:3px solid #c9a45c;padding:.4em .6em;margin:.4em 0}.ioLib .ioLibRead p{margin:.15em 0}'
-    + '.ioLib .ioLibTag{font-size:.8em;padding:0 .4em;border-radius:8px;background:#3b2f1f;color:#e9d7b0;white-space:nowrap}'
+    + '.ioLib .ioLibWork span.ioLibTag{flex:0 0 auto}.ioLib .ioLibTag{font-size:.8em;padding:0 .4em;border-radius:8px;background:#3b2f1f;color:#e9d7b0;white-space:nowrap}'
     + '@media (max-width:700px){.ioLib .ioLibSide{grid-template-columns:1fr}.ioLib .ioLibWork span{flex-basis:100%}}';
   document.head.append(st);
 }
@@ -82,7 +82,8 @@ export async function renderLibraryPanel(panel, ctx) {
   const section = (room, label, open) => { const d = el('details', {open: !!open}); d.dataset.room = room; d.append(el('summary', {textContent: label})); box.append(d); return d; };
   const workRow = (parent, h, extra) => {
     const m = h.manuscript ?? h, row = el('div', {className: 'ioLibWork'});
-    row.append(el('span', {textContent: m.title + ' \u2014 ' + [m.formLabel ?? m.form, m.fieldLabel, h.condition].filter(Boolean).join(', ')}));
+    row.append(el('span', {textContent: m.title + ' \u2014 ' + [m.formLabel ?? m.form, m.fieldLabel, h.condition, h.copiesHere > 1 ? h.copiesHere + ' copies here' : null].filter(Boolean).join(', ')}));
+    if (m.surviving === 1) row.append(el('span', {className: 'ioLibTag', textContent: 'rare: the only surviving copy'}));
     row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Read', onclick: () => read(m.id)}));
     extra?.(row, h, m); parent.append(row);
   };

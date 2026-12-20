@@ -16,7 +16,13 @@ state and extends the Grand Library through its own records.
 | Privacy-safe chronicle manuscripts (compile-time and view-time redaction) | Implemented + unit tested |
 | NPC autonomous authorship, copying, chronicling | Implemented + seeded simulations |
 | Mentorship hook `teachKnowledge` | Hook implemented + tested; calling it is owned by the mentorship system |
-| Server routes, world tick call, client UI | **Not integrated** — exact lines below; not deployed, not live-verified |
+| Server routes, world tick call, client UI | Integrated (`/knowledge`, `knowledgeTick`, Guilds panel) |
+| Reliability classes (documented / recollection / disputed / scholarly), memoirs, partisan accounts | Implemented + tested (`tests/library.test.js`) |
+| Archival deposit API for other systems (heirlooms, battles, deeds) | Implemented + tested (`depositRecord`) |
+| Grand Library as a walkable destination (reading room, scriptorium, archive, scholars' gallery) | Implemented (`library.js`, `library-ui.js`); browser captures in `docs/screenshots/library/` |
+| Resident scholars' daily study and teaching, stipends, keeper admissions and recruitment | Implemented + tested |
+| Rowan's motive-driven keeper choices, correspondence for missing works, Keeper's Summons | Implemented + tested |
+| Knowledge influence (profession, agriculture, governance, diplomacy, military), capped | Functions + tests; only the profession bonus is wired (see below) |
 | Universities, schools of thought, censorship, printing, book trade prices | Planned |
 
 ## State schema (`w.knowledge`, created lazily)
@@ -120,7 +126,7 @@ or a regional chronicle at most every 90 days per region; 60% choose the Grand L
 ≤ 2 copy jobs per week, endangered works (< 3 copies or condition < 40) and works the library lacks first.
 Deterministic (seeded by the world secret).
 
-## Integration (not yet applied — owned by the integrator)
+## Integration (applied in b28dccf; kept for reference)
 * `world.js` tick, immediately after `institutionTick(w);checkpoint('institutionTick(w)');`:
   `knowledgeTick(w,secret);checkpoint('knowledgeTick(w,secret)');` plus
   `import {knowledgeTick} from './knowledge.js';`
@@ -130,3 +136,105 @@ Deterministic (seeded by the world secret).
   `if(req.method==='GET'&&req.url.split('?')[0]==='/knowledge'){const q=new URL(req.url,'http://x').searchParams;try{const v=q.get('view');return json(res,200,v==='library'?libraryView(w,id,q.get('venue')??'grand-library'):v==='manuscript'?manuscriptView(w,id,q.get('id')??''):knowledgeView(w,id));}catch(e){return json(res,400,{error:e.message});}}`
 * Optional snapshot field next to `institutions:institutionView(w,id)`: `knowledge:knowledgeView(w,id)`.
 * Mentorship: call `teachKnowledge(w, mentorId, studentId, field)` from the mentorship lesson action.
+
+
+# Age of Knowledge, part two: the Grand Library as a place and an institution
+
+Modules: `knowledge.js` (extended), `library.js` (new), `knowledge-influence.js` (new), `library-ui.js` (new client
+module). Tests: `tests/library.test.js`. Captures: `docs/screenshots/library/` (`scripts/library-shots.mjs`).
+
+## Reliability classes
+Every manuscript carries `reliability`, set once when it is written or deposited and never rewritten:
+
+| Class | Comes from |
+|---|---|
+| `documented` | chronicles compiled from the public record; archival records deposited with `verified:true` from a witnessed, recorded or chronicled source |
+| `recollection` | memoirs (form `memoir`); records deposited with `source:'memoir'` by a living adult witness |
+| `disputed` | partisan accounts (form `account`); rumours, legends and claims deposited as records |
+| `scholarly` | primers, treatises, compendia; commentaries and translations of learned works |
+
+Commentaries and translations inherit their root's class; copies, restoration, donation and agreement between
+accounts change nothing. A later verified record about the same subject is a separate documented record; the
+rumour stays disputed beside it. `migrateKnowledge` assigns legacy works a class from form and root
+(`chronicle` → documented, else scholarly) and never rewrites a class once set. `libraryPlaceIntegrity` asserts
+the form/class invariants. Catalogues and the disputes view keep the classes in separate columns.
+
+## New forms
+* **Memoir** (20 days, history, literacy only, one per author every 180 days): the author's own life from the public
+  chronicle (marriages, deaths of kin, coming of age, works written), redacted like chronicles. The author's consent
+  covers only the author (a player who has not opted in to life news still appears in their own memoir); everyone
+  else must be public; minors, protected heirs and concealed characters never appear, re-checked at view time.
+  Rowan's memoir also recalls Rowan's civic journal (deeds at least 30 days old, never sums or current location).
+* **Account** (10 days, history, literacy only): a partisan account of one public event in the author's region from
+  the last year (`publicSubjects`) or of a public archival record. The claim comes from a closed vocabulary
+  (`CLAIMS`), chosen deterministically from the author's standpoint (same sovereign as the event's region or not).
+  One account per author per subject. NPCs write accounts (15% of starts) and, aged 55+, memoirs.
+* **Record** (archival, never researched): created only by `depositRecord`.
+
+## Deposit API (for heirloom chronicles, battles and deeds)
+`depositRecord(w,{key,kind,subject:{type,id,name},verified,source,day?,region?,actors?,facts?,author?})` in
+`knowledge.js` (re-exported by nothing else; import it from `./knowledge.js`).
+* `key`: stable idempotency key (`/^[\w:.-]{1,120}$/`); a repeated key returns `{manuscript,reliability,duplicate:true}`.
+* `kind`: `heirloom|battle|deed|lineage|possession|event`. `subject.name`: plain letters, digits and `' ,.()-`, ≤ 80.
+* `verified:true` only with `source` `witnessed|record|chronicle` (else refused) → documented. `source:'memoir'` with a
+  living adult `author` → recollection. `rumour|legend|claim` or unverified → disputed (`basis` keeps the source).
+* `actors`: minors, protected heirs, concealed characters and players without life-news consent are dropped at
+  deposit and again at view. `facts`: ≤ 8 camelCase keys with finite numbers or short plain strings.
+* Limits: 20 deposits per day, 2,000 records in all. Records are public, held by the Grand Library as one autograph
+  copy that ages like any other, are consulted (no knowledge gain), never count toward field levels, are never NPC
+  copy or commentary targets.
+* Reading back: `recordsAbout(w,viewer,type,id)` → `{documented,recollection,disputed}`;
+  `disputesView(w,viewer,'<type>#<id>')` lays every record and account about one subject side by side.
+
+## The Grand Library as a place (`library.js`)
+* **Seat**: the library establishment in the Grand Library's region whose settlement (cities first) lies nearest the
+  kingdom place's centre; stored in `w.knowledge.library.seat`, re-chosen only if the library moves region.
+* **Interior** (`interiorMap('library', id, {grand:true})`, 30 × 14): reading room (cases, four tables), scriptorium
+  (five desks and stools, ink chest), archive (ranks of cases, strongbox), with arches between. Resident scholars sit at
+  the desks; the Keeper appears in the archive when in residence. Tapping a room opens its section of the panel.
+* **GET `/library?place=<id>`**: rooms for the seat (`reading` works grouped by class, `scriptorium` scribes, copies in
+  progress and prices, `archive` records by class, memoirs and disputed questions, `scholars` with their best fields),
+  the viewer's summonses and reader privilege; other libraries return `{grand:false, note, seat}`.
+  `?view=disputes&key=` and `?view=subjects` serve the side-by-side view and the account subject list.
+* **POST `/library`** (`libraryAction`), all requiring physical presence at the seat (exploration location), free and
+  not travelling:
+  * `commission {copy, destination:'self'|'grand-library'}` — adults; 3 gold materials to the regional treasury and
+    2 gold wage to a free resident scribe; one activity turn; the scribe's copy takes days.
+  * `tutor {scholar, field}` — adults; 2 gold to the scholar; `teachKnowledge` rules (gap ≥ 10, once per field per day).
+  * `answer {summons, answer:'accept'|'decline'}` (anywhere) and `present {summons, lend?}`.
+  Reading, consulting and viewing never spend a turn and never move the clock.
+* **Scholars** = adult members of the academy in its region. Each day up to 6 study the best shelved work above their
+  level and the most learned teaches the least learned (≤ 3 lessons). Each week, scholars who learned or taught get 1
+  gold from the library's treasury, never below a 20-gold reserve (`moveGold`, conserved).
+* **Keeper's admissions**: Rowan admits up to 3 written applications a week (adult, in region, academy profession).
+
+## Rowan, Keeper of the Grand Library
+Weekly (day % 7 = 3), when free, adult, at home in the library's region, Rowan scores motives from Rowan's oath and
+the library's state and acts on the strongest above 0.2 (small deterministic jitter):
+`preserve` (endangered shelved works; commission a resident scribe from Rowan's purse, or copy personally),
+`gather` (a templated letter through the household's correspondence to the holder of a public work the library
+lacks; when answered, an NPC holder who trusts Rowan (≥ 40) or loves learning and can copy agrees to a courier copy
+paid by Rowan), `memoir` (yearly), `chronicle` (every 180 days), `summon`, `recruit` (fewer than 4 resident scholars:
+offer a post to a literate local NPC who accepts only from their own motives — love of learning, a learned
+profession, or want — and takes up scholarship), `endow` (60 gold from Rowan's purse when the treasury is below 40).
+Choices and motive scores are kept in `w.knowledge.library.rowan.choices`; deeds go to Rowan's household chronicle.
+No player action directs Rowan: `/library` has no such action and the tests assert it is refused.
+
+**Keeper's Summons**: at most 3 open, one per player per 60 days, to adult public players who hold a public work the
+library lacks (`rare-work`) or have standing ≥ Respected (`scholar`); a notice is posted. Accept or decline (no
+penalty); presenting oneself at the seat grants a 90-day reader's privilege (restricted Grand Library works open as
+for patrons) and, if the treasury allows, a 5-gold stipend. With `lend:true` a rare work is lent for copying by a
+resident scribe at Rowan's expense and returned when the copy is done (at most 20 days).
+
+## Knowledge influence (`knowledge-influence.js`)
+Single best source per domain, never summed; caps: profession +10% xp (wired into `professions.js#careerAction`
+'work', with the fractional remainder carried on the profession record), agriculture ×1.04 food production,
+governance +0.5 unrest relief per week, diplomacy +5 acceptance points, military +3 morale. Only the profession bonus
+is wired. Hooks for the owners of those systems:
+* agriculture: `economy.js`, food production in the market loop: multiply by `agricultureYieldMultiplier(w,r.id)`.
+* governance / diplomacy / military: `governanceUnrestRelief(w,ruler,region)`, `diplomacyBonus(w,envoy)`,
+  `commandMoraleBonus(w,commander)` wherever those systems compute weekly relief, acceptance and morale.
+
+## Served-file versions bumped
+`settlement-map.js` v=2→3 (in settlement-client.js), `settlement-client.js` v=33→34 (in integration-ui.js),
+`integration-ui.js` v=0→1 (in mobile.html), `library-ui.js` v=1 (new; added to the server's client-module allowlist).
