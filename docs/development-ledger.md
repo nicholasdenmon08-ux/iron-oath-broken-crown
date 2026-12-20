@@ -37,8 +37,10 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
    - help is optional and costed through existing systems;
    - patrol tolls only where territorial law already permits, with the amount and reason shown;
    - no confiscation, forced searches or new combat or death rules.
-3. **#11 Cinematic siege and battle feedback slice** (P2, 90–120 min). Deferred, not cancelled. Covers presentation only, with no rule changes.
-4. Next Merlin art batches from `coordination/art-direction-catalogue.json`, in batch order, as capacity frees.
+3. **#14a Map-first shell** (Nicholas): follows the #7 deploy immediately. Desktop map fills about 85–90% of the screen with an overlay HUD and collapsible navigation; phone map is full-screen with bottom sheets.
+4. **#15 Player avatar on the atlas** (Nicholas): the distant marker is an identity portrait or crest, done now. The close-zoom animated figure uses approved per-identity masters and is integrated as they land; Aldric and Rowan first.
+5. **#11 Cinematic siege and battle feedback slice** (P2, 90–120 min). Deferred, not cancelled. Covers presentation only, with no rule changes.
+6. Next Merlin art batches from `coordination/art-direction-catalogue.json`, in batch order, as capacity frees.
 
 ## Rowan–Claude mailbox
 
