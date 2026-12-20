@@ -507,7 +507,7 @@ function mountTown(ctx, section, force = false) {
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
   const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=41');
+    townModule ??= await import('./settlement-client.js?v=42');
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
   };
@@ -519,12 +519,13 @@ function mountTown(ctx, section, force = false) {
 let atlasModule = null;
 // The atlas page is the game's front door (task #7): the map fills the screen between the top bar, the rail and
 // (on phones) the bottom bar; no page card or heading around it. The classic map stays reachable below it.
-const ATLAS_PAGE_CSS = `body.ioShell #main>section.ioAtlasPage{position:fixed;top:58px;left:248px;right:0;bottom:0;z-index:1;margin:0;padding:0;border:0;border-radius:0;overflow-y:auto;background:#16282e}
+const ATLAS_PAGE_CSS = `body.ioShell #main>section.ioAtlasPage{position:fixed;top:98px;left:248px;right:0;bottom:0;z-index:1;margin:0;padding:0;border:0;border-radius:0;overflow-y:auto;background:#16282e}
 body.ioShell #main>section.ioAtlasPage>.pageHero{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0!important;padding:0!important}
 .ioAtlasPage .ioAtlasHolder{height:100%}.ioAtlasPage .ioAtlas{height:100%!important}
 .ioAtlasPage .ioAtlasHolder>.ioNote{margin:0;padding:40vh 0 0;text-align:center;font:italic 15px Georgia,serif;color:#e9dcbc}
 .ioAtlasPage .ioClassicToggle{margin:12px}
-@media (max-width:899px){body.ioShell #main>section.ioAtlasPage{top:98px;left:0;bottom:64px}}`;
+@media (max-width:899px){body.ioShell #main>section.ioAtlasPage{top:98px;left:0;bottom:64px}}
+/* below #5's breadcrumb bar (.ioCrumb: 58+40 px desktop, 52+46 px phone) */`;
 function mountDefaultAtlas(ctx, section) {
   if (!section) return;
   section.classList.add('ioAtlasPage');
@@ -543,7 +544,7 @@ function mountDefaultAtlas(ctx, section) {
   const status = document.createElement('p'); status.className = 'ioNote'; status.textContent = 'Loading the world atlas…'; holder.append(status);
   const start = async () => {
     try {
-      atlasModule ??= await import('/atlas-client.js?v=0.40.57');
+      atlasModule ??= await import('/atlas-client.js?v=0.40.63');
       await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, refresh: ctx.refresh, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place); else if (a.open === 'page' && a.page) ctx.navigate(a.page); else if (a.open === 'military') { window.dispatchEvent(new CustomEvent('io:military-encounter', {detail: {opponent: a.opponent ?? null, region: a.region ?? null, from: 'atlas'}})); ctx.navigate('Military'); } }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
       status.remove();
     } catch (e) {

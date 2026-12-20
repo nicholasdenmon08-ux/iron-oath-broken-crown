@@ -190,6 +190,12 @@ export const LANDMARK_USE = 'atlas-landmarks: summer variants';
 export const LANDMARK_KINDS = Object.freeze({Westmark: {city: 'hall', fortress: 'keep', religious: 'chapel', fiefdom: 'hall', houses: 8}, Ashford: {city: 'hall', fortress: null, religious: 'chapel', fiefdom: 'hall', houses: 3}});
 // Display width (px at icon-size 1) for each kind; the sprite is scaled to it.
 export const LANDMARK_WIDTH = Object.freeze({keep: 74, hall: 60, chapel: 46, house: 30});
+// The ground point under the middle of a kit sprite's footprint, in 1x sprite pixels. The manifest anchor is the
+// footprint-corner cell (column 0, row 0); the iso projection steps half a tile across and down per cell.
+export function footprintCentre(sp, projection = {tileWidth: 64, tileHeight: 32}) {
+  const res = sp.res ?? 1, [fx, fy] = sp.footprint ?? [0, 0], tw = projection?.tileWidth ?? 64, th = projection?.tileHeight ?? 32;
+  return [sp.anchor[0] / res + (fx - fy) * tw / 4, sp.anchor[1] / res + (fx + fy) * th / 4];
+}
 export function landmarkSprite(q, style) {
   const k = LANDMARK_KINDS[style]; if (!k || !q) return null;
   let kind = q.type === 'village' ? 'house' : k[q.type];
@@ -201,6 +207,16 @@ export function landmarkSprite(q, style) {
 // The canonical relief is ~3 km on a ~4,000 km continent: stored x7 (atlas-dem.js, lowlands compressed) and
 // exaggerated here so the ranges stand up at regional tilt without lowland bumps burying markers.
 export const TERRAIN_EXAGGERATION = 7;
+// Atlas markers stay fully opaque on 3D terrain. MapLibre's own covered-marker check reads the terrain depth
+// buffer back from the GPU (gl.readPixels) for every marker on every move, which stalled panning to ~1 fps in
+// the living-atlas tour; ours are placed and hidden by our own label logic instead.
+export function opaqueOnTerrain(marker) { marker._updateOpacity = () => { const el = marker.getElement(); if (el.style.opacity !== '1') el.style.opacity = '1'; }; return marker; }
+// A software WebGL rasteriser (SwiftShader, llvmpipe, Microsoft Basic Render) draws 3D terrain at ~1 fps: such
+// players get the hillshaded flat atlas instead (?terrain=1 forces 3D).
+export const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+export function softwareRenderer(map) {
+  try { const gl = map.painter?.context?.gl, d = gl?.getExtension('WEBGL_debug_renderer_info'); const r = d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER); return SOFTWARE_GL.test(String(r ?? '')); } catch { return false; }
+}
 export function zoomBand(z, base = 2.3) { return z < base + 1 ? 'continent' : z < base + 3.5 ? 'region' : 'local'; }
 export const ZOOM_BAND_LABEL = {continent: 'Continent', region: 'Kingdoms', local: 'Local'};
 
@@ -603,6 +619,14 @@ export async function mountAtlas(ctx) {
   }
   // Selection: a gold ring stays on the place (or person) you picked, so the sheet and the map agree.
   function select(lngLat) { map.getSource('io-selected')?.setData({type: 'FeatureCollection', features: lngLat ? [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: lngLat}}] : []}); }
+  let anchorBins = null;
+  function onSettlement(pos) {
+    if (!pos) return false;
+    if (!anchorBins) { anchorBins = new Map(); for (const q of mapData.settlements ?? []) { const c = coord(q.mapX ?? q.x, q.mapY ?? q.y), k = Math.round(c[0] * 20) + ',' + Math.round(c[1] * 20); (anchorBins.get(k) ?? anchorBins.set(k, []).get(k)).push(c); } }
+    const bx = Math.round(pos[0] * 20), by = Math.round(pos[1] * 20);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const c of anchorBins.get((bx + dx) + ',' + (by + dy)) ?? []) if (Math.hypot(c[0] - pos[0], c[1] - pos[1]) < .04) return true;
+    return false;
+  }
   function showSettlement(id) {
     const q = placeInfo(id); if (!q) return;
     select(coord(q.mapX ?? q.x, q.mapY ?? q.y));
@@ -648,7 +672,7 @@ export async function mountAtlas(ctx) {
       const label = document.createElement('button'); label.type = 'button'; label.className = 'ioRealmLabel';
       label.innerHTML = '<svg class="ioRealmArms" viewBox="0 0 32 32" width="18" height="18" aria-hidden="true">' + shieldSvg(realm.arms, realm.color, 6, 1, 20) + '</svg>'; label.append(document.createTextNode(realm.name)); label.title = realm.ownerName ? 'Held by ' + realm.ownerName : realm.name;
       label.onclick = () => { map.flyTo({center: realm.anchor, zoom: Math.max(map.getZoom(), 3.6)}); openPopup(realm.anchor, realm.name, [realm.ownerName ? 'Ruler: ' + realm.ownerName : 'Crown lands', 'Regions: ' + realm.regions.map(regionName).join(', ')], []); };
-      realmLabels.push(new maplibregl.Marker({element: label, opacityWhenCovered: '1'}).setLngLat(realm.anchor).addTo(map));
+      realmLabels.push(opaqueOnTerrain(new maplibregl.Marker({element: label, opacityWhenCovered: '1'})).setLngLat(realm.anchor).addTo(map));
     }
     arrangeLabels();
     renderLegend();
@@ -720,7 +744,7 @@ export async function mountAtlas(ctx) {
       if (entry?.cluster) { entry.marker.remove(); markers.delete(item.id); entry = null; }
       if (!entry) {
         const node = document.createElement('button'); node.type = 'button';
-        entry = {node, marker: new maplibregl.Marker({element: node, opacityWhenCovered: '1'}).setLngLat(at).addTo(map), svg: null};
+        entry = {node, marker: opaqueOnTerrain(new maplibregl.Marker({element: node, opacityWhenCovered: '1'})).setLngLat(at).addTo(map), svg: null};
         node.onclick = moverClick(entry);
         markers.set(item.id, entry);
       } else if (item.motion) entry.marker.setLngLat(at); else tween(entry.marker, item.position);
@@ -732,6 +756,8 @@ export async function mountAtlas(ctx) {
       entry.node.style.zIndex = String(moverLayer(item)); // your own forces on top where parties share a spot
       if (entry.svg !== svg) { entry.node.innerHTML = '<svg viewBox="0 -10 44 44" width="40" height="40" aria-hidden="true">' + svg + '</svg>'; entry.svg = svg; }
       entry.item = item;
+      // a party halted at a settlement stands just left of it, so the settlement itself stays clickable
+      entry.marker.setOffset(!item.motion && !item.own && onSettlement(item.position) ? [-(phone() ? 26 : 30), 0] : [0, 0]);
       entry.node.setAttribute('aria-label', describeActivity(item, regionName));
       entry.node.title = describeActivity(item, regionName);
     }
@@ -740,7 +766,7 @@ export async function mountAtlas(ctx) {
       let entry = markers.get(c.id);
       if (!entry) {
         const node = document.createElement('button'); node.type = 'button'; node.classList.add('ioCluster');
-        entry = {node, cluster: true, marker: new maplibregl.Marker({element: node, opacityWhenCovered: '1'}).setLngLat(c.position).addTo(map)};
+        entry = {node, cluster: true, marker: opaqueOnTerrain(new maplibregl.Marker({element: node, opacityWhenCovered: '1'})).setLngLat(c.position).addTo(map)};
         node.onclick = e => { e.stopPropagation(); map.flyTo({center: entry.item.position, zoom: (baseZoom ?? 2.3) + 2.2, duration: reduced() ? 0 : 800}); };
         markers.set(c.id, entry);
       } else entry.marker.setLngLat(c.position);
@@ -764,6 +790,8 @@ export async function mountAtlas(ctx) {
     const list = live?.people ?? [], band = host.dataset.zoomBand, b = map.getBounds(), keepP = new Set();
     const inView = p => p.position[0] > b.getWest() && p.position[0] < b.getEast() && p.position[1] > b.getSouth() && p.position[1] < b.getNorth();
     let shown = 0;
+    // people standing at a settlement fan out beside it, so the settlement itself stays clickable
+    const atPlace = new Map();
     for (const p of peopleForBand(list.filter(p => p.own || (layerState.people && inView(p))), band, phone() ? 14 : 30)) {
       if (!p.own) shown++;
       keepP.add(p.id);
@@ -772,11 +800,13 @@ export async function mountAtlas(ctx) {
         const node = document.createElement('button'); node.type = 'button'; node.classList.add('ioPerson', ...(p.own ? ['ioYou'] : [])); node.dataset.id = p.id;
         node.innerHTML = (p.own || (p.tier ?? 2) > 1 ? personPinSvg(p.own) : personCrestSvg(p)) + '<span class="ioPersonName"></span>' + (p.role ? '<span class="ioPersonRole"></span>' : '');
         if (!p.own && (p.tier ?? 2) <= 1) node.classList.add('ioNotable');
-        m = new maplibregl.Marker({element: node, anchor: 'top', offset: [0, -28], opacityWhenCovered: '1'}).setLngLat(p.position).addTo(map);
+        m = opaqueOnTerrain(new maplibregl.Marker({element: node, anchor: 'top', offset: [0, -28], opacityWhenCovered: '1'})).setLngLat(p.position).addTo(map);
         node.onclick = e => { e.stopPropagation(); showPerson(m._ioPerson); };
         peopleMarkers.set(p.id, m);
       } else m.setLngLat(p.position);
       const node = m.getElement(); m._ioPerson = p;
+      const fan = p.own ? null : p.place ?? (p.approximate ? 'near:' + p.region : null); // approximate people sit by their region's seat
+      if (fan) { const i = atPlace.get(fan) ?? 0; atPlace.set(fan, i + 1); const half = Math.ceil((node.offsetWidth || 120) / 2); m.setOffset([(phone() ? 22 : 28) + half, -28 - i * (phone() ? 40 : 46)]); } // the whole button clears the settlement: its left edge starts beside it; several stack upward else m.setOffset([0, -28]);
       node.querySelector('.ioPersonName').textContent = p.own ? 'You' : p.name;
       const role = node.querySelector('.ioPersonRole'); if (role) role.textContent = p.role ?? '';
       node.style.zIndex = p.own ? '40' : '8';
@@ -888,7 +918,7 @@ export async function mountAtlas(ctx) {
     // atlas projection (atlas-dem.js); the painted raster, roads, rivers and borders drape over it. A separate DEM
     // source feeds the hillshade, as MapLibre recommends. Desktop gets geometry and tilt; phones get the hillshade
     // only unless ?terrain=1 (frame time; see the task #7 report). ?terrain=0 is the low-spec fallback.
-    const tq = new URLSearchParams(location.search).get('terrain'), useTerrain = tq !== '0' && tq !== 'shade'; // phones too: measured 56/60 fps with terrain (task #7 t2)
+    const tq = new URLSearchParams(location.search).get('terrain'), useTerrain = tq !== '0' && tq !== 'shade' && (tq === '1' || !softwareRenderer(map)); // phones too: measured 56/60 fps with terrain (task #7 t2); never on a software rasteriser
     const dem = {type: 'raster-dem', tiles: ['/atlas/raster-dem/{z}/{x}/{y}.png?v=3'], tileSize: 256, encoding: 'terrarium', minzoom: 3, maxzoom: 8};
     if (tq !== '0') {
       map.addSource('demShade', dem);
@@ -943,15 +973,21 @@ export async function mountAtlas(ctx) {
         const style = styleOf.get(/^region-\d+/.exec(q.id)?.[0]); const key = landmarkSprite(q, style); const sp = key && byKey.get(key); if (!sp) continue;
         if (!made.has(key)) {
           made.set(key, (async () => {
-            const res = sp.res ?? 1, col = await img(sp.file), w = sp.size[0] / res, h = sp.size[1] / res, ax = sp.anchor[0] / res, ay = sp.anchor[1] / res;
-            let sh = null, sx = 0, sy = 0; if (sp.shadow) { sh = await img(sp.shadow.file); const sr = sp.shadow.res ?? res; sx = ax - sp.shadow.anchor[0] / sr; sy = ay - sp.shadow.anchor[1] / sr; sh = {bmp: sh, w: sp.shadow.size[0] / sr, h: sp.shadow.size[1] / sr}; }
+            const res = sp.res ?? 1, col = await img(sp.file), w = sp.size[0] / res, h = sp.size[1] / res;
+            // stand the building on its footprint's CENTRE (the manifest anchor is the footprint's corner cell)
+            const [ax, ay] = footprintCentre(sp, man.projection);
+            // shadow pixels share the colour sprite's resolution (its declared res:1 would double its size); both anchors are the footprint corner
+            let sh = null, sx = 0, sy = 0; if (sp.shadow) { sh = await img(sp.shadow.file); const sr = res, cx = sp.anchor[0] / res, cy = sp.anchor[1] / res; sx = cx - sp.shadow.anchor[0] / sr; sy = cy - sp.shadow.anchor[1] / sr; sh = {bmp: sh, w: sp.shadow.size[0] / sr, h: sp.shadow.size[1] / sr}; }
             const x0 = Math.min(0, sx), y0 = Math.min(0, sy), x1 = Math.max(w, sh ? sx + sh.w : w), y1 = Math.max(h, sh ? sy + sh.h : h) + 6;
             const cv = document.createElement('canvas'); cv.width = Math.ceil(x1 - x0); cv.height = Math.ceil(y1 - y0); const g = cv.getContext('2d');
             if (sh) { g.globalAlpha = .8; g.drawImage(sh.bmp, sx - x0, sy - y0, sh.w, sh.h); g.globalAlpha = 1; }
             else { const gr = g.createRadialGradient(ax - x0, ay - y0, 2, ax - x0, ay - y0, w * .45); gr.addColorStop(0, 'rgba(12,16,20,.55)'); gr.addColorStop(1, 'rgba(12,16,20,0)'); g.save(); g.translate(ax - x0, ay - y0); g.scale(1, .45); g.translate(-(ax - x0), -(ay - y0)); g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.height * 2); g.restore(); }
             g.filter = 'saturate(.82) brightness(.9) contrast(1.04)'; g.drawImage(col, -x0, -y0, w, h); g.filter = 'none';
-            map.addImage('lm-' + key, g.getImageData(0, 0, cv.width, cv.height), {pixelRatio: 1});
-            const ss = LANDMARK_WIDTH[sp.kind] / w; return {ss, off: [-(ax - x0), -(ay - y0)]};
+            // atlas scale never needs more than ~256 px: downsample once (smaller GPU atlas, sharper minification)
+            const k = Math.min(1, 256 / w), out = document.createElement('canvas'); out.width = Math.max(1, Math.round(cv.width * k)); out.height = Math.max(1, Math.round(cv.height * k));
+            const o = out.getContext('2d'); o.imageSmoothingQuality = 'high'; o.drawImage(cv, 0, 0, out.width, out.height);
+            map.addImage('lm-' + key, o.getImageData(0, 0, out.width, out.height), {pixelRatio: 1});
+            const ss = LANDMARK_WIDTH[sp.kind] / (w * k); return {ss, off: [-(ax - x0) * k, -(ay - y0) * k], size: [out.width, out.height]};
           })());
         }
         props.set(q.id, key);
@@ -1019,7 +1055,7 @@ export async function mountAtlas(ctx) {
       wanted.add(q.id);
       const have = nameLabels.get(q.id); if (have) { have._ioOrder = order; return; }
       const el = document.createElement('div'); el.className = 'ioPlaceLabel ioPlace-' + q.type; el.textContent = q.name; el.style.visibility = 'hidden';
-      const m = new maplibregl.Marker({element: el, anchor: 'center', opacityWhenCovered: '1'}).setLngLat(c).addTo(map); m._ioType = q.type; m._ioOrder = order;
+      const m = opaqueOnTerrain(new maplibregl.Marker({element: el, anchor: 'center', opacityWhenCovered: '1'})).setLngLat(c).addTo(map); m._ioType = q.type; m._ioOrder = order;
       nameLabels.set(q.id, m);
     });
     for (const [id, m] of nameLabels) if (!wanted.has(id)) { m.remove(); nameLabels.delete(id); }

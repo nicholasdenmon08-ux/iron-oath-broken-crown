@@ -18,6 +18,25 @@ export function trackParentSize(game, parent) {
   if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(apply); ro.observe(parent); game.events.once('destroy', () => ro.disconnect()); }
   apply();
 }
+// A scene whose stage is hidden (another page shown, e.g. back on the atlas), detached or in a background tab
+// must not keep rendering: a second WebGL loop stalled the atlas's 3D terrain to ~1 fps (task #7). The loop
+// sleeps while its stage is not visible and wakes when it is shown again; scene state is untouched.
+export function stageVisible(parent, doc = globalThis.document) {
+  return !!parent?.isConnected && !doc?.hidden && parent.getClientRects().length > 0 && parent.clientWidth > 0 && parent.clientHeight > 0;
+}
+export function syncLoopToStage(game, parent, doc = globalThis.document) {
+  const loop = game?.loop; if (!loop) return false;
+  const show = stageVisible(parent, doc);
+  if (!show && !loop.sleeping) loop.sleep(); else if (show && loop.sleeping) loop.wake();
+  return show;
+}
+export function sleepWhenHidden(game, parent) {
+  const sync = () => syncLoopToStage(game, parent);
+  const timer = setInterval(sync, 500), onVis = () => sync();
+  document.addEventListener('visibilitychange', onVis);
+  game.events.once('destroy', () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVis); });
+  sync();
+}
 export async function createGame(parent, scenes, {background = '#3c4a2c'} = {}) {
   const Phaser = await loadPhaser();
   return new Promise((resolve, reject) => {
@@ -28,7 +47,7 @@ export async function createGame(parent, scenes, {background = '#3c4a2c'} = {}) 
         scale: {mode: Phaser.Scale.RESIZE, width: parent.clientWidth || 360, height: parent.clientHeight || 320},
         input: {keyboard: false, activePointers: 3}, audio: {noAudio: true}, banner: false,
         fps: {target: 60, smoothStep: true}, scene: scenes,
-        callbacks: {postBoot: g => { trackParentSize(g, parent); resolve(g); }},
+        callbacks: {postBoot: g => { trackParentSize(g, parent); sleepWhenHidden(g, parent); resolve(g); }},
       });
     } catch (e) { reject(e); }
     setTimeout(() => reject(new Error('the game engine did not start')), 15000);
