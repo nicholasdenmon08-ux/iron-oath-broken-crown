@@ -165,3 +165,9 @@ test('the settlement view says in advance whether someone will talk, by the same
   p = settlementView(w, me.id, CASTLE, {hour: 10}).people.find(x => x.id === 'mccray');
   assert.equal(p.talk.today, true);
 });
+
+test('settlement-view keeps the Westmark courtier list in step with westmark.js', async () => {
+  const {courtiers} = await import('../westmark.js');
+  const src = (await import('node:fs')).readFileSync(new URL('../settlement-view.js', import.meta.url), 'utf8');
+  assert.ok(src.includes(JSON.stringify(courtiers).replaceAll('"', "'").replaceAll(',', ', ')));
+});

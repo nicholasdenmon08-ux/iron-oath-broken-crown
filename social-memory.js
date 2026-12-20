@@ -1,8 +1,7 @@
-import {presentAt,townOf} from './settlement-view.js';
+import {presentAt,townOf,TALK_TRUST} from './settlement-view.js';
 import {canSpendTurn,spendTurn} from './integration.js';
 import {displayName} from './npc-identity.js';
-// Trust someone must hold in you before they will talk (shown in advance on the settlement view).
-export const TALK_TRUST=25;
+export {TALK_TRUST};
 const clamp=n=>Math.max(0,Math.min(100,n));
 export function socialTrust(a,id){const values=[a?.relationships?.[id]?.trust,a?.trust?.[id],a?.travelContacts?.[id]?.trust].filter(Number.isFinite);return values.length?clamp(values.reduce((s,n)=>s+n,0)/values.length):50;}
 export function rememberMeeting(w,id,other,kind='conversation'){

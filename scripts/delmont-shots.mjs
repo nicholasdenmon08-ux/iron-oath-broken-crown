@@ -117,6 +117,12 @@ try {
   if (!talk) {
     await run(`if(active('interior'))await leave();`);
     note('armoury', await run(`return await enter('smithy');`));
+    for (const who of (await run(`return $a('.ioTownList button').filter(b=>b.dataset.kind==='patron').map(b=>b.dataset.id);`)) ?? []) {
+      const r = await tryTalk(who, true); if (r?.declined || /wary of you|declines/.test(r?.said ?? '')) { declined.push(r); continue; } talk = r; break;
+    }
+    note('talk-armoury', talk);
+  }
+  if (!talk) {
     act = note('act', await run(`const b=$a('.ioTownPanel button').find(x=>/^Ask .* to teach you/.test(x.textContent));if(!b)return {none:$q('.ioTownPanel')?.textContent.slice(0,300)};const label=b.textContent;b.click();await sleep(3000);
       const s=await api('/state');const j=(s.journal??s.actionJournal??[]);return {label,panel:($q('.ioTownPanel')?.textContent??'').slice(0,400),day:s.day,journal:(Array.isArray(j)?j:[]).slice(0,2)};`));
     await run(`$q('.ioTownPanel')?.scrollIntoView({block:'center'});await sleep(600);`); note('shot', await shot('desktop-3c-armoury-action'));
@@ -128,7 +134,7 @@ try {
   await run(`await stageView();`); note('shot', await shot('desktop-4-stables'));
   await run(`if(active('interior'))await leave();`);
   // navigate away and back: the same castle, the same person, the same remembered conversation
-  note('away-and-back', await run(`await page('Overview');await sleep(1500);await page('Daily life');await sceneReady();const v=await api('/settlement?place=${CASTLE}');const p=v.people.find(p=>p.name===${JSON.stringify(talk?.who ?? '')});const st=await api('/state');const jj=(st.journal??st.actionJournal??[]);return {journal:(Array.isArray(jj)?jj:[]).slice(0,2),place:$q('.ioTownHead h3')?.textContent,present:v.viewer.present,who:p?.name,trust:p?.trust,met:p?.acquaintance??null,day:v.day};`));
+  note('away-and-back', await run(`await page('Overview');await sleep(1500);await page('Daily life');await sceneReady();const v=await api('/settlement?place=${CASTLE}');const p=v.people.find(p=>p.id===${JSON.stringify(talk?.id ?? '')});const st=await api('/state');const jj=(st.journal??st.actionJournal??[]);return {journal:(Array.isArray(jj)?jj:[]).slice(0,2),place:$q('.ioTownHead h3')?.textContent,present:v.viewer.present,who:p?.name,trust:p?.trust,met:p?.acquaintance??null,day:v.day};`));
   await run(`await stageView();`); note('shot', await shot('desktop-5-returned')); note('keep-again', await run(`return await enter('keep');`)); note('faces:desktop-5-returned', await run(`await sleep(2000);return [...document.querySelectorAll('img.ioTownFace')].map(i=>(i.closest('.ioTownWhoRow,.ioTownPerson')?.innerText??'').split('\\n').filter(Boolean)[0]+' = '+i.currentSrc.split('?')[0].split('/').pop().slice(0,16));`));
   // phone
   await viewport(390, 844, 2);

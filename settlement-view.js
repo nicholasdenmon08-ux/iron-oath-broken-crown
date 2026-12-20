@@ -15,9 +15,13 @@ import {publicEmployment} from './employment.js';
 import {publicRelationships} from './relationships.js';
 import {townSchedules, townBuildings, hourOf, phaseOf} from './npc-schedule.js';
 import {currentEmployment} from './employment.js';
-import {courtiers as WESTMARK_COURTIERS} from './westmark.js';
+// westmark.js `courtiers` (not imported: westmark.js pulls in engine.js and would close an import cycle via catalog.js)
+const WESTMARK_COURTIERS = ['npc-5-2', 'npc-5-3', 'npc-5-4'];
 import {displayName, occupationOf, humanize} from './npc-identity.js';
-import {socialTrust, TALK_TRUST} from './social-memory.js';
+// Trust someone must hold in you before they will talk (tavernConversation in social-memory.js applies it). The
+// trust reading mirrors social-memory's socialTrust; it lives here so this module stays free of an import cycle.
+export const TALK_TRUST = 25;
+const socialTrust = (a, id) => { const v = [a?.relationships?.[id]?.trust, a?.trust?.[id], a?.travelContacts?.[id]?.trust].filter(Number.isFinite); return v.length ? Math.max(0, Math.min(100, v.reduce((s, n) => s + n, 0) / v.length)) : 50; };
 
 export const SETTLEMENT_VIEW_VERSION = 1;
 const HOME_WEIGHT = {city: 20, fiefdom: 3, fortress: 2, village: 1, religious: 1};
