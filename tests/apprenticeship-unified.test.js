@@ -170,3 +170,18 @@ test('knowledge is taught through a mentorship bond via the registered teaching 
   assert.equal(teach(w, 'tutor', 'pupil', 'history').ok, true);
   assert.equal(teach(w, 'sage', 'pupil', 'arcana').code, 'skill', 'no level gap in a field the mentor does not know');
 });
+
+test('a legacy conflict involving a player is never closed automatically: it is logged once for a decision', () => {
+  const w = world();
+  w.actors.smith.accountId = 'acct-smith';
+  w.institutions.records.g1.apprentices.smith = {profession: 'artisan', due: 30};
+  w.advancement = {apprentices: {smith: {mentor: 'master', profession: 'artisan', status: 'active'}}, chronicles: {}};
+  const before = structuredClone({inst: w.institutions.records.g1.apprentices, adv: w.advancement.apprentices}), gold = totalGold(w);
+  const r = reconcileApprenticeships(w);
+  assert.equal(r.length, 1); assert.equal(r[0].pending, true); assert.equal(r[0].suggestedKeep, 'institution:g1:smith');
+  assert.deepEqual({inst: w.institutions.records.g1.apprentices, adv: w.advancement.apprentices}, before, 'nothing the player holds was closed');
+  assert.equal(totalGold(w), gold);
+  assert.equal(w.society.apprenticeshipConflicts, undefined);
+  assert.ok(w.society.apprenticeshipPending['smith|artisan']);
+  assert.deepEqual(reconcileApprenticeships(w), [], 'logged once, not every day');
+});

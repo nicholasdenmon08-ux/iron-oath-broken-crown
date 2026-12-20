@@ -104,6 +104,7 @@ function precedes(a, b) {
   return false;
 }
 export const INSTITUTION_TRAINING_FEE = 5;
+const isPlayer = (w, id) => { const a = id ? w.actors?.[id] : null; return !!(a && (a.accountId || a.kind === 'player')); };
 export function reconcileApprenticeships(w) {
   const ix = buildApprenticeshipIndex(w), resolved = [];
   for (const [student, list] of ix.byStudent) {
@@ -113,12 +114,19 @@ export function reconcileApprenticeships(w) {
     for (const [profession, group] of byProfession) {
       if (group.length < 2) continue;
       const keep = group.reduce((best, e) => precedes(e, best) ? e : best);
+      // Arrangements a player is part of are never closed automatically (existing saves are preserved): they are
+      // logged once as awaiting a decision. Pure NPC simulation state is resolved deterministically.
+      if (group.some(e => isPlayer(w, e.student) || isPlayer(w, e.mentor))) {
+        const s = society(w), seen = s.apprenticeshipPending ??= {}, id = student + '|' + profession;
+        if (!seen[id]) { seen[id] = {day: w.day, student, profession, arrangements: group.map(entryId), suggestedKeep: entryId(keep)}; resolved.push({...seen[id], pending: true}); }
+        continue;
+      }
       for (const e of group) if (e !== keep) { close(w, e); resolved.push({day: w.day, student, profession, kept: entryId(keep), closed: entryId(e)}); }
     }
   }
-  if (resolved.length) {
+  if (resolved.some(r => !r.pending)) {
     const log = society(w).apprenticeshipConflicts ??= [];
-    log.push(...resolved);
+    log.push(...resolved.filter(r => !r.pending));
     if (log.length > 500) log.splice(0, log.length - 500);
   }
   return resolved;

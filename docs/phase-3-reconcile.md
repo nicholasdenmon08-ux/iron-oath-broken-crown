@@ -143,3 +143,15 @@ Total gold (actors + regions + institutions + guild treasuries + offer escrow) e
 because fewer NPCs pay for a guild course they could not hold alongside a mentorship. At day 120 there are
 2536 institution courses and 67 live mentorships, against 2583 and 99 on HEAD. Nothing reached
 `reconcileApprenticeships` during the run: prevention works, so it only acts on old saves.
+
+## Player safeguard (added at integration)
+
+- **Players are never closed out automatically.** Existing apprenticeships that a player character takes part in
+  (as student or mentor) are not closed by the daily reconcile, even if they conflict. Each such conflict is logged
+  once in `w.society.apprenticeshipPending` with the arrangement the rules would keep, and awaits a decision.
+  This is how existing saves are preserved.
+- **NPC conflicts are resolved automatically.** Conflicts between NPCs only are resolved by the deterministic order
+  above, the way any daily simulation change is.
+- **New conflicts are refused for everyone.**
+- **Rule change for new player apprenticeships.** New advancement apprenticeships now count against the mentor's
+  shared capacity (1 to 3 by mastery). Existing arrangements are untouched.
