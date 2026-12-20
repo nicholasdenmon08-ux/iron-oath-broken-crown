@@ -1,6 +1,6 @@
 // Sign-in & security (P0, 2026-12-20): password sign-in, the one-time setup link, the character selection screen
 // and account settings. Server side: login.js and docs/account-login.md. mobile.html provides window.ioAuth =
-// {setToken(token, persistent), clearToken(), api, refresh, pollNotices, status(text)}.
+// {setToken(token, persistent), clearToken(), api, refresh, pollNotices, status(text)}. Notifications: notify-ui.js.
 import {h, sheet, consequence} from './ui-kit.js';
 
 const auth = () => window.ioAuth;
@@ -137,6 +137,8 @@ export async function openSettings() {
         catch (e) { msg.append(consequence({why: e.message})); }
       }})));
   }
+  body.push(h('div', {class: 'ioAuthSection'}, h('h4', {text: 'Notifications'}), note('Choose what reaches your devices, quiet hours and digests, and see what was delivered.'),
+    h('button', {type: 'button', class: 'ioBtn', text: 'Notification settings', onclick: () => openNotifications().catch(e => import('./ui-kit.js').then(k => k.askConfirm(e.message, {title: 'Unavailable', confirmLabel: 'OK'})))})));
   body.push(h('div', {class: 'ioAuthSection'}, h('h4', {text: 'Sign out everywhere'}), note('Ends every session of your characters on every device, including this one.'),
     h('button', {type: 'button', class: 'ioBtn', text: 'Sign out everywhere', onclick: async () => {
       try { await auth().api('/account/signout-all', {}); } catch {}
@@ -151,3 +153,5 @@ export async function linkedCharacters() {
   try { const v = await auth().api('/account/login'); return v.characters; } catch { return []; }
 }
 export {switchTo};
+// Notifications settings card (notify-ui.js, docs/notifications.md).
+export async function openNotifications() { return (await import('./notify-ui.js?v=1')).openNotifications(); }
