@@ -74,3 +74,56 @@ python3 merlin_runpod_sync.py status
 
 Delete the `merlin-artwork-sync` line from `/root/.ssh/authorized_keys` on the pod. To stop the schedule on the
 Mac, run `launchctl bootout gui/$(id -u)/com.merlin.runpod-sync`.
+
+## First transfer (2026-12-20)
+
+- **Totals.** All 2,083 images are on the Mac and every one matches the SHA-256 in Merlin's `inventory.json`:
+  2,082 PNGs in `art/` (2.9 GiB) plus `pilot_castle_00001_.png`, which sits in the pod's capitalised
+  `Merlin/` folder and arrived only inside its delivery zip. Catalogue records take 33 MiB.
+- **Zips.** All 23 delivery zips were verified member by member and then removed. The pod keeps the originals,
+  and verified zips are excluded from later pulls.
+- **Disk.** The vault folder `Inbox/RunPod` now takes 2.9 GiB, and 28 GiB of the disk remains free.
+- **Quarantine.** Only four non-art files are quarantined (two `.py`, two `.log`).
+- **Two fixes during the first run.**
+  - The pod's `rrsync` refuses `--backup`, so the sync now pulls into staging with `--compare-dest` and moves
+    any replaced copy to `.superseded/` itself.
+  - Checksums are now matched by the path under `merlin/`, not by bare file name, because names repeat across
+    folders. `python3 merlin_runpod_sync.py reverify` rechecks the ledger without downloading anything.
+
+## Delegated review (Rowan or Merlin)
+
+`merlin_runpod_review.py import` does checks only and approves nothing. It records:
+
+- every file's checksum against Merlin's inventory;
+- the generator, prompt and seed embedded in each PNG. All 2,082 were made with `flux1-schnell-fp8.safetensors`,
+  which is under Apache-2.0 per its model card, and no LoRAs were used;
+- a decode and size check;
+- a perceptual hash. Near-duplicates are flagged only when the prompts are identical;
+- burned-in lettering, found by macOS Vision on the device (`tools/textscan`);
+- a proposed category and tags in the game's tag schema. A kingdom is tagged only where `regional-styles.js` is
+  unambiguous: arid Arabian plateau → Yamamah, western Atlantic coast → Westmark, alpine highlands → Northreach.
+  Northern pine coast, temperate river valley and fertile eastern plains are left for the reviewer.
+
+**Result.** 1,933 images are clean, in 42 batches of up to 48: portraits 1,028, landscapes 375, settlements 293,
+dialogue backgrounds 237. Another 155 are flagged for individual review:
+- 98 have generated lettering;
+- 48 dialogue scenes have no readable venue;
+- 9 historical scenes have no readable event type.
+
+**Sheets.** `~/Downloads/Merlin_Studios/iron-oath/cinematic/review/index.html` (local file).
+
+**Accepting a batch.** Each acceptance records curation, provenance with the Apache-2.0 rights record, and one
+delegated approval:
+
+- Rowan, in a terminal:
+  `python3 merlin_runpod_review.py accept-batch rp-portrait-001 --by Rowan [--reject SHA:reason] --confirm`.
+- Merlin, through its MCP tools: `merlin_runpod_batches`, `merlin_runpod_batch_sheet(batch_id, page)` (24 images
+  per page, positions p*24 + row*6 + col), then `merlin_runpod_accept_batch(batch_id, "Merlin", reject_numbers,
+  confirm=True)`.
+- Any other reviewer name is refused, and flagged items are never accepted by a batch.
+
+**Deployment after acceptance.** `python3 merlin_cinematic.py deliver`, then in the game repository
+`node scripts/merlin-cinematic-sync.mjs pull`. The game re-verifies everything, writes JPEG derivatives
+(320/768 px) to `assets/cinematic`, and the result is committed and deployed. A rehearsal on a throwaway copy
+accepted four test batches (192 images): all 192 delivered and all 192 imported, producing 28 MB of derivatives.
+At that rate the whole clean set would be about 280 MB.
