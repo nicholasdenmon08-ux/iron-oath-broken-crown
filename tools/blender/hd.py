@@ -157,7 +157,7 @@ def granite(name, base, coursed=False, wash=None, lichen=.35, grime=.3):
         if wash:
             wn = t.noise(t.coords('xyz'), 1.6, 8, .65)
             low = t.n('ShaderNodeMapRange', Value=t.z(), **{'From Min': 0, 'From Max': 1.8, 'To Min': .25, 'To Max': 0}).outputs[0]
-            worn = t.math('GREATER_THAN', t.math('ADD', wn, low), .61)  # 1 where the wash has flaked off
+            worn = t.math('GREATER_THAN', t.math('ADD', wn, low), .57)  # 1 where the wash has flaked off
             wcol = t.mix(t.math('MULTIPLY', t.noise(t.coords('xyz'), 4, 5), .12), shade(wash, 1.0), shade(wash, .86))
             damp = t.math('MULTIPLY', t.n('ShaderNodeMapRange', Value=t.z(), **{'From Min': .2, 'From Max': 1.3, 'To Min': .55, 'To Max': 0}).outputs[0], t.math('ADD', .4, t.noise(t.coords('xyz'), 3, 6)))
             wcol = t.mix(damp, wcol, shade('#8e8f7e', 1.0))
@@ -473,7 +473,7 @@ class HDStyle(K.Style):
         p = K.PAL[name]; self.hd = True
         self.stone = granite(name + ':hd-ashlar', '#8c8984', coursed=True, lichen=.3)
         self.rubble = granite(name + ':hd-rubble', '#8a8580', lichen=.45)
-        self.whitewash = granite(name + ':hd-wash', '#8a8580', wash='#dedad0', lichen=.15)
+        self.whitewash = granite(name + ':hd-wash', '#8a8580', wash='#cfcabe', lichen=.15)  # weathered limewash, not paint-white
         self.plaster = granite(name + ':hd-plaster', '#8a8478', wash=p['plaster'], lichen=.1)
         self.timber = oak(name + ':hd-oak', p['timber'], .3); self.wood = oak(name + ':hd-wood', '#5e4a36', .25)
         self.plank = oak(name + ':hd-plank', '#6e5a44', .45); self.door = oak(name + ':hd-door', p['door'], .15)

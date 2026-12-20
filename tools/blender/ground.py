@@ -12,7 +12,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 a = sys.argv[sys.argv.index('--') + 1:]
 # the layout JSON: positional, or --walls FILE (the remote job packer ships that file as walls.json)
 if '--walls' in a: LAYOUT = a[a.index('--walls') + 1]
-else: LAYOUT = a[0]; a = a[1:]
+elif a and not a[0].startswith('--'): LAYOUT = a[0]; a = a[1:]
+else: LAYOUT = None  # imported as a library (ground_tiles.py)
 sys.argv = sys.argv[:sys.argv.index('--') + 1] + a   # hd.py parses the remaining flags
 import kit as K
 import hd as H
@@ -68,7 +69,7 @@ def ground_mat(img, winter):
         grass = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', n2, .62), .6), grass, shade('#8a8a4c', 1.0))
         grass = t.mix(.55, grass, t.ramp(fine, [(.3, (.7, .7, .7, 1)), (.7, (1.15, 1.15, 1.15, 1))]), 'MULTIPLY')
         # lanes: packed earth, darker ruts, pale pebbles, wet hollows
-        earth = t.ramp(n2, [(.3, shade('#6a5a44', 1.0)), (.6, shade('#7e6c52', 1.0)), (.8, shade('#8e7c60', 1.0))])
+        earth = t.ramp(n2, [(.3, shade('#625848', 1.0)), (.6, shade('#746856', 1.0)), (.8, shade('#857a66', 1.0))])  # granite grit, not ochre
         pv = t.n('ShaderNodeTexVoronoi', Vector=obj, Scale=14.0, Randomness=1.0)
         pebble = t.math('LESS_THAN', pv.outputs['Distance'], .16)
         earth = t.mix(t.math('MULTIPLY', pebble, .8), earth, shade('#a89c88', 1.0))
@@ -89,8 +90,10 @@ def ground_mat(img, winter):
         soil = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', t.noise(obj, 9, 2), .58), .9), soil, shade('#4e7a30', 1.0))
         yardc = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', fine, .6), .5), shade('#5e5242', 1.0), shade('#8e7e50', 1.0))
         col = t.mix(verge, grass, t.mix(.5, shade('#6a6040', 1.0), grass))
-        col = t.mix(lane, col, earth); col = t.mix(garden, col, soil); col = t.mix(yard, col, yardc); col = t.mix(plaza, col, cob)
-        h = t.math('ADD', t.math('MULTIPLY', fine, .3), t.math('MULTIPLY', plaza, t.math('MULTIPLY', joint, .9)))
+        # worn sett paving down the crown of the lanes, in patches where the earth has broken through
+        setts = t.math('MULTIPLY', edge(ch.outputs[0], .72, .95), t.math('GREATER_THAN', t.noise(obj, .45, 3), .44))
+        col = t.mix(lane, col, earth); col = t.mix(setts, col, cob); col = t.mix(garden, col, soil); col = t.mix(yard, col, yardc); col = t.mix(plaza, col, cob)
+        h = t.math('ADD', t.math('MULTIPLY', fine, .3), t.math('MULTIPLY', t.math('MAXIMUM', plaza, setts), t.math('MULTIPLY', joint, .9)))
         h = t.math('ADD', h, t.math('MULTIPLY', lane, t.math('MULTIPLY', pebble, .4)))
         # elevation cues: broad undulations in the open grass (shading only; the walk graph is flat by design)
         swell = t.math('MULTIPLY', t.noise(obj, .12, 2), t.math('SUBTRACT', 1.0, t.math('ADD', lane, t.math('ADD', plaza, yard))))
@@ -165,4 +168,4 @@ def main():
         with open(mpath, 'w') as fh_: json.dump(man, fh_, indent=1)
     print('DONE ground', place, flush=True)
 
-main()
+if __name__ == '__main__': main()
