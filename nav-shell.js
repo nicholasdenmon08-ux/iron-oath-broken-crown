@@ -256,8 +256,21 @@ function renderAccount() {
     });
     b.disabled = here || !c.alive;
   }
+  // Characters on the other accounts of the same password sign-in (account-ui.js / login.js), loaded on first open.
+  const linked = h('div', null, list); let linkedLoaded = false;
+  d.addEventListener('toggle', () => {
+    if (!d.open || linkedLoaded) return; linkedLoaded = true;
+    import('/account-ui.js?v=1').then(async m => {
+      const chars = await m.linkedCharacters(), mine = chars.find(c => c.current)?.accountId;
+      for (const c of chars.filter(c => c.accountId !== mine)) {
+        const b = h('button', null, linked); b.type = 'button'; b.textContent = c.name + (c.alive ? '' : ' (deceased)'); b.disabled = !c.alive;
+        b.onclick = async () => { b.disabled = true; try { await m.switchTo(c); d.open = false; } catch (e) { import('/ui-kit.js').then(k => k.askConfirm(e.message, {title: 'Could not switch character', confirmLabel: 'OK'})); b.disabled = false; } };
+      }
+    }).catch(() => {});
+  });
   h('hr', null, list);
   item('Account settings', () => { d.open = false; go('Account'); });
+  item('Sign-in & security', () => { d.open = false; import('/account-ui.js?v=1').then(m => m.openSettings()).catch(e => import('/ui-kit.js').then(k => k.askConfirm(e.message, {title: 'Unavailable', confirmLabel: 'OK'}))); });
   // The original sound controls (with their listeners) live in one persistent box that is re-attached, never rebuilt.
   if (!nav.soundBox) { nav.soundBox = h('details', null, null); h('summary', null, nav.soundBox).textContent = 'Sound & music'; const sbox = h('div', 'ioSound', nav.soundBox);
     for (const el of [$('ambience'), $('environment'), $('musicChoice')?.closest('label'), $('musicVolume')?.closest('label')]) if (el) sbox.append(el); }
