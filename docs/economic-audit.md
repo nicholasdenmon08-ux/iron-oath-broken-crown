@@ -226,7 +226,7 @@ Findings that are not exploits, with measurements:
   With no price gap between markets, trade is dead: in the baseline, 118 trading houses sold 3 cargoes in two
   years. This is the main reason the new scale mechanics rarely fire at 600 NPCs (see section 6). See Decision 9.
 - **Estate revenue is a public subsidy.** In the baseline it paid 206,448 gold over two years from treasuries to
-  estate owners. That is more than all professional pay except artisans and merchants combined. A farm returns
+  estate owners, equal to 58 % of all professional pay (about 356,000) and two-thirds of the daily wage. A farm returns
   about 350 % a year (120 gold for 8 a week), so the first buyers capture it. See Decision 10.
 - **Crown purses only spend.** The six crowns fund mission escrow from their purses and have no income. Crown gold
   falls from 10,000 to about 265 by day 730, and a crown that cannot cover a template's reward stops issuing those
