@@ -1,5 +1,5 @@
 import {mayExplore} from './army-movement.js';
-import {rememberMeeting} from './social-memory.js';
+import {rememberMeeting,renderConversation,socialTrust} from './social-memory.js';
 import {initializeGeography} from './geography.js';
 import {transferGold,canSpendTurn,spendTurn} from './integration.js';
 import {draw} from './variation.js';
@@ -112,8 +112,17 @@ export function explorationTick(w,secret){
 export function resolveEncounter(w,id,choice){
  const a=w.actors[id],e=w.exploration,event=e?.encounters[id];
  if(!a?.alive||!event||!['listen','continue'].includes(choice))throw Error('No available encounter');
- if(choice==='listen'){const b=w.actors[event.contact];if(b?.alive&&b.regionId===a.regionId){rememberMeeting(w,id,b.id,'road encounter');}a.insight=Math.min(100,(a.insight??50)+1);a.travelJournal??=[];a.travelJournal.push({...event,choice});if(a.travelJournal.length>100)a.travelJournal.shift();}
+ const out={choice,contact:event.contact,name:event.name,kind:event.kind,place:event.place,dialogue:[]};
+ if(choice==='listen'){const b=w.actors[event.contact];if(b?.alive&&b.regionId===a.regionId){rememberMeeting(w,id,b.id,'road encounter');
+   // what they actually say: the same conversation voice as the streets and taverns, opened by their errand on the road
+   const opener={'traveling merchant':'Prices are up on the roads. Buy where the harvest was good, sell where it failed.','wandering scholar':'I go from library to library. Every town keeps a different memory of the old crown.','roadside pilgrim':'I walk to the shrines. Pray with me a moment, if you have the time.','local storyteller':'Sit a moment and I will tell you how this place got its name.'}[event.kind];
+   const region=w.regions?.[a.regionId],place=w.geography?.places?.[event.place];
+   const lines=renderConversation({name:b.name,day:w.day,news:[]},{first:!a.conversations?.some(c=>c.other===b.id),trust:socialTrust(b,id),professions:Object.entries(b.professions??{}).filter(([,v])=>v?.active).map(([k])=>k),personality:b.personality??{},where:place?.type??'town',placeName:place?.name,weather:region?.weather?.condition??null,day:w.day,hostRank:a.rank??0,speakerRank:b.rank??0});out.dialogue=[lines[0],...(opener?[b.name+': '+opener]:[]),...lines.slice(1)];
+   out.present=true;}
+  else out.dialogue=[event.name+' has already gone on their way.'];
+  a.insight=Math.min(100,(a.insight??50)+1);a.travelJournal??=[];a.travelJournal.push({...event,choice});if(a.travelJournal.length>100)a.travelJournal.shift();}
  delete e.encounters[id];
+ return out;
 }
 
 export function venueAction(w,id,action){
