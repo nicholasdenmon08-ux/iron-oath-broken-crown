@@ -21,10 +21,11 @@ export async function openFieldBattle({api, done} = {}) {
   if (o.inBattle) { box.close(); return battlefield({call, done}); }
   const notes = ['You command ' + o.soldiers + ' soldiers. A field battle is fought today, on the ground where the armies stand; it takes one of the day\'s activities and does not advance the clock.'];
   if (o.record) notes.push('Your record: ' + o.record.rank + (o.record.honors.length ? ' (' + o.record.honors.join(', ') + ')' : '') + '.');
-  if (!o.enemies.length) { box.setBody([consequence({notes, why: 'No hostile army stands in this kingdom.'}), recentList(o)]); return; }
+  const again = () => openFieldBattle({api, done});
+  if (!o.enemies.length) { box.setBody([consequence({notes, why: 'No hostile army stands in this kingdom.'}), prisonerList(o, call, again), recentList(o)]); return; }
   const cards = choiceCards(o.enemies.map(e => ({id: e.id, title: e.name, text: e.realm + ' · ' + e.strength + ' soldiers', ok: !e.why, why: e.why, chips: [chip('soldiers', e.strength, 'reported')]})));
   const any = o.enemies.some(e => !e.why);
-  box.setBody([consequence({notes, why: any ? null : o.enemies[0].why}), cards.root, recentList(o)]);
+  box.setBody([consequence({notes, why: any ? null : o.enemies[0].why}), cards.root, prisonerList(o, call, again), recentList(o)]);
   box.setActions([{label: 'Cancel', close: true}, {label: 'Give battle', primary: true, disabled: !any, run: async () => {
     const id = cards.value(); const e = o.enemies.find(x => x.id === id);
     if (!(await askConfirm('Attack ' + e.name + '? Your army and any sworn allies nearby will be committed until the battle ends.', {title: 'Give battle', confirmLabel: 'Attack'}))) return;
@@ -44,6 +45,11 @@ export async function openHeirlooms({api} = {}) {
   box.setBody([consequence({notes: ['Fame comes only from what is recorded: inheritance, battles, deeds and single combat. It cannot be bought.']}),
     ...(house.house.length ? house.house.map(card) : [h('p', {class: 'tbSmall', text: 'Your family holds no storied arms yet.'})]),
     roll.roll.length ? h('div', {class: 'tbRecent'}, h('h4', {text: 'The Grand Library\'s armoury roll'}), ...roll.roll.slice(0, 12).map(r => h('p', {text: r.name + ' \u2014 ' + r.holder + ' (' + r.fame.tier + ', ' + r.battles + ' battles)'}))) : null]);
+}
+function prisonerList(o, call, reopen) {
+  if (!o.prisoners?.length) return null;
+  return h('div', {class: 'tbRecent'}, h('h4', {text: 'Prisoners of war'}), ...o.prisoners.map(p => h('p', {}, p.yours ? p.count + ' soldiers of ' + p.from + ' in your keeping (day ' + p.day + ') ' : p.count + ' of your soldiers held by ' + p.captor + ' ',
+    p.yours ? h('button', {type: 'button', class: 'ioBtn', text: 'Free them', onclick: async () => { await call('/tactical', {action: 'release', prisoners: p.key}); reopen(); }}) : null)));
 }
 function recentList(o) {
   if (!o.recent?.length) return null;
