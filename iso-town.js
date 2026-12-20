@@ -282,7 +282,11 @@ export function buildIsoTown(s, env) {
     const [x, y] = L.toWorld(b.tx, b.ty);
     if (b.kind === 'market') {
       const spots = []; for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) spots.push([b.tx + 1 + i * 2.6, b.ty + 1 + j * 3.4]);
-      spots.forEach(([cx, cy], i) => { const m = bk(bakedStall(BK, KD, i, L.season, cond), 'stall:' + L.style.kingdom + ':' + view.place.id + ':' + i) || texture('iso-stall:' + view.place.id + ':' + i, () => paintStall(view.place.id + ':' + i, L.style, {res}), 'stall:' + L.style.kingdom + ':' + view.place.id + ':' + i); const [sx, sy] = L.toWorld(cx, cy); castShadow(m, sx, sy); place('iso-stall:' + view.place.id + ':' + i, m, sx, sy, L.depth(cx + 1.6, cy + 1.1));
+      spots.forEach(([cx, cy], i) => { const m = bk(bakedStall(BK, KD, i, L.season, cond), 'stall:' + L.style.kingdom + ':' + view.place.id + ':' + i) || texture('iso-stall:' + view.place.id + ':' + i, () => paintStall(view.place.id + ':' + i, L.style, {res}), 'stall:' + L.style.kingdom + ':' + view.place.id + ':' + i); const [sx, sy] = L.toWorld(cx, cy); castShadow(m, sx, sy); const stallImg = place('iso-stall:' + view.place.id + ':' + i, m, sx, sy, L.depth(cx + 1.6, cy + 1.1));
+        if (b.interactive && m.hit) { // round 5: tap a stall to trade there (the market's real buy/sell actions); the avatar walks to its front
+          stallImg.setInteractive({hitArea: new PH.Geom.Polygon(m.hit.flat()), hitAreaCallback: PH.Geom.Polygon.Contains, useHandCursor: true});
+          stallImg.on('pointerup', () => { if (rig.dragging || s.__personPress) return; select('building', b); env.goTo?.([Math.round(cx + .8), Math.min(map.rows - 1, Math.round(cy + 2))]); }); stallImg.__stall = i;
+        }
         if (m.baked) { const r = rng('wares:' + view.place.id + ':' + i); for (const [dc, dr] of [[-.25, .75], [1.75, .2]]) if (r() < .8) { const pm = bk(bakedProp(BK, KD, ['barrel', 'bucket', 'barrel', 'haystack', 'logs'][Math.floor(r() * 5)])); if (pm) place(pm.key, pm, ...L.toWorld(cx + dc, cy + dr), L.depth(cx + dc + .5, cy + dr + .5)).setScale(.6 / pm.res); } } // round 5: wares stacked beside each stall
         casters.push({kind: 'box', x0: cx, y0: cy, x1: cx + 1.6, y1: cy + 1.1, h: 2.2}); });
     } else if (b.kind === 'well') {

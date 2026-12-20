@@ -108,6 +108,11 @@ try {
   note('dusk', await run(`window.__qaHour=19;await (await import('/settlement-client.js?v=40')).refreshSettlement();await sleep(1500);await sceneReady();const sc=globalThis.__ioIsoScene,cam=sc.cameras.main,t=[...sc.__objects.values()].find(o=>o.footprint?.kind==='tavern');cam.setZoom(Math.min(.9,cam.zoom*1.8));if(t)cam.centerOn(t.x,t.y-40);await sleep(2500);return bakedReport();`));
   await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(600);`); await shot('westmark-desktop-dusk');
   if (arg('heap', null)) note('heap-dusk', await heapReport('dusk'));
+  // round 5: night (the baked night set, lit windows, lantern pools) at the same spot
+  note('night', await run(`window.__qaHour=23;await (await import('/settlement-client.js?v=40')).refreshSettlement();await sleep(1500);await sceneReady();const sc=globalThis.__ioIsoScene,cam=sc.cameras.main,t=[...sc.__objects.values()].find(o=>o.footprint?.kind==='tavern');cam.setZoom(Math.min(.9,cam.zoom*1.8));if(t)cam.centerOn(t.x,t.y-40);await sleep(2500);return bakedReport();`));
+  await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(600);`); await shot('westmark-desktop-night');
+  if (arg('heap', null)) note('heap-night', await heapReport('night'));
+  await run(`window.__qaHour=${JSON.stringify(Number(arg('hour', 11)))};`);
   // phone
   await viewport(390, 844, 2);
   await send('Page.reload'); await sleep(3000);
