@@ -16,6 +16,7 @@ import {initializeGeography} from './geography.js';
 import {atlasSight, relationTo, armySight, dayProgress, travelRegion, destinationKnown, nameable, reportedArmies, homeRegion} from './atlas-sight.js';
 import {heraldryOf} from './appearance.js';
 import {seaLane, distanceToSea, anchorage} from './atlas-sea.js';
+import {withRelief} from './atlas-relief.js';
 export {seaLane};
 import {DAY_MS} from './world-clock.js';
 
@@ -421,16 +422,16 @@ function chunk(type, data) {
   const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
   return Buffer.concat([head, data, crc]);
 }
-export function encodePNG(rgb, width, height) {
-  if (!Number.isInteger(width) || !Number.isInteger(height) || rgb.length !== width * height * 3) throw Error('invalid raster');
-  const stride = width * 3, raw = Buffer.alloc((stride + 1) * height);
+export function encodePNG(rgb, width, height, channels = 3) {
+  if (![3, 4].includes(channels) || !Number.isInteger(width) || !Number.isInteger(height) || rgb.length !== width * height * channels) throw Error('invalid raster');
+  const stride = width * channels, raw = Buffer.alloc((stride + 1) * height);
   for (let y = 0; y < height; y++) {
     // Filter type 1 (Sub) compresses smooth terrain gradients well and is cheap to compute.
     const o = y * (stride + 1), s = y * stride; raw[o] = 1;
-    for (let x = 0; x < stride; x++) raw[o + 1 + x] = (rgb[s + x] - (x >= 3 ? rgb[s + x - 3] : 0)) & 255;
+    for (let x = 0; x < stride; x++) raw[o + 1 + x] = (rgb[s + x] - (x >= channels ? rgb[s + x - channels] : 0)) & 255;
   }
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = channels === 4 ? 6 : 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, {level: 9})), chunk('IEND', Buffer.alloc(0))]);
 }
 const pngCache = new Map();
@@ -450,6 +451,7 @@ export function featherEdges(px, w, h, margin = Math.round(w * .06)) {
 export function rasterPNG(width = 1500) {
   const w = RASTER_WIDTHS.includes(width) ? width : 1500, h = Math.round(w * 2 / 3);
   let png = pngCache.get(w);
-  if (!png) { png = encodePNG(featherEdges(terrainRaster(w, h), w, h), w, h); pngCache.set(w, png); }
+  // Hillshade (atlas-relief.js) is baked into the painted raster: relief at no cost per frame.
+  if (!png) { png = encodePNG(featherEdges(withRelief(terrainRaster(w, h), w, h), w, h), w, h); pngCache.set(w, png); }
   return {png, width: w, height: h};
 }

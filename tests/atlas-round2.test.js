@@ -95,3 +95,107 @@ test('fog of war on sea lanes: hidden fleets, ships and sea flows never reach th
   const sent = new Set(live.items.flatMap(i => [i.position, ...(i.motion?.segment ?? [])]).filter(Boolean).map(p => p.join(',')));
   assert.ok(!lane.slice(1, -1).some(p => sent.has(p.join(','))), 'no point of a hidden lane is sent');
 });
+
+test('labels: zoom tiers, priority, variable anchors, map controls and the screen edge', async () => {
+  const c = await import('../atlas-client.js');
+  // tiers relative to the zoom that fits the continent; phones wait longer
+  assert.equal(c.labelTier('city', 2.3 + 2.6, 2.3), true); assert.equal(c.labelTier('village', 2.3 + 2.6, 2.3), false);
+  assert.equal(c.labelTier('village', 2.3 + 4.6, 2.3), true); assert.equal(c.labelTier('village', 2.3 + 4.6, 2.3, true), false, 'phones show villages later');
+  assert.equal(c.labelTier('kingdom', 9, 2.3), false, 'realm names are not settlement labels');
+  for (const t of ['city', 'fortress', 'religious', 'fiefdom']) assert.ok(c.LABEL_TIERS[t] <= c.LABEL_TIERS.village);
+  // a crowded phone screen: 390 x 600 with a search bar on top and controls at the bottom
+  const width = 390, height = 600, chrome = [{l: 8, t: 8, r: 334, b: 52}, {l: 8, t: 60, r: 382, b: 84}, {l: 8, t: 556, r: 200, b: 592}, {l: 350, t: 520, r: 382, b: 592}];
+  const cands = [];
+  for (let i = 0; i < 60; i++) cands.push({id: 'p' + String(i).padStart(2, '0'), x: 20 + (i * 53) % 350, y: 30 + (i * 37) % 560, w: 60 + (i % 5) * 14, h: 14, priority: i % 4});
+  const pick = c.placeLabels(cands, {width, height, obstacles: chrome});
+  const placed = [...pick.values()].filter(Boolean).map(v => v.box);
+  assert.ok(placed.length >= 10 && placed.length < cands.length, 'some names fit, the rest wait for more zoom: ' + placed.length);
+  for (let i = 0; i < placed.length; i++) {
+    const b = placed[i];
+    assert.ok(b.l >= 3 && b.t >= 3 && b.r <= width - 3 && b.b <= height - 3, 'inside the view');
+    for (const o of chrome) assert.ok(!c.boxesOverlap(o, b), 'clear of the controls');
+    for (let j = i + 1; j < placed.length; j++) assert.ok(!c.boxesOverlap(b, placed[j]), 'no two labels overlap');
+  }
+  assert.ok(new Set([...pick.values()].filter(Boolean).map(v => v.side)).size >= 3, 'labels use variable anchors');
+  // priority: the most important of two colliding names always wins, whatever the input order
+  const city = {id: 'z-city', x: 100, y: 200, w: 80, h: 14, priority: 0, sides: ['bottom']}, village = {id: 'a-village', x: 104, y: 203, w: 80, h: 14, priority: 5, sides: ['bottom']};
+  assert.ok(c.placeLabels([village, city], {width, height}).get('z-city')); assert.equal(c.placeLabels([village, city], {width, height}).get('a-village'), null);
+  assert.deepEqual(c.placeLabels(cands, {width, height, obstacles: chrome}), pick, 'deterministic');
+  // a label against the right edge moves to the left of its icon
+  assert.equal(c.placeLabels([{id: 'e', x: 370, y: 300, w: 60, h: 14, priority: 0, sides: ['right', 'left']}], {width, height}).get('e').side, 'left');
+  assert.deepEqual(c.labelOffset('bottom', 60, 14), [0, 15]); assert.deepEqual(c.labelOffset('left', 60, 14), [-38, 0]);
+});
+
+test('hillshade from the canonical heights: transparent at sea, shadow and light on the slopes, baked into the raster', async () => {
+  const {reliefPixels, withRelief, shadeAt} = await import('../atlas-relief.js');
+  const {elevation, terrainRaster} = await import('../atlas-terrain.js');
+  const {px, width, height} = reliefPixels(300);
+  assert.equal(height, 200); assert.equal(px.length, 300 * 200 * 4);
+  let sea = 0, seaOpaque = 0, dark = 0, light = 0, maxA = 0;
+  for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+    const k = (j * width + i) * 4, a = px[k + 3];
+    if (elevation(i + .5, j + .5) === 0) { sea++; if (a) seaOpaque++; continue; }
+    maxA = Math.max(maxA, a); if (a > 20) (px[k] < 100 ? dark++ : light++);
+  }
+  assert.ok(sea > 1000); assert.equal(seaOpaque, 0, 'the sea is left untouched');
+  assert.ok(dark > 500 && light > 500, 'both shadowed and sunlit slopes: ' + dark + '/' + light);
+  assert.ok(maxA <= 150, 'subtle: the painted terrain always shows through');
+  assert.ok(shadeAt(150, 65) >= 0 && shadeAt(150, 65) <= 1);
+  const base = terrainRaster(300, 200), shaded = withRelief(base, 300, 200);
+  assert.equal(shaded.length, base.length); assert.notDeepEqual(shaded, base);
+  let changedSea = 0, darker = 0;
+  for (let k = 0; k < 300 * 200; k++) {
+    const x = k % 300 + .5, y = Math.floor(k / 300) + .5, d = shaded[k * 3] - base[k * 3];
+    if (elevation(x, y) === 0 && d) changedSea++;
+    if (d < -10) darker++;
+  }
+  assert.equal(changedSea, 0); assert.ok(darker > 500, 'shadowed slopes are darker in the served raster');
+});
+
+test('seasons: the in-game season washes the land, the sea and winter frost are untouched', async () => {
+  const {seasonalAtlas, GROUND} = await import('../atlas-season.js');
+  const c = await import('../atlas-client.js');
+  const {w, viewer} = world();
+  const seen = atlasSight(w, viewer.id).seen, set = season => { for (const r of Object.values(w.regions)) r.weather = {season, condition: 'clear', harvest: 100, travel: 100, trade: 100, visibility: 100}; };
+  set('autumn'); const autumn = seasonalAtlas(w, seen);
+  set('winter'); const winter = seasonalAtlas(w, seen);
+  assert.ok(autumn.counts[GROUND.wash] > 10000, 'autumn colours the open land');
+  assert.ok(!winter.counts[GROUND.wash] || winter.counts[GROUND.wash] < autumn.counts[GROUND.wash] / 10, 'winter is frost and snow instead');
+  const codes = Uint8Array.from([0, GROUND.wash, GROUND.wash, GROUND.snowcap]);
+  const spring = c.seasonPixels(codes, 4, 1, 'spring'), fall = c.seasonPixels(codes, 4, 1, 'autumn'), cold = c.seasonPixels(codes, 4, 1, 'winter');
+  assert.equal(spring[3], 0, 'sea stays clear'); assert.ok(spring[7] > 0 && spring[5] > spring[4], 'spring is green');
+  assert.ok(fall[4] > fall[6] && fall[7] > 0, 'autumn is russet'); assert.equal(cold[7], 0, 'no wash in winter');
+  assert.ok(fall[7] <= 60, 'a light wash, never a flood of colour');
+  assert.ok(c.seasonPixels(codes, 4, 1)[15] > 150, 'snow caps unchanged');
+});
+
+test('road and river layers pass the MapLibre style validator (one zoom interpolation per expression)', async () => {
+  const fake = () => ({getContext: () => new Proxy({}, {get: (t, k) => k === 'getImageData' ? () => ({width: 1, height: 1, data: new Uint8ClampedArray(4)}) : () => {}, set: () => true}), width: 0, height: 0});
+  globalThis.document = {createElement: fake};
+  try {
+    const spec = await import('../node_modules/@maplibre/maplibre-gl-style-spec/dist/index.mjs');
+    const mod = await import('../atlas-network-layers.js');
+    const layers = [], sources = {}, fc = {type: 'FeatureCollection', features: []};
+    const map = {getSource: id => sources[id], addSource: (id, s) => { sources[id] = s; }, getLayer: id => layers.find(l => l.id === id), addLayer: l => layers.push(l), hasImage: () => false, addImage() {}, setPaintProperty() {}, setLayoutProperty() {}, on() {}, getZoom: () => 5};
+    mod.addNetworkLayers(map, {rivers: fc, lakes: fc, roads: fc, crossings: fc, milestones: fc, passes: fc, seaRoutes: fc}, {});
+    const errors = spec.validateStyleMin({version: 8, sources: Object.fromEntries(Object.keys(sources).map(k => [k, {type: 'geojson', data: fc}])), layers});
+    assert.ok(layers.length >= 20);
+    assert.deepEqual(errors.map(e => e.message), []);
+    for (const id of ['net-bank', 'net-reedsL', 'net-shine', 'net-road-edge', 'net-rutsR']) assert.ok(layers.some(l => l.id === id), id);
+  } finally { delete globalThis.document; }
+});
+
+test('mover markers stay absolutely positioned, so each is drawn where it really is', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const src = await readFile(new URL('../atlas-client.js', import.meta.url), 'utf8');
+  const css = src.slice(src.indexOf('const ATLAS_CSS'), src.indexOf('function injectAtlasStyles'));
+  assert.ok(css.length > 100);
+  assert.ok(!/\.ioActivity\s*\{[^}]*position\s*:\s*(relative|static)/.test(css), 'a relative position takes markers out of MapLibre\u2019s absolute layout');
+  assert.match(css, /\.maplibregl-marker\.ioActivity\{position:absolute\}/);
+  assert.ok(!/node\.className\s*=/.test(src), 'mover classes are swapped with classList, keeping MapLibre\u2019s maplibregl-marker classes');
+  assert.match(src, /entry\.node\.classList\.add\(\.\.\.cls\)/);
+  const c = await import('../atlas-client.js');
+  assert.ok(c.moverLayer({kind: 'army', own: true}) > c.moverLayer({kind: 'siege'}), 'your own army is tapped before a siege on the same spot');
+  assert.ok(c.moverLayer({kind: 'caravan', relation: 'allied'}) > c.moverLayer({kind: 'army', relation: 'observed'}));
+  assert.ok(c.moverLayer({kind: 'army', stale: true}) < c.moverLayer({kind: 'weather'}), 'stale sightings lie underneath');
+});

@@ -214,6 +214,8 @@ test('HTTP: live atlas sends seasons and coastline, resends only on change, and 
   try {
     for (let i = 0; i < 300; i++) { if (child.exitCode !== null) throw Error('server exited: ' + stderr); try { if ((await fetch(base)).ok) break; } catch {} await new Promise(r => setTimeout(r, 100)); }
     assert.equal((await fetch(base + '/atlas/live')).status, 401);
+    const raster = await fetch(base + '/atlas/raster.png?v=3&w=750'); // atlas round 2: hillshade baked in, versioned ETag
+    assert.equal(raster.status, 200); assert.equal(raster.headers.get('content-type'), 'image/png'); assert.match(raster.headers.get('etag'), /-r1-750"$/);
     const lite = await (await fetch(base + '/atlas/terrain?lite=1&coast=1')).json();
     assert.ok(lite.coast.features.length >= 1 && lite.rivers.features.length > 0);
     const joined = await (await fetch(base + '/join', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Season Watcher', homeland: 'region-1'})})).json();
