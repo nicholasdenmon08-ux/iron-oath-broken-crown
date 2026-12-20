@@ -1,0 +1,257 @@
+{
+ "place": "region-5-p2-c2-f0-city",
+ "steps": [
+  {
+   "k": "join",
+   "v": {
+    "region": "Westmark",
+    "day": 0
+   }
+  },
+  {
+   "k": "pick",
+   "v": {
+    "picked": "region-5-p2-c2-f0-city",
+    "options": 16
+   }
+  },
+  {
+   "k": "afar",
+   "v": {
+    "baked": 425,
+    "bakedTextures": 74,
+    "coarse": false,
+    "painted": 0,
+    "stats": {
+     "sprites": 425,
+     "painted": 0,
+     "shadows": 327,
+     "prosperity": "steady",
+     "water": 118,
+     "tiles": "Westmark:summer",
+     "placed": {
+      "stall": 0,
+      "work": 0,
+      "home": 0,
+      "patrol": 0,
+      "about": 1
+     },
+     "decor": 14,
+     "banners": 6,
+     "holder": "Crown of Westmark",
+     "damaged": 0,
+     "sky": "day",
+     "lightSet": "day",
+     "grade": "morning",
+     "lanterns": 0,
+     "atmosphere": "haze+4 clouds"
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 89,
+     "fps": 50,
+     "heapMB": 67,
+     "objects": 961
+    },
+    "place": "IronwickcrossWatching over your own landscity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 2 named"
+   }
+  },
+  {
+   "k": "travel",
+   "v": {
+    "sheet": true,
+    "closed": true
+   }
+  },
+  {
+   "k": "arrived",
+   "v": {
+    "location": "region-5-p2-c2-f0-city"
+   }
+  },
+  {
+   "k": "present",
+   "v": {
+    "picked": "region-5-p2-c2-f0-city",
+    "options": 16
+   }
+  },
+  {
+   "k": "desktop",
+   "v": {
+    "baked": 425,
+    "bakedTextures": 74,
+    "coarse": false,
+    "painted": 0,
+    "stats": {
+     "sprites": 425,
+     "painted": 0,
+     "shadows": 327,
+     "prosperity": "steady",
+     "water": 74,
+     "tiles": "Westmark:summer",
+     "placed": {
+      "stall": 0,
+      "work": 0,
+      "home": 0,
+      "patrol": 0,
+      "about": 1
+     },
+     "decor": 14,
+     "banners": 6,
+     "holder": "Crown of Westmark",
+     "damaged": 0,
+     "sky": "overcast",
+     "lightSet": "overcast",
+     "grade": "morning",
+     "lanterns": 0,
+     "atmosphere": "haze"
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 94,
+     "fps": 59,
+     "heapMB": 77,
+     "objects": 916
+    },
+    "place": "IronwickcrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · rain · 2 named people here"
+   }
+  },
+  {
+   "k": "dusk",
+   "v": {
+    "baked": 425,
+    "bakedTextures": 74,
+    "coarse": false,
+    "painted": 0,
+    "stats": {
+     "sprites": 425,
+     "painted": 0,
+     "shadows": 327,
+     "prosperity": "steady",
+     "water": 74,
+     "tiles": "Westmark:summer",
+     "placed": {
+      "stall": 0,
+      "work": 0,
+      "home": 0,
+      "patrol": 0,
+      "about": 0
+     },
+     "decor": 8,
+     "banners": 6,
+     "holder": "Crown of Westmark",
+     "damaged": 0,
+     "sky": "overcast",
+     "lightSet": "overcast",
+     "grade": "evening",
+     "lanterns": 22,
+     "atmosphere": "haze"
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 94,
+     "fps": 61,
+     "heapMB": 80,
+     "objects": 924
+    },
+    "place": "IronwickcrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · rain · 2 named people here"
+   }
+  },
+  {
+   "k": "night",
+   "v": {
+    "baked": 425,
+    "bakedTextures": 74,
+    "coarse": false,
+    "painted": 0,
+    "stats": {
+     "sprites": 425,
+     "painted": 0,
+     "shadows": 327,
+     "prosperity": "steady",
+     "water": 63,
+     "tiles": "Westmark:summer",
+     "placed": {
+      "stall": 0,
+      "work": 0,
+      "home": 0,
+      "patrol": 0,
+      "about": 0
+     },
+     "decor": 2,
+     "banners": 6,
+     "holder": "Crown of Westmark",
+     "damaged": 0,
+     "sky": "night",
+     "lightSet": "night",
+     "grade": "night",
+     "lanterns": 22,
+     "atmosphere": "haze"
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 94,
+     "fps": 60,
+     "heapMB": 78,
+     "objects": 924
+    },
+    "place": "IronwickcrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · rain · 2 named people here"
+   }
+  },
+  {
+   "k": "phone",
+   "v": {
+    "picked": "region-5-p2-c2-f0-city",
+    "options": 16
+   }
+  },
+  {
+   "k": "phone-metrics",
+   "v": {
+    "baked": 425,
+    "bakedTextures": 74,
+    "coarse": false,
+    "painted": 0,
+    "stats": {
+     "sprites": 425,
+     "painted": 0,
+     "shadows": 327,
+     "prosperity": "steady",
+     "water": 32,
+     "tiles": "Westmark:summer",
+     "placed": {
+      "stall": 0,
+      "work": 0,
+      "home": 0,
+      "patrol": 0,
+      "about": 1
+     },
+     "decor": 14,
+     "banners": 6,
+     "holder": "Crown of Westmark",
+     "damaged": 0,
+     "sky": "overcast",
+     "lightSet": "overcast",
+     "grade": "morning",
+     "lanterns": 0,
+     "atmosphere": "haze"
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 81,
+     "fps": 60,
+     "heapMB": 169,
+     "objects": 874
+    },
+    "place": "IronwickcrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · rain · 2 named people here"
+   }
+  }
+ ],
+ "console": []
+}

@@ -56,6 +56,13 @@ export function validateBakedManifest(m, {footprintOf = () => null} = {}) {
       const [sw, sh] = s.shadow.size ?? [], [sx, sy] = s.shadow.anchor ?? [];
       if (!(sw > 0 && sh > 0 && sw <= 4096 && sh <= 4096 && Math.abs(sx) <= 2 * sw && Math.abs(sy) <= 2 * sh)) bad('shadow layer size or anchor out of range'); // the anchor (footprint corner) may lie beyond a shadow's own bounds
     }
+    for (const [set, l] of Object.entries(s.lights ?? {})) { // round 5: baked light sets, the same framing as the day sprite
+      if (!LIGHT_SETS.includes(set) || set === 'day') { bad('unknown light set ' + set); continue; }
+      if (!/^[a-z0-9-]+\.webp$/.test(l?.file ?? '') || l.res !== 2 || l.size?.[0] !== w || l.size?.[1] !== h) bad(set + ' light must be a 2x .webp of the day sprite\'s size');
+      if (l?.mobile && (!/^[a-z0-9-]+@1x\.webp$/.test(l.mobile.file ?? '') || l.mobile.res !== 1 || Math.abs(l.mobile.size?.[0] - Math.floor(w / 2)) > 1)) bad(set + ' light mobile variant must be a 1x .webp at half size');
+      if (l?.shadow) { const [sw, sh] = l.shadow.size ?? [], [sx, sy] = l.shadow.anchor ?? []; if (!/^[a-z0-9-]+\.shadow\.webp$/.test(l.shadow.file ?? '') || l.shadow.res !== 1 || !(sw > 0 && sh > 0 && sw <= 4096 && sh <= 4096 && Math.abs(sx) <= 2 * sw && Math.abs(sy) <= 2 * sh)) bad(set + ' light shadow out of range'); }
+      if (l?.generator?.script !== 'tools/blender/hd.py') bad(set + ' light generator required');
+    }
     if (s.licence !== BAKED_LICENCE) bad('licence missing');
     if (s.approval !== BAKED_APPROVAL) bad('approval must be "' + BAKED_APPROVAL + '" (Claude never approves art)');
     if (!['tools/blender/kit.py', 'tools/blender/hd.py'].includes(s.generator?.script) || !s.generator?.commit) bad('generator script and commit required');
@@ -167,10 +174,31 @@ export function bakedGround(m, L, placeId, season, cond) {
 export const bakedGroundKey = (g, mobile = false) => 'bkg' + (mobile ? '1' : '') + ':' + g.place + ':' + g.season;
 export const bakedGroundUrl = (m, g, mobile = false) => BAKED_BASE + (mobile ? g.layer.mobile.file : g.layer.file) + '?v=' + (g.generator?.sha256_16 ?? m.generator?.sha256_16 ?? '1');
 // Phones (res <= 1) take the 1x variant when the bake has one; desktops the 2x sprite.
+// Round 5: baked light sets (tools/blender/hd.py --light). The server's hour and weather choose one set; the scene then
+// loads only that set's textures, so memory stays one set deep. A sprite without the set falls back to its day bake.
+export const LIGHT_SETS = Object.freeze(['day', 'evening', 'night', 'overcast']);
+const WET = new Set(['rain', 'storm', 'fog', 'snow']);
+export function bakedLightSet(phase, cond) {
+  if (phase === 'night') return 'night';
+  if (WET.has(cond)) return 'overcast';
+  if (phase === 'dawn' || phase === 'evening') return 'evening';
+  return 'day';
+}
+// A manifest view whose sprites carry the chosen set's files (same keys, anchors and hit polygons). Texture keys gain
+// '~<set>' so a set never aliases the day texture. Cached per manifest and set.
+export function bakedLightView(m, set) {
+  if (!m || !set || set === 'day' || !(m.sprites ?? []).some(s => s.lights?.[set])) return m;
+  const cache = m.__lit ??= {};
+  return cache[set] ??= {...m, __index: undefined, __lit: undefined, lightSet: set, sprites: m.sprites.map(s => {
+    const l = s.lights?.[set];
+    if (!l || l.size?.[0] !== s.size[0] || l.size?.[1] !== s.size[1]) return s;
+    return {...s, file: l.file, mobile: l.mobile ? {...l.mobile} : s.mobile, shadow: l.shadow ? {...l.shadow} : s.shadow, generator: l.generator ?? s.generator, light: set};
+  })};
+}
 const useMobile = (s, mobile) => !!(mobile && s.mobile);
 export const bakedUrl = (m, s, mobile = false) => BAKED_BASE + (useMobile(s, mobile) ? s.mobile.file : s.file) + '?v=' + (s.generator?.sha256_16 ?? m.generator?.sha256_16 ?? '1');
-export const bakedTextureKey = (s, mobile = false) => (useMobile(s, mobile) ? 'bk1:' : 'bk:') + s.key;
-export const bakedShadowKey = s => 'bks:' + s.key;
+export const bakedTextureKey = (s, mobile = false) => (useMobile(s, mobile) ? 'bk1:' : 'bk:') + s.key + (s.light ? '~' + s.light : '');
+export const bakedShadowKey = s => 'bks:' + s.key + (s.light ? '~' + s.light : '');
 export const bakedShadowUrl = (m, s) => s.shadow ? BAKED_BASE + s.shadow.file + '?v=' + (s.generator?.sha256_16 ?? m.generator?.sha256_16 ?? '1') : null;
 
 // The scene meta for a baked sprite, in the same units as the canvas painter's output (1x pixels, res).

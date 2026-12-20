@@ -35,6 +35,18 @@ SHADOW_SAMPLES = int(ARGS.get('shadow-samples', 24))
 QUALITY = int(ARGS.get('quality', 82))
 META_ONLY = bool(ARGS.get('meta-only'))  # rebuild manifest entries for sprites already rendered (no rendering)
 SEASONS_ON = str(ARGS.get('seasons', 'summer,autumn,winter')).split(',')
+# round 5: baked light sets. 'day' is the canonical midday rig; the others are rendered into each sprite's `lights.<set>`
+# (same framing, anchors and hit polygon as the day sprite, so the engine can swap textures by the in-game hour/weather)
+LIGHT_SETS = {
+    'day':      dict(az=K.SUN_AZ, el=K.SUN_EL, energy=5.2, col='#ffe6c8', angle=2.0, sky=.085, skymix='#ffeedd', exposure=.1, glow=0),
+    'evening':  dict(az=240, el=13, energy=4.0, col='#ffbe80', angle=1.5, sky=.11, skymix='#d8e2ff', exposure=.2, glow=1.6),   # golden hour: low warm sun against a cool sky fill, long shadows, first lit windows
+    'night':    dict(az=200, el=38, energy=.55, col='#9fb6e0', angle=1.0, flat='#3a4a6a', flatk=1.4, exposure=1.0, glow=4.5),  # moonlight, every hearth lit
+    'overcast': dict(az=K.SUN_AZ, el=55, energy=.9, col='#eef0f2', angle=40, flat='#b8bcc0', flatk=2.6, exposure=.1, glow=0),  # Westmark sea weather: soft, shadowless
+}
+LIGHTS = [l for l in str(ARGS.get('light', 'day')).split(',') if l]
+for _l in LIGHTS:
+    if _l not in LIGHT_SETS: raise SystemExit('unknown light set ' + _l)
+LIGHT = LIGHTS[0]   # the set being rendered (main() loops over LIGHTS)
 lin = K.lin
 
 # ================================================================ node helpers
@@ -226,7 +238,9 @@ def thatch_mat(name, base):
         t.finish(c, wv.outputs['Fac'], rough=.95, bump=.9, dist=.05, bevel=.06)
     return material(name, b)
 
-def glass_mat(name):
+def glass_mat(name, glow=0.0):
+    """Leaded diamond glazing. glow > 0 (evening / night sets): warm hearth light behind roughly two panes in three,
+    chosen by a coarse world-space noise so a window is lit or dark as a whole, not per pane."""
     def b(t):
         tc = t.N.new('ShaderNodeTexCoord'); sep = t.n('ShaderNodeSeparateXYZ', Vector=tc.outputs['Object'])
         u = t.math('ADD', sep.outputs[0], sep.outputs[1]); z = sep.outputs[2]
@@ -237,6 +251,14 @@ def glass_mat(name):
         pane = t.ramp(t.noise(tc.outputs['Object'], 18, 2), [(0, shade('#2a3a40', .8)), (1, shade('#4a5e66', 1.1))])
         c = t.mix(lead, pane, shade('#28282a', 1.0))
         t.finish(c, lead, rough=t.math('ADD', .08, t.math('MULTIPLY', lead, .6)), bump=.3, dist=.005, bevel=0, spec=.6)
+        if glow:
+            wp = t.N.new('ShaderNodeTexCoord').outputs['Object']   # object space = the sprite's own plan, stable per sprite
+            cell = t.n('ShaderNodeVectorMath', _operation='DIVIDE'); t.link(wp, cell.inputs[0]); cell.inputs[1].default_value = (3.0, 3.0, 2.6)   # a room: 3 m bays, one storey
+            fl = t.n('ShaderNodeVectorMath', _operation='FLOOR'); t.link(cell.outputs[0], fl.inputs[0])
+            wn_ = t.N.new('ShaderNodeTexWhiteNoise'); wn_.noise_dimensions = '3D'; t.link(fl.outputs[0], wn_.inputs['Vector'])
+            on = t.math('GREATER_THAN', wn_.outputs['Value'], .34)   # each room's light is on or off as a whole
+            k = t.math('MULTIPLY', t.math('MULTIPLY', on, t.math('SUBTRACT', 1.0, lead)), glow)
+            t.bsdf.inputs['Emission Color'].default_value = lin('#ffb25a'); t.link(k, t.bsdf.inputs['Emission Strength'])
     return material(name, b)
 
 def snow_mat():
@@ -490,7 +512,7 @@ class HDStyle(K.Style):
         self.plaster = granite(name + ':hd-plaster', '#8a8478', wash=p['plaster'], lichen=.1)
         self.timber = oak(name + ':hd-oak', p['timber'], .3); self.wood = oak(name + ':hd-wood', '#5e4a36', .25)
         self.plank = oak(name + ':hd-plank', '#6e5a44', .45); self.door = oak(name + ':hd-door', p['door'], .15)
-        self.glass = glass_mat('hd-glass'); self.lit = self.glass
+        L = LIGHT_SETS[LIGHT]; self.glass = glass_mat('hd-glass' + ('-' + LIGHT if L['glow'] else ''), L['glow']); self.lit = self.glass
         self.iron = plain_hd('hd-iron', '#2a2826', .45, scale=20, bump=.4)
         self.snow = snow_mat()
         self.trims = [oak(name + ':hd-trim' + str(i), c, .12) for i, c in enumerate(p['trims'])]
@@ -724,29 +746,39 @@ def setup():
     sc.view_settings.view_transform = 'AgX'
     try: sc.view_settings.look = 'AgX - Medium High Contrast'
     except Exception: pass
-    sc.view_settings.exposure = float(ARGS.get('exposure', .1))
-    world = bpy.data.worlds.new('sky'); sc.world = world; world.use_nodes = True; wn = world.node_tree.nodes
-    bg = wn['Background']
-    try:
-        sky = wn.new('ShaderNodeTexSky')
-        for t in ('MULTIPLE_SCATTERING', 'NISHITA'):
-            try: sky.sky_type = t; break
-            except Exception: pass
-        sky.sun_disc = False; sky.sun_elevation = math.radians(K.SUN_EL); sky.sun_rotation = math.radians(K.SUN_AZ + 180)
-        warm = wn.new('ShaderNodeMix'); warm.data_type = 'RGBA'; warm.blend_type = 'MULTIPLY'; warm.inputs[0].default_value = .35; warm.inputs[7].default_value = lin('#ffeedd')
-        world.node_tree.links.new(sky.outputs[0], warm.inputs[6]); world.node_tree.links.new(warm.outputs[2], bg.inputs['Color']); bg.inputs['Strength'].default_value = .085
-    except Exception as e:
-        print('sky fallback', e); bg.inputs['Color'].default_value = lin('#a8b8cc'); bg.inputs['Strength'].default_value = .6
-    sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = 5.2; sun.angle = math.radians(2.0); sun.color = lin('#ffe6c8')[:3]
-    so = bpy.data.objects.new('sun', sun); sc.collection.objects.link(so)
-    az, el = math.radians(K.SUN_AZ), math.radians(K.SUN_EL)
-    frm = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))
-    so.rotation_euler = (-frm).to_track_quat('-Z', 'Y').to_euler()
+    frm = apply_light(sc, LIGHT)
     cam = bpy.data.cameras.new('cam'); cam.type = 'ORTHO'; cam.clip_start = .1; cam.clip_end = 600
     co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
     co.rotation_euler = K.FWD.to_track_quat('-Z', 'Y').to_euler()
     root = bpy.data.objects.new('ROOT', None); sc.collection.objects.link(root); root.scale = (1, 1, K.KZ)
     return sc, co, root, frm
+
+def apply_light(sc, light):
+    """World + sun for one light set (see LIGHT_SETS). Returns the unit vector toward the sun."""
+    L = LIGHT_SETS[light]
+    for o in [o for o in bpy.data.objects if o.name.startswith('sun')]: bpy.data.objects.remove(o, do_unlink=True)
+    sc.view_settings.exposure = float(ARGS.get('exposure', L['exposure']))
+    world = bpy.data.worlds.new('sky-' + light); sc.world = world; world.use_nodes = True; wn = world.node_tree.nodes
+    bg = wn['Background']
+    if 'flat' in L:   # overcast / night: an even dome, no sky gradient
+        bg.inputs['Color'].default_value = lin(L['flat']); bg.inputs['Strength'].default_value = L['flatk']
+    else:
+        try:
+            sky = wn.new('ShaderNodeTexSky')
+            for t in ('MULTIPLE_SCATTERING', 'NISHITA'):
+                try: sky.sky_type = t; break
+                except Exception: pass
+            sky.sun_disc = False; sky.sun_elevation = math.radians(L['el']); sky.sun_rotation = math.radians(L['az'] + 180)
+            warm = wn.new('ShaderNodeMix'); warm.data_type = 'RGBA'; warm.blend_type = 'MULTIPLY'; warm.inputs[0].default_value = .35; warm.inputs[7].default_value = lin(L['skymix'])
+            world.node_tree.links.new(sky.outputs[0], warm.inputs[6]); world.node_tree.links.new(warm.outputs[2], bg.inputs['Color']); bg.inputs['Strength'].default_value = L['sky']
+        except Exception as e:
+            print('sky fallback', e); bg.inputs['Color'].default_value = lin('#a8b8cc'); bg.inputs['Strength'].default_value = .6
+    sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = L['energy']; sun.angle = math.radians(L['angle']); sun.color = lin(L['col'])[:3]
+    so = bpy.data.objects.new('sun', sun); sc.collection.objects.link(so)
+    az, el = math.radians(L['az']), math.radians(L['el'])
+    frm = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))
+    so.rotation_euler = (-frm).to_track_quat('-Z', 'Y').to_euler()
+    return frm
 
 def bounds(objs, extra=()):
     bpy.context.view_layer.update(); xs, ys = [], []
@@ -789,7 +821,7 @@ def downscale(src, dst, W, H):
 def shadow_pass(sc, co, objs, frm, path, extent_pts):
     """Shadow-only sprite at 1x: geometry hidden from the camera but casting onto a shadow catcher."""
     xs, ys = [], []
-    d = Vector((-frm.x, -frm.y, 0)).normalized() / math.tan(math.radians(K.SUN_EL))
+    d = Vector((-frm.x, -frm.y, 0)).normalized() / max(.12, frm.z / max(1e-6, math.hypot(frm.x, frm.y)))   # shadow length per metre of height (tan of this set's sun elevation)
     pts = []
     for o in objs:
         if o.type != 'MESH' or o.get('layer') == 'snow': continue
@@ -926,8 +958,7 @@ PROPS = ['barrel', 'bucket', 'cart', 'logs', 'bush', 'shrub', 'haystack']
 def main():
     out_dir = PREVIEW if PREVIEW else OUT; os.makedirs(out_dir, exist_ok=True)
     sc, co, root, frm = setup()
-    global HD_ST
-    st = HDStyle('Westmark'); HD_ST = st
+    global HD_ST, LIGHT
     mpath = os.path.join(OUT, 'manifest.json')
     old = json.load(open(mpath)) if os.path.exists(mpath) else {'sprites': []}
     sprites = {s['key']: s for s in old.get('sprites', [])}
@@ -938,83 +969,110 @@ def main():
         except Exception: commit = 'unknown'  # no git in a job folder: the sha256_16 of the scripts still identifies them
     generator = {'script': 'tools/blender/hd.py', 'commit': commit, **({'metaOnly': 'entries rebuilt from the same geometry for images rendered by an interrupted run'} if META_ONLY else {}), 'sha256_16': sha, 'blender': bpy.app.version_string, 'engine': 'CYCLES ' + sc.cycles.device, 'samples': SAMPLES}
     jobs = [('building',) + j for j in catalogue()] + [('tree', 'any', sp, v, None, (1, 1)) for sp, n in TREES for v in range(n)] + [('prop', 'any', p, 0, None, (1, 1)) for p in PROPS]
-    t_all = time.time(); count = 0
-    for (cat, style, kind, variant, fn, foot) in jobs:
-        base = style + ':' + kind + ':' + str(variant)
-        if ONLY and not any(o in base for o in ONLY): continue
-        seasons = ['summer', 'winter'] if cat != 'tree' else (['summer', 'autumn', 'winter'] if kind not in ('pine', 'gorse') else ['summer', 'winter'])
-        if cat == 'prop': seasons = ['any']
-        seasons = [s for s in seasons if s in SEASONS_ON or s == 'any']
-        geo = None
-        for season in seasons:
-            t0 = time.time()
-            if geo is None or cat == 'tree':
-                if geo: K.clear_kit(geo[0])
-                k = K.Kit(); st.seed = zlib.crc32(base.encode()) % 1000
-                if cat == 'building':
-                    rect, height = fn(k, st); dress(k, st, kind, variant, rect, *foot) if kind in K.FOOT or kind == 'library' else None; origin = 'footprint-corner'
-                elif cat == 'tree': height = hd_tree(k, st, kind, variant, season); rect = (-.4, -.4, .4, .4); origin = 'centre'
-                else:
-                    height = hd_bush(k, st, season, kind) if kind in ('bush', 'shrub') else hd_haystack(k, st) if kind == 'haystack' else K.prop(k, st, kind)
-                    rect = (-.5, -.5, .5, .5); origin = 'centre'
-                objs = k.build(root); geo = (objs, k, rect, height, origin)
-            objs, k, rect, height, origin = geo
-            winter = season == 'winter'
-            for o in objs:
-                if o.get('layer') == 'snow': o.hide_render = not winter
-                if o.get('layer') == 'slates': o.hide_render = winter  # winter roofs are under snow
-            vis = [o for o in objs if not o.hide_render]
-            xs, ys = bounds(vis)
-            W, H, to_px, left, top = framing(sc, co, xs, ys, K.PPM2)
-            hull = K.convex_hull([((x - left) * K.PPM2, (top - y) * K.PPM2) for x, y in zip(xs, ys)])
-            stem = (style + '-' + kind + '-' + str(variant) + '-' + season).lower()
-            if ARGS.get('skip-done') and ('baked:' + style + ':' + kind + ':' + str(variant) + ':' + season) in sprites and sprites['baked:' + style + ':' + kind + ':' + str(variant) + ':' + season].get('quality') == 'hd' and os.path.exists(os.path.join(out_dir, stem + '.shadow.webp')):
-                print('SKIP (already HD)', stem, flush=True); continue
-            f2, f1, fs = stem + '.webp', stem + '@1x.webp', stem + '.shadow.webp'
-            if META_ONLY:
-                if not all(os.path.exists(os.path.join(out_dir, f)) for f in (f2, f1, fs)): print('META-ONLY: not rendered yet', stem, flush=True); continue
-                got = webp_size(os.path.join(out_dir, f2))
-                if got != [W, H]: print('META-ONLY: geometry differs from the rendered file', stem, got, [W, H], flush=True); continue
-            else:
-                save_webp(sc, os.path.join(out_dir, f2))
-                downscale(os.path.join(out_dir, f2), os.path.join(out_dir, f1), W, H)
-            sW, sH, sA = shadow_pass(sc, co, objs, frm, os.path.join(out_dir, fs), [(rect[0], rect[1], 0), (rect[2], rect[3], 0)])
-            x0, y0, x1, y1 = rect; T = K.T
-            key = 'baked:' + style + ':' + kind + ':' + str(variant) + ':' + season
-            sprites[key] = {
-                'key': key, 'style': style, 'kind': kind, 'variant': variant, 'season': season,
-                'category': cat if (kind in K.FOOT or kind == 'library' or cat != 'building') else 'piece', 'file': f2, 'size': [W, H], 'res': 2,
-                'anchor': to_px((0, 0, 0)), 'origin': origin, 'footprint': list(foot),
-                'collision': [[round(x0 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y0 / T, 3)], [round(x0 / T, 3), round(-y0 / T, 3)]] if origin == 'footprint-corner' else [[-.25, -.25], [.25, -.25], [.25, .25], [-.25, .25]],
-                'mass': K.mass_of(rect, height) if origin == 'footprint-corner' else None, 'height': round(height, 2),
-                'hit': [[round(a, 1), round(b, 1)] for a, b in hull],
-                'door': [math.floor(foot[0] / 2), foot[1]] if cat == 'building' and (kind in K.FOOT or kind == 'library') else None,
-                'smoke': [to_px(p) for p in k.smoke], 'forge': to_px(k.forge) if k.forge else None,
-                'mobile': {'file': f1, 'size': [W // 2, H // 2], 'res': 1},
-                'shadow': {'file': fs, 'size': [sW, sH], 'res': 1, 'anchor': sA},
-                'licence': K.LICENCE, 'generator': generator, 'approval': K.APPROVAL, 'quality': 'hd',
-            }
-            if kind == 'house' and style == 'Westmark': sprites[key]['traits'] = WESTMARK_HD_HOUSES[variant][0]
-            if kind in ('wallrun', 'walltower'):  # curtain-wall pieces: placed at the run start / tower centre like paintWallRun
-                e = sprites[key]; e['origin'] = 'run-start' if kind == 'wallrun' else 'centre'; e['category'] = 'piece'
-                e['collision'] = [[round(x0 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y0 / T, 3)], [round(x0 / T, 3), round(-y0 / T, 3)]]
-                e['box'] = {'x0': round(x0 / T, 3), 'y0': round(-y1 / T, 3), 'x1': round(x1 / T, 3), 'y1': round(-y0 / T, 3)}; e['mass'] = None; e['door'] = None
-                if kind == 'wallrun': e['rel'], e['gate'] = WALLS[variant][0], WALLS[variant][1]
-            count += 1
-            if not PREVIEW: write_manifest(mpath, sprites, generator)  # per sprite: an interrupted run keeps what it finished
-            print('BAKED', key, W, 'x', H, 'shadow', sW, 'x', sH, round(time.time() - t0, 1), 's', flush=True)
-        if geo: K.clear_kit(geo[0])
-    if not PREVIEW: write_manifest(mpath, sprites, generator)
+    t_all = time.time(); count = 0; touched = set()
+    for LIGHT in LIGHTS:
+      frm = apply_light(sc, LIGHT)
+      st = HDStyle('Westmark'); HD_ST = st   # per set: the glazing glows in the evening and night sets
+      for (cat, style, kind, variant, fn, foot) in jobs:
+          base = style + ':' + kind + ':' + str(variant)
+          if ONLY and not any(o in base for o in ONLY): continue
+          seasons = ['summer', 'winter'] if cat != 'tree' else (['summer', 'autumn', 'winter'] if kind not in ('pine', 'gorse') else ['summer', 'winter'])
+          if cat == 'prop': seasons = ['any']
+          seasons = [s for s in seasons if s in SEASONS_ON or s == 'any']
+          geo = None
+          for season in seasons:
+              t0 = time.time()
+              if geo is None or cat == 'tree':
+                  if geo: K.clear_kit(geo[0])
+                  k = K.Kit(); st.seed = zlib.crc32(base.encode()) % 1000
+                  if cat == 'building':
+                      rect, height = fn(k, st); dress(k, st, kind, variant, rect, *foot) if kind in K.FOOT or kind == 'library' else None; origin = 'footprint-corner'
+                  elif cat == 'tree': height = hd_tree(k, st, kind, variant, season); rect = (-.4, -.4, .4, .4); origin = 'centre'
+                  else:
+                      height = hd_bush(k, st, season, kind) if kind in ('bush', 'shrub') else hd_haystack(k, st) if kind == 'haystack' else K.prop(k, st, kind)
+                      rect = (-.5, -.5, .5, .5); origin = 'centre'
+                  objs = k.build(root); geo = (objs, k, rect, height, origin)
+              objs, k, rect, height, origin = geo
+              winter = season == 'winter'
+              for o in objs:
+                  if o.get('layer') == 'snow': o.hide_render = not winter
+                  if o.get('layer') == 'slates': o.hide_render = winter  # winter roofs are under snow
+              vis = [o for o in objs if not o.hide_render]
+              xs, ys = bounds(vis)
+              W, H, to_px, left, top = framing(sc, co, xs, ys, K.PPM2)
+              hull = K.convex_hull([((x - left) * K.PPM2, (top - y) * K.PPM2) for x, y in zip(xs, ys)])
+              stem = (style + '-' + kind + '-' + str(variant) + '-' + season).lower()
+              if LIGHT != 'day':
+                  count += render_light_set(sc, co, objs, k, frm, out_dir, stem, sprites, style, kind, variant, season, W, H, rect, generator, touched)
+                  continue
+              if ARGS.get('skip-done') and ('baked:' + style + ':' + kind + ':' + str(variant) + ':' + season) in sprites and sprites['baked:' + style + ':' + kind + ':' + str(variant) + ':' + season].get('quality') == 'hd' and os.path.exists(os.path.join(out_dir, stem + '.shadow.webp')):
+                  print('SKIP (already HD)', stem, flush=True); continue
+              f2, f1, fs = stem + '.webp', stem + '@1x.webp', stem + '.shadow.webp'
+              if META_ONLY:
+                  if not all(os.path.exists(os.path.join(out_dir, f)) for f in (f2, f1, fs)): print('META-ONLY: not rendered yet', stem, flush=True); continue
+                  got = webp_size(os.path.join(out_dir, f2))
+                  if got != [W, H]: print('META-ONLY: geometry differs from the rendered file', stem, got, [W, H], flush=True); continue
+              else:
+                  save_webp(sc, os.path.join(out_dir, f2))
+                  downscale(os.path.join(out_dir, f2), os.path.join(out_dir, f1), W, H)
+              sW, sH, sA = shadow_pass(sc, co, objs, frm, os.path.join(out_dir, fs), [(rect[0], rect[1], 0), (rect[2], rect[3], 0)])
+              x0, y0, x1, y1 = rect; T = K.T
+              key = 'baked:' + style + ':' + kind + ':' + str(variant) + ':' + season
+              sprites[key] = {
+                  'key': key, 'style': style, 'kind': kind, 'variant': variant, 'season': season,
+                  'category': cat if (kind in K.FOOT or kind == 'library' or cat != 'building') else 'piece', 'file': f2, 'size': [W, H], 'res': 2,
+                  'anchor': to_px((0, 0, 0)), 'origin': origin, 'footprint': list(foot),
+                  'collision': [[round(x0 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y0 / T, 3)], [round(x0 / T, 3), round(-y0 / T, 3)]] if origin == 'footprint-corner' else [[-.25, -.25], [.25, -.25], [.25, .25], [-.25, .25]],
+                  'mass': K.mass_of(rect, height) if origin == 'footprint-corner' else None, 'height': round(height, 2),
+                  'hit': [[round(a, 1), round(b, 1)] for a, b in hull],
+                  'door': [math.floor(foot[0] / 2), foot[1]] if cat == 'building' and (kind in K.FOOT or kind == 'library') else None,
+                  'smoke': [to_px(p) for p in k.smoke], 'forge': to_px(k.forge) if k.forge else None,
+                  'mobile': {'file': f1, 'size': [W // 2, H // 2], 'res': 1},
+                  'shadow': {'file': fs, 'size': [sW, sH], 'res': 1, 'anchor': sA},
+                  'licence': K.LICENCE, 'generator': generator, 'approval': K.APPROVAL, 'quality': 'hd',
+              }
+              if kind == 'house' and style == 'Westmark': sprites[key]['traits'] = WESTMARK_HD_HOUSES[variant][0]
+              if kind in ('wallrun', 'walltower'):  # curtain-wall pieces: placed at the run start / tower centre like paintWallRun
+                  e = sprites[key]; e['origin'] = 'run-start' if kind == 'wallrun' else 'centre'; e['category'] = 'piece'
+                  e['collision'] = [[round(x0 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y0 / T, 3)], [round(x0 / T, 3), round(-y0 / T, 3)]]
+                  e['box'] = {'x0': round(x0 / T, 3), 'y0': round(-y1 / T, 3), 'x1': round(x1 / T, 3), 'y1': round(-y0 / T, 3)}; e['mass'] = None; e['door'] = None
+                  if kind == 'wallrun': e['rel'], e['gate'] = WALLS[variant][0], WALLS[variant][1]
+              count += 1; touched.add(key)
+              if not PREVIEW: write_manifest(mpath, sprites, generator, touched)  # per sprite: an interrupted run keeps what it finished
+              print('BAKED', key, W, 'x', H, 'shadow', sW, 'x', sH, round(time.time() - t0, 1), 's', flush=True)
+          if geo: K.clear_kit(geo[0])
+    if not PREVIEW: write_manifest(mpath, sprites, generator, touched)
     print('DONE', count, 'in', round(time.time() - t_all, 1), 's', flush=True)
 
-def write_manifest(mpath, sprites, generator):
+def render_light_set(sc, co, objs, k, frm, out_dir, stem, sprites, style, kind, variant, season, W, H, rect, generator, touched):
+    """Render one sprite under a non-day light set into `sprites[key].lights[LIGHT]`. The day entry must already exist
+    with the same pixel size: the set reuses its anchor, hit polygon and smoke points, so only textures change."""
+    key = 'baked:' + style + ':' + kind + ':' + str(variant) + ':' + season
+    base = sprites.get(key)
+    if not base or base.get('size') != [W, H]:
+        print('LIGHT SKIP (no day sprite of this size)', key, base and base.get('size'), [W, H], flush=True); return 0
+    t0 = time.time(); ls = stem + '-' + LIGHT
+    f2, f1, fs = ls + '.webp', ls + '@1x.webp', ls + '.shadow.webp'
+    save_webp(sc, os.path.join(out_dir, f2)); downscale(os.path.join(out_dir, f2), os.path.join(out_dir, f1), W, H)
+    sW, sH, sA = shadow_pass(sc, co, objs, frm, os.path.join(out_dir, fs), [(rect[0], rect[1], 0), (rect[2], rect[3], 0)])
+    L = LIGHT_SETS[LIGHT]
+    base.setdefault('lights', {})[LIGHT] = {'file': f2, 'size': [W, H], 'res': 2, 'mobile': {'file': f1, 'size': [W // 2, H // 2], 'res': 1},
+        'shadow': {'file': fs, 'size': [sW, sH], 'res': 1, 'anchor': sA}, 'sun': {'azimuth': L['az'], 'elevation': L['el']}, 'generator': generator}
+    touched.add(key)
+    if not PREVIEW: write_manifest(os.path.join(OUT, 'manifest.json'), sprites, generator, touched)
+    print('BAKED', key, LIGHT, W, 'x', H, 'shadow', sW, 'x', sH, round(time.time() - t0, 1), 's', flush=True)
+    return 1
+
+def write_manifest(mpath, sprites, generator, touched=()):
     """Merge this run's sprites into the manifest as it is on disk now (other runs' sprites and grounds are kept)."""
     if True:
         old = json.load(open(mpath)) if os.path.exists(mpath) else {}
-        mine = {s['key'] for s in sprites.values() if s.get('generator') is generator}
+        mine = set(touched) | {s['key'] for s in sprites.values() if s.get('generator') is generator}
         merged = {s['key']: s for s in old.get('sprites', [])}; merged.update({k: sprites[k] for k in mine})
         man = old
-        man.update({'schema': 2, 'name': 'Iron Oath Westmark architecture kit (HD flagship, Cycles)', 'licence': K.LICENCE, 'approval': K.APPROVAL, 'generator': generator})
+        man.update({'schema': 2, 'name': 'Iron Oath Westmark architecture kit (HD flagship, Cycles)', 'licence': K.LICENCE, 'approval': K.APPROVAL})
+        if 'day' in LIGHTS or 'generator' not in man: man['generator'] = generator
+        man['lightSets'] = sorted(set(man.get('lightSets') or ['day']) | set(LIGHTS))
         man.setdefault('projection', {'tileWidth': 64, 'tileHeight': 32, 'metresPerTile': K.T, 'pixelsPerMetreVertical': K.ZU, 'res': 2})
         man['projection'].update({'camera': 'orthographic, yaw 45 from the south-east, elevation 30', 'sun': {'azimuth': K.SUN_AZ, 'elevation': K.SUN_EL}, 'groundShadows': 'separate shadow sprites (shadow catcher), never in the colour sprite'})
         man['sprites'] = sorted(merged.values(), key=lambda s: s['key'])

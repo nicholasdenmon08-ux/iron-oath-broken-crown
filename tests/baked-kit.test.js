@@ -7,7 +7,7 @@ import {seedWorld} from '../world.js';
 import {settlementView} from '../settlement-view.js';
 import {settlementMap} from '../settlement-map.js';
 import {isoLayout} from '../iso-layout.js';
-import {validateBakedManifest, bakedBuilding, bakedTree, bakedNeeds, bakedMeta, bakedTextureKey, bakedShadowKey, bakedUrl, bakedSeason, groundFingerprint, bakedGround, bakedGroundKey, bakedWall, bakedTower, bakedTiles, bakedTileKey, TILE_KINDS, BAKED_LICENCE, BAKED_APPROVAL} from '../baked-kit.js';
+import {validateBakedManifest, bakedBuilding, bakedTree, bakedNeeds, bakedMeta, bakedTextureKey, bakedShadowKey, bakedUrl, bakedSeason, groundFingerprint, bakedGround, bakedGroundKey, bakedWall, bakedTower, bakedTiles, bakedTileKey, TILE_KINDS, BAKED_LICENCE, BAKED_APPROVAL, bakedLightSet, bakedLightView} from '../baked-kit.js';
 
 const DIR = new URL('../assets/baked/westmark/', import.meta.url);
 const manifest = () => JSON.parse(readFileSync(new URL('manifest.json', DIR), 'utf8'));
@@ -53,10 +53,11 @@ const webpSize = buf => {
   return chunk === 'VP8X' ? [1 + buf.readUIntLE(24, 3), 1 + buf.readUIntLE(27, 3)] : chunk === 'VP8L' ? [1 + (buf.readUInt32LE(21) & 0x3fff), 1 + ((buf.readUInt32LE(21) >> 14) & 0x3fff)] : [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
 };
 test('baked sprites: every file (2x colour, 1x mobile, shadow layer) is a WebP of the declared size, nothing unlisted, within the 40 MB settlement budget', () => {
-  const m = manifest(), listed = new Set([...m.sprites.flatMap(s => [s.file, s.mobile?.file, s.shadow?.file].filter(Boolean)), ...(m.grounds ?? []).flatMap(g => ['summer', 'winter'].flatMap(se => [g[se].file, g[se].mobile.file])), ...Object.values(m.tiles ?? {}).flatMap(t => ['summer', 'winter'].flatMap(se => Object.values(t[se] ?? {})))]);
+  const lit = s => Object.values(s.lights ?? {}).flatMap(l => [l.file, l.mobile?.file, l.shadow?.file].filter(Boolean));
+  const m = manifest(), listed = new Set([...m.sprites.flatMap(s => [s.file, s.mobile?.file, s.shadow?.file, ...lit(s)].filter(Boolean)), ...(m.grounds ?? []).flatMap(g => ['summer', 'winter'].flatMap(se => [g[se].file, g[se].mobile.file])), ...Object.values(m.tiles ?? {}).flatMap(t => ['summer', 'winter'].flatMap(se => Object.values(t[se] ?? {})))]);
   let total = 0;
   for (const s of m.sprites) {
-    for (const [f, size] of [[s.mobile?.file, s.mobile?.size], [s.shadow?.file, s.shadow?.size]]) if (f) {
+    for (const [f, size] of [[s.mobile?.file, s.mobile?.size], [s.shadow?.file, s.shadow?.size], ...Object.values(s.lights ?? {}).flatMap(l => [[l.file, l.size], [l.mobile?.file, l.mobile?.size], [l.shadow?.file, l.shadow?.size]])]) if (f) {
       const buf = readFileSync(new URL(f, DIR)); total += buf.length;
       assert.equal(buf.toString('latin1', 8, 12), 'WEBP', f); assert.deepEqual(webpSize(buf), size, f + ' dimensions');
       assert.ok(size[0] <= 4096 && size[1] <= 4096, f + ' fits an atlas page');
@@ -241,4 +242,21 @@ test('ground material tiles: layout-free, seamless lattice size, any Westmark to
   globalThis.Path2D ??= class { moveTo() {} lineTo() {} };
   paintGround(L, .2, {tiles: Object.fromEntries(TILE_KINDS.map(k => [k, {name: k, width: 1, height: 1}]))});
   assert.deepEqual(made.sort(), [...TILE_KINDS].sort());
+});
+
+test('baked light sets (round 5): the hour and weather pick one set, a set view swaps only textures, the validator guards it', () => {
+  const m = manifest();
+  assert.equal(bakedLightSet('night', 'clear'), 'night'); assert.equal(bakedLightSet('night', 'rain'), 'night');
+  assert.equal(bakedLightSet('midday', 'rain'), 'overcast'); assert.equal(bakedLightSet('evening', 'fog'), 'overcast');
+  assert.equal(bakedLightSet('evening', 'clear'), 'evening'); assert.equal(bakedLightSet('dawn', 'clear'), 'evening'); assert.equal(bakedLightSet('morning', 'clear'), 'day');
+  assert.equal(bakedLightView(m, 'day'), m, 'day is the manifest itself');
+  const s = m.sprites.find(s => s.lights?.evening && s.category === 'building');
+  if (!s) return; // no light sets merged yet
+  const v = bakedLightView(m, 'evening'), e = v.sprites.find(x => x.key === s.key);
+  assert.equal(v, bakedLightView(m, 'evening'), 'cached per set');
+  assert.equal(e.file, s.lights.evening.file); assert.deepEqual(e.anchor, s.anchor); assert.deepEqual(e.hit, s.hit); assert.deepEqual(e.size, s.size);
+  assert.notEqual(bakedTextureKey(e), bakedTextureKey(s), 'a set never aliases the day texture'); assert.notEqual(bakedShadowKey(e), bakedShadowKey(s));
+  assert.ok(m.lightSets.includes('evening'));
+  assert.ok(validateBakedManifest({...m, sprites: [{...s, lights: {evening: {...s.lights.evening, size: [1, 1]}}}]}).some(x => /evening light/.test(x)));
+  assert.ok(validateBakedManifest({...m, sprites: [{...s, lights: {dusk: s.lights.evening}}]}).some(x => /unknown light set/.test(x)));
 });
