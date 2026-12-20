@@ -23,6 +23,8 @@ DELIVERED=$(print -r -- "$OUT" | /usr/bin/python3 -c 'import json,sys; print(jso
 if [[ ! -d $WT ]]; then git -C $REPO worktree add -q --detach $WT origin/rowan-chat-development; ln -s $REPO/node_modules $WT/node_modules; fi
 cd $WT
 git fetch -q origin
+git reset -q --hard            # this worktree belongs to the deploy script alone: discard any leftover state
+git clean -qfd -- assets/cinematic tests
 git checkout -q --detach origin/rowan-chat-development
 git reset -q --hard origin/rowan-chat-development
 HAVE=$(/usr/bin/python3 -c 'import json; print(len(json.load(open("assets/cinematic/manifest.json")).get("entries", [])))' 2>/dev/null || echo 0)
