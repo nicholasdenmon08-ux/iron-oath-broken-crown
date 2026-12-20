@@ -41,10 +41,19 @@ function delivery({items, batches = []}) {
 const pull = (d, o = {}) => pullCinematic({from: d.from, dest: d.dest, deriver: fakeDeriver, ...o});
 const manifestOf = d => JSON.parse(readFileSync(join(d.dest, 'manifest.json'), 'utf8'));
 
-test('committed cinematic manifest is valid and empty until reviewers approve art', () => {
+test('committed cinematic manifest holds only art approved by a delegated reviewer, with rights and verified files', () => {
   const m = JSON.parse(readFileSync(new URL('../assets/cinematic/manifest.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateCinematicManifest(m), []);
-  assert.equal(m.entries.length, 0, 'no Merlin artwork is committed before approval');
+  for (const e of m.entries) {
+    assert.equal(e.approval?.status, 'approved', `${e.id} is not approved`);
+    assert.ok(['Rowan', 'Merlin', 'Nicholas'].includes(e.approval.by), `${e.id} approved by ${e.approval.by}, not a delegated reviewer`);
+    assert.equal(e.licence?.commercialUse, true, `${e.id} has no recorded commercial-use right`);
+    assert.ok(e.provenance?.method && (e.provenance.method !== 'ai-generated' || (e.provenance.generator && e.provenance.prompt)), `${e.id} provenance incomplete`);
+    for (const d of e.derivatives ?? []) {
+      const bytes = readFileSync(new URL('../assets/cinematic/' + d.file, import.meta.url));
+      assert.equal(sha256(bytes), d.sha256, `${d.file} does not match its checksum`);
+    }
+  }
 });
 
 test('sync refuses checksum mismatches, missing provenance, missing commercial rights and unauthorized reviewers', () => {
