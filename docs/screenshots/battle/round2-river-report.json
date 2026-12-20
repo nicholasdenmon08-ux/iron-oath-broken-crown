@@ -1,0 +1,144 @@
+{
+ "steps": [
+  {
+   "k": "open",
+   "v": "deployment"
+  },
+  {
+   "k": "shot",
+   "v": "round2-river-deploy-desktop"
+  },
+  {
+   "k": "deploy",
+   "v": [
+    [
+     "Aldric's archers",
+     "archers",
+     "standard"
+    ],
+    [
+     "Aldric's knights",
+     "cavalry",
+     "fine"
+    ],
+    [
+     "Aldric's levies",
+     "levy",
+     "poor"
+    ],
+    [
+     "Aldric's spearmen",
+     "spearmen",
+     "standard"
+    ],
+    [
+     "Aldric's swordsmen",
+     "infantry",
+     "good"
+    ],
+    [
+     "Ashford's column",
+     "crossbow",
+     "good"
+    ]
+   ]
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 5,
+    "turn": 2,
+    "status": "active"
+   }
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 5,
+    "turn": 3,
+    "status": "active"
+   }
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 6,
+    "turn": 4,
+    "status": "active"
+   }
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 6,
+    "turn": 5,
+    "status": "active"
+   }
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 6,
+    "turn": 6,
+    "status": "active"
+   }
+  },
+  {
+   "k": "shot",
+   "v": "round2-river-desktop"
+  },
+  {
+   "k": "shot",
+   "v": "round2-river-commander-closeup-desktop"
+  },
+  {
+   "k": "phone-open",
+   "v": "active"
+  },
+  {
+   "k": "shot",
+   "v": "round2-river-phone"
+  },
+  {
+   "k": "ended",
+   "v": "resolved"
+  },
+  {
+   "k": "result",
+   "v": {
+    "status": "resolved",
+    "winner": "you",
+    "outcome": "retreat",
+    "report": [
+     {
+      "side": 0,
+      "initial": 180,
+      "survivors": 177,
+      "fallen": 3,
+      "captured": 0,
+      "losses": 3
+     },
+     {
+      "side": 1,
+      "initial": 150,
+      "survivors": 147,
+      "fallen": 0,
+      "captured": 3,
+      "losses": 3
+     }
+    ],
+    "summary": "Aldric Penhallow defeated Yamamah inhabitant 1, who retreated.",
+    "fates": []
+   }
+  },
+  {
+   "k": "shot",
+   "v": "round2-river-result-phone"
+  },
+  {
+   "k": "shot",
+   "v": "round2-river-result-desktop"
+  }
+ ],
+ "console": []
+}

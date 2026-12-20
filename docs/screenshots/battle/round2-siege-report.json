@@ -1,0 +1,171 @@
+{
+ "steps": [
+  {
+   "k": "open",
+   "v": "deployment"
+  },
+  {
+   "k": "shot",
+   "v": "round2-siege-deploy-desktop"
+  },
+  {
+   "k": "deploy",
+   "v": [
+    [
+     "Aldric's archers",
+     "archers",
+     "standard"
+    ],
+    [
+     "Aldric's engineers",
+     "engineer",
+     "standard"
+    ],
+    [
+     "Aldric's knights",
+     "cavalry",
+     "fine"
+    ],
+    [
+     "Aldric's spearmen",
+     "spearmen",
+     "standard"
+    ],
+    [
+     "Aldric's swordsmen",
+     "infantry",
+     "good"
+    ]
+   ]
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 5,
+    "turn": 2,
+    "status": "active",
+    "gate": 63
+   }
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 5,
+    "turn": 3,
+    "status": "active",
+    "gate": 63
+   }
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 5,
+    "turn": 4,
+    "status": "active",
+    "gate": 63
+   }
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 5,
+    "turn": 5,
+    "status": "active",
+    "gate": 63
+   }
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 5,
+    "turn": 6,
+    "status": "active",
+    "gate": 63
+   }
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 5,
+    "turn": 7,
+    "status": "active",
+    "gate": 63
+   }
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 5,
+    "turn": 8,
+    "status": "active",
+    "gate": 63
+   }
+  },
+  {
+   "k": "shot",
+   "v": "round2-siege-desktop"
+  },
+  {
+   "k": "shot",
+   "v": "round2-siege-commander-closeup-desktop"
+  },
+  {
+   "k": "phone-open",
+   "v": "active"
+  },
+  {
+   "k": "shot",
+   "v": "round2-siege-phone"
+  },
+  {
+   "k": "ended",
+   "v": "resolved"
+  },
+  {
+   "k": "result",
+   "v": {
+    "status": "resolved",
+    "winner": "you",
+    "outcome": "retreat",
+    "report": [
+     {
+      "side": 0,
+      "initial": 140,
+      "survivors": 108,
+      "fallen": 32,
+      "captured": 0,
+      "losses": 32
+     },
+     {
+      "side": 1,
+      "initial": 56,
+      "survivors": 34,
+      "fallen": 18,
+      "captured": 4,
+      "losses": 22
+     }
+    ],
+    "summary": "Aldric Penhallow defeated Yamamah inhabitant 1, who retreated.",
+    "siege": "carried",
+    "fates": [
+     {
+      "id": "d2da385aac52c1037613119dc1392284",
+      "name": "Aldric Penhallow",
+      "fate": "wounded",
+      "severity": 63,
+      "by": "npc-0-0"
+     }
+    ]
+   }
+  },
+  {
+   "k": "shot",
+   "v": "round2-siege-result-phone"
+  },
+  {
+   "k": "shot",
+   "v": "round2-siege-result-desktop"
+  }
+ ],
+ "console": []
+}
