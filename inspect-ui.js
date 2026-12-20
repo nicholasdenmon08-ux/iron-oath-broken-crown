@@ -28,6 +28,7 @@ function placeBody(v) {
     v.place.building ? note('Inside ' + v.place.name + ': ' + v.place.building.name + '.') : null,
     section('Allegiance', facts([['Ruler', who(v.allegiance.ruler)], ['Lord', who(v.allegiance.lord)], ['Sworn to', v.allegiance.lord?.liege ?? v.allegiance.ruler?.liege], ['Your holding', v.allegiance.holdsIt ? 'yes' : null]])),
     section('Region', facts([['Kingdom', k.name], ['Culture', k.culture], ['Climate', k.climate], ['Terrain', v.place.terrain], ['Season', k.season], ['Known for', v.specialisations.join(', ')], ['Character', v.profile?.summary ?? v.profile?.label]])),
+    v.religious ? section('Community', facts([['Faith', v.religious.faith], ['Buildings', v.religious.house.join(', ')], ['Offers', v.religious.offers.join('; ')], ['Nearest tavern', v.religious.nearestTavern ? v.religious.nearestTavern.name + ' in ' + v.religious.nearestTavern.town + ' (' + plural(v.religious.nearestTavern.days, 'day') + ' on foot)' : null]])) : null,
     d ? section('Defences', facts([['Fortifications', d.label ? d.label + ' (' + d.fortification + ')' : null], ['Garrison', d.garrison], ['Siege', d.siege ? d.siege.besieger + ' \u00b7 ' + d.siege.tactic + ' \u00b7 ' + d.siege.progress + ' progress' : 'none']])) : null,
     c ? section('Conditions', facts([['Prosperity', c.prosperity], ['Unrest', c.unrest], ['Loyalty', c.loyalty], ['Weather', c.weather]])) : null,
     v.establishments.length ? section('Buildings and services', h('ul', {class: 'ioInspectList'}, ...v.establishments.map(e => h('li', {}, h('b', {text: e.name}), ' ' + typeName(e.type))))) : null,
@@ -63,10 +64,20 @@ function movementActions(v, run) {
 
 // Opens the panel. actions: [{label, run, confirm?, primary?}] contextual actions supplied by the atlas.
 export async function inspectSheet({kind, id, api, actions = [], fallbackTitle = '', onDone}) {
-  const box = sheet({title: fallbackTitle || 'Looking closer…', kicker: kind === 'army' ? 'Army' : 'Place', body: stateBox('loading', 'Gathering what you know…'), wide: true, actions: [{label: 'Close', close: true}]});
+  const box = sheet({title: fallbackTitle || 'Looking closer…', kicker: kind === 'army' ? 'Army' : kind === 'convoy' ? 'Trade' : 'Place', body: stateBox('loading', 'Gathering what you know…'), wide: true, actions: [{label: 'Close', close: true}]});
   let v;
   try { v = await api('/inspect?kind=' + kind + '&id=' + encodeURIComponent(id)); }
-  catch (e) { box.setBody(stateBox('error', e.message === 'Not visible' ? 'You have no news of this army.' : e.message, () => { box.close(); inspectSheet({kind, id, api, actions, fallbackTitle, onDone}); })); return box; }
+  catch (e) { box.setBody(stateBox('error', e.message === 'Not visible' ? (kind === 'convoy' ? 'This shipment is out of sight now.' : 'You have no news of this army.') : e.message, () => { box.close(); inspectSheet({kind, id, api, actions, fallbackTitle, onDone}); })); return box; }
+  if (kind === 'convoy') { // caravans and ships: good, route, progress; owner and cargo only for your own
+    const c = v.convoy, head = box.root.querySelector('.ioSheetHead');
+    head.querySelector('h3').textContent = (v.own ? 'Your ' : 'A ') + (c.type === 'ship' ? 'merchant ship' : 'caravan'); head.querySelector('small').textContent = c.from.name + ' \u2192 ' + c.to.name;
+    const parts = [section('Cargo', facts([['Carrying', c.good], ['Amount', c.quantity], ['Shipper', c.shipper]])),
+      section('Route', facts([['From', c.from.name], ['To', c.to.name], ['Progress', Math.round(c.progress * 100) + '%'], ['Arrives', c.eta ? 'in ' + plural(c.eta, 'day') : 'today']]))];
+    if (v.notice) parts.push(h('p', {class: 'ioInspectNote', text: v.notice}));
+    box.setBody(h('div', {class: 'ioInspect'}, ...parts));
+    box.setActions([...actions.map(a => ({label: a.label, run: async () => { await a.run(); box.close(); await onDone?.(a.label); }})), {label: 'Close', close: true}]);
+    return box;
+  }
   const title = kind === 'army' ? (v.own ? 'Your army' : v.commander?.name ?? fallbackTitle) : (v.place.building?.name ?? v.place.name);
   const kicker = kind === 'army' ? (v.commander?.house ?? 'Army') + ' \u00b7 ' + v.location.regionName : typeName(v.place.building?.type ?? v.place.type) + ' \u00b7 ' + v.kingdom.name;
   const arms = kind === 'army' ? v.commander?.arms : (v.allegiance.lord ?? v.allegiance.ruler)?.arms;

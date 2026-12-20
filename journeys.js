@@ -216,7 +216,7 @@ export function renderOptions(ctx, parent, title, options) {
       row.append(f); return [spec, f];
     });
     ctx.button(row, o.label, async () => {
-      if (o.confirm && !confirm(o.confirm)) return;
+      if (o.confirm && !(await (await import('/ui-kit.js')).askConfirm(o.confirm))) return;
       const body = {...o.body};
       for (const [spec, f] of inputs) body[spec.key] = spec.kind === 'number' ? Number(f.value) : spec.kind === 'multi' ? [...f.selectedOptions].map(x => x.value) : f.value;
       await ctx.api(o.route, o.after ? o.after(body) : body);

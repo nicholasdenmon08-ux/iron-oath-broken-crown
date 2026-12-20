@@ -5,7 +5,8 @@ import {seedWorld} from '../world.js';
 import {initializeStrategy, march} from '../strategy.js';
 import {initializeGeography} from '../geography.js';
 import {explorationMap} from '../exploration.js';
-import {inspectPlace, inspectArmy} from '../inspect-view.js';
+import {inspectPlace, inspectArmy, inspectConvoy} from '../inspect-view.js';
+import {hashString} from '../atlas-live.js';
 import {startServer} from './support/isolated-server.mjs';
 
 function world() {
@@ -79,4 +80,27 @@ test('HTTP: /inspect requires a session and refuses unseen armies', async () => 
     assert.equal((await srv.call('/inspect?kind=army&id=nobody', {token: t})).status, 400);
     assert.equal((await srv.call('/inspect?kind=spy&id=x', {token: t})).status, 400);
   } finally { await srv.stop(); }
+});
+
+test('a monastery shows its community, what it offers and the nearest tavern', () => {
+  const {w, viewer} = world(), abbey = Object.values(w.geography.places).find(p => p.type === 'religious' && p.region === 'region-1');
+  const v = inspectPlace(w, viewer.id, abbey.id);
+  assert.ok(v.religious.house.includes('Guest house') && v.religious.house.includes('Scriptorium'));
+  assert.ok(v.religious.offers.some(o => /guest house/.test(o)));
+  assert.ok(v.religious.nearestTavern?.days >= 1);
+});
+
+test('caravans: good, route and progress for everyone who can see them; owner and cargo only for the shipper', () => {
+  const {w, viewer} = world();
+  const other = Object.values(w.actors).find(a => a.alive && a.id !== viewer.id);
+  w.routes = {'k1': {id: other.id, from: 'region-1', to: 'region-1', good: 'grain', quantity: 40, due: w.day + 2, status: 'traveling', mode: 'land'},
+    'k2': {id: viewer.id, from: 'region-1', to: 'region-1', good: 'iron', quantity: 12, due: w.day + 1, status: 'traveling', mode: 'sea'},
+    'k3': {id: other.id, from: 'region-7', to: 'region-8', good: 'wine', quantity: 5, due: w.day + 1, status: 'traveling', mode: 'land'}};
+  const id = k => 'trade-' + hashString(k).toString(36);
+  const theirs = inspectConvoy(w, viewer.id, id('k1'));
+  assert.equal(theirs.convoy.good, 'grain'); assert.equal(theirs.convoy.quantity, null); assert.doesNotMatch(theirs.convoy.shipper, new RegExp(other.name));
+  const mine = inspectConvoy(w, viewer.id, id('k2'));
+  assert.equal(mine.convoy.type, 'ship'); assert.equal(mine.convoy.quantity, 12); assert.equal(mine.own, true);
+  assert.throws(() => inspectConvoy(w, viewer.id, id('k3')), /Not visible/, 'far-off trade is not visible');
+  assert.throws(() => inspectConvoy(w, viewer.id, 'trade-nothing'), /Not visible/);
 });

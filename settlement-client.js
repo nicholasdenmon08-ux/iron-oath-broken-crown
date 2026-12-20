@@ -191,7 +191,7 @@ async function createInstance(host, ctx) {
   function actionButton(parent, label, run, {confirmText} = {}) {
     const b = el('button', {type: 'button', textContent: label, className: 'ioTownAct'});
     b.onclick = async () => {
-      if (confirmText && !confirm(confirmText)) return;
+      if (confirmText && !(await (await import('/ui-kit.js')).askConfirm(confirmText))) return;
       b.disabled = true; const status = document.getElementById('status');
       try { await run(); if (status) status.textContent = ''; flash(label + ' \u2014 done.'); await load(); ctx.onChanged?.(); }
       catch (e) { if (status) status.textContent = e.message; flash(e.message, true); }

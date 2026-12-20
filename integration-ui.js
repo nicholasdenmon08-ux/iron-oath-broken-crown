@@ -3,7 +3,7 @@
 // systems that had no controls, makes the terrain atlas the default world map, explains empty
 // pages, and adds a "What can I do now?" guide. It adds no mechanics: every control calls an
 // existing route with the payload that route already accepts.
-import {clarifyLabel, explainRefusal, hospitalityOptions, institutionOptions, familyOptions, claimOptions, rivalryOptions, rulerOptions, factionOptions, journalLines, installIdPrompt, renderOptions} from './journeys.js?v=0.40.4';
+import {clarifyLabel, explainRefusal, hospitalityOptions, institutionOptions, familyOptions, claimOptions, rivalryOptions, rulerOptions, factionOptions, journalLines, installIdPrompt, renderOptions} from './journeys.js?v=1.40.4';
 
 const HINTS = {
   'Generational ambitions': 'Ambitions appear once your house has heirs and holdings. Start a family (Household → Family) or acquire property (Realm affairs → Campaigns → Buy property).',
@@ -90,7 +90,7 @@ function militaryControls(ctx, section) {
   if (!opponents.length) c.note(box, 'No hostile armies are in ' + (s.region?.name ?? 'your region') + '. Battles happen when your realm is at war and enemy forces are present.');
   for (const o of opponents) {
     c.note(box, o.name + ' — ' + (o.soldiers == null ? 'strength unknown (no recent scouting report)' : o.soldiers + ' soldiers'));
-    if (a.soldiers > 0) c.button(box, 'Attack ' + o.name, () => { if (confirm('Attack ' + o.name + '? Battle costs a daily turn.')) return api('/battle', {defender: o.id}); });
+    if (a.soldiers > 0) c.button(box, 'Attack ' + o.name, async () => { if (await (await import('/ui-kit.js')).askConfirm('Attack ' + o.name + '? Battle costs a daily turn.', {confirmLabel: 'Attack'})) return api('/battle', {defender: o.id}); });
   }
   if (!(a.soldiers > 0)) c.note(box, 'You have no soldiers. Recruit above to field an army.');
   if (a.soldiers > 0) {
@@ -411,7 +411,7 @@ function mountTown(ctx, section, force = false) {
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
   const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=25');
+    townModule ??= await import('./settlement-client.js?v=26');
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
   };
@@ -437,7 +437,7 @@ function mountDefaultAtlas(ctx, section) {
   const status = document.createElement('p'); status.className = 'ioNote'; status.textContent = 'Loading the world atlas…'; holder.append(status);
   const start = async () => {
     try {
-      atlasModule ??= await import('/atlas-client.js?v=0.40.7');
+      atlasModule ??= await import('/atlas-client.js?v=0.40.8');
       await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, refresh: ctx.refresh, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place); }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
       status.remove();
     } catch (e) {

@@ -252,7 +252,7 @@ function renderAccount() {
     const here = c.id === s.actor.id;
     const b = item((here ? '✓ ' : '') + c.name + (c.alive ? '' : ' (deceased)'), async () => {
       b.disabled = true;
-      try { await nav.ctx.api('/character/select', {id: c.id}); d.open = false; await nav.ctx.refresh(); } catch (e) { alert(e.message); b.disabled = false; }
+      try { await nav.ctx.api('/character/select', {id: c.id}); d.open = false; await nav.ctx.refresh(); } catch (e) { import('/ui-kit.js').then(k => k.askConfirm(e.message, {title: 'Could not switch character', confirmLabel: 'OK'})); b.disabled = false; }
     });
     b.disabled = here || !c.alive;
   }

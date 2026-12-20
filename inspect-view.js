@@ -13,9 +13,9 @@
 import {observedRegions} from './visibility.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {heraldryOf, houseOf} from './appearance.js';
-import {profileOf, publicKnowledge, prosperity, travelEstimate, encampmentAt, lastVisit, SETTLEMENT_TYPES} from './settlement-view.js';
+import {hospitality, profileOf, publicKnowledge, prosperity, travelEstimate, encampmentAt, lastVisit, SETTLEMENT_TYPES} from './settlement-view.js';
 import {armyMovementView} from './army-movement.js';
-import {strengthLabel} from './atlas-live.js';
+import {strengthLabel, hashString} from './atlas-live.js';
 import {WARDROBE} from './apparel.js';
 
 export const INSPECT_VERSION = 1;
@@ -54,6 +54,12 @@ export function inspectPlace(w, viewerId, placeId) {
     travel: town.type === 'kingdom' ? null : travelEstimate(w, viewerId, town),
     here: w.exploration?.locations?.[viewerId] === place.id || w.exploration?.locations?.[viewerId] === town.id,
     lastVisit: seen ? null : lastVisit(w, viewerId, town.id)};
+  if (town.type === 'religious') { // a monastery: its community, worship, study and hospitality (public)
+    const h = hospitality(w, viewerId, town);
+    out.religious = {faith: region.faith ?? region.religion ?? null, house: (profileOf(w, town)?.civic ?? []).map(([, n]) => n),
+      offers: ['Worship and rites in the abbey church', 'Study in the scriptorium (2 gold)', 'Meals (2 gold) and beds (3 gold) at the guest house'],
+      nearestTavern: h.nearestTavern ? {name: h.nearestTavern.name, town: h.nearestTavern.town, days: h.nearestTavern.days} : null};
+  }
   if (seen) {
     const garrison = Object.values(w.actors).filter(a => a?.alive && a.soldiers > 0 && a.regionId === town.region && !w.travel?.[a.id] && (a.realm === region.realm || a.id === region.owner));
     const total = garrison.reduce((s, a) => s + a.soldiers, 0), siege = encampmentAt(w, town);
@@ -94,7 +100,24 @@ export function inspectArmy(w, viewerId, actorId) {
   return out;
 }
 
+// Caravans and ships: real trade shipments (w.routes) seen on the atlas. Owner and cargo size are private
+// commercial information: shown only to the shipper. Others see the good, the route and progress.
+export function inspectConvoy(w, viewerId, convoyId) {
+  const seen = observedRegions(w, viewerId);
+  const entry = Object.entries(w.routes ?? {}).find(([k]) => 'trade-' + hashString(k).toString(36) === convoyId);
+  if (!entry) throw Error('Not visible');
+  const [, t] = entry;
+  if (t.status !== 'traveling' || !seen.has(t.from) || !seen.has(t.to)) throw Error('Not visible');
+  const own = t.id === viewerId, sea = t.mode === 'sea', rname = id => w.regions[id]?.name ?? id;
+  return {version: INSPECT_VERSION, kind: 'convoy', day: w.day, own, convoy: {id: convoyId, type: sea ? 'ship' : 'caravan', good: t.good,
+    from: {id: t.from, name: rname(t.from)}, to: {id: t.to, name: rname(t.to)}, eta: Math.max(0, t.due - w.day), progress: Math.max(0, Math.min(1, 1 - (t.due - w.day) / 3)),
+    quantity: own ? t.quantity ?? null : null, value: own ? t.value ?? t.price ?? null : null,
+    shipper: own ? 'Your shipment' : (w.regions[t.from]?.name ? 'Merchants of ' + w.regions[t.from].name : 'Merchants')},
+    notice: own ? null : 'Who owns the cargo and how much it carries are the merchants’ own business.'};
+}
+
 export function inspect(w, viewerId, {kind, id}) {
+  if (kind === 'convoy') return inspectConvoy(w, viewerId, id);
   if (kind === 'place') return inspectPlace(w, viewerId, id);
   if (kind === 'army') return inspectArmy(w, viewerId, id);
   throw Error('Unknown inspection');

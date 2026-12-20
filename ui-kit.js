@@ -153,3 +153,34 @@ export function ensureStyles() {
 @media (max-width:899px){.ioKitSheet{place-items:end stretch}.ioSheetCard{width:100%;max-height:82vh;border-radius:14px 14px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
 `}));
 }
+
+// Themed replacements for the browser's confirm() and prompt() (Phase II section 5). Both return promises:
+// askConfirm -> true/false; askValue -> the entered string, or null when cancelled (like prompt()).
+// askValue offers known names for "… ID" questions so nobody has to type identifiers, and a number field
+// where the question asks for an amount.
+export function askConfirm(message, {title = 'Are you sure?', confirmLabel = 'Confirm', danger = /war|rebellion|break|renounce|abdicate|transfer|attack|withdraw|confiscate/i.test(message)} = {}) {
+  return new Promise(done => {
+    let settled = false; const end = v => { if (!settled) { settled = true; done(v); } };
+    const box = sheet({title, kicker: danger ? 'This cannot easily be undone' : 'Confirm', body: consequence({notes: [message]}), onClose: () => end(false),
+      actions: [{label: 'Cancel', run: () => { end(false); box.close(); }}, {label: confirmLabel, primary: true, run: () => { end(true); box.close(); }}]});
+  });
+}
+const AMOUNT = /gold|price|rent|shares?|soldiers|count|amount|number|how many|days|\(\d+\s*[–-]\s*\d+\)/i;
+export function askValue(label, {initial = '', options = [], title = null} = {}) {
+  return new Promise(done => {
+    let settled = false; const end = v => { if (!settled) { settled = true; done(v); } };
+    const id = 'ioAsk' + Math.random().toString(36).slice(2, 8);
+    const numeric = AMOUNT.test(label) && !/\bID\b/.test(label);
+    const choices = /\bID\b/.test(label) ? options : [];
+    const input = h('input', {id, type: numeric ? 'number' : 'text', inputmode: numeric ? 'numeric' : undefined, value: initial ?? '', autocomplete: 'off', class: 'ioAskInput', list: choices.length ? id + 'L' : undefined, 'aria-label': label});
+    const words = /(\w+(?: or \w+)+)$/.exec(label.replace(/[()]/g, ''))?.[1]; // "warning or dismissal" -> buttons
+    const pick = words && !numeric ? h('div', {class: 'ioChips'}, ...words.split(' or ').map(w => h('button', {type: 'button', class: 'ioChip', text: w, onclick: () => { input.value = w; }}))) : null;
+    const list = choices.length ? h('datalist', {id: id + 'L'}, ...choices.slice(0, 400).map(o => h('option', {value: o.id, label: o.name}))) : null;
+    const hint = choices.length ? h('p', {class: 'ioNote', text: 'Start typing a name to choose.'}) : null;
+    const submit = () => { end(input.value); box.close(); };
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+    const box = sheet({title: title ?? label, kicker: 'Your choice', body: h('div', {class: 'ioAsk'}, h('label', {for: id, text: label}), input, list, pick, hint), onClose: () => end(null),
+      actions: [{label: 'Cancel', run: () => { end(null); box.close(); }}, {label: 'OK', primary: true, run: submit}]});
+    setTimeout(() => input.focus(), 50);
+  });
+}

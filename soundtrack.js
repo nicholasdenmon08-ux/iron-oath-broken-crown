@@ -13,8 +13,11 @@ export function adaptiveTrack({house,mood='peace',available=[],previous,preferre
  const arrangement=arrangements.includes(mood)?mood:'peace';
  const ready=new Set(available);
  if(theme){const id=theme+'-'+arrangement;if(ready.has(id))return {id,mood:arrangement,house};}
- const pool=originalCatalog.filter(t=>ready.has(t.id)&&(theme?t.house===house&&arrangement==='anthem':!t.house&&t.mood===arrangement));
- return selectRecording(pool,{previous,preferred,random})??trackFor(arrangement);
+ // A house's recordings are its anthem, heard in peace as well; war and mourning use the shared recordings.
+ const moods=arrangement==='mourning'?['mourning','death']:[arrangement];
+ const own=theme&&(arrangement==='anthem'||arrangement==='peace')?originalCatalog.filter(t=>ready.has(t.id)&&t.house===house):[];
+ const shared=originalCatalog.filter(t=>ready.has(t.id)&&!t.house&&moods.includes(t.mood));
+ return selectRecording(own.length?own:shared,{previous,preferred,random})??trackFor(arrangement);
 }
 
 export function registeredArrangements(available=[]){
@@ -24,3 +27,19 @@ export function registeredArrangements(available=[]){
 
 export const ceremonialTracks=Object.freeze([{id:'the-cradle-of-tomorrow',title:'The Cradle of Tomorrow',mood:'birth'},{id:'two-houses-one-hearth',title:'Two Houses, One Hearth',mood:'marriage'},{id:'when-the-hearth-grows-cold',title:'When the Hearth Grows Cold',mood:'death'},{id:'the-weight-of-a-name',title:'The Weight of a Name',mood:'coming-of-age'}]);
 export function ceremonyTrack(event,available=[],options={}){return selectRecording([...originalCatalog,...ceremonialTracks].filter(t=>t.mood===event&&available.includes(t.id)),options);}
+
+// Which house theme a character hears (2026-12-20 soundtrack audit). Resolved from stable character ids and
+// lineage, not display names: canon spellings differ ("Ser Aldric Mcray", "Halvar Skold", "Nat Stevenson the
+// Third"), so surname matching misassigned themes. Elswyth and Lyanne have personal themes; the rest of the
+// Delmont family hears the Delmont theme.
+const PERSONAL_THEME = Object.freeze({'delmont-eliza': 'elswyth', 'delmont-sloane': 'lyanne'});
+const ROOT_IDS = Object.freeze({delmont: 'delmont', halvar: 'halvar', mccray: 'mccray', rowan: 'peregrine', 'nat-stevenson': 'stevenson', humphreys: 'humphreys'});
+const NAME_ALIASES = Object.freeze({delmont: 'delmont', mccray: 'mccray', mcray: 'mccray', halvar: 'halvar', halvarsson: 'halvar', skold: 'halvar', stevenson: 'stevenson', humphreys: 'humphreys', peregrine: 'peregrine'});
+export function musicHouseFor(w, actorId) {
+  const a = w?.actors?.[actorId]; if (!a) return null;
+  if (PERSONAL_THEME[a.id]) return PERSONAL_THEME[a.id];
+  const byId = id => ROOT_IDS[id] ?? (/-mccray$/.test(id) ? 'mccray' : /^halvar-/.test(id) ? 'halvar' : /-stevenson$/.test(id) ? 'stevenson' : /^delmont-/.test(id) ? 'delmont' : null);
+  const byName = p => { for (const t of String(p.house ?? p.dynasty ?? '').concat(' ', p.name ?? '').toLowerCase().split(/[^a-z]+/)) if (NAME_ALIASES[t]) return NAME_ALIASES[t]; return null; };
+  for (let p = a, hops = 0; p && hops < 6; hops++, p = w.actors[p.parentIds?.[0]]) { const h = byId(p.id) ?? byName(p); if (h) return h; }
+  return null;
+}

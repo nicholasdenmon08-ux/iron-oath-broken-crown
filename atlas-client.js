@@ -227,7 +227,7 @@ export async function mountAtlas(ctx) {
     }};
   }
   async function openInspector(kind, id, title, actions) {
-    const m = await import('/inspect-ui.js?v=1');
+    const m = await import('/inspect-ui.js?v=2');
     return m.inspectSheet({kind, id, api: ctxRef.api, fallbackTitle: title, actions: actions.map(sheetAction), onDone: async () => { await ctxRef.refresh?.(); }});
   }
   async function openPopup(lngLat, title, lines, actions, kicker = '') {
@@ -309,7 +309,7 @@ export async function mountAtlas(ctx) {
         const node = document.createElement('button'); node.type = 'button';
         node.className = 'ioActivity ioActivity-' + item.kind + (item.own ? ' ioOwn' : '');
         entry = {node, marker: new maplibregl.Marker({element: node}).setLngLat(item.position).addTo(map), svg: null};
-        node.onclick = e => { e.stopPropagation(); const cur = entry.item; if (cur.kind === 'army' && cur.actorId) return openInspector('army', cur.actorId, cur.own ? 'Your army' : cur.commander ?? 'Army', armyActions(cur, state)); openPopup(cur.position, cur.kind.replace(/^./, c => c.toUpperCase()), [describeActivity(cur, regionName)], armyActions(cur, state), regionName(cur.region ?? cur.from ?? '')); };
+        node.onclick = e => { e.stopPropagation(); const cur = entry.item; if (cur.kind === 'army' && cur.actorId) return openInspector('army', cur.actorId, cur.own ? 'Your army' : cur.commander ?? 'Army', armyActions(cur, state)); if ((cur.kind === 'caravan' || cur.kind === 'ship') && cur.id) return openInspector('convoy', cur.id, cur.kind === 'ship' ? 'Merchant ship' : 'Caravan', []); openPopup(cur.position, cur.kind.replace(/^./, c => c.toUpperCase()), [describeActivity(cur, regionName)], armyActions(cur, state), regionName(cur.region ?? cur.from ?? '')); };
         markers.set(item.id, entry);
       } else tween(entry.marker, item.position);
       if (entry.svg !== svg) { entry.node.innerHTML = '<svg viewBox="0 -10 44 44" width="40" height="40" aria-hidden="true">' + svg + '</svg>'; entry.svg = svg; }
