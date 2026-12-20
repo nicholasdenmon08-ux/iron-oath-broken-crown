@@ -1,0 +1,179 @@
+{
+  "width": 1440,
+  "height": 900,
+  "passed": 9,
+  "total": 9,
+  "results": [
+    {
+      "step": "first view after sign-in",
+      "ok": true,
+      "ms": 8239,
+      "detail": {
+        "page": "Map",
+        "hash": "#/world/strategic-atlas",
+        "atlasShare": 77,
+        "zoom": 6.711404575256868,
+        "base": 4.611404575256867
+      }
+    },
+    {
+      "step": "continent",
+      "ok": true,
+      "ms": 3871,
+      "detail": {
+        "band": "continent",
+        "atlasShare": 77,
+        "realms": 6,
+        "clusters": 1,
+        "movers": 2,
+        "settlementSymbols": 8,
+        "placeLabels": 6,
+        "terrain": "3d"
+      }
+    },
+    {
+      "step": "local zoom with people",
+      "ok": true,
+      "ms": 6261,
+      "detail": {
+        "here": "Redwoodham",
+        "band": "local",
+        "people": 1,
+        "tiles": [],
+        "named": [
+          "You"
+        ],
+        "placeLabels": 7,
+        "settlementSymbols": 8,
+        "pitch": 50,
+        "movers": 4
+      }
+    },
+    {
+      "step": "click a settlement: inspection sheet with actions",
+      "ok": true,
+      "ms": 1014,
+      "detail": {
+        "clicked": "Windmerecross Estate",
+        "title": "Windmerecross Estate",
+        "actions": [
+          "View Windmerecross Estate (walk its streets when you are there)",
+          "Travel here…",
+          "Buy a home here (60 gold)",
+          "Buy a farm here (120 gold)",
+          "Buy a shop here (180 gold)",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "travel here: route preview",
+      "ok": true,
+      "ms": 1763,
+      "detail": {
+        "chips": [
+          "2 dayson the road",
+          "2food",
+          "highwaymostly"
+        ],
+        "drawn": 1,
+        "go": "Set out",
+        "enabled": true
+      }
+    },
+    {
+      "step": "click a named person: who, where, and an action",
+      "ok": true,
+      "ms": 863,
+      "detail": {
+        "person": "Lord Delmont",
+        "title": "Lord Delmont",
+        "text": "PERSON\nLord Delmont\n\nGovernor of Castle Delmont · Of your realm\n\nSomewhere in Ashford (exact whereabouts not known to you)\n\nShow Ashford on the map\nPeople of the realm\nClose",
+        "actions": [
+          "Show Ashford on the map",
+          "People of the realm",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "regional view 7-region",
+      "ok": true,
+      "ms": 7874,
+      "detail": {
+        "realm": "Ashford",
+        "band": "region",
+        "pitch": 40,
+        "settlementSymbols": 8,
+        "placeLabels": 7,
+        "terrain": "3d",
+        "people": [
+          "You",
+          "Lord Delmont"
+        ],
+        "debug": {
+          "landmarks": {
+            "sprites": 16,
+            "settlements": 944,
+            "approval": "iron-oath-dev-mailbox#7 comment 7893372268 (Rowan; contact sheet kit-summer.jpg, manifest 1108f45)"
+          },
+          "requests": {
+            "raster-tile": 43,
+            "raster-dem": 134,
+            "baked/westmark": 28
+          }
+        }
+      }
+    },
+    {
+      "step": "regional view 8-westmark",
+      "ok": true,
+      "ms": 7757,
+      "detail": {
+        "realm": "Westmark",
+        "band": "region",
+        "pitch": 45,
+        "settlementSymbols": 8,
+        "placeLabels": 0,
+        "terrain": "3d",
+        "people": [
+          "You"
+        ],
+        "debug": {
+          "landmarks": {
+            "sprites": 16,
+            "settlements": 944,
+            "approval": "iron-oath-dev-mailbox#7 comment 7893372268 (Rowan; contact sheet kit-summer.jpg, manifest 1108f45)"
+          },
+          "requests": {
+            "raster-tile": 43,
+            "raster-dem": 134,
+            "baked/westmark": 28
+          }
+        }
+      }
+    },
+    {
+      "step": "fps (zoom and pan)",
+      "ok": true,
+      "ms": 12549,
+      "detail": {
+        "fps": 53,
+        "idleFps": 49,
+        "markers": 12,
+        "heapMB": 274
+      }
+    }
+  ],
+  "shots": [
+    "t2-desktop-1-first.png",
+    "t2-desktop-2-continent.png",
+    "t2-desktop-3-local.png",
+    "t2-desktop-4-inspect.png",
+    "t2-desktop-5-route.png",
+    "t2-desktop-6-person.png",
+    "t2-desktop-7-region.png",
+    "t2-desktop-8-westmark.png"
+  ],
+  "console": []
+}

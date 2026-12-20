@@ -26,7 +26,10 @@ const MAT = {cobble: '#9a8f7e', flagstone: '#d2b483', gravel: '#b5a586', earth: 
 const EDGE = {cobble: '#4f463a', flagstone: '#7d6444', gravel: '#5f5440', earth: '#5a4228', sand: '#9c8252', snow: '#6f7880', stone: '#4b463f', causeway: '#4a3a25'};
 const mat = table => ['match', ['get', 'mat'], ...Object.entries(table).flat(), '#9b7a50'];
 // visible from: highways everywhere, roads from regional zoom, tracks and trails at local zoom
-const roadFilter = ['any', ['==', ['get', 'cls'], 'highway'], ['all', ['==', ['get', 'cls'], 'road'], ['>=', ['zoom'], 3.6]], ['>=', ['zoom'], 5.3]];
+// Roads by importance, relative to the zoom that fits the continent (base): highways always; roads across a
+// kingdom; tracks and spurs only close in, so the regional view shows a clean trunk network, not twigs.
+export const roadFilterFor = (base = 2.3) => ['any', ['==', ['get', 'cls'], 'highway'], ['all', ['==', ['get', 'cls'], 'road'], ['>=', ['zoom'], base + 1.9]], ['>=', ['zoom'], base + 3.3]];
+let roadFilter = roadFilterFor();
 
 function icon(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h);
@@ -59,7 +62,8 @@ const ICONS = {
   }),
 };
 
-export function addNetworkLayers(map, data, {riversBefore, roadsBefore} = {}) {
+export function addNetworkLayers(map, data, {riversBefore, roadsBefore, base = null} = {}) {
+  roadFilter = roadFilterFor(base ?? 2.3);
   for (const [k, img] of Object.entries(ICONS)) if (!map.hasImage('net-' + k)) map.addImage('net-' + k, img, {pixelRatio: 2});
   for (const k of ['rivers', 'lakes', 'roads', 'crossings', 'milestones', 'passes', 'seaRoutes']) if (!map.getSource('net-' + k)) map.addSource('net-' + k, {type: 'geojson', data: data[k], tolerance: .25});
   const L = (layer, before) => { if (!map.getLayer(layer.id)) map.addLayer(layer, before && map.getLayer(before) ? before : undefined); return layer.id; };
@@ -125,7 +129,7 @@ export function animateCurrent(map, host) {
   let phase = 0, last = 0, stopped = false;
   const tick = t => {
     if (stopped) return; // offsetParent is null while detached, so no work is done then
-    if (!globalThis.__ioAtlasStill && !document.hidden && host.offsetParent !== null && map.getZoom() >= 5 && t - last > 140 && map.getLayer('net-current')) {
+    if (!globalThis.__ioAtlasStill && !document.hidden && !map.isMoving() && host.offsetParent !== null && map.getZoom() >= 5 && t - last > 140 && map.getLayer('net-current')) {
       last = t; phase = (phase + .25) % 5; // dash 1.2 travels along a 6.2 cycle
       try { map.setPaintProperty('net-current', 'line-dasharray', [0, phase, 1.2, 5 - phase]); } catch {}
     }

@@ -413,14 +413,23 @@ function ensurePendingSection() {
   const hero = h('div', 'pageHero', sec); h('span', null, hero).textContent = 'Journal'; h('h2', null, hero).textContent = 'Pending decisions';
 }
 
+// Where the game opens after sign-in or choosing a character (task #7: the atlas is the game's front door).
+// A deep link always wins; otherwise the strategic atlas. (The Rite of Becoming is offered to every new adult
+// with no deadline and does not block play, so it does not hold the player on the profile; it stays one tap
+// away there.) Pure, tested in Node.
+export function landingPage({deep = null, requested = 'Overview', have = new Set()} = {}) {
+  if (deep && have.has(deep)) return deep;
+  if (have.has('Map')) return 'Map';
+  return have.has(requested) ? requested : [...have][0] ?? requested;
+}
+
 // Show a page. Returns true when that exact page exists. Called by mobile.html's navigate().
 export function show(page, {fromHistory = false} = {}) {
   build();
   const have = available();
-  if (nav.initial) { // first render: a deep link, then the last place this player was, then the profile
+  if (nav.initial) { // first render: a deep link, else the atlas (landingPage)
     nav.initial = false;
-    const deep = routeForHash(location.hash)?.page, last = store.get('io.nav.last');
-    page = [deep, last, page].find(p => p && have.has(p)) ?? page;
+    page = landingPage({deep: routeForHash(location.hash)?.page, requested: page, have});
     fromHistory = true;
   }
   const exact = have.has(page);

@@ -1,0 +1,176 @@
+{
+  "width": 390,
+  "height": 844,
+  "passed": 9,
+  "total": 9,
+  "results": [
+    {
+      "step": "first view after sign-in",
+      "ok": true,
+      "ms": 2985,
+      "detail": {
+        "page": "Map",
+        "hash": "#/world/strategic-atlas",
+        "atlasShare": 81,
+        "zoom": 4.874245863410282,
+        "base": 2.9742458634102817
+      }
+    },
+    {
+      "step": "continent",
+      "ok": true,
+      "ms": 3446,
+      "detail": {
+        "band": "continent",
+        "atlasShare": 81,
+        "realms": 2,
+        "clusters": 1,
+        "movers": 2,
+        "settlementSymbols": 6,
+        "placeLabels": 3,
+        "terrain": "3d"
+      }
+    },
+    {
+      "step": "local zoom with people",
+      "ok": true,
+      "ms": 6252,
+      "detail": {
+        "here": "Redwoodham",
+        "band": "local",
+        "people": 1,
+        "tiles": [],
+        "named": [
+          "You"
+        ],
+        "placeLabels": 5,
+        "settlementSymbols": 11,
+        "pitch": 50,
+        "movers": 4
+      }
+    },
+    {
+      "step": "click a settlement: inspection sheet with actions",
+      "ok": true,
+      "ms": 1005,
+      "detail": {
+        "clicked": "Redwoodham",
+        "title": "Redwoodham",
+        "actions": [
+          "View Redwoodham (walk its streets when you are there)",
+          "Travel here…",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "travel here: route preview",
+      "ok": true,
+      "ms": 1794,
+      "detail": {
+        "chips": [
+          "2 dayson the road",
+          "2food",
+          "highwaymostly"
+        ],
+        "drawn": 1,
+        "go": "Set out",
+        "enabled": true
+      }
+    },
+    {
+      "step": "click a named person: who, where, and an action",
+      "ok": true,
+      "ms": 1005,
+      "detail": {
+        "person": "Lord Delmont",
+        "title": "Lord Delmont",
+        "text": "PERSON\nLord Delmont\n\nGovernor of Castle Delmont · Of your realm\n\nSomewhere in Ashford (exact whereabouts not known to you)\n\nShow Ashford on the map\nPeople of the realm\nClose",
+        "actions": [
+          "Show Ashford on the map",
+          "People of the realm",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "regional view 7-region",
+      "ok": true,
+      "ms": 3467,
+      "detail": {
+        "realm": "Ashford",
+        "band": "region",
+        "pitch": 40,
+        "settlementSymbols": 9,
+        "placeLabels": 3,
+        "terrain": "3d",
+        "people": [
+          "You",
+          "Lord Delmont"
+        ],
+        "debug": {
+          "landmarks": {
+            "sprites": 16,
+            "settlements": 944,
+            "approval": "iron-oath-dev-mailbox#7 comment 7893372268 (Rowan; contact sheet kit-summer.jpg, manifest 1108f45)"
+          },
+          "requests": {
+            "raster-tile": 30,
+            "raster-dem": 136,
+            "baked/westmark": 28
+          }
+        }
+      }
+    },
+    {
+      "step": "regional view 8-westmark",
+      "ok": true,
+      "ms": 3142,
+      "detail": {
+        "realm": "Westmark",
+        "band": "region",
+        "pitch": 45,
+        "settlementSymbols": 6,
+        "placeLabels": 2,
+        "terrain": "3d",
+        "people": [
+          "You"
+        ],
+        "debug": {
+          "landmarks": {
+            "sprites": 16,
+            "settlements": 944,
+            "approval": "iron-oath-dev-mailbox#7 comment 7893372268 (Rowan; contact sheet kit-summer.jpg, manifest 1108f45)"
+          },
+          "requests": {
+            "raster-tile": 30,
+            "raster-dem": 136,
+            "baked/westmark": 28
+          }
+        }
+      }
+    },
+    {
+      "step": "fps (zoom and pan)",
+      "ok": true,
+      "ms": 7550,
+      "detail": {
+        "fps": 56,
+        "idleFps": 60,
+        "markers": 18,
+        "heapMB": 247
+      }
+    }
+  ],
+  "shots": [
+    "t2-phone-terrain-1-first.png",
+    "t2-phone-terrain-2-continent.png",
+    "t2-phone-terrain-3-local.png",
+    "t2-phone-terrain-4-inspect.png",
+    "t2-phone-terrain-5-route.png",
+    "t2-phone-terrain-6-person.png",
+    "t2-phone-terrain-7-region.png",
+    "t2-phone-terrain-8-westmark.png"
+  ],
+  "console": []
+}
