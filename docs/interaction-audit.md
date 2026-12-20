@@ -106,10 +106,37 @@ The overlay check in these runs over-counted ("covered": 176 before, 180 after).
 * `exploration.js` + `server.js` (one word: `reply=`): `/road-encounter` returns the conversation.
 * Tests: `tests/road-encounter-dialogue.test.js` (3). Scripts: `scripts/lib/browser-harness.mjs`, `scripts/interaction-audit.mjs`, `scripts/conversation-check.mjs`, `scripts/music-continuity.mjs`.
 
+## Verified results (final code, isolated world)
+
+| Check | before (cb35669) | after |
+|---|---|---|
+| First-player loop, desktop | 6/11 | 10/11 (step 6, see Remaining #0) |
+| First-player loop, phone | 9/11 | 11/11 |
+| Conversation (Listen), desktop | 5/9: nothing said, the box vanished, no way back, gone after refresh | 9/9 |
+| Conversation (Listen), phone | — | 9/9 |
+| Music continuity, desktop | 10/12 | 12/12 |
+| Music continuity, phone | — | 12/12 |
+| `npm test` (Node 26) | 653 | 656 pass, 0 fail, 0 skipped |
+
+* **"Listen" in the base build:** in the isolated world the page did *not* change hash or section. What the player saw was:
+  * the whole page re-rendered;
+  * the encounter box vanished;
+  * nothing the person said was ever shown (the server returned nothing), and there was no way back.
+
+  That matches the report of being "taken to another screen". The live reroute itself was not reproduced here.
+* **Music in the base build:** reproduced in part.
+  * The first tap and the refresh that followed created **5** `Audio` elements: rival starts, each pausing the last. The fixed build creates 1.
+  * Unmute started a *different* track from 0:00. The fixed build resumes the same element at the same position.
+  * In steady play the base build kept one element through refreshes in headless Chrome, so the live cut-outs are most likely from these start and resume races, plus `AbortError` and `NotAllowedError` paths that showed "Music unavailable".
+* **Phone OS specifics (not testable headless):**
+  * iOS Safari pauses media when the page goes to the background or the screen locks. The next tap resumes the same element at the same position: the controller calls `play()` on the paused element rather than starting a new one.
+  * Low Power Mode and silent-switch behaviour must be checked on a device.
+
 ## Remaining (owner, priority)
 
 | # | Control / flow | Class | Owner | Priority |
 |---|---|---|---|---|
+| 0 | Desktop: "Approach and speak" with a resident in the street. The reply appears, then the person panel is cleared by the full game refresh that `ctx.onChanged()` triggers (panel heading null, reply gone). This is the known desktop-only failure; phone passes. | stale state (re-render drops the selection) | #4 (settlement-client panel) with #5 | P1 |
 | 1 | Refused after the press: Beliefs (change cooldown), Sacred studies (school unavailable ×3), Fleet and ports (fleet unavailable ×3), Independent fleets (ships or funds), Claims ×3, Recruit levy (no turns left today), Chronicle schedule study/training, Family link requests ×2, Propose marriage, Establish workshop, Redistribute seized estate, Garrison station/withdraw | API rejection; should be disabled with the rule up front | #5 (integration-ui `gateKnownRules`; each rule must be read from its engine file) | P2 |
 | 2 | "Host dinner/banquet/festival", "Property ID", "Business ID", "Apparent sender NPC ID" ask the player to type internal ids | misleading affordance (no free-text added; these are existing prompts) | #5 (replace with pickers like `idPickers`) | P2 |
 | 3 | Daily life "Travel to selected place" is overlapped by an article or paragraph when scrolled far down (desktop and phone) | click overlay | #5 / #4 (Daily life panel next to the town stage) | P2 |
@@ -124,6 +151,6 @@ The overlay check in these runs over-counted ("covered": 176 before, 180 after).
 Captures are in `docs/screenshots/interaction-5/`:
 
 * `before-{desktop,phone}-loop-*.png` and `after-{desktop,phone}-loop-*.png`: the first-player loop at each step.
-* `*-conv-*.png`: the Listen conversation and Approach and speak.
+* `before-desktop-conv-*.png` and `after-{desktop,phone}-conv-*.png`: the road encounter, and Listen.
 
 Reports (JSON) are written by each script to its `--out` directory.
