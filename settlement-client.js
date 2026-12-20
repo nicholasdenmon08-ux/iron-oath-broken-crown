@@ -133,7 +133,7 @@ async function createInstance(host, ctx) {
     const remote = view.access === 'remote';
     head.append(el('p', {className: 'ioTownStatus ioTownStatus-' + (view.access ?? 'observed'), textContent: view.status ?? (v.present ? 'Currently present' : 'Viewing from afar')}));
     head.append(el('p', {className: 'ioNote', textContent: (remote ? [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), view.public?.terrain, r.season]
-      : [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), r.prosperity, r.season, r.weather, r.war ? 'at war' : null, view.presentCount + ' named ' + (view.presentCount === 1 ? 'person' : 'people') + ' here now, ' + view.residents + ' living here']).filter(Boolean).join(' \u00b7 ')}));
+      : [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), r.prosperity, r.season, r.weather, r.war ? 'at war' : null, view.presentCount + ' named ' + (view.presentCount === 1 ? 'person' : 'people') + ' here now, ' + view.residents + ' living here', ex?.encounter ? 'a traveller has stopped you on the road' : talk && talk.placeId === view.place.id ? 'speaking with a traveller met on the road' : null]).filter(Boolean).join(' \u00b7 ')}));
     if (view.life && v.present) { // the hour of the game day (one day per real hour) and what the town is doing
       const here = view.people.filter(p => p.present && p.schedule), out = here.filter(p => !p.schedule.indoors).length;
       head.append(el('p', {className: 'ioTownLife', textContent: view.life.label + (view.life.holyDay ? ', a holy day' : '') + ' \u00b7 ' + out + ' about the streets, ' + (here.length - out) + ' indoors at work, at prayer or at home'}));
@@ -163,14 +163,15 @@ async function createInstance(host, ctx) {
         listen.disabled = true; listen.setAttribute('aria-busy', 'true'); moveOn.disabled = true;
         try {
           const r = await api('/road-encounter', {choice: 'listen'}), x = r?.result ?? {};
-          talk = {placeId: view.place.id, contact: x.contact ?? enc.contact, name: enc.name, kind: enc.kind, lines: x.dialogue?.length ? x.dialogue : ['You stop and listen to ' + enc.name + '.']};
+          // the encounter belongs to the place you arrived at (the server's record), not to whichever settlement is on screen
+          talk = {placeId: x.place ?? enc.place ?? view.place.id, placeName: x.placeName ?? (view.place.id === (x.place ?? enc.place) ? view.place.name : null), contact: x.contact ?? enc.contact, name: x.name ?? enc.name, kind: x.kind ?? enc.kind, lines: x.dialogue?.length ? x.dialogue : ['You stop and listen to ' + (x.name ?? enc.name) + '.']};
           lastSig = null; await load(); ctx.onChanged?.();
         } catch (e) { flash(e.message, true); listen.disabled = moveOn.disabled = false; listen.removeAttribute('aria-busy'); }
       };
       box.append(listen);
       const moveOn = actionButton(box, 'Excuse yourself and move on', () => api('/road-encounter', {choice: 'continue'}));
       head.append(box);
-    } else if (talk && talk.placeId === view.place.id) head.append(conversationCard());
+    } else if (talk) head.append(conversationCard());
     const hosp = view.hospitality;
     if (v.present && !venue && !inside && hosp) { // where to eat and sleep, always findable
       const row = el('p', {className: 'ioTownHosp'});
@@ -271,15 +272,19 @@ async function createInstance(host, ctx) {
     const who = view.people.find(p => p.id === talk.contact);
     const card = el('div', {className: 'ioTownConversation ioCard', role: 'region', ariaLabel: 'Conversation with ' + talk.name});
     const face = el('div', {className: 'ioTownPortrait'}); face.innerHTML = portraitSVG(talk.contact, {age: who?.age ?? 40, name: talk.name, size: 64});
-    card.append(el('div', {className: 'ioTownWho'}, face, el('div', {}, el('h4', {textContent: talk.name + (talk.kind ? ' \u2014 ' + talk.kind : '')}), el('p', {className: 'ioNote', textContent: 'Met on the road into ' + view.place.name + '.'}))));
+    card.append(el('div', {className: 'ioTownWho'}, face, el('div', {}, el('h4', {textContent: talk.name + (talk.kind ? ' \u2014 ' + talk.kind : '')}), el('p', {className: 'ioNote', textContent: talk.placeName ? 'Stopped you on the road as you arrived at ' + talk.placeName + '.' : 'Stopped you on the road.'}))));
     card.append(el('div', {className: 'ioTownTalk', role: 'log', 'aria-live': 'polite'}, ...talk.lines.map(t => el('p', {textContent: t}))));
     const row = el('div', {className: 'ioRow'});
     if (who?.present && view.viewer.present) row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Keep talking with ' + talk.name + ' \u2026', onclick: () => { select('person', who); panel.scrollIntoView?.({block: 'nearest'}); }}));
     else {
-      row.append(el('p', {className: 'ioNote', textContent: talk.name + ' goes on their way; you will know them again when you meet.'}));
-      if (ctx.navigate) row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'People of the realm \u2192', title: 'Opens the People of the realm page', onclick: () => ctx.navigate('People of the realm')}));
+      // only actions the game really has: talking further needs them here in person; trade happens at the market
+      row.append(el('p', {className: 'ioNote', textContent: talk.name + ' goes on their way, so you cannot talk further today; they will remember meeting you.' + (/merchant/.test(talk.kind ?? '') ? ' Their prices are not for sale on the road: trade at the regional market.' : '')}));
+      if (ctx.navigate) {
+        row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Trade at the market \u2192', title: 'Opens the Market page (buy and sell at regional prices)', onclick: () => ctx.navigate('Market')}));
+        row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'People you have met \u2192', title: 'Opens the People of the realm page', onclick: () => ctx.navigate('People of the realm')}));
+      }
     }
-    row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Back to ' + view.place.name, onclick: () => { talk = null; renderHead(); }}));
+    row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Farewell \u2014 back to ' + (talk.placeId === view.place.id ? view.place.name : 'the settlement'), onclick: () => { talk = null; renderHead(); }}));
     card.append(row);
     return card;
   }

@@ -357,7 +357,8 @@ function renderRail() {
   const dest = DESTINATIONS.find(d => d.id === cur.dest);
   // desktop: where you are in the game, and where your character is in the world
   const trail = h('span', 'ioTrail', nav.crumb); trail.append((dest?.label ?? 'Account') + ' › ' + cur.group + ' › '); h('b', null, trail).textContent = cur.label;
-  const st = statusLine(nav.s), where = h('span', 'ioWhere', nav.crumb); where.textContent = st.duty ?? (st.place ? 'Your character is in ' + st.place : '');
+  const st = statusLine(nav.s), where = h('span', 'ioWhere', nav.crumb); const at = window.__ioWhere?.region === nav.s?.region?.id ? window.__ioWhere.name : null; // the settlement, read by integration-ui from /exploration
+  where.textContent = st.duty ?? (at ? 'Your character is at ' + at + ', ' + st.place : st.place ? 'Your character is in ' + st.place : '');
   const pick = h('button', 'ioPick', nav.crumb); pick.type = 'button';
   pick.innerHTML = `<small></small><span></span><span aria-hidden="true">▾</span>`;
   pick.querySelector('small').textContent = (dest?.label ?? 'Account') + ' ›'; pick.querySelector('span').textContent = cur.label;

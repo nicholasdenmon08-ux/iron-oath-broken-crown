@@ -43,14 +43,14 @@ try {
       return {page:sec.dataset.page,hash:location.hash,distinctViews:[...new Set(pages)],place:sec.querySelector('.ioTownHead h3')?.textContent,speaker:box?.querySelector('h4')?.textContent??null,lines:[...(talk?.querySelectorAll('p')??[])].map(p=>p.textContent),choices:[...(box?.querySelectorAll('button')??[])].map(b=>b.textContent),status:$q('#status').textContent};`);
     check('Listen keeps the player on the same page and settlement (no reroute)', after, after.page === before.page && after.hash === before.hash && after.distinctViews.length === 1 && after.place === before.place);
     check('the speaker is named and what they say is shown', after, after.speaker?.includes(enc.name) && after.lines.length >= 2 && after.lines.some(l => l.startsWith(enc.name + ':')));
-    check('next choices and an explicit way back are offered', after.choices, after.choices.length >= 2 && after.choices.some(c => /^(Back to|Done)/.test(c)));
+    check('next choices and an explicit way back are offered', after.choices, after.choices.length >= 2 && after.choices.some(c => /^(Back to|Done|Farewell)/.test(c)));
     await h.shot(join(out, 'conv-02-listening.png'));
     const server = await h.run(`const s=await state();const ex=await api('/exploration');return {encounterLeft:!!ex.encounter,journal:s.actionJournal?.[0]?.label??null};`);
     check('the server resolved the encounter and journaled it', server, !server.encounterLeft && server.journal === 'Road encounter');
     // the conversation survives the 30-second scene refresh and the next full page render
     const kept = await h.run(`await refresh();await sleep(1500);const sec=$a('main > section').find(s=>!s.hidden);return {page:sec.dataset.page,talk:!!sec.querySelector('.ioTownTalk p'),speaker:sec.querySelector('.ioTownConversation h4, .ioTownEncounter h4')?.textContent??null};`);
     check('the conversation stays visible after a game refresh', kept, kept.page === before.page && kept.talk);
-    const backed = await h.run(`const sec=$a('main > section').find(s=>!s.hidden);const b=[...sec.querySelectorAll('.ioTownConversation button, .ioTownEncounter button')].find(b=>/^(Back to|Done)/.test(b.textContent));if(!b)return {noBack:true};b.click();await sleep(1500);const s2=$a('main > section').find(s=>!s.hidden);return {page:s2.dataset.page,open:!!s2.querySelector('.ioTownConversation, .ioTownEncounter'),people:s2.querySelectorAll('.ioTownList button').length,place:s2.querySelector('.ioTownHead h3')?.textContent};`);
+    const backed = await h.run(`const sec=$a('main > section').find(s=>!s.hidden);const b=[...sec.querySelectorAll('.ioTownConversation button, .ioTownEncounter button')].find(b=>/^(Back to|Done|Farewell)/.test(b.textContent));if(!b)return {noBack:true};b.click();await sleep(1500);const s2=$a('main > section').find(s=>!s.hidden);return {page:s2.dataset.page,open:!!s2.querySelector('.ioTownConversation, .ioTownEncounter'),people:s2.querySelectorAll('.ioTownList button').length,place:s2.querySelector('.ioTownHead h3')?.textContent};`);
     check('Back returns to the street of the same settlement', backed, backed.page === before.page && !backed.open && backed.people > 0 && backed.place === before.place);
   }
   // Approach and speak with a named resident: the scene and page stay; the reply appears in the panel

@@ -574,6 +574,18 @@ function clarifyChoices(main) {
     rite.nextElementSibling?.after(n);
   }
 }
+// The breadcrumb names the settlement the character stands in (not only the region): read once per day/region/journey.
+let whereKey = null;
+function whereAmI(ctx, s) {
+  const key = [s.day, s.region?.id, s.actor?.id, JSON.stringify(s.travel ?? null)].join('|');
+  if (whereKey === key) return; whereKey = key;
+  ctx.api('/exploration').then(ex => {
+    const here = ex.places?.find(p => p.id === ex.location), town = here?.parent ? ex.places.find(p => p.id === here.parent) : null;
+    window.__ioWhere = {region: s.region?.id, name: here ? (town && here.type === 'tavern' ? here.name + ' in ' + town.name : here.name) : null};
+    const w = document.querySelector('.ioCrumb .ioWhere');
+    if (w && here && !/^(Marching|Travelling|Army)/.test(w.textContent)) w.textContent = 'Your character is at ' + window.__ioWhere.name + ', ' + (s.region?.name ?? '');
+  }).catch(() => {});
+}
 // Actions whose server rule is known and plainly unmet are shown as unavailable, with the reason and how to
 // unlock them, instead of failing after the press. The server still decides; this only mirrors its rule.
 export function gate(button, reason) {
@@ -739,6 +751,7 @@ export function enhance(ctx) {
     const p = el('p', HINTS[section.dataset.page] ?? 'Nothing to show here yet. This part of your story opens as your character gains family, holdings, offices or a calling.', section);
     p.className = 'ioEmpty';
   }
+  whereAmI(ctx, s);
   mountDefaultAtlas(wrapped, sectionOf(main, 'Map'));
   mountWardrobePage(wrapped, sectionOf(main, 'Health & gear'));
   setTimeout(() => { const d = sectionOf(main, 'Daily life'); if (d?.isConnected) mountTown(wrapped, d); }, 0);
