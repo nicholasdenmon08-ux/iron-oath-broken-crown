@@ -39,7 +39,7 @@ SEASONS_ON = str(ARGS.get('seasons', 'summer,autumn,winter')).split(',')
 # (same framing, anchors and hit polygon as the day sprite, so the engine can swap textures by the in-game hour/weather)
 LIGHT_SETS = {
     'day':      dict(az=K.SUN_AZ, el=K.SUN_EL, energy=5.2, col='#ffe6c8', angle=2.0, sky=.085, skymix='#ffeedd', exposure=.1, glow=0),
-    'evening':  dict(az=240, el=13, energy=4.2, col='#ffae66', angle=1.5, sky=.07, skymix='#ffd2b0', exposure=.3, glow=1.6),   # golden hour: low warm sun, long shadows, first lit windows
+    'evening':  dict(az=240, el=13, energy=4.0, col='#ffbe80', angle=1.5, sky=.11, skymix='#d8e2ff', exposure=.2, glow=1.6),   # golden hour: low warm sun against a cool sky fill, long shadows, first lit windows
     'night':    dict(az=200, el=38, energy=.55, col='#9fb6e0', angle=1.0, flat='#3a4a6a', flatk=1.4, exposure=1.0, glow=4.5),  # moonlight, every hearth lit
     'overcast': dict(az=K.SUN_AZ, el=55, energy=.9, col='#eef0f2', angle=40, flat='#b8bcc0', flatk=2.6, exposure=.1, glow=0),  # Westmark sea weather: soft, shadowless
 }
@@ -253,7 +253,10 @@ def glass_mat(name, glow=0.0):
         t.finish(c, lead, rough=t.math('ADD', .08, t.math('MULTIPLY', lead, .6)), bump=.3, dist=.005, bevel=0, spec=.6)
         if glow:
             wp = t.N.new('ShaderNodeTexCoord').outputs['Object']   # object space = the sprite's own plan, stable per sprite
-            on = t.math('GREATER_THAN', t.noise(wp, .55, 1), .42)
+            cell = t.n('ShaderNodeVectorMath', _operation='DIVIDE'); t.link(wp, cell.inputs[0]); cell.inputs[1].default_value = (3.0, 3.0, 2.6)   # a room: 3 m bays, one storey
+            fl = t.n('ShaderNodeVectorMath', _operation='FLOOR'); t.link(cell.outputs[0], fl.inputs[0])
+            wn_ = t.N.new('ShaderNodeTexWhiteNoise'); wn_.noise_dimensions = '3D'; t.link(fl.outputs[0], wn_.inputs['Vector'])
+            on = t.math('GREATER_THAN', wn_.outputs['Value'], .34)   # each room's light is on or off as a whole
             k = t.math('MULTIPLY', t.math('MULTIPLY', on, t.math('SUBTRACT', 1.0, lead)), glow)
             t.bsdf.inputs['Emission Color'].default_value = lin('#ffb25a'); t.link(k, t.bsdf.inputs['Emission Strength'])
     return material(name, b)

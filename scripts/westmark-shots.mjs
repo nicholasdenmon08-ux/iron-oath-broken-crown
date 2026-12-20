@@ -61,6 +61,22 @@ function bakedReport(){const sc=globalThis.__ioIsoScene,list=sc?sc.children.list
 const run = code => evaluate(`(async()=>{${PRELUDE}${code}})()`);
 const shot = async (name, quality = 82) => { await evaluate(`(async()=>{for(const b of [...document.querySelectorAll('button')].filter(b=>b.textContent==='Acknowledge'))b.click();await new Promise(r=>setTimeout(r,600));})()`).catch(() => {}); const r = await send('Page.captureScreenshot', {format: 'jpeg', quality}); const f = join(out, name + '.jpg'); writeFileSync(f, Buffer.from(r.data, 'base64')); return f; };
 const report = {place: FLAG, steps: []};
+// heap: used JS heap before/after two forced collections, live canvas textures (pixels kept by Phaser and the painter),
+// and with --heap-snapshot FILE a full V8 snapshot for scripts/heap-summary.mjs
+async function heapReport(tag) {
+  const before = await evaluate(`Math.round(performance.memory.usedJSHeapSize/1048576)`);
+  await send('HeapProfiler.enable'); await send('HeapProfiler.collectGarbage'); await sleep(500); await send('HeapProfiler.collectGarbage'); await sleep(500);
+  const after = await evaluate(`Math.round(performance.memory.usedJSHeapSize/1048576)`);
+  const canvases = await evaluate(`(()=>{const sc=globalThis.__ioIsoScene,o={canvasTextures:0,canvasMP:0,imageTextures:0,imageMP:0,keys:{}};if(!sc)return o;for(const [k,t] of Object.entries(sc.textures.list)){const src=t.source?.[0]?.image??t.source?.[0]?.source;if(!src)continue;const mp=(src.width*src.height)/1e6,c=src instanceof HTMLCanvasElement;if(c){o.canvasTextures++;o.canvasMP+=mp;}else{o.imageTextures++;o.imageMP+=mp;}const g=k.split(':')[0];o.keys[g]=(o.keys[g]??0)+1;}o.canvasMP=+o.canvasMP.toFixed(1);o.imageMP=+o.imageMP.toFixed(1);o.objects=sc.children.list.length;o.domCanvases=document.querySelectorAll('canvas').length;return o;})()`);
+  const file = arg('heap-snapshot', null);
+  if (file) {
+    const chunks = []; const prev = ws.onmessage;
+    ws.onmessage = e => { const m = JSON.parse(e.data); if (m.method === 'HeapProfiler.addHeapSnapshotChunk') chunks.push(m.params.chunk); else prev(e); };
+    await send('HeapProfiler.takeHeapSnapshot', {reportProgress: false}); ws.onmessage = prev;
+    writeFileSync(file.replace('%s', tag), chunks.join(''));
+  }
+  return {tag, usedMB: before, afterGcMB: after, ...canvases};
+}
 const note = (k, v) => { report.steps.push({k, v}); console.log(k, JSON.stringify(v).slice(0, 400)); };
 
 try {
@@ -81,20 +97,26 @@ try {
   await run(`const enc=document.querySelector('.ioTownEncounter');if(enc){[...enc.querySelectorAll('button')].find(b=>/Listen|Ignore|Leave/.test(b.textContent))?.click();await sleep(1500);}`);
   await sleep(6000); // let fps settle
   note('desktop', await run(`await sleep(1500);return bakedReport();`));
+  if (arg('heap', null)) { // round 5: heap after a forced GC (the metric above includes garbage) plus an optional snapshot
+    note('heap', await heapReport('desktop'));
+    if (arg('stop-after', '') === 'desktop') throw Object.assign(Error('stop'), {stop: true});
+  }
   await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(800);`); await shot('westmark-desktop');
   // a closer look at the town centre (the camera the player can zoom to)
   await run(`const sc=globalThis.__ioIsoScene,cam=sc.cameras.main,t=[...sc.__objects.values()].find(o=>o.footprint?.kind==='tavern')??[...sc.__objects.values()][0];cam.setZoom(Math.min(1.1,cam.zoom*2.4));if(t)cam.centerOn(t.x,t.y-40);await sleep(1800);`); await shot('westmark-desktop-close');
   // evening light (QA worlds only: ?hour= on /settlement), the hour lanterns are lit
   note('dusk', await run(`window.__qaHour=19;await (await import('/settlement-client.js?v=38')).refreshSettlement();await sleep(1500);await sceneReady();const sc=globalThis.__ioIsoScene,cam=sc.cameras.main,t=[...sc.__objects.values()].find(o=>o.footprint?.kind==='tavern');cam.setZoom(Math.min(.9,cam.zoom*1.8));if(t)cam.centerOn(t.x,t.y-40);await sleep(2500);return bakedReport();`));
   await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(600);`); await shot('westmark-desktop-dusk');
+  if (arg('heap', null)) note('heap-dusk', await heapReport('dusk'));
   // phone
   await viewport(390, 844, 2);
   await send('Page.reload'); await sleep(3000);
   note('phone', await run(pick + ``));
   await sleep(5000);
   note('phone-metrics', await run(`await sleep(1000);return bakedReport();`));
+  if (arg('heap', null)) note('heap-phone', await heapReport('phone'));
   await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-60);await sleep(800);`); await shot('westmark-phone', 75);
-} catch (e) { note('error', String(e.message ?? e)); }
+} catch (e) { if (!e.stop) note('error', String(e.message ?? e)); }
 finally {
   report.console = log.slice(0, 40);
   writeFileSync(join(out, 'capture-report.json'), JSON.stringify(report, null, 1));
