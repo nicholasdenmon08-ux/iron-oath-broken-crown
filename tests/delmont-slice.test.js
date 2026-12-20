@@ -119,3 +119,21 @@ test('a shown name never changes when the person marries', () => {
   a.spouse = b.id; b.spouse = a.id;
   assert.deepEqual([displayName(w, a), displayName(w, b)], before);
 });
+
+test('assigned portraits: distinct, inside the approved imported collection, derivatives only, manifest valid', async () => {
+  const {readFileSync, existsSync, statSync} = await import('node:fs');
+  const {validateCinematicManifest} = await import('../cinematic-assign.js');
+  const man = JSON.parse(readFileSync(new URL('../assets/cinematic/manifest.json', import.meta.url)));
+  const record = JSON.parse(readFileSync(new URL('../coordination/imported-collection-approval.json', import.meta.url)));
+  assert.deepEqual(validateCinematicManifest(man), []);
+  const approved = new Set(record.sha256), actors = Object.entries(man.assignments.actors);
+  assert.ok(actors.length >= 6);
+  for (const id of ['delmont', 'mccray', 'npc-5-2', 'npc-5-3', 'npc-5-4']) assert.ok(man.assignments.actors[id], 'portrait for ' + id);
+  assert.equal(new Set(actors.map(([, v]) => v)).size, actors.length, 'no face shared');
+  for (const [, id] of actors) {
+    const e = man.entries.find(x => x.id === id);
+    assert.equal(e.category, 'portrait'); assert.ok(approved.has(e.sha256)); assert.equal(e.approval.batch, 'imported-collection-2026-12-20');
+    assert.equal(e.licence.commercialUse, true); assert.ok(!e.original, 'no original shipped');
+    for (const d of e.derivatives) { assert.ok(d.width <= 384); assert.ok(statSync(new URL('../assets/cinematic/' + d.file, import.meta.url)).size === d.bytes); }
+  }
+});

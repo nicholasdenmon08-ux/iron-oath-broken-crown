@@ -494,10 +494,305 @@
    ],
    "placeholder": "#3b3c38",
    "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:portrait:712226f76b4f05e1",
+   "category": "portrait",
+   "title": "Anselm Vosper (Townsperson)",
+   "sha256": "712226f76b4f05e15391a7f33637abf73d2c268f88363c720389ab7e9f8eea9f",
+   "format": "png",
+   "dimensions": {
+    "width": 768,
+    "height": 1024
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "pool": false,
+    "age": "adult",
+    "sex": "male"
+   },
+   "subject": {
+    "named": true
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/people/middle_aged/0547_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, artisan from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/712226f76b4f05e15391a7f33637abf73d2c268f88363c720389ab7e9f8eea9f-320.jpg",
+     "width": 320,
+     "height": 426,
+     "sha256": "0d91880e408ccc19678dd7f6dd96e7a08ff6c6e20425032a3fb18d458cc51e5f",
+     "bytes": 40608
+    }
+   ],
+   "placeholder": "#4f4336",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:portrait:286e307ff8098125",
+   "category": "portrait",
+   "title": "Lord Delmont (Lord of Castle Delmont)",
+   "sha256": "286e307ff8098125005fceec22ac48eaaf5371d1e1c62fc2e11e297c53dc1d4b",
+   "format": "png",
+   "dimensions": {
+    "width": 768,
+    "height": 1024
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "pool": false,
+    "age": "adult",
+    "sex": "male"
+   },
+   "subject": {
+    "named": true
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/people/middle_aged/0583_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, noble from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/286e307ff8098125005fceec22ac48eaaf5371d1e1c62fc2e11e297c53dc1d4b-320.jpg",
+     "width": 320,
+     "height": 426,
+     "sha256": "4f586082efdea34422396173e20028b4d3fbf5b91b879b9128746214876fbfc5",
+     "bytes": 31057
+    }
+   ],
+   "placeholder": "#463935",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:portrait:1e0be15db1e726ac",
+   "category": "portrait",
+   "title": "Ser Aldric Mcray (Protector of Delmont’s Realm)",
+   "sha256": "1e0be15db1e726ac47e0255735d442cae0341dc56846d3c83ffce2d9d71ea339",
+   "format": "png",
+   "dimensions": {
+    "width": 768,
+    "height": 1024
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "pool": false,
+    "age": "adult",
+    "sex": "male"
+   },
+   "subject": {
+    "named": true
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/people/middle_aged/0535_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, knight from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/1e0be15db1e726ac47e0255735d442cae0341dc56846d3c83ffce2d9d71ea339-320.jpg",
+     "width": 320,
+     "height": 426,
+     "sha256": "bf08c2534d878baf64495b0e9d945fc45989f11f35ee84346d17a786974717d0",
+     "bytes": 39537
+    }
+   ],
+   "placeholder": "#493c31",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:portrait:18eabbb16fd34f58",
+   "category": "portrait",
+   "title": "Lady Eve the Seducer (Courtier of Lord Delmont)",
+   "sha256": "18eabbb16fd34f58906fefef9013326b6624953c342787564c2c4df34e6e5efa",
+   "format": "png",
+   "dimensions": {
+    "width": 768,
+    "height": 1024
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "pool": false,
+    "age": "adult",
+    "sex": "female"
+   },
+   "subject": {
+    "named": true
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/people/young_adult/0577_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photoreal cinematic medieval character portrait, young adult woman, noble from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/18eabbb16fd34f58906fefef9013326b6624953c342787564c2c4df34e6e5efa-320.jpg",
+     "width": 320,
+     "height": 426,
+     "sha256": "5a4c2f77b0ef83a9e64e4be50f0c6f4571331bfc10496eeb8e8568dd13bbab2f",
+     "bytes": 29223
+    }
+   ],
+   "placeholder": "#6a6052",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:portrait:7eb8e90f3aee0669",
+   "category": "portrait",
+   "title": "Sir Adam the Running (Courtier of Lord Delmont)",
+   "sha256": "7eb8e90f3aee066982defa7d654eae161a9261e0b87ee0fabd2969ed8fad3684",
+   "format": "png",
+   "dimensions": {
+    "width": 768,
+    "height": 1024
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "pool": false,
+    "age": "adult",
+    "sex": "male"
+   },
+   "subject": {
+    "named": true
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/people/middle_aged/0582_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, noble from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/7eb8e90f3aee066982defa7d654eae161a9261e0b87ee0fabd2969ed8fad3684-320.jpg",
+     "width": 320,
+     "height": 426,
+     "sha256": "010c4438bf1f2f9a1fe808e352af55fba527e8b636a6cfa2fe26ebe3f722d630",
+     "bytes": 33760
+    }
+   ],
+   "placeholder": "#524b45",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:portrait:282f8f013fdb4b93",
+   "category": "portrait",
+   "title": "Sir Russel the Womanizer (Courtier of Lord Delmont)",
+   "sha256": "282f8f013fdb4b934723a8a03396eefe7a0ce85c2879d4d66602f93487807cac",
+   "format": "png",
+   "dimensions": {
+    "width": 768,
+    "height": 1024
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "pool": false,
+    "age": "adult",
+    "sex": "male"
+   },
+   "subject": {
+    "named": true
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/people/middle_aged/0463_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, noble from alpine highlands, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/282f8f013fdb4b934723a8a03396eefe7a0ce85c2879d4d66602f93487807cac-320.jpg",
+     "width": 320,
+     "height": 426,
+     "sha256": "7407df39f3b9f5631b268af7c0ad03e7b17b20e08aa404c36719d7c805ddfe30",
+     "bytes": 37040
+    }
+   ],
+   "placeholder": "#392b22",
+   "syncedAt": "2026-12-20"
   }
  ],
  "assignments": {
-  "actors": {},
+  "actors": {
+   "npc-5-73": "cine:portrait:712226f76b4f05e1",
+   "delmont": "cine:portrait:286e307ff8098125",
+   "mccray": "cine:portrait:1e0be15db1e726ac",
+   "npc-5-4": "cine:portrait:18eabbb16fd34f58",
+   "npc-5-3": "cine:portrait:7eb8e90f3aee0669",
+   "npc-5-2": "cine:portrait:282f8f013fdb4b93"
+  },
   "places": {},
   "venues": {},
   "landscapes": {},

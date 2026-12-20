@@ -1,11 +1,13 @@
 {
- "status": "proposed, awaiting Rowan",
- "approved": false,
+ "status": "assigned",
+ "approvalRecord": "coordination/imported-collection-approval.json (Nicholas (director), relayed by Rowan (delegated art reviewer), 2026-12-20, 2083 items)",
  "generated": "scripts/portrait-proposals.mjs",
- "note": "Nothing here is approved. Rowan approves through the cinematic contract (cinematic-assign.js explicit actor assignments, one portrait per named character). Until then each person keeps their unique procedural portrait (settlement-art.js portraitSVG).",
+ "note": "Claude approves nothing. Each image is inside the director-approved imported collection; assignment follows the cinematic contract (cinematic-assign.js explicit actor assignments, one portrait per named character). Anyone without an assignment keeps their unique procedural portrait (settlement-art.js portraitSVG).",
  "catalogue": "Merlin_Studios/iron-oath/cinematic/runpod-review.json (read-only)",
  "counts": {
-  "usableApprovedPortraits": 0,
+  "collection": 2083,
+  "approvedInCollection": 2083,
+  "portraitsInGameBefore": 0,
   "candidates": 1031,
   "eligibleAfterExclusions": 1028,
   "excluded": 3,
