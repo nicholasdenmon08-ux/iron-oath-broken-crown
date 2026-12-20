@@ -24,13 +24,14 @@ test('manifest rules: approval needs who, when and commercial rights; AI art nee
   assert.deepEqual(validateManifest(committed), [], 'the committed manifest is valid');
 });
 
-test('sync pulls only Nicholas-approved, hash-verified art and preserves existing decisions', () => {
+test('sync pulls only art approved by an authorized reviewer (Nicholas, Rowan or Merlin by owner delegation), hash-verified art and preserves existing decisions', () => {
   const repo = mkdtempSync(join(tmpdir(), 'repo-')); mkdirSync(join(repo, 'assets'), {recursive: true}); mkdirSync(join(repo, 'coordination'));
   const kept = {...entry({id: 'sheet:all:kept', file: undefined, sha256: undefined, dimensions: undefined, anchor: undefined})}; writeFileSync(join(repo, 'assets/manifest.json'), JSON.stringify({entries: [kept]}));
   const ok = pull(merlinRoot([entry()]), repo); assert.equal(ok.pulled, 1); assert.deepEqual(ok.refused, []);
   const man = JSON.parse(readFileSync(join(repo, 'assets/manifest.json'))); assert.deepEqual(man.entries.map(e => e.id).sort(), ['building:Ashford:house:0', 'sheet:all:kept']);
   assert.ok(existsSync(join(repo, 'assets/art/house0.png')));
-  assert.match(pull(merlinRoot([entry({approval: {status: 'approved', by: 'Rowan', date: '2026-12-18'}})]), repo).refused[0], /Nicholas/);
+  assert.match(pull(merlinRoot([entry({approval: {status: 'approved', by: 'Someone else', date: '2026-12-18'}})]), repo).refused[0], /not approved by an authorized reviewer/);
+  assert.match(pull(merlinRoot([entry({approval: {status: 'pending', by: 'Rowan', date: '2026-12-18'}})]), repo).refused[0], /not approved/);
   assert.match(pull(merlinRoot([entry({sha256: 'b'.repeat(64)})]), repo).refused[0], /sha256/);
   writeFileSync(join(repo, 'coordination/merlin-requests.json'), JSON.stringify({requests: [{id: 'tree:Ashford:oak:*:*', priority: 'P0'}]}));
   const out = mkdtempSync(join(tmpdir(), 'mq-')); assert.equal(push(out, repo).requests, 1); assert.equal(JSON.parse(readFileSync(join(out, 'requests.json'))).requests[0].id, 'tree:Ashford:oak:*:*');
