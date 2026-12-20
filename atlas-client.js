@@ -357,6 +357,9 @@ export async function mountAtlas(ctx) {
   const roads = {type: 'FeatureCollection', features: (mapData.roads ?? []).map(q => ({type: 'Feature', properties: {major: q.major}, geometry: {type: 'LineString', coordinates: q.points.map(p => coord(...p))}}))};
   const empty = {type: 'FeatureCollection', features: []};
   function smoothRivers(fc) { return {...fc, features: (fc.features ?? []).map(f => f.geometry?.type === 'LineString' ? {...f, geometry: {...f.geometry, coordinates: smoothLine(f.geometry.coordinates)}} : f)}; }
+  // The game rebuilds the page on every refresh: release a previous atlas whose container is gone, so each
+  // refresh does not leak a MapLibre map (its WebGL context, workers and tiles; browsers cap live contexts).
+  { const prev = globalThis.__ioAtlasMap; if (prev && !prev.getContainer?.().isConnected) { try { prev.remove(); } catch {} globalThis.__ioAtlasMap = null; } }
   const map = new maplibregl.Map({container: mapEl, center: [0, 0], zoom: 2, minZoom: 1, maxZoom: 9, renderWorldCopies: false, fadeDuration: 0,
     pixelRatio: Math.min(devicePixelRatio || 1, 2), cooperativeGestures: touch, attributionControl: false, maxBounds: [[-30, -40], [30, 40]],
     style: {version: 8, sources: {
@@ -377,6 +380,8 @@ export async function mountAtlas(ctx) {
     ]}});
   map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'bottom-right');
   globalThis.__ioAtlasMap = map; // playtest hook (screenshots at fixed zoom levels)
+  let disposed = false;
+  const disposeMap = () => { if (disposed) return; disposed = true; try { map.remove(); } catch {} if (globalThis.__ioAtlasMap === map) globalThis.__ioAtlasMap = null; };
 
   const realmLabels = [];
   const markers = new Map();
@@ -681,7 +686,7 @@ export async function mountAtlas(ctx) {
   map.on('moveend', applyZoomBand); applyZoomBand();
   // Moving parties glide along today's leg (once a second; nothing runs while the atlas is hidden).
   const animator = setInterval(() => {
-    if (!host.isConnected) return clearInterval(animator);
+    if (!host.isConnected) { clearInterval(animator); disposeMap(); return; }
     if (document.hidden || !onScreen || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const now = Date.now() + clockOffset;
     for (const entry of markers.values()) if (entry.item?.motion) entry.marker.setLngLat(motionPoint(entry.item, now));
