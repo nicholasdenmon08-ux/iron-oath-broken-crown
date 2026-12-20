@@ -84,6 +84,9 @@ test('flagship Westmark seat: every building kind the kit covers is baked at its
   // other kingdoms never load the kit; unknown kinds fall back
   const other = Object.values(world().w.geography.places).find(p => p.region === 'region-0' && p.type === 'city');
   assert.deepEqual(bakedNeeds(m, world().layout(other.id).L, 'clear'), []);
+  const ashford = Object.values(world().w.geography.places).find(p => p.region === 'region-1' && p.type === 'village'), AL = world().layout(ashford.id).L;
+  assert.equal(AL.style.kingdom, 'Ashford');
+  assert.ok(AL.buildings.filter(b => b.kind === 'house').every(b => bakedBuilding(m, 'Ashford', b, AL.season, 'clear')?.style === 'Ashford'), 'Ashford villages use the Ashford variants of the kit');
   assert.equal(bakedBuilding(m, 'Westmark', {kind: 'library', tw: 8, th: 6, design: {seed: 1}}, 'summer'), null);
   assert.equal(bakedBuilding(m, 'Westmark', {kind: 'house', tw: 5, th: 4, design: {seed: 1}}, 'summer'), null, 'never stretched onto another footprint');
   assert.equal(bakedBuilding(null, 'Westmark', L.buildings[0], 'summer'), null);

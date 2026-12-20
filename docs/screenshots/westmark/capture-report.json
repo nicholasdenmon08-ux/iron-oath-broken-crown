@@ -1,0 +1,107 @@
+{
+ "place": "region-5-p0-c0-f0-city",
+ "steps": [
+  {
+   "k": "join",
+   "v": {
+    "region": "Westmark",
+    "day": 0
+   }
+  },
+  {
+   "k": "pick",
+   "v": {
+    "picked": "region-5-p0-c0-f0-city",
+    "options": 16
+   }
+  },
+  {
+   "k": "afar",
+   "v": {
+    "baked": 293,
+    "painted": 1,
+    "stats": {
+     "sprites": 293,
+     "painted": 1
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 103,
+     "fps": 55,
+     "heapMB": 66,
+     "objects": 438
+    },
+    "place": "JuniperwatercrossWatching over your own landscity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 n"
+   }
+  },
+  {
+   "k": "travel",
+   "v": {
+    "sheet": true,
+    "closed": true
+   }
+  },
+  {
+   "k": "arrived",
+   "v": {
+    "location": "region-5-p0-c0-f0-city"
+   }
+  },
+  {
+   "k": "present",
+   "v": {
+    "picked": "region-5-p0-c0-f0-city",
+    "options": 16
+   }
+  },
+  {
+   "k": "desktop",
+   "v": {
+    "baked": 293,
+    "painted": 1,
+    "stats": {
+     "sprites": 293,
+     "painted": 1
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 261,
+     "fps": 60,
+     "heapMB": 71,
+     "objects": 440
+    },
+    "place": "JuniperwatercrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 named people"
+   }
+  },
+  {
+   "k": "phone",
+   "v": {
+    "picked": "region-5-p0-c0-f0-city",
+    "options": 16
+   }
+  },
+  {
+   "k": "phone-metrics",
+   "v": {
+    "baked": 293,
+    "painted": 1,
+    "stats": {
+     "sprites": 293,
+     "painted": 1
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 93,
+     "fps": 60,
+     "heapMB": 87,
+     "objects": 440
+    },
+    "place": "JuniperwatercrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 named people"
+   }
+  }
+ ],
+ "console": []
+}
