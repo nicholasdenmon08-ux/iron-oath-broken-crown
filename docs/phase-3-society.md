@@ -78,7 +78,9 @@ w.society = {
 - **Bond**: `{id, mentor, student, profession, status: proposed|active|graduated|ended|declined|withdrawn|expired, proposer, day, expires, progress, xpGiven, days}`.
 - **Requirements**: both adults, free and in the same region. Both practise the profession, and the mentor's
   mastery is at least the student's + 10. Trust: student→mentor ≥ 40, mentor→student ≥ 30. Capacity is
-  `min(3, 1 + mastery/40)`, and it counts `advancement.js` apprentices. A student has one mentor per profession.
+  `min(3, 1 + mastery/40)`, and it counts `advancement.js` apprentices. A student holds one live apprenticeship per
+  profession across mentorship, advancement and institution courses (unified model: `apprenticeship.js`, see
+  `docs/phase-3-reconcile.md`).
 - **Transfer**: on each co-located day, progress grows by `0.25 + mentorMastery/400`. Each whole point is
   `careerCredit(student, p, 1)`: about 1.75–3.5 xp a week, against 2 for an advancement apprenticeship.
   The mentor gains 1 xp every 28 days. Mutual trust rises by 1 every 14 days. The bond graduates when
@@ -89,6 +91,8 @@ w.society = {
   Its rules: an active bond, adults, co-located, one lesson per pair per field per day, and a level gap of at least 10.
   The amount is `clamp(gap/15, 1, 4)`. Profession fields go to `careerCredit`. Any other field must first be
   registered with `registerTeachingField(field, {level(w,actor), apply(w,actor,amount,meta)})`.
+  `knowledge.js` registers all 16 knowledge fields: a lesson runs `teachKnowledge` (its own gain curve and
+  once-per-student-per-day rule); an applier refusal comes back as `{ok:false}` and the returned amount is the gain.
   Manuscripts are not implemented here.
 
 ## Relationships (`relationships.js`)

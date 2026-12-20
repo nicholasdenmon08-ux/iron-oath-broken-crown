@@ -8,6 +8,7 @@ import {draw} from './variation.js';
 import {spendTurn,canSpendTurn,transferGold} from './integration.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {observedRegions} from './visibility.js';
+import {registerTeachingField} from './mentorship.js';
 
 export const FIELDS=Object.freeze({letters:'Letters',history:'History',theology:'Theology',law:'Law',medicine:'Medicine',herbalism:'Herbalism','natural-philosophy':'Natural Philosophy',astronomy:'Astronomy',agriculture:'Agriculture',engineering:'Engineering',commerce:'Commerce',navigation:'Navigation',geography:'Geography','military-science':'Military Science',arcana:'Arcana',languages:'Languages'});
 export const FORMS=Object.freeze({
@@ -306,6 +307,11 @@ export function teachKnowledge(w,mentorId,studentId,field){
   l.taught[field]=w.day;const gain=learn(w,studentId,field,clamp((mk-sk)*.06,.5,4));
   return {field,gain:round1(gain),knowledge:knowledgeOf(w,studentId,field)};
 }
+// Every field of knowledge is a mentorship teaching field: mentorship.teach(w,mentor,student,field) checks the
+// active bond, adulthood, captivity, co-location, the per-pair daily limit and the level gap, then delegates here.
+// teachKnowledge keeps its own rules (availability, per-student daily limit, gain curve); its refusals come back
+// from teach() as {ok:false}. Field names never collide with profession names (asserted by registerTeachingField).
+for(const field of Object.keys(FIELDS))registerTeachingField(field,{level:(w,a)=>knowledgeOf(w,a.id,field),apply:(w,a,amount,meta)=>teachKnowledge(w,meta.mentorId,a.id,field).gain});
 
 // ---------- daily tick ----------
 export function knowledgeTick(w,secret){
