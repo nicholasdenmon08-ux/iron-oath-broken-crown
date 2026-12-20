@@ -1,0 +1,142 @@
+{
+ "steps": [
+  {
+   "k": "open",
+   "v": "deployment"
+  },
+  {
+   "k": "shot",
+   "v": "battle-deploy-desktop"
+  },
+  {
+   "k": "deploy",
+   "v": [
+    [
+     "Aldric's archers",
+     1,
+     1,
+     false
+    ],
+    [
+     "Aldric's knights",
+     1,
+     10,
+     false
+    ],
+    [
+     "Aldric's levies",
+     -1,
+     -1,
+     true
+    ],
+    [
+     "Aldric's spearmen",
+     1,
+     7,
+     false
+    ],
+    [
+     "Aldric's swordsmen",
+     1,
+     9,
+     false
+    ]
+   ]
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 4,
+    "turn": 2,
+    "status": "active"
+   }
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 4,
+    "turn": 3,
+    "status": "active"
+   }
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 4,
+    "turn": 4,
+    "status": "active"
+   }
+  },
+  {
+   "k": "turn",
+   "v": {
+    "orders": 4,
+    "turn": 5,
+    "status": "active"
+   }
+  },
+  {
+   "k": "shot",
+   "v": "battle-desktop"
+  },
+  {
+   "k": "shot",
+   "v": "battle-commander-closeup-desktop"
+  },
+  {
+   "k": "phone-open",
+   "v": "active"
+  },
+  {
+   "k": "shot",
+   "v": "battle-phone"
+  },
+  {
+   "k": "ended",
+   "v": "resolved"
+  },
+  {
+   "k": "result",
+   "v": {
+    "status": "resolved",
+    "winner": null,
+    "report": [
+     {
+      "side": 0,
+      "initial": 140,
+      "survivors": 72,
+      "fallen": 64,
+      "captured": 4,
+      "losses": 68
+     },
+     {
+      "side": 1,
+      "initial": 150,
+      "survivors": 104,
+      "fallen": 46,
+      "captured": 0,
+      "losses": 46
+     }
+    ],
+    "summary": "The hosts of Aldric Penhallow and Yamamah inhabitant 1 parted with the field undecided (nightfall).",
+    "fates": [
+     {
+      "id": "npc-0-0",
+      "name": "Yamamah inhabitant 1",
+      "fate": "wounded",
+      "severity": 34
+     }
+    ]
+   }
+  },
+  {
+   "k": "shot",
+   "v": "battle-result-phone"
+  },
+  {
+   "k": "shot",
+   "v": "battle-result-desktop"
+  }
+ ],
+ "console": []
+}
