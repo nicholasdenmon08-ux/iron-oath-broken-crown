@@ -153,6 +153,33 @@ export function seasonPixels(codes, cols, rows, season = null) {
   return px;
 }
 // Bands are relative to the zoom that fits the whole continent on this screen (phones fit lower than desktops).
+// Importance of each settlement for the zoom hierarchy (visibility only: nothing is moved or removed).
+// 0 the kingdom's capital (the city nearest the realm's heart); 1 a landmark (the three provincial seats of each
+// realm farthest from its capital, so the continent reads evenly); 2 a provincial seat (the city nearest the middle
+// of its province); 3 other cities and fortresses; 4 abbeys and estates; 5 villages. Pure, tested in Node.
+export function settlementRanks(settlements = [], kingdoms = []) {
+  const rank = new Map(), pos = q => [q.mapX ?? q.x, q.mapY ?? q.y], d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const base = {city: 3, fortress: 3, religious: 4, fiefdom: 4, village: 5};
+  for (const q of settlements) rank.set(q.id, base[q.type] ?? 5);
+  const cities = settlements.filter(q => q.type === 'city'), byRegion = new Map(), byProvince = new Map();
+  for (const q of cities) {
+    const m = /^(region-\d+)(-p\d+)?/.exec(q.id); if (!m) continue;
+    (byRegion.get(m[1]) ?? byRegion.set(m[1], []).get(m[1])).push(q);
+    if (m[2]) (byProvince.get(m[1] + m[2]) ?? byProvince.set(m[1] + m[2], []).get(m[1] + m[2])).push(q);
+  }
+  const mean = list => list.reduce((a, q) => [a[0] + pos(q)[0] / list.length, a[1] + pos(q)[1] / list.length], [0, 0]);
+  const nearest = (list, c) => list.reduce((best, q) => !best || d(pos(q), c) < d(pos(best), c) || (d(pos(q), c) === d(pos(best), c) && q.id < best.id) ? q : best, null);
+  const seats = new Map();
+  for (const [prov, list] of byProvince) { const q = nearest(list, mean(list)); rank.set(q.id, 2); const r = prov.replace(/-p\d+$/, ''); (seats.get(r) ?? seats.set(r, []).get(r)).push(q); }
+  for (const [region, list] of byRegion) {
+    const k = kingdoms.find(p => p.id === region), cap = nearest(list, k ? [k.x, k.y] : mean(list)); rank.set(cap.id, 0);
+    (seats.get(region) ?? []).filter(q => q !== cap).sort((a, b) => d(pos(b), pos(cap)) - d(pos(a), pos(cap)) || (a.id < b.id ? -1 : 1)).slice(0, 3).forEach(q => rank.set(q.id, 1));
+  }
+  return rank;
+}
+// Zoom (relative to the continent-fit zoom) at which each rank appears.
+export const RANK_ZOOM = Object.freeze([-9, -9, 1, 1.8, 2.8, 3.4]);
+export const rankVisible = (rank, z, base = 2.3) => z - base >= (RANK_ZOOM[rank] ?? 9);
 export function zoomBand(z, base = 2.3) { return z < base + 1 ? 'continent' : z < base + 3.5 ? 'region' : 'local'; }
 export const ZOOM_BAND_LABEL = {continent: 'Continent', region: 'Kingdoms', local: 'Local'};
 
@@ -461,7 +488,9 @@ export async function mountAtlas(ctx) {
   let terrainFallback = null;
   if (!rasterUrl) terrainFallback = await fetch('/atlas/terrain').then(r => r.json()).catch(() => null);
 
-  const settlements = {type: 'FeatureCollection', features: (mapData.settlements ?? []).map(q => ({type: 'Feature', properties: {id: q.id, name: q.name, type: q.type}, geometry: {type: 'Point', coordinates: coord(q.mapX ?? q.x, q.mapY ?? q.y)}}))};
+  const ranks = settlementRanks(mapData.settlements ?? [], (mapData.places ?? []).filter(p => p.type === 'kingdom'));
+  for (const q of mapData.settlements ?? []) q.rank = ranks.get(q.id) ?? 5;
+  const settlements = {type: 'FeatureCollection', features: (mapData.settlements ?? []).map(q => ({type: 'Feature', properties: {id: q.id, name: q.name, type: q.type, rank: q.rank}, geometry: {type: 'Point', coordinates: coord(q.mapX ?? q.x, q.mapY ?? q.y)}}))};
   const roads = {type: 'FeatureCollection', features: (mapData.roads ?? []).map(q => ({type: 'Feature', properties: {major: q.major}, geometry: {type: 'LineString', coordinates: q.points.map(p => coord(...p))}}))};
   const empty = {type: 'FeatureCollection', features: []};
   function smoothRivers(fc) { return {...fc, features: (fc.features ?? []).map(f => f.geometry?.type === 'LineString' ? {...f, geometry: {...f.geometry, coordinates: smoothLine(f.geometry.coordinates)}} : f)}; }
@@ -814,6 +843,23 @@ export async function mountAtlas(ctx) {
     map.addLayer({id: 'continuousTerrain', type: 'raster', source: 'terrainRaster', paint: {'raster-fade-duration': 0}}, 'provinceBorders');
     // Detail tiles (atlas-tiles.js): the same paint at the resolution of the view once you are close, so trees,
     // hedgerows and water-lines are crisp instead of a magnified blur. They fade in over the base raster.
+    // Native 3D terrain: the canonical elevation (atlas-terrain.js) served as Terrarium raster-dem tiles over the
+    // atlas projection (atlas-dem.js); the painted raster, roads, rivers and borders drape over it. A separate DEM
+    // source feeds the hillshade, as MapLibre recommends. Desktop gets geometry and tilt; phones get the hillshade
+    // only unless ?terrain=1 (frame time; see the task #7 report). ?terrain=0 is the low-spec fallback.
+    const tq = new URLSearchParams(location.search).get('terrain'), useTerrain = tq === '1' || (tq !== '0' && !phone());
+    const dem = {type: 'raster-dem', tiles: ['/atlas/raster-dem/{z}/{x}/{y}.png?v=1'], tileSize: 256, encoding: 'terrarium', minzoom: 3, maxzoom: 8};
+    if (tq !== '0') {
+      map.addSource('demShade', dem);
+      map.addLayer({id: 'hillshade', type: 'hillshade', source: 'demShade', paint: {'hillshade-exaggeration': .55, 'hillshade-shadow-color': '#1a2430', 'hillshade-highlight-color': '#e9dcc0', 'hillshade-accent-color': '#2a3238', 'hillshade-illumination-direction': 315}}, 'provinceBorders');
+    }
+    if (useTerrain) {
+      map.addSource('dem', dem);
+      map.setTerrain({source: 'dem', exaggeration: 1});
+      map.setMaxPitch(60);
+      try { map.setSky({'sky-color': '#24343d', 'horizon-color': '#56666a', 'fog-color': '#3b4b52', 'fog-ground-blend': .55, 'horizon-fog-blend': .7, 'sky-horizon-blend': .6, 'atmosphere-blend': 0}); } catch {}
+    }
+    host.dataset.terrain = useTerrain ? '3d' : tq === '0' ? 'flat' : 'shade';
     map.addSource('terrainDetail', {type: 'raster', tiles: ['/atlas/raster-tile/{z}/{x}/{y}.png?v=1'], tileSize: 256, minzoom: 6, maxzoom: 8, bounds: [-18, -12, 18, 12]});
     map.addLayer({id: 'terrainDetail', type: 'raster', source: 'terrainDetail', minzoom: 5.6, paint: {'raster-fade-duration': 250, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 5.6, 0, 6.2, 1], 'raster-resampling': 'linear'}}, 'provinceBorders');
     map.setLayoutProperty('terrain', 'visibility', 'none');
@@ -833,12 +879,12 @@ export async function mountAtlas(ctx) {
   // Scale-dependent: cities always; fortresses, then abbeys and estates, then villages appear as you close in,
   // relative to the zoom that fits the continent on this screen (so phones and desktops match).
   const B = map.cameraForBounds([[-17, -11], [17, 11]], {padding: 4})?.zoom ?? 2.3;
-  map.addLayer({id: 'settlementArt', type: 'symbol', source: 'settlements', filter: ['any', ['==', ['get', 'type'], 'city'],
-    ['all', ['==', ['get', 'type'], 'fortress'], ['>=', ['zoom'], B + .9]], ['all', ['in', ['get', 'type'], ['literal', ['religious', 'fiefdom']]], ['>=', ['zoom'], B + 2]],
-    ['>=', ['zoom'], B + 2.9]], layout: {'icon-image': ['concat', 'atlas-', ['get', 'type']], 'icon-allow-overlap': true,
-    // scale-aware: cities and fortresses read from the continent zoom, lesser places grow in as you close in
+  // Visibility is the only lever: capitals and landmarks at the continent, provincial seats and fortresses across
+  // a kingdom, villages and estates up close; symbols never overlap (higher rank wins the space).
+  map.addLayer({id: 'settlementArt', type: 'symbol', source: 'settlements', filter: ['>=', ['zoom'], ['+', B, ['at', ['get', 'rank'], ['literal', RANK_ZOOM]]]],
+    layout: {'icon-image': ['concat', 'atlas-', ['get', 'type']], 'icon-allow-overlap': false, 'icon-padding': 1,
     'icon-size': ['interpolate', ['linear'], ['zoom'], 1, ['match', ['get', 'type'], ['city', 'fortress'], .42, .12], 3, ['match', ['get', 'type'], ['city', 'fortress'], .62, ['village'], .22, .38], 5, ['match', ['get', 'type'], ['city', 'fortress'], .9, ['village'], .5, .68], 7, ['match', ['get', 'type'], ['city', 'fortress'], 1.2, .95], 9.5, 1.6],
-    'symbol-sort-key': ['match', ['get', 'type'], 'city', 0, 'fortress', 1, 'religious', 2, 'fiefdom', 3, 4]}});
+    'symbol-sort-key': ['get', 'rank']}});
   // Generous touch hit area around settlements.
   map.on('click', e => {
     const pad = touch ? 14 : 6;
@@ -882,12 +928,12 @@ export async function mountAtlas(ctx) {
   function applyZoomBand() {
     const z = map.getZoom(), band = zoomBand(z, baseZoom ?? 2.3);
     const bandChanged = host.dataset.zoomBand !== band;
-    if (bandChanged) { host.dataset.zoomBand = band; renderLegend(); }
+    if (bandChanged) { host.dataset.zoomBand = band; renderLegend(); if (host.dataset.terrain === '3d' && !map.isMoving()) map.easeTo({pitch: band === 'continent' ? 0 : band === 'region' ? 40 : 50, duration: reduced() ? 0 : 700}); }
     const wanted = new Set(), b = map.getBounds(), inView = [];
     for (const q of mapData.settlements ?? []) {
-      if (!labelTier(q.type, z, baseZoom ?? 2.3, phone())) continue;
+      if (!rankVisible(q.rank ?? 5, z - (phone() ? .4 : 0), baseZoom ?? 2.3)) continue;
       const c = coord(q.mapX ?? q.x, q.mapY ?? q.y);
-      if (c[0] > b.getWest() && c[0] < b.getEast() && c[1] > b.getSouth() && c[1] < b.getNorth()) inView.push([TYPE_RANK[q.type] ?? 9, q, c]);
+      if (c[0] > b.getWest() && c[0] < b.getEast() && c[1] > b.getSouth() && c[1] < b.getNorth()) inView.push([q.rank ?? 9, q, c]);
     }
     inView.sort((a, b2) => a[0] - b2[0] || a[1].name.localeCompare(b2[1].name));
     inView.slice(0, phone() ? 40 : 90).forEach(([, q, c], order) => {
@@ -932,7 +978,7 @@ export async function mountAtlas(ctx) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   await poll();
   // The game opens on the atlas: start at the kingdoms zoom centred on you (your journey, army or place).
-  { const p = selfPosition(); if (p) { map.jumpTo({center: p, zoom: baseZoom + (phone() ? 1.9 : 2.1)}); applyZoomBand(); } }
+  { const p = selfPosition(); if (p) { map.jumpTo({center: p, zoom: baseZoom + (phone() ? 1.9 : 2.1), pitch: host.dataset.terrain === '3d' ? 40 : 0}); applyZoomBand(); } }
 
   // Development diagnostics (no visible UI): ids and coordinates of what is drawn, for checking alignment across
   // zooms and refreshes. Read it from the console or a test: globalThis.__ioAtlasDebug().

@@ -105,3 +105,30 @@ test('detail tiles cover only the atlas, only at local zooms, and are seamless w
   const c = paintAt(lng / .12 + 150, 100 - lat / .12, (b.east - b.west) / size / .12).map(v => Math.max(0, Math.min(255, v)));
   assert.deepEqual([...px.slice(0, 3)], c.map(Math.floor));
 });
+
+test('zoom hierarchy: six capitals and up to 18 landmarks at the continent, nothing moved or removed', async () => {
+  const {settlementRanks, rankVisible} = await import('../atlas-client.js');
+  const {seedWorld} = await import('../world.js');
+  const {initializeGeography} = await import('../geography.js');
+  const w = seedWorld(); initializeGeography(w);
+  const all = Object.values(w.geography.places).filter(p => ['city', 'fortress', 'religious', 'fiefdom', 'village'].includes(p.type));
+  const before = JSON.stringify(all.map(p => [p.id, p.x, p.y]));
+  const kingdoms = Object.values(w.geography.places).filter(p => p.type === 'kingdom');
+  const r = settlementRanks(all, kingdoms);
+  assert.equal(r.size, all.length, 'every settlement keeps a rank');
+  assert.equal([...r.values()].filter(v => v === 0).length, 6, 'one capital per realm');
+  const continent = [...r.values()].filter(v => rankVisible(v, 2.3, 2.3)).length;
+  assert.ok(continent >= 6 && continent <= 24, 'continent shows capitals and a few landmarks: ' + continent);
+  assert.ok([...r.values()].filter(v => rankVisible(v, 2.3 + 1.2, 2.3)).length < 120, 'regional zoom stays sparse');
+  assert.equal(rankVisible(5, 2.3 + 3.5, 2.3), true, 'villages appear up close');
+  assert.equal(JSON.stringify(all.map(p => [p.id, p.x, p.y])), before, 'coordinates untouched');
+});
+
+test('terrain tiles: Terrarium round-trip, flat sea, mountains stand above lowland', async () => {
+  const {encodeTerrarium, decodeTerrarium, demHeight, demTilePNG, validDemTile} = await import('../atlas-dem.js');
+  for (const h of [0, 1, 1234.5, 30000]) assert.ok(Math.abs(decodeTerrarium(...encodeTerrarium(h)) - h) < .01);
+  assert.equal(demHeight(-5, 50), 0);
+  assert.ok(demHeight(150, 66) > demHeight(150, 150), 'the central range is higher than the southern plain');
+  assert.equal(validDemTile(9, 0, 0), false); assert.equal(demTilePNG(2, 0, 0), null);
+  assert.ok(demTilePNG(5, 15, 15).length > 100);
+});

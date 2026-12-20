@@ -109,24 +109,24 @@ try {
   await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: phone ? 2 : 1, mobile: phone});
   await send('Page.navigate', {url: base + '/'}); await sleep(1500);
   await run(`sessionStorage.setItem('token',${JSON.stringify(joined.token)});sessionStorage.setItem('io.opened','1');`);
-  await send('Page.navigate', {url: base + '/'}); await sleep(2500);
+  await send('Page.navigate', {url: base + '/' + arg('query', '')}); await sleep(2500);
   // 1. where the game opens, untouched apart from dismissing the one-time notices
   await step('first view after sign-in', `for(let i=0;i<80&&!window.IronNav?.current;i++)await sleep(250);dismiss();for(let i=0;i<60&&!$q('.ioRealmLabel');i++)await sleep(250);if(M())await settle();else await sleep(2000);
     const sec=$a('main > section').find(s=>!s.hidden),a=$q('.ioAtlas')?.getBoundingClientRect();return {page:sec?.dataset.page,hash:location.hash,atlasShare:a&&a.width?Math.round(a.width*a.height/(innerWidth*innerHeight)*100):0,zoom:M()?.getZoom(),base:globalThis.__ioAtlasBaseZoom};`);
   await shot('1-first');
   // 2. continent
   await step('continent', `if(!window.IronNav.go('Map'))throw Error('no Map');for(let i=0;i<120&&!(M()&&$q('.ioRealmLabel'));i++)await sleep(250);await sleep(1500);const m=M();const b0=globalThis.__ioAtlasBaseZoom??2.3;m.jumpTo({center:[0,0],zoom:b0});await settle();
-    const a=$q('.ioAtlas').getBoundingClientRect();return {band:$q('.ioAtlas').dataset.zoomBand,atlasShare:Math.round(a.width*a.height/(innerWidth*innerHeight)*100),realms:$a('.ioRealmLabel').filter(e=>e.style.visibility!=='hidden').length,clusters:$a('.ioCluster').length,movers:$a('.ioActivity').length};`);
+    const a=$q('.ioAtlas').getBoundingClientRect();return {band:$q('.ioAtlas').dataset.zoomBand,atlasShare:Math.round(a.width*a.height/(innerWidth*innerHeight)*100),realms:$a('.ioRealmLabel').filter(e=>e.style.visibility!=='hidden').length,clusters:$a('.ioCluster').length,movers:$a('.ioActivity').length,settlementSymbols:m.queryRenderedFeatures({layers:['settlementArt']}).length,placeLabels:$a('.ioPlaceLabel').filter(e=>e.style.visibility!=='hidden').length,terrain:$q('.ioAtlas').dataset.terrain};`);
   await shot('2-continent');
   // 3. local zoom on the player's own place
   const local = await step('local zoom with people', `const m=M();const s=await api('/state');const ex=await api('/exploration');const all=globalThis.__ioAtlasData.settlements;const here=all.find(q=>q.id===ex.location)??all.find(q=>q.id===ex.town?.id)??all.find(q=>q.id.startsWith(s.region.id+'-')&&q.type==='city');
     const b0=globalThis.__ioAtlasBaseZoom??2.3;m.jumpTo({center:pt(here),zoom:b0+4.6});await settle();
-    return {here:here?.name,band:$q('.ioAtlas').dataset.zoomBand,people:$a('.ioPerson').length,tiles:(globalThis.__ioAtlasDebug?.().detailTiles??[]).slice(0,6),named:$a('.ioPerson .ioPersonName').filter(e=>e.offsetParent&&e.closest('.ioPerson').style.visibility!=='hidden').map(e=>e.textContent).slice(0,8),placeLabels:$a('.ioPlaceLabel').filter(e=>e.style.visibility!=='hidden').length,movers:$a('.ioActivity').length};`);
+    return {here:here?.name,band:$q('.ioAtlas').dataset.zoomBand,people:$a('.ioPerson').length,tiles:(globalThis.__ioAtlasDebug?.().detailTiles??[]).slice(0,6),named:$a('.ioPerson .ioPersonName').filter(e=>e.offsetParent&&e.closest('.ioPerson').style.visibility!=='hidden').map(e=>e.textContent).slice(0,8),placeLabels:$a('.ioPlaceLabel').filter(e=>e.style.visibility!=='hidden').length,settlementSymbols:m.queryRenderedFeatures({layers:['settlementArt']}).length,pitch:Math.round(m.getPitch()),movers:$a('.ioActivity').length};`);
   await shot('3-local');
   // 4. click a settlement in the player's region (not where they stand) with the mouse
   const target = await run(`const m=M();const ex=await api('/exploration');const ids=new Set(ex.places.filter(p=>p.id!==ex.location&&['village','city','fiefdom'].includes(p.type)).map(p=>p.id));const all=globalThis.__ioAtlasData.settlements.filter(q=>ids.has(q.id));
     const here=globalThis.__ioAtlasData.settlements.find(q=>q.id===ex.location)??all[0];const c=pt(here);all.sort((a,b)=>Math.hypot(pt(a)[0]-c[0],pt(a)[1]-c[1])-Math.hypot(pt(b)[0]-c[0],pt(b)[1]-c[1]));const q=all[0];
-    m.jumpTo({center:pt(q),zoom:(globalThis.__ioAtlasBaseZoom??2.3)+4.2});await settle();const p=m.project(pt(q)),r=m.getContainer().getBoundingClientRect();return {name:q.name,id:q.id,x:r.left+p.x,y:r.top+p.y};`);
+    m.jumpTo({center:pt(q),zoom:(globalThis.__ioAtlasBaseZoom??2.3)+4.2});await settle();const drawn=new Set(m.queryRenderedFeatures({layers:['settlementArt']}).map(f=>f.properties.id));const q2=all.find(x=>drawn.has(x.id));if(q2&&q2!==q){m.jumpTo({center:pt(q2)});await settle();}const q3=q2??q;const p=m.project(pt(q3)),r=m.getContainer().getBoundingClientRect();return {name:q3.name,id:q3.id,x:r.left+p.x,y:r.top+p.y};`);
   await click(target.x, target.y);
   await step('click a settlement: inspection sheet with actions', `for(let i=0;i<40&&!$q('.ioKitSheet .ioSheetFoot button');i++)await sleep(200);await sleep(800);const sh=$q('.ioKitSheet');return {clicked:${JSON.stringify(target.name)},title:sh?.querySelector('h3')?.textContent,actions:[...(sh?.querySelectorAll('.ioSheetFoot button')??[])].map(b=>b.textContent)};`,
     v => v.title && v.actions.some(a => /^Travel here/.test(a)));
@@ -143,6 +143,12 @@ try {
     await shot('6-person');
     await run(`await closeSheets();`);
   } else results.push({step: 'named person', ok: false, detail: person ?? 'this build sends no people'});
+  // same-scale regional views (oblique where terrain is on): the player's realm and Westmark
+  for (const [label, rid] of [['7-region', null], ['8-westmark', 'region-5']]) {
+    await step('regional view ' + label, `const m=M();const s=await api('/state');const id=${JSON.stringify(rid)}??s.region.id;const k=(globalThis.__ioAtlasData.places??[]).find(p=>p.id===id);m.jumpTo({center:pt({x:k.x,y:k.y+12}),zoom:(globalThis.__ioAtlasBaseZoom??2.3)+1.6,pitch:$q('.ioAtlas').dataset.terrain==='3d'?45:0,bearing:0});await settle();await sleep(1500);
+      return {realm:k.name,band:$q('.ioAtlas').dataset.zoomBand,pitch:Math.round(m.getPitch()),settlementSymbols:m.queryRenderedFeatures({layers:['settlementArt']}).length,placeLabels:$a('.ioPlaceLabel').filter(e=>e.style.visibility!=='hidden').length,terrain:$q('.ioAtlas').dataset.terrain};`);
+    await shot(label);
+  }
   // fps while zooming and panning: the browser tour's motion, from the kingdoms zoom
   await step('fps (zoom and pan)', `const m=M();m.jumpTo({center:[0,0],zoom:(globalThis.__ioAtlasBaseZoom??2.3)+2});await settle();let idle=0,on=true;const it=()=>{if(!on)return;idle++;requestAnimationFrame(it)};requestAnimationFrame(it);await sleep(2000);on=false;let frames=0,run=true;const tick=()=>{if(!run)return;frames++;requestAnimationFrame(tick)};requestAnimationFrame(tick);const t0=performance.now();const c=m.getCenter(),z=m.getZoom();m.easeTo({zoom:z+1.5,duration:1500});await sleep(1600);m.easeTo({zoom:z,center:c,duration:1500});await sleep(1600);m.panBy([120,60],{duration:900});await sleep(1000);run=false;return {fps:Math.round(frames*1000/(performance.now()-t0)),idleFps:Math.round(idle/2),markers:$a('.maplibregl-marker').length,heapMB:Math.round((performance.memory?.usedJSHeapSize??0)/1048576)};`);
 } finally {
