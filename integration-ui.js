@@ -595,6 +595,39 @@ function journeys(ctx, main, s) {
     chron.append(box);
   }
 }
+// --- Trading-house scale (commerce.js): branches, bulk buying, warehouses, shipping, supply contracts --------------
+function commerceControls(ctx, section) {
+  const {s, api} = ctx, c = controls(ctx), view = s.enterprises;
+  const houses = (view?.records ?? []).filter(e => e.owner === s.actor.id && e.status === 'active');
+  if (!houses.length || (s.actor.age ?? 0) < 18) return;
+  const name = id => (s.regions ?? []).find(r => r.id === id)?.name ?? id;
+  for (const e of houses) {
+    const sc = e.scale ?? {locations: [e.region], lotCap: 100, efficiency: 1, staff: 0};
+    const box = c.el('div', '', section); box.className = 'ioCard';
+    c.heading(box, e.name + ': locations and trade');
+    c.note(box, 'Locations: ' + sc.locations.map(name).join(', ') + ' · staff ' + sc.staff + ' · transport efficiency ×' + sc.efficiency + ' · largest order ' + sc.lotCap + ' units');
+    if (!sc.locations.includes(s.actor.regionId)) c.button(box, 'Open a branch here (100 gold, then 3 a week)', () => api('/enterprise', {action: 'openBranch', business: e.id}));
+    const good = c.select(box, ['food', 'wood', 'iron'].map(g => [g, g]));
+    const qty = c.number(box, 'Quantity', 1, sc.lotCap);
+    const where = c.select(box, [['', 'Buy here and carry it'], ...sc.locations.map(r => [r, 'Factor buys and stores in ' + name(r)])]);
+    c.button(box, 'Buy in bulk', () => api('/enterprise', {action: 'buy', business: e.id, good: good.value, count: Number(qty.value), ...(where.value ? {at: where.value} : {})}));
+    for (const cg of (view.cargo ?? []).filter(x => x.business === e.id)) {
+      if (cg.status === 'held' && sc.locations.includes(s.actor.regionId)) c.button(box, 'Store ' + cg.count + ' ' + cg.good + ' in the warehouse here', () => api('/enterprise', {action: 'store', business: e.id, cargo: cg.id}));
+      if (cg.status === 'stored') {
+        c.note(box, cg.count + ' ' + cg.good + ' stored in ' + name(cg.location) + ' (cost ' + (cg.cost + (cg.freight ?? 0)) + ')');
+        if (cg.origin !== cg.location) c.button(box, 'Factor sells ' + cg.count + ' ' + cg.good + ' in ' + name(cg.location), () => api('/enterprise', {action: 'sell', business: e.id, cargo: cg.id}));
+        for (const to of sc.locations.filter(r => r !== cg.location)) c.button(box, 'Ship ' + cg.count + ' ' + cg.good + ' to ' + name(to), () => api('/enterprise', {action: 'ship', business: e.id, cargo: cg.id, to}));
+      }
+      if (cg.status === 'shipping') c.note(box, cg.count + ' ' + cg.good + ' on the road to ' + name(cg.to) + ', due day ' + cg.due);
+    }
+    c.heading(box, 'Supply contracts');
+    for (const k of (view.contracts ?? []).filter(k => k.business === e.id)) c.note(box, name(k.region) + ': ' + k.quantity + ' ' + k.good + ' a week at ' + k.price + ' each — ' + k.status + ' (' + k.delivered + '/' + k.weeks + ' delivered' + (k.missed ? ', ' + k.missed + ' missed' : '') + ')');
+    const region = c.select(box, sc.locations.map(r => [r, name(r)]));
+    const weeks = c.number(box, 'Weeks', 1, 8);
+    c.button(box, 'Offer a supply contract to a short market', () => api('/enterprise', {action: 'contract', business: e.id, region: region.value, good: good.value, quantity: Math.max(5, Number(qty.value)), weeks: Number(weeks.value)}));
+  }
+}
+
 export function enhance(ctx) {
   const {main, s, el, navigate} = ctx;
   if (!s?.actor) return;
@@ -612,6 +645,7 @@ export function enhance(ctx) {
   }
   const military = sectionOf(main, 'Military'); if (military) militaryControls(wrapped, military);
   const market = sectionOf(main, 'Market'); if (market) productionControls(wrapped, market);
+  const trading = sectionOf(main, 'Trading houses') ?? market; if (trading) commerceControls(wrapped, trading);
   const guilds = sectionOf(main, 'Guilds & contracts') ?? sectionOf(main, 'Professions'); if (guilds) { institutionControls(wrapped, guilds); livelihoodControls(wrapped, guilds); knowledgeControls(wrapped, guilds); }
   const family = sectionOf(main, 'Family'); if (family) familyGrantControls(wrapped, family);
   const people = sectionOf(main, 'People of the realm') ?? sectionOf(main, 'Family'); if (people) societyControls(wrapped, people);
