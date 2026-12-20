@@ -276,6 +276,11 @@ export function buildIsoTown(s, env) {
   // Baked cast shadows: their own sprite on the ground (under every object), replacing the engine's caster for that piece.
   const castShadow = (m, x, y, scale = 1) => { if (!m?.shadow || !s.textures.exists(m.shadow.key)) return false; track(s.add.image(x, y, m.shadow.key).setOrigin(m.shadow.anchor[0] / m.shadow.size[0], m.shadow.anchor[1] / m.shadow.size[1]).setScale(scale).setDepth(-5e5).setAlpha(.82)); bakedStats.shadows = (bakedStats.shadows ?? 0) + 1; return true; };
   const casters = [], smokes = [], labels = [], contacts = [];
+  // Round 5 visible state (present visits only: from afar prosperity is intelligence and is null). The region's real
+  // prosperity (settlement-view.js prosperity(): food against demand, unrest, infrastructure) sets how busy the streets
+  // and yards are; a struggling town is thinner and some yards stand empty.
+  const prosperityNow = view.region?.prosperity ?? null, PROSPER = {thriving: {crowd: 1.2, yard: 1.3}, steady: {crowd: 1, yard: 1}, struggling: {crowd: .6, yard: .4}}[prosperityNow] ?? {crowd: 1, yard: 1};
+  bakedStats.prosperity = prosperityNow;
   const T = {t0: performance.now()}, mark = k => { T[k] = Math.round(performance.now() - T.t0); }; globalThis.__ioPaintBreakdown = T;
   // buildings and market stalls
   for (const b of L.buildings) {
@@ -323,7 +328,7 @@ export function buildIsoTown(s, env) {
   }
   // yard life (round 5): a woodpile, hay, a cart or barrels in each yard, deterministic per house
   if (bakedStats.sprites > 0) for (const y of yardsOf(L)) {
-    const r = rng('yardlife:' + y.house), n = Math.min(y.cells.length >> 1, 1 + Math.floor(r() * 3)), used = new Set();
+    const r = rng('yardlife:' + y.house), n = Math.round(Math.min(y.cells.length >> 1, 1 + Math.floor(r() * 3)) * PROSPER.yard), used = new Set();
     for (let i = 0; i < n; i++) { const k = Math.floor(r() * y.cells.length); if (used.has(k)) continue; used.add(k); const [c, rr] = y.cells[k], pm = bk(bakedProp(BK, KD, ['logs', 'haystack', 'cart', 'barrel', 'logs', 'bucket', 'bush'][Math.floor(r() * 7)])); if (pm) place(pm.key, pm, ...L.toWorld(c + .5, rr + .5), L.depth(c + 1, rr + 1)).setScale((.75 + r() * .2) / pm.res); }
   }
   mark('buildings');
@@ -463,7 +468,7 @@ export function buildIsoTown(s, env) {
   if (bakedStats.sprites > 0 && doors.length > 1 && walkPath) {
     const phase = view.life?.phase, quiet = phase === 'night' ? .15 : phase === 'dawn' || phase === 'evening' ? .55 : 1;
     const homes = L.buildings.filter(b => b.kind === 'house').length; // the households the town plan draws (named residents are only its notable people)
-    const n = Math.round(Math.min(MOBILE ? 14 : 30, Math.max(4, (view.residents ?? 0) * .35, homes * .6)) * quiet);
+    const n = Math.round(Math.min(MOBILE ? 14 : 30, Math.max(4, (view.residents ?? 0) * .35, homes * .6)) * quiet * PROSPER.crowd);
     const roles = [['farmer'], [], ['fisher'], ['merchant'], [], ['labourer'], ['carpenter'], []];
     for (let i = 0; i < n; i++) {
       const r = rng('decor:' + view.place.id + ':' + i + ':' + view.day), v = i % 10, fig = {id: 'decor:' + L.style.kingdom + ':' + v, age: 20 + (v * 7) % 38, professions: roles[v % roles.length]};
@@ -479,6 +484,26 @@ export function buildIsoTown(s, env) {
     on('update', () => { for (const f of decor) if (f.active) f.__shadow.setPosition(f.x + 4, f.y); });
   }
   bakedStats.decor = decor.length;
+  // Ownership: the lord's banners at the hall or keep door and on the gates, in a colour derived from who holds the
+  // place now (place.owner, else the region's ruler), so a change of lord changes the banners. Gently waving.
+  const holder = view.place?.owner ?? view.region?.ruler ?? null, banners = [];
+  if (holder && bakedStats.sprites > 0) {
+    let h = 0; for (const ch of holder) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const field = ['#2a4a6a', '#7a2a2a', '#2a5a3a', '#5a3a6a', '#8a6a2a', '#1e3a4e'][h % 6], charge = ['#e8e0cc', '#d8b048', '#e8e0cc'][(h >> 3) % 3], key = 'io-banner:' + field + charge;
+    if (!s.textures.exists(key)) { const c = canvas(28, 96), x = c.getContext('2d'); x.fillStyle = '#3a2e22'; x.fillRect(2, 0, 3, 96); x.fillStyle = '#c8a050'; x.beginPath(); x.arc(3.5, 2, 2.6, 0, 7); x.fill(); x.fillStyle = field; x.beginPath(); x.moveTo(5, 6); x.lineTo(26, 6); x.lineTo(26, 44); x.lineTo(15.5, 38); x.lineTo(5, 44); x.closePath(); x.fill(); x.fillStyle = charge; x.fillRect(5, 15, 21, 4); x.beginPath(); x.arc(15.5, 27, 5, 0, 7); x.fill(); x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(19, 6, 7, 38); s.textures.addCanvas(key, c); }
+    const plant = (c, r) => { const [x, y] = L.toWorld(c, r), f = s.add.image(x, y, key).setOrigin(.1, 1).setDepth(L.depth(c + .2, r + .2)); s.tweens.add({targets: f, scaleX: .86, duration: 900 + banners.length * 70, yoyo: true, repeat: -1, ease: 'Sine.inOut'}); banners.push(f); };
+    for (const b of L.buildings.filter(b => b.kind === 'hall' || b.kind === 'keep')) { plant(b.door[0] - 1.2, b.door[1] - .1); plant(b.door[0] + 1.9, b.door[1] - .1); }
+    for (const [gc, gr] of L.walls?.gates ?? []) { plant(gc - 1.6, gr + .2); plant(gc + 2.2, gr + .2); }
+  }
+  bakedStats.banners = banners.length; bakedStats.holder = holder;
+  // Damage: a real siege camp outside (view.encampment) leaves fire damage inside the walls: scorched ground and smoke
+  // over a few houses nearest the besiegers. No siege, no damage.
+  let damaged = 0;
+  if (L.camp && bakedStats.sprites > 0) {
+    const [cx, cy] = L.camp.banner, houses = L.buildings.filter(b => b.kind === 'house').map(b => ({b, d: Math.hypot(...L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2).map((v, i) => v - [cx, cy][i]))})).sort((a, z) => a.d - z.d).slice(0, 3);
+    for (const {b} of houses) { const [x, y] = L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2, 4); chimneySmoke(s, x, y)?.setDepth?.(5e6); chimneySmoke(s, x + 8, y + 4)?.setDepth?.(5e6); damaged++; }
+  }
+  bakedStats.damaged = damaged;
   let avatar = null, avatarWalk = null, avatarCell = null;
   if (me) {
     avatarCell = [...map.spawn]; avatar = addFigure(me, avatarCell, true);

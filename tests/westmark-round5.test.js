@@ -67,6 +67,11 @@ test('people stand where their schedule puts them: merchants at a stall, workers
   for (const p of people) assert.equal(by(p.id).interactive, true, p.id + ' selectable');
   assert.deepEqual(globalThis.__ioBaked.placed, {stall: 1, work: 1, home: 1, patrol: 0, about: 0});
   assert.ok(globalThis.__ioBaked.sky, 'a sky at the world edge');
+  // visible state from the view: the holder's banners, prosperity from the region, no damage without a siege
+  assert.equal(globalThis.__ioBaked.holder, v.place.owner ?? v.region.ruler);
+  assert.ok(globalThis.__ioBaked.banners >= 2, 'banners ' + globalThis.__ioBaked.banners);
+  assert.equal(globalThis.__ioBaked.prosperity, v.region.prosperity);
+  assert.equal(globalThis.__ioBaked.damaged, L.camp ? 3 : 0);
 });
 
 test('one light set per scene: night, evening and overcast views come from the server phase and weather', () => {
