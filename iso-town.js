@@ -410,8 +410,10 @@ export function buildIsoTown(s, env) {
     const m = texture(key, () => { const f = doll ? env.paperdoll.bakeTownStrip(env.appearance, {res: Math.max(1.5, res), self}) : paintFigure(p, L.style, {res: Math.max(1.5, res), self}); return {...f, anchor: [0, 0]}; });
     const tex = s.textures.get(key); if (!tex.has('1')) for (let f = 0; f < m.frames; f++) tex.add(String(f), 0, f * m.frameWidth, 0, m.frameWidth, m.frameHeight);
     const [x, y] = L.toWorld(cell[0] + .5, cell[1] + .5);
-    const spr = s.add.sprite(x, y, key, '0').setOrigin(.5, 1).setScale(1 / m.res).setDepth(y);
-    spr.__shadow = s.add.image(x + 4, y, 'io-shadow').setDepth(y - 1).setScale(.9);
+    // round 5: persistent people read at game zoom: a touch larger than decorative passers-by (who stay at 1x) and on a
+    // firmer contact shadow, so the people you can talk to stand out without labels
+    const spr = s.add.sprite(x, y, key, '0').setOrigin(.5, 1).setScale((self ? 1.2 : 1.15) / m.res).setDepth(y);
+    spr.__shadow = s.add.image(x + 4, y, 'io-shadow').setDepth(y - 1).setScale(1.1);
     const pad = m.frameWidth * .35; // generous target: people are small and moving, especially on phones
     spr.setInteractive({hitArea: new PH.Geom.Rectangle(-pad, -pad * .5, m.frameWidth + 2 * pad, m.frameHeight + pad), hitAreaCallback: PH.Geom.Rectangle.Contains, useHandCursor: true});
     figures.push(spr); return spr;
