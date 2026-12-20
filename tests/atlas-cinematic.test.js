@@ -171,3 +171,12 @@ test('notable people from real state: rulers and fief-holders ranked first, with
   for (let i = 1; i < others.length; i++) assert.ok(others[i - 1].tier <= others[i].tier, 'ranked by tier');
   for (const p of others) { assert.ok(['allied', 'realm', 'foreign'].includes(p.relation)); assert.ok(!('gold' in p) && !('age' in p), 'no personal data'); }
 });
+
+test('every atlas marker skips the per-frame GPU depth readback on 3D terrain', async () => {
+  const {readFileSync} = await import('node:fs');
+  const src = readFileSync(new URL('../atlas-client.js', import.meta.url), 'utf8');
+  const all = src.match(/new maplibregl\.Marker\(/g).length, wrapped = src.match(/opaqueOnTerrain\(new maplibregl\.Marker\(/g)?.length ?? 0;
+  assert.equal(wrapped, all);
+  const {opaqueOnTerrain} = await import('../atlas-client.js');
+  const el = {style: {opacity: '.2'}}, m = opaqueOnTerrain({getElement: () => el}); m._updateOpacity(); assert.equal(el.style.opacity, '1');
+});

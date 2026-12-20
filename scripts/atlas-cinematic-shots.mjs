@@ -43,7 +43,7 @@ async function stopServer() { if (server && server.exitCode === null) { const e 
 
 // ---- a player in a fresh temporary world, with a few movers in sight -------------------------------
 await startServer();
-const joined = await (await fetch(base + '/join', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Atlas Surveyor', homeland: 'region-1'})})).json();
+const joined = await (await fetch(base + '/join', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Atlas Surveyor', homeland: arg('homeland', 'region-1')})})).json();
 if (!joined.token) throw Error('join failed');
 const me = (await (await fetch(base + '/state', {headers: {Authorization: 'Bearer ' + joined.token}})).json()).actor.id;
 await fetch(base + '/operator/alpha/advance', {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + operator}, body: JSON.stringify({days: 1})});
@@ -156,13 +156,13 @@ try {
   await shot('9-delmont');
   if (delmont?.drawn) {
     await click(delmont.x, delmont.y);
-    await step('Castle Delmont: sheet, travel, route on the terrain', `for(let i=0;i<40&&!$q('.ioKitSheet .ioSheetFoot button');i++)await sleep(200);await sleep(600);const sh=$q('.ioKitSheet');const title=sh?.querySelector('h3')?.textContent;const b=[...$a('.ioKitSheet .ioSheetFoot button')].find(x=>x.textContent.startsWith('Travel here'));if(!b)return {title,travel:false};b.click();
-      for(let i=0;i<50&&!(M().getSource('io-route-preview')?._data?.features?.length);i++)await sleep(200);await sleep(1500);const j=[...$a('.ioKitSheet')].at(-1);return {title,chips:[...(j?.querySelectorAll('.ioChip')??[])].map(c=>c.textContent),drawn:M().getSource('io-route-preview')?._data?.features?.length??0,go:j?.querySelector('.ioBtn.primary')?.textContent};`, v => v.title === 'Castle Delmont' && v.drawn > 0);
+    await step('Castle Delmont: sheet, travel, route on the terrain', `for(let i=0;i<40&&!$q('.ioKitSheet .ioSheetFoot button');i++)await sleep(200);await sleep(600);const sh=$q('.ioKitSheet');const title=sh?.querySelector('h3')?.textContent;const acts=[...$a('.ioKitSheet .ioSheetFoot button')].map(x=>x.textContent);const b=[...$a('.ioKitSheet .ioSheetFoot button')].find(x=>x.textContent.startsWith('Travel here'));if(!b)return {title,travel:false,actions:acts,note:'Travel here is offered only inside your own realm (game rule)'};b.click();
+      for(let i=0;i<50&&!(M().getSource('io-route-preview')?._data?.features?.length);i++)await sleep(200);await sleep(1500);const j=[...$a('.ioKitSheet')].at(-1);return {title,chips:[...(j?.querySelectorAll('.ioChip')??[])].map(c=>c.textContent),drawn:M().getSource('io-route-preview')?._data?.features?.length??0,go:j?.querySelector('.ioBtn.primary')?.textContent};`, v => v.title === 'Castle Delmont' && (v.drawn > 0 || (v.travel === false && v.actions?.length > 1)));
     await shot('10-delmont-route');
     await run(`await closeSheets();`);
   }
   // entry: the player's own settlement, opened from the map
-  await step('enter the settlement you stand in, from the map', `const m=M();const ex=await api('/exploration');const q=globalThis.__ioAtlasData.settlements.find(x=>x.id===ex.location);if(!q)return {none:true};m.jumpTo({center:pt(q),zoom:(globalThis.__ioAtlasBaseZoom??2.3)+4.2});await settle();
+  await step('enter the settlement you stand in, from the map', `const m=M();const ex=await api('/exploration');const s=await api('/state');const all=globalThis.__ioAtlasData.settlements;const q=all.find(x=>x.id===ex.location)??all.find(x=>x.id===ex.town?.id)??all.find(x=>x.id.startsWith(s.region.id+'-')&&x.type==='city');if(!q)return {none:true};m.jumpTo({center:pt(q),zoom:(globalThis.__ioAtlasBaseZoom??2.3)+4.2});await settle();
     globalThis.__ioAtlasShowSettlement?.(q.id);for(let i=0;i<30&&!$q('.ioKitSheet .ioSheetFoot button');i++)await sleep(200);const v=[...$a('.ioKitSheet .ioSheetFoot button')].find(x=>/^View /.test(x.textContent));const label=v?.textContent;v?.click();await sleep(2500);const sec=$a('main > section').find(s=>!s.hidden);return {place:q.name,action:label,page:sec?.dataset.page,hash:location.hash};`, v => v.action && v.page && v.page !== 'Map');
   await shot('11-enter');
   await run(`if(window.IronNav)window.IronNav.go('Map');await sleep(1500);`);

@@ -201,6 +201,10 @@ export function landmarkSprite(q, style) {
 // The canonical relief is ~3 km on a ~4,000 km continent: stored x7 (atlas-dem.js, lowlands compressed) and
 // exaggerated here so the ranges stand up at regional tilt without lowland bumps burying markers.
 export const TERRAIN_EXAGGERATION = 7;
+// Atlas markers stay fully opaque on 3D terrain. MapLibre's own covered-marker check reads the terrain depth
+// buffer back from the GPU (gl.readPixels) for every marker on every move, which stalled panning to ~1 fps in
+// the living-atlas tour; ours are placed and hidden by our own label logic instead.
+export function opaqueOnTerrain(marker) { marker._updateOpacity = () => { const el = marker.getElement(); if (el.style.opacity !== '1') el.style.opacity = '1'; }; return marker; }
 export function zoomBand(z, base = 2.3) { return z < base + 1 ? 'continent' : z < base + 3.5 ? 'region' : 'local'; }
 export const ZOOM_BAND_LABEL = {continent: 'Continent', region: 'Kingdoms', local: 'Local'};
 
@@ -648,7 +652,7 @@ export async function mountAtlas(ctx) {
       const label = document.createElement('button'); label.type = 'button'; label.className = 'ioRealmLabel';
       label.innerHTML = '<svg class="ioRealmArms" viewBox="0 0 32 32" width="18" height="18" aria-hidden="true">' + shieldSvg(realm.arms, realm.color, 6, 1, 20) + '</svg>'; label.append(document.createTextNode(realm.name)); label.title = realm.ownerName ? 'Held by ' + realm.ownerName : realm.name;
       label.onclick = () => { map.flyTo({center: realm.anchor, zoom: Math.max(map.getZoom(), 3.6)}); openPopup(realm.anchor, realm.name, [realm.ownerName ? 'Ruler: ' + realm.ownerName : 'Crown lands', 'Regions: ' + realm.regions.map(regionName).join(', ')], []); };
-      realmLabels.push(new maplibregl.Marker({element: label, opacityWhenCovered: '1'}).setLngLat(realm.anchor).addTo(map));
+      realmLabels.push(opaqueOnTerrain(new maplibregl.Marker({element: label, opacityWhenCovered: '1'})).setLngLat(realm.anchor).addTo(map));
     }
     arrangeLabels();
     renderLegend();
@@ -720,7 +724,7 @@ export async function mountAtlas(ctx) {
       if (entry?.cluster) { entry.marker.remove(); markers.delete(item.id); entry = null; }
       if (!entry) {
         const node = document.createElement('button'); node.type = 'button';
-        entry = {node, marker: new maplibregl.Marker({element: node, opacityWhenCovered: '1'}).setLngLat(at).addTo(map), svg: null};
+        entry = {node, marker: opaqueOnTerrain(new maplibregl.Marker({element: node, opacityWhenCovered: '1'})).setLngLat(at).addTo(map), svg: null};
         node.onclick = moverClick(entry);
         markers.set(item.id, entry);
       } else if (item.motion) entry.marker.setLngLat(at); else tween(entry.marker, item.position);
@@ -740,7 +744,7 @@ export async function mountAtlas(ctx) {
       let entry = markers.get(c.id);
       if (!entry) {
         const node = document.createElement('button'); node.type = 'button'; node.classList.add('ioCluster');
-        entry = {node, cluster: true, marker: new maplibregl.Marker({element: node, opacityWhenCovered: '1'}).setLngLat(c.position).addTo(map)};
+        entry = {node, cluster: true, marker: opaqueOnTerrain(new maplibregl.Marker({element: node, opacityWhenCovered: '1'})).setLngLat(c.position).addTo(map)};
         node.onclick = e => { e.stopPropagation(); map.flyTo({center: entry.item.position, zoom: (baseZoom ?? 2.3) + 2.2, duration: reduced() ? 0 : 800}); };
         markers.set(c.id, entry);
       } else entry.marker.setLngLat(c.position);
@@ -772,7 +776,7 @@ export async function mountAtlas(ctx) {
         const node = document.createElement('button'); node.type = 'button'; node.classList.add('ioPerson', ...(p.own ? ['ioYou'] : [])); node.dataset.id = p.id;
         node.innerHTML = (p.own || (p.tier ?? 2) > 1 ? personPinSvg(p.own) : personCrestSvg(p)) + '<span class="ioPersonName"></span>' + (p.role ? '<span class="ioPersonRole"></span>' : '');
         if (!p.own && (p.tier ?? 2) <= 1) node.classList.add('ioNotable');
-        m = new maplibregl.Marker({element: node, anchor: 'top', offset: [0, -28], opacityWhenCovered: '1'}).setLngLat(p.position).addTo(map);
+        m = opaqueOnTerrain(new maplibregl.Marker({element: node, anchor: 'top', offset: [0, -28], opacityWhenCovered: '1'})).setLngLat(p.position).addTo(map);
         node.onclick = e => { e.stopPropagation(); showPerson(m._ioPerson); };
         peopleMarkers.set(p.id, m);
       } else m.setLngLat(p.position);
@@ -1019,7 +1023,7 @@ export async function mountAtlas(ctx) {
       wanted.add(q.id);
       const have = nameLabels.get(q.id); if (have) { have._ioOrder = order; return; }
       const el = document.createElement('div'); el.className = 'ioPlaceLabel ioPlace-' + q.type; el.textContent = q.name; el.style.visibility = 'hidden';
-      const m = new maplibregl.Marker({element: el, anchor: 'center', opacityWhenCovered: '1'}).setLngLat(c).addTo(map); m._ioType = q.type; m._ioOrder = order;
+      const m = opaqueOnTerrain(new maplibregl.Marker({element: el, anchor: 'center', opacityWhenCovered: '1'})).setLngLat(c).addTo(map); m._ioType = q.type; m._ioOrder = order;
       nameLabels.set(q.id, m);
     });
     for (const [id, m] of nameLabels) if (!wanted.has(id)) { m.remove(); nameLabels.delete(id); }
