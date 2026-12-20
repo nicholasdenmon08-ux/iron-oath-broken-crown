@@ -29,6 +29,11 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
 | #5 Interaction recovery | iron-oath-wt-library / interaction-recovery-5 | control, feedback and navigation behaviour (integration-ui cards, nav-shell) |
 | #4 Castle Delmont cinematic slice | iron-oath-wt-westmark / delmont-slice-4 | settlement-client, iso-town/painter, interiors, people presentation |
 
+## Ready queue (mailbox order)
+
+1. **#10 Castle Delmont map-to-ground 3D pilot** (2–3 h). Starts after #4 and #7 are merged. It goes in a separate worktree and branch, is revertible, and does not touch the canonical map. TripoSR is expected to be blocked on the 8 GB Mac, so the fallback is a procedural Blender baseline.
+2. Next Merlin art batches from `coordination/art-direction-catalogue.json`, in batch order, as #9's capacity frees.
+
 ## Rowan–Claude mailbox
 
 - **The mailbox** is the private repository `nicholasdenmon08-ux/iron-oath-dev-mailbox`. It uses GitHub Issues; the protocol is in its README.
@@ -40,7 +45,9 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
   - #1 (done);
   - #3 (watcher, in progress);
   - #4, #5 and #7 (in progress);
-  - #8 (deploy status posted).
+  - #8 (deploy status posted);
+  - #9 (asset-first, in progress);
+  - #10 (queued).
 
 ## Completed (not runtime)
 
