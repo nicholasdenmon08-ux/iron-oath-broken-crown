@@ -1,0 +1,1737 @@
+{
+  "schema": "iron-oath-art-direction-catalogue/1",
+  "date": "2026-12-20",
+  "scope": "All 196 current Merlin catalogue requests; all future assets must follow the applicable direction too.",
+  "reference": {
+    "role": "reference-only",
+    "uri": "https://github.com/nicholasdenmon08-ux/iron-oath-dev-mailbox/blob/fdf813001d8084cd04a8ebb50b4fec77f45ee96d/art-direction/Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "merlinAssetId": "6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb",
+    "rule": "Visual benchmark for original reusable production assets and cohesive overall rendering; never a static image pasted over the atlas or scene. Preserve canonical geography, live state, collision, interactive hit areas, readability, playable camera, and region-specific kingdom materials."
+  },
+  "production": {
+    "method": "Use already authorized local Blender and verified commercially usable open-source assets; existing renderer/manifest and stable keys. One master with derivatives, reuse within a family. No new paid tooling or compute.",
+    "queue": "Ordered groups of up to eight requests; this is a sequencing plan, NOT concurrent dispatch. Current active work finishes first; claim next compatible assets within load gate. Keep actual production status separate from reference coverage and no approval without verified files.",
+    "acceptance": "Actual candidates with checksum/license/anchor and original source; render/contact sheet; game screenshot and functioning interaction after integration; no fabricated or duplicate assets."
+  },
+  "batches": [
+    {
+      "order": 1,
+      "theme": "Character, equipment and first playable Castle Delmont assets",
+      "requests": [
+        {
+          "id": "figure:Westmark:body-layers",
+          "category": "character body layers",
+          "kingdom": "Westmark",
+          "priority": "P1",
+          "statusAtSnapshot": "in_progress",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "item:*:equipment",
+          "category": "item",
+          "kingdom": "all (regional variants)",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "terrain:Westmark:tileset",
+          "category": "terrain",
+          "kingdom": "Westmark",
+          "priority": "P1",
+          "statusAtSnapshot": "in_progress",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "wall:Westmark:curtain:kit",
+          "category": "defences kit",
+          "kingdom": "Westmark",
+          "priority": "P0",
+          "statusAtSnapshot": "in_progress",
+          "worldwideInstances": 5632
+        },
+        {
+          "id": "component:Westmark:keep:kit",
+          "category": "modular building kit",
+          "kingdom": "Westmark",
+          "priority": "P3",
+          "statusAtSnapshot": "in_progress",
+          "worldwideInstances": 49
+        },
+        {
+          "id": "component:Westmark:hall:kit",
+          "category": "modular building kit",
+          "kingdom": "Westmark",
+          "priority": "P2",
+          "statusAtSnapshot": "in_progress",
+          "worldwideInstances": 136
+        },
+        {
+          "id": "component:Westmark:tavern:kit",
+          "category": "modular building kit",
+          "kingdom": "Westmark",
+          "priority": "P2",
+          "statusAtSnapshot": "in_progress",
+          "worldwideInstances": 304
+        },
+        {
+          "id": "interior:*:tavern",
+          "category": "interior",
+          "kingdom": "all (regional variants)",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        }
+      ]
+    },
+    {
+      "order": 2,
+      "theme": "Westmark city/atlas, tactical and regional character continuity",
+      "requests": [
+        {
+          "id": "component:Westmark:house:kit",
+          "category": "modular building kit",
+          "kingdom": "Westmark",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 5189
+        },
+        {
+          "id": "stall:Westmark:kit",
+          "category": "market stall kit",
+          "kingdom": "Westmark",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 2400
+        },
+        {
+          "id": "tree:Westmark:pine:*:*",
+          "category": "vegetation",
+          "kingdom": "Westmark",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 41699
+        },
+        {
+          "id": "tree:Westmark:broadleaf:*:*",
+          "category": "vegetation",
+          "kingdom": "Westmark",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 41129
+        },
+        {
+          "id": "unit:*:levy",
+          "category": "unit",
+          "kingdom": "all (regional variants)",
+          "priority": "P3",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": null
+        },
+        {
+          "id": "unit:*:cavalry",
+          "category": "unit",
+          "kingdom": "all (regional variants)",
+          "priority": "P3",
+          "statusAtSnapshot": "in_progress",
+          "worldwideInstances": null
+        },
+        {
+          "id": "unit:*:siege",
+          "category": "unit",
+          "kingdom": "all (regional variants)",
+          "priority": "P3",
+          "statusAtSnapshot": "in_progress",
+          "worldwideInstances": null
+        },
+        {
+          "id": "figure:Yamamah:body-layers",
+          "category": "character body layers",
+          "kingdom": "Yamamah",
+          "priority": "P1",
+          "statusAtSnapshot": "in_progress",
+          "worldwideInstances": 472
+        }
+      ]
+    },
+    {
+      "order": 3,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "tree:Northreach:pine:*:*",
+          "category": "vegetation",
+          "kingdom": "Northreach",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 73050
+        },
+        {
+          "id": "tree:Yamamah:palm:*:*",
+          "category": "vegetation",
+          "kingdom": "Yamamah",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 70488
+        },
+        {
+          "id": "tree:Valewood:broadleaf:*:*",
+          "category": "vegetation",
+          "kingdom": "Valewood",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 66225
+        },
+        {
+          "id": "tree:Ashford:broadleaf:*:*",
+          "category": "vegetation",
+          "kingdom": "Ashford",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 62629
+        },
+        {
+          "id": "tree:Dunmere:willow:*:*",
+          "category": "vegetation",
+          "kingdom": "Dunmere",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 57009
+        },
+        {
+          "id": "tree:Westmark:gorse:*:*",
+          "category": "vegetation",
+          "kingdom": "Westmark",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 35692
+        },
+        {
+          "id": "tree:Dunmere:alder:*:*",
+          "category": "vegetation",
+          "kingdom": "Dunmere",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 34265
+        },
+        {
+          "id": "tree:Yamamah:acacia:*:*",
+          "category": "vegetation",
+          "kingdom": "Yamamah",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 29113
+        }
+      ]
+    },
+    {
+      "order": 4,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "tree:Northreach:spruce:*:*",
+          "category": "vegetation",
+          "kingdom": "Northreach",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 27898
+        },
+        {
+          "id": "tree:Dunmere:broadleaf:*:*",
+          "category": "vegetation",
+          "kingdom": "Dunmere",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 22788
+        },
+        {
+          "id": "tree:Ashford:apple:*:*",
+          "category": "vegetation",
+          "kingdom": "Ashford",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 22646
+        },
+        {
+          "id": "tree:Valewood:birch:*:*",
+          "category": "vegetation",
+          "kingdom": "Valewood",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 22139
+        },
+        {
+          "id": "tree:Yamamah:cypress:*:*",
+          "category": "vegetation",
+          "kingdom": "Yamamah",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 17853
+        },
+        {
+          "id": "tree:Ashford:pine:*:*",
+          "category": "vegetation",
+          "kingdom": "Ashford",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 17030
+        },
+        {
+          "id": "tree:Ashford:birch:*:*",
+          "category": "vegetation",
+          "kingdom": "Ashford",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 11528
+        },
+        {
+          "id": "tree:Northreach:birch:*:*",
+          "category": "vegetation",
+          "kingdom": "Northreach",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 11521
+        }
+      ]
+    },
+    {
+      "order": 5,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "tree:Valewood:pine:*:*",
+          "category": "vegetation",
+          "kingdom": "Valewood",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 11306
+        },
+        {
+          "id": "tree:Valewood:willow:*:*",
+          "category": "vegetation",
+          "kingdom": "Valewood",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 11205
+        },
+        {
+          "id": "wall:Yamamah:enclosure:kit",
+          "category": "defences kit",
+          "kingdom": "Yamamah",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 7164
+        },
+        {
+          "id": "wall:Westmark:enclosure:kit",
+          "category": "defences kit",
+          "kingdom": "Westmark",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 7158
+        },
+        {
+          "id": "wall:Ashford:enclosure:kit",
+          "category": "defences kit",
+          "kingdom": "Ashford",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 7136
+        },
+        {
+          "id": "wall:Northreach:enclosure:kit",
+          "category": "defences kit",
+          "kingdom": "Northreach",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 7130
+        },
+        {
+          "id": "wall:Valewood:enclosure:kit",
+          "category": "defences kit",
+          "kingdom": "Valewood",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 7122
+        },
+        {
+          "id": "wall:Dunmere:enclosure:kit",
+          "category": "defences kit",
+          "kingdom": "Dunmere",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 7116
+        }
+      ]
+    },
+    {
+      "order": 6,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "wall:Northreach:curtain:kit",
+          "category": "defences kit",
+          "kingdom": "Northreach",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 5700
+        },
+        {
+          "id": "wall:Yamamah:curtain:kit",
+          "category": "defences kit",
+          "kingdom": "Yamamah",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 5698
+        },
+        {
+          "id": "wall:Ashford:curtain:kit",
+          "category": "defences kit",
+          "kingdom": "Ashford",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 5672
+        },
+        {
+          "id": "wall:Dunmere:curtain:kit",
+          "category": "defences kit",
+          "kingdom": "Dunmere",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 5672
+        },
+        {
+          "id": "wall:Valewood:curtain:kit",
+          "category": "defences kit",
+          "kingdom": "Valewood",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 5660
+        },
+        {
+          "id": "component:Dunmere:house:kit",
+          "category": "modular building kit",
+          "kingdom": "Dunmere",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 5186
+        },
+        {
+          "id": "component:Yamamah:house:kit",
+          "category": "modular building kit",
+          "kingdom": "Yamamah",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 5184
+        },
+        {
+          "id": "component:Northreach:house:kit",
+          "category": "modular building kit",
+          "kingdom": "Northreach",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 5181
+        }
+      ]
+    },
+    {
+      "order": 7,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "component:Ashford:house:kit",
+          "category": "modular building kit",
+          "kingdom": "Ashford",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 5180
+        },
+        {
+          "id": "component:Valewood:house:kit",
+          "category": "modular building kit",
+          "kingdom": "Valewood",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 5178
+        },
+        {
+          "id": "animal:all:horses",
+          "category": "livestock",
+          "kingdom": "all",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 2423
+        },
+        {
+          "id": "stall:Ashford:kit",
+          "category": "market stall kit",
+          "kingdom": "Ashford",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 2400
+        },
+        {
+          "id": "stall:Dunmere:kit",
+          "category": "market stall kit",
+          "kingdom": "Dunmere",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 2400
+        },
+        {
+          "id": "stall:Northreach:kit",
+          "category": "market stall kit",
+          "kingdom": "Northreach",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 2400
+        },
+        {
+          "id": "stall:Valewood:kit",
+          "category": "market stall kit",
+          "kingdom": "Valewood",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 2400
+        },
+        {
+          "id": "stall:Yamamah:kit",
+          "category": "market stall kit",
+          "kingdom": "Yamamah",
+          "priority": "P0",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 2400
+        }
+      ]
+    },
+    {
+      "order": 8,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "figure:Ashford:body-layers",
+          "category": "character body layers",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "figure:Dunmere:body-layers",
+          "category": "character body layers",
+          "kingdom": "Dunmere",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "figure:Northreach:body-layers",
+          "category": "character body layers",
+          "kingdom": "Northreach",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "figure:Valewood:body-layers",
+          "category": "character body layers",
+          "kingdom": "Valewood",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "terrain:Ashford:tileset",
+          "category": "terrain",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "assigned",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "terrain:Dunmere:tileset",
+          "category": "terrain",
+          "kingdom": "Dunmere",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "terrain:Northreach:tileset",
+          "category": "terrain",
+          "kingdom": "Northreach",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "terrain:Valewood:tileset",
+          "category": "terrain",
+          "kingdom": "Valewood",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        }
+      ]
+    },
+    {
+      "order": 9,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "terrain:Yamamah:tileset",
+          "category": "terrain",
+          "kingdom": "Yamamah",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "boat:Ashford:kit",
+          "category": "vessels",
+          "kingdom": "Ashford",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 252
+        },
+        {
+          "id": "boat:Northreach:kit",
+          "category": "vessels",
+          "kingdom": "Northreach",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 252
+        },
+        {
+          "id": "boat:Yamamah:kit",
+          "category": "vessels",
+          "kingdom": "Yamamah",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 252
+        },
+        {
+          "id": "boat:Valewood:kit",
+          "category": "vessels",
+          "kingdom": "Valewood",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 213
+        },
+        {
+          "id": "boat:Westmark:kit",
+          "category": "vessels",
+          "kingdom": "Westmark",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 207
+        },
+        {
+          "id": "boat:Dunmere:kit",
+          "category": "vessels",
+          "kingdom": "Dunmere",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 168
+        },
+        {
+          "id": "terrain:Yamamah:quay",
+          "category": "terrain",
+          "kingdom": "Yamamah",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 164
+        }
+      ]
+    },
+    {
+      "order": 10,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "terrain:Ashford:quay",
+          "category": "terrain",
+          "kingdom": "Ashford",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 151
+        },
+        {
+          "id": "terrain:Westmark:quay",
+          "category": "terrain",
+          "kingdom": "Westmark",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 149
+        },
+        {
+          "id": "terrain:Northreach:quay",
+          "category": "terrain",
+          "kingdom": "Northreach",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 137
+        },
+        {
+          "id": "terrain:Valewood:quay",
+          "category": "terrain",
+          "kingdom": "Valewood",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 136
+        },
+        {
+          "id": "terrain:Dunmere:quay",
+          "category": "terrain",
+          "kingdom": "Dunmere",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 135
+        },
+        {
+          "id": "interior:*:library",
+          "category": "interior",
+          "kingdom": "all (regional variants)",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "unit:*:caravan",
+          "category": "unit",
+          "kingdom": "all (regional variants)",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "unit:*:ship",
+          "category": "unit",
+          "kingdom": "all (regional variants)",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        }
+      ]
+    },
+    {
+      "order": 11,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:civic:chapel",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:civic:hall",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:civic:keep",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:civic:mill",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:civic:smithy",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:civic:stable",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:0",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:1",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        }
+      ]
+    },
+    {
+      "order": 12,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:10",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:11",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:12",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:13",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:14",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:15",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:16",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:17",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        }
+      ]
+    },
+    {
+      "order": 13,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:18",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:19",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:2",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:20",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:21",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:23",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:27",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:28",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        }
+      ]
+    },
+    {
+      "order": 14,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:3",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:31",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:4",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:5",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:6",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:7",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:8",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:house:9",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        }
+      ]
+    },
+    {
+      "order": 15,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:region-1-p0-c0-f0-city-library",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "building:Ashford:region-1-p0-c0-f0-city:region-1-p0-c0-f0-city-tavern",
+          "category": "flagship benchmark building",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": null
+        },
+        {
+          "id": "wall:Ashford:precinct:kit",
+          "category": "defences kit",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 1636
+        },
+        {
+          "id": "wall:Dunmere:precinct:kit",
+          "category": "defences kit",
+          "kingdom": "Dunmere",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 1624
+        },
+        {
+          "id": "wall:Westmark:precinct:kit",
+          "category": "defences kit",
+          "kingdom": "Westmark",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 1624
+        },
+        {
+          "id": "wall:Valewood:precinct:kit",
+          "category": "defences kit",
+          "kingdom": "Valewood",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 1614
+        },
+        {
+          "id": "wall:Northreach:precinct:kit",
+          "category": "defences kit",
+          "kingdom": "Northreach",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 1610
+        },
+        {
+          "id": "wall:Yamamah:precinct:kit",
+          "category": "defences kit",
+          "kingdom": "Yamamah",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 1596
+        }
+      ]
+    },
+    {
+      "order": 16,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "component:Ashford:smithy:kit",
+          "category": "modular building kit",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 544
+        },
+        {
+          "id": "component:Dunmere:smithy:kit",
+          "category": "modular building kit",
+          "kingdom": "Dunmere",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 544
+        },
+        {
+          "id": "component:Northreach:smithy:kit",
+          "category": "modular building kit",
+          "kingdom": "Northreach",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 544
+        },
+        {
+          "id": "component:Valewood:smithy:kit",
+          "category": "modular building kit",
+          "kingdom": "Valewood",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 544
+        },
+        {
+          "id": "component:Yamamah:smithy:kit",
+          "category": "modular building kit",
+          "kingdom": "Yamamah",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 544
+        },
+        {
+          "id": "component:Westmark:smithy:kit",
+          "category": "modular building kit",
+          "kingdom": "Westmark",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 543
+        },
+        {
+          "id": "well:Ashford",
+          "category": "prop",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "well:Dunmere",
+          "category": "prop",
+          "kingdom": "Dunmere",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        }
+      ]
+    },
+    {
+      "order": 17,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "well:Northreach",
+          "category": "prop",
+          "kingdom": "Northreach",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "well:Valewood",
+          "category": "prop",
+          "kingdom": "Valewood",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "well:Westmark",
+          "category": "prop",
+          "kingdom": "Westmark",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "well:Yamamah",
+          "category": "prop",
+          "kingdom": "Yamamah",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 472
+        },
+        {
+          "id": "component:Ashford:chapel:kit",
+          "category": "modular building kit",
+          "kingdom": "Ashford",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 424
+        },
+        {
+          "id": "component:Dunmere:chapel:kit",
+          "category": "modular building kit",
+          "kingdom": "Dunmere",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 424
+        },
+        {
+          "id": "component:Northreach:chapel:kit",
+          "category": "modular building kit",
+          "kingdom": "Northreach",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 424
+        },
+        {
+          "id": "component:Valewood:chapel:kit",
+          "category": "modular building kit",
+          "kingdom": "Valewood",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 424
+        }
+      ]
+    },
+    {
+      "order": 18,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "component:Westmark:chapel:kit",
+          "category": "modular building kit",
+          "kingdom": "Westmark",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 424
+        },
+        {
+          "id": "component:Yamamah:chapel:kit",
+          "category": "modular building kit",
+          "kingdom": "Yamamah",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 424
+        },
+        {
+          "id": "animal:all:sheep",
+          "category": "livestock",
+          "kingdom": "all",
+          "priority": "P1",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 409
+        },
+        {
+          "id": "component:Ashford:tavern:kit",
+          "category": "modular building kit",
+          "kingdom": "Ashford",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 304
+        },
+        {
+          "id": "component:Dunmere:tavern:kit",
+          "category": "modular building kit",
+          "kingdom": "Dunmere",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 304
+        },
+        {
+          "id": "component:Northreach:tavern:kit",
+          "category": "modular building kit",
+          "kingdom": "Northreach",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 304
+        },
+        {
+          "id": "component:Valewood:tavern:kit",
+          "category": "modular building kit",
+          "kingdom": "Valewood",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 304
+        },
+        {
+          "id": "component:Yamamah:tavern:kit",
+          "category": "modular building kit",
+          "kingdom": "Yamamah",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 304
+        }
+      ]
+    },
+    {
+      "order": 19,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "component:Ashford:stable:kit",
+          "category": "modular building kit",
+          "kingdom": "Ashford",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 280
+        },
+        {
+          "id": "component:Dunmere:stable:kit",
+          "category": "modular building kit",
+          "kingdom": "Dunmere",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 280
+        },
+        {
+          "id": "component:Northreach:stable:kit",
+          "category": "modular building kit",
+          "kingdom": "Northreach",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 280
+        },
+        {
+          "id": "component:Valewood:stable:kit",
+          "category": "modular building kit",
+          "kingdom": "Valewood",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 280
+        },
+        {
+          "id": "component:Westmark:stable:kit",
+          "category": "modular building kit",
+          "kingdom": "Westmark",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 280
+        },
+        {
+          "id": "component:Yamamah:stable:kit",
+          "category": "modular building kit",
+          "kingdom": "Yamamah",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 280
+        },
+        {
+          "id": "component:Ashford:hall:kit",
+          "category": "modular building kit",
+          "kingdom": "Ashford",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 136
+        },
+        {
+          "id": "component:Dunmere:hall:kit",
+          "category": "modular building kit",
+          "kingdom": "Dunmere",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 136
+        }
+      ]
+    },
+    {
+      "order": 20,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "component:Northreach:hall:kit",
+          "category": "modular building kit",
+          "kingdom": "Northreach",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 136
+        },
+        {
+          "id": "component:Valewood:hall:kit",
+          "category": "modular building kit",
+          "kingdom": "Valewood",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 136
+        },
+        {
+          "id": "component:Yamamah:hall:kit",
+          "category": "modular building kit",
+          "kingdom": "Yamamah",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 136
+        },
+        {
+          "id": "component:Ashford:stall:kit",
+          "category": "modular building kit",
+          "kingdom": "Ashford",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 96
+        },
+        {
+          "id": "component:Dunmere:stall:kit",
+          "category": "modular building kit",
+          "kingdom": "Dunmere",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 96
+        },
+        {
+          "id": "component:Northreach:stall:kit",
+          "category": "modular building kit",
+          "kingdom": "Northreach",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 96
+        },
+        {
+          "id": "component:Valewood:stall:kit",
+          "category": "modular building kit",
+          "kingdom": "Valewood",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 96
+        },
+        {
+          "id": "component:Westmark:stall:kit",
+          "category": "modular building kit",
+          "kingdom": "Westmark",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 96
+        }
+      ]
+    },
+    {
+      "order": 21,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "component:Yamamah:stall:kit",
+          "category": "modular building kit",
+          "kingdom": "Yamamah",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 96
+        },
+        {
+          "id": "component:Ashford:harbour:kit",
+          "category": "modular building kit",
+          "kingdom": "Ashford",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 84
+        },
+        {
+          "id": "component:Northreach:harbour:kit",
+          "category": "modular building kit",
+          "kingdom": "Northreach",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 84
+        },
+        {
+          "id": "component:Yamamah:harbour:kit",
+          "category": "modular building kit",
+          "kingdom": "Yamamah",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 84
+        },
+        {
+          "id": "component:Westmark:mill:kit",
+          "category": "modular building kit",
+          "kingdom": "Westmark",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 80
+        },
+        {
+          "id": "component:Yamamah:mill:kit",
+          "category": "modular building kit",
+          "kingdom": "Yamamah",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 80
+        },
+        {
+          "id": "component:Dunmere:mill:kit",
+          "category": "modular building kit",
+          "kingdom": "Dunmere",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 79
+        },
+        {
+          "id": "component:Valewood:harbour:kit",
+          "category": "modular building kit",
+          "kingdom": "Valewood",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 71
+        }
+      ]
+    },
+    {
+      "order": 22,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "component:Westmark:harbour:kit",
+          "category": "modular building kit",
+          "kingdom": "Westmark",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 69
+        },
+        {
+          "id": "component:Ashford:mill:kit",
+          "category": "modular building kit",
+          "kingdom": "Ashford",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 67
+        },
+        {
+          "id": "component:Valewood:mill:kit",
+          "category": "modular building kit",
+          "kingdom": "Valewood",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 65
+        },
+        {
+          "id": "tent:Ashford:kit",
+          "category": "military camp kit",
+          "kingdom": "Ashford",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": "dynamic (sieges)"
+        },
+        {
+          "id": "tent:Dunmere:kit",
+          "category": "military camp kit",
+          "kingdom": "Dunmere",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": "dynamic (sieges)"
+        },
+        {
+          "id": "tent:Northreach:kit",
+          "category": "military camp kit",
+          "kingdom": "Northreach",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": "dynamic (sieges)"
+        },
+        {
+          "id": "tent:Valewood:kit",
+          "category": "military camp kit",
+          "kingdom": "Valewood",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": "dynamic (sieges)"
+        },
+        {
+          "id": "tent:Westmark:kit",
+          "category": "military camp kit",
+          "kingdom": "Westmark",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": "dynamic (sieges)"
+        }
+      ]
+    },
+    {
+      "order": 23,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "tent:Yamamah:kit",
+          "category": "military camp kit",
+          "kingdom": "Yamamah",
+          "priority": "P2",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": "dynamic (sieges)"
+        },
+        {
+          "id": "component:Dunmere:harbour:kit",
+          "category": "modular building kit",
+          "kingdom": "Dunmere",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 56
+        },
+        {
+          "id": "component:Northreach:mill:kit",
+          "category": "modular building kit",
+          "kingdom": "Northreach",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 53
+        },
+        {
+          "id": "component:Ashford:keep:kit",
+          "category": "modular building kit",
+          "kingdom": "Ashford",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 49
+        },
+        {
+          "id": "component:Dunmere:keep:kit",
+          "category": "modular building kit",
+          "kingdom": "Dunmere",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 49
+        },
+        {
+          "id": "component:Northreach:keep:kit",
+          "category": "modular building kit",
+          "kingdom": "Northreach",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 49
+        },
+        {
+          "id": "component:Valewood:keep:kit",
+          "category": "modular building kit",
+          "kingdom": "Valewood",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 49
+        },
+        {
+          "id": "component:Yamamah:keep:kit",
+          "category": "modular building kit",
+          "kingdom": "Yamamah",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 49
+        }
+      ]
+    },
+    {
+      "order": 24,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "component:Ashford:barracks:kit",
+          "category": "modular building kit",
+          "kingdom": "Ashford",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 48
+        },
+        {
+          "id": "component:Dunmere:barracks:kit",
+          "category": "modular building kit",
+          "kingdom": "Dunmere",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 48
+        },
+        {
+          "id": "component:Northreach:barracks:kit",
+          "category": "modular building kit",
+          "kingdom": "Northreach",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 48
+        },
+        {
+          "id": "component:Valewood:barracks:kit",
+          "category": "modular building kit",
+          "kingdom": "Valewood",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 48
+        },
+        {
+          "id": "component:Westmark:barracks:kit",
+          "category": "modular building kit",
+          "kingdom": "Westmark",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 48
+        },
+        {
+          "id": "component:Yamamah:barracks:kit",
+          "category": "modular building kit",
+          "kingdom": "Yamamah",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 48
+        },
+        {
+          "id": "component:Ashford:library:kit",
+          "category": "modular building kit",
+          "kingdom": "Ashford",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 40
+        },
+        {
+          "id": "component:Dunmere:library:kit",
+          "category": "modular building kit",
+          "kingdom": "Dunmere",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 40
+        }
+      ]
+    },
+    {
+      "order": 25,
+      "theme": "Next reusable or location-specific catalogue assets",
+      "requests": [
+        {
+          "id": "component:Northreach:library:kit",
+          "category": "modular building kit",
+          "kingdom": "Northreach",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 40
+        },
+        {
+          "id": "component:Valewood:library:kit",
+          "category": "modular building kit",
+          "kingdom": "Valewood",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 40
+        },
+        {
+          "id": "component:Westmark:library:kit",
+          "category": "modular building kit",
+          "kingdom": "Westmark",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 40
+        },
+        {
+          "id": "component:Yamamah:library:kit",
+          "category": "modular building kit",
+          "kingdom": "Yamamah",
+          "priority": "P3",
+          "statusAtSnapshot": "requested",
+          "worldwideInstances": 40
+        }
+      ]
+    }
+  ]
+}
