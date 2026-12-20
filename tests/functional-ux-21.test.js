@@ -175,3 +175,21 @@ test('war chest: the build and garrison rules mirror warplus.js, and the raw led
   assert.match(src, /b\.count>a\.soldiers/, 'a garrison cannot exceed your soldiers');
   assert.match(read('integration-ui.js'), /json\?\.remove\(\)/);
 });
+
+test('mirrored rules stay in step with the server: courtship off by default for players, proposals need it, fleets need ships', () => {
+  assert.match(read('courtship.js'), /courtshipEnabled:a\.kind==='npc'/);
+  assert.match(read('dynastic.js'), /!romanceProfile\(a\)\.courtshipEnabled\|\|!romanceProfile\(t\)\.courtshipEnabled\)throw Error\('marriage unavailable'\)/);
+  assert.match(read('dynastic.js'), /o\.from===id&&o\.status==='pending'\)\)throw Error\('proposal pending'\)/);
+  assert.match(read('naval.js'), /need\(coast\(w,r\)&&\(ships\[id\]\?\?0\)>0,'fleet unavailable'\)/);
+  // the directory's travel goes through the route preview like every other journey
+  assert.doesNotMatch(read('mobile.html'), /button\(directory,'Travel to selected place',\(\)=>api\('\/personal-travel'/);
+});
+
+test('raw JSON records are said in words', async () => {
+  const {readableRecord} = await import('../integration-ui.js');
+  assert.equal(readableRecord('{"day":4,"type":"scout","target":"actor-9","result":"success"}'), 'Day 4 · Type: scout · Target: actor-9 · Result: success');
+  assert.equal(readableRecord('{"honors":{"battles":2,"victories":1},"ships":0,"actorId":"x"}'), 'Honors: battles 2, victories 1 · Ships: 0');
+  assert.equal(readableRecord('{}'), 'None.');
+  assert.equal(readableRecord('not json'), null);
+  assert.equal(readableRecord('42'), null);
+});

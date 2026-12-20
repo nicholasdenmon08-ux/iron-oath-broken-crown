@@ -250,7 +250,7 @@ async function createInstance(host, ctx) {
     b.onclick = async () => {
       b.disabled = true; out.replaceChildren(el('p', {className: 'ioNote', textContent: 'You approach ' + p.name + '…'}));
       scene()?.events.emit('io-approach', p.id);
-      try { const r = await api('/tavern-conversation', {other: p.id}); out.replaceChildren(...(r.result?.dialogue ?? [p.name + ' nods to you.']).map(t => el('p', {textContent: t}))); ctx.onChanged?.(); }
+      try { const r = await api('/tavern-conversation', {other: p.id}); out.replaceChildren(...(r.result?.dialogue ?? [p.name + ' nods to you.']).map(t => el('p', {textContent: t}))); } // #21: no full game refresh here: it rebuilt the scene and erased the reply (interaction audit #0); speaking costs nothing, the next refresh picks up the journal
       catch (e) { out.replaceChildren(el('p', {className: 'ioTownAway', textContent: e.message})); }
       b.disabled = false;
     };

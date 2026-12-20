@@ -180,6 +180,23 @@ function familyLinkRows(ctx, section) {
     box.append(row);
   }
 }
+// Older panels print records as raw JSON ({"day":4,"type":"scout",...}). Say them in words. Pure.
+export function readableRecord(text) {
+  let v; try { v = JSON.parse(text); } catch { return null; }
+  if (!v || typeof v !== 'object') return null;
+  const say = x => x == null ? '—' : typeof x === 'object' ? (Array.isArray(x) ? x.map(say).join(', ') : Object.entries(x).map(([k, y]) => PRETTY(k).toLowerCase() + ' ' + say(y)).join(', ')) : String(x);
+  const entries = Array.isArray(v) ? v.map((x, i) => [String(i + 1), x]) : Object.entries(v);
+  if (!entries.length) return 'None.';
+  const day = !Array.isArray(v) && v.day != null ? 'Day ' + v.day + ' · ' : '';
+  return day + entries.filter(([k, x]) => k !== 'day' && !/^(id|.*Id)$/.test(k) && x !== '' && x != null).map(([k, x]) => PRETTY(k) + ': ' + say(x)).join(' · ');
+}
+function readableJson(main) {
+  for (const p of main.querySelectorAll('section[data-page] p')) {
+    const t = p.textContent.trim();
+    if (!/^[[{].*[}\]]$/.test(t)) continue;
+    const said = readableRecord(t); if (said) p.textContent = said;
+  }
+}
 // The army line printed the raw composition object ({"levy":5}); say it in words.
 function readableArmy(s, section) {
   const raw = JSON.stringify(s.actor?.army ?? {});
@@ -725,6 +742,15 @@ function gateTurns(main, s) {
 }
 function gateKnownRules(main, s) {
   gateTurns(main, s);
+  // dynastic.js: a proposal needs courtship allowed by both (players start with it off) and none of yours pending
+  const marriage = sectionOf(main, 'Dynastic marriage');
+  if (marriage) {
+    const raw = b => (b.dataset.ioRaw ?? b.textContent).trim(), on = s.actor?.romance?.courtshipEnabled === true;
+    for (const b of marriage.querySelectorAll('button')) if (raw(b) === (on ? 'Allow courtship' : 'Disable courtship')) b.remove(); // only the switch that does something
+    const propose = [...marriage.querySelectorAll('button')].find(b => raw(b) === 'Propose marriage');
+    if (propose && !on) gate(propose, 'Courtship is off for you. Choose "Allow courtship" first; the person you propose to must allow it too.');
+    else if (propose && (s.dynastic ?? []).some(o => o.from === s.actor.id && o.status === 'pending')) gate(propose, 'Your earlier proposal is still awaiting an answer. Withdraw it to propose again.');
+  }
   // naval.js navalAction(): every order needs ships of your own on this coast
   const fleet = sectionOf(main, 'Fleet and ports');
   if (fleet && !((s.military?.ships ?? 0) > 0)) for (const b of fleet.querySelectorAll('button')) if (!b.disabled && /^(Sail to |Blockade port$|Lift blockade$|Engage fleet of )/.test((b.dataset.ioRaw ?? b.textContent).trim())) gate(b, 'You have no ships. Build them under Military › Campaigns & sieges › War chest (20 gold each, on a coast).');
@@ -878,6 +904,7 @@ export function enhance(ctx) {
   gateKnownRules(main, s);
   installRefusalHelp();
   idPickers(wrapped, main);
+  readableJson(main);
   collapseLongLists(main);
   tidy(main, s);
   for (const section of main.children) if (isEmpty(section)) {
