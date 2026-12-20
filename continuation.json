@@ -324,6 +324,22 @@
       },
       "test": "npm test 415/415; desktop loops settlement+military+wardrobe 32/32; phone full tour: all settlement steps pass (tap townsperson, conversation, 59 fps); wardrobe-figure failure traced to Current settlement showing a previously viewed town after the player moved (fixed, verified 32/32); missions dispatch failure traced to an expired dispatch on a stale page (message clarified; harness skips when none on offer); world tick 10k NPCs ~1.6 s/day, 122 MB heap with society+knowledge",
       "scope": "Age of Knowledge wired (/knowledge GET views and POST actions, knowledgeTick, Learning and manuscripts panel). Current settlement follows the player after they move. Expired dispatch explains itself. docs/phase-3-readiness.md written (implemented/foundation/prototype/planned, deployed vs live-verified)."
+    },
+    {
+      "files": [
+        "alpha-life.js",
+        "house-legacy.js",
+        "religion.js",
+        "engine.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": "this push",
+        "liveVerified": false
+      },
+      "test": "npm test 415/415; each change proven byte-identical on a 3,000-NPC world (JSON of world after old vs new tick equal) on 28/30/60-day and weekly days; isolated sim 10,000 NPCs x 30 days: 1.35 s/day avg, worst day 3.0 s (before: 3.9 s avg, worst 49-74 s on 28/30-day reviews); 600 NPCs x 365 days: 0.39 s/day, worst 1.06 s, 34 manuscripts, 87 copies, 493 employment contracts, alive 686->688",
+      "scope": "Removed quadratic scans that froze the server on 28-day life reviews (lifeTick), 30-day house ambitions (houseLegacyTick), weekly religious commissions (religionTick) and daily NPC mission choice (npcDecisions) by building per-tick indexes. No rule, order or outcome changed."
     }
   ],
   "remaining": [
