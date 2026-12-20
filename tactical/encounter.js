@@ -17,7 +17,7 @@ import {militaryDemographicLoss} from '../demography.js';
 import {appearanceOf} from '../appearance.js';
 import {WARDROBE} from '../apparel.js';
 import {injure} from '../life.js';
-import {death} from '../world.js';
+import {hostileDeath} from '../absence.js';
 import {draw} from '../variation.js';
 import {depositRecord} from '../knowledge.js';
 import {prisonerAction, ransomQuote} from './prisoners.js';
@@ -246,8 +246,11 @@ export function settle(w, rec, secret) {
     if (act.kind !== 'personal-combat' || seen.has(act.loser)) continue;
     const victim = w.actors[act.loser], victor = w.actors[act.winner]; if (!victim?.alive) continue;
     seen.add(act.loser);
-    const dies = act.severity >= 75 && killable(w, act.loser) && rand('duel-death', act.loser) < .5;
-    if (dies) { death(w, act.loser); fates.push({id: act.loser, name: victim.name, fate: 'slain', by: act.winner}); }
+    // Every killing blow passes the Right of Absence guard (absence.js), which spares protected characters.
+    const lethal = act.severity >= 75 && killable(w, act.loser) && rand('duel-death', act.loser) < .5;
+    const dies = lethal && hostileDeath(w, act.loser, {cause: 'personal-combat', by: act.winner, battle: rec.id, fallback: 'injury', severity: act.severity}).outcome === 'died';
+    if (dies) fates.push({id: act.loser, name: victim.name, fate: 'slain', by: act.winner});
+    else if (lethal) fates.push({id: act.loser, name: victim.name, fate: 'wounded', severity: Math.min(90, act.severity), by: act.winner}); // spared by the guard, already wounded
     else { injure(w, act.loser, 'battle', clamp(act.severity, 1, 90)); fates.push({id: act.loser, name: victim.name, fate: 'wounded', severity: act.severity, by: act.winner}); }
     deed(w, act.winner, rec, (dies ? 'Slew ' : 'Bested ') + victim.name + ' in single combat', 'duel:' + act.loser);
     const weapon = act.weapon && victor?.items?.[act.weapon];
@@ -262,7 +265,11 @@ export function settle(w, rec, secret) {
       if (person.weapon) { const item = takeItem(w, person.id, enemy, person.weapon, rec, 'taken from a captive'); if (item) fates.at(-1).item = item.name ?? WARDROBE[item.type]?.name ?? item.type; }
       continue;
     }
-    if (role === 'officer' && u.count === 0 && u.fallen > 0 && killable(w, person.id) && rand('fell', person.id) < .3) { death(w, person.id); fates.push({id: person.id, name: a.name, fate: 'fell with their formation'}); continue; }
+    if (role === 'officer' && u.count === 0 && u.fallen > 0 && killable(w, person.id) && rand('fell', person.id) < .3) {
+      const fate = hostileDeath(w, person.id, {cause: 'battle', by: enemy, battle: rec.id, fallback: 'injury', severity: 50});
+      fates.push(fate.outcome === 'died' ? {id: person.id, name: a.name, fate: 'fell with their formation'} : {id: person.id, name: a.name, fate: 'wounded', severity: 50});
+      continue;
+    }
     if (u.fallen >= u.initial * .5 && rand('hurt', person.id) < .6) { const sev = 10 + Math.floor(rand('sev', person.id) * 30); injure(w, person.id, 'battle', sev); fates.push({id: person.id, name: a.name, fate: 'wounded', severity: sev}); }
   }
   // What the soldiers say afterwards: a tale about the victor's notable blade, kept as unverified legend only.

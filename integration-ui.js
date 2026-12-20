@@ -595,6 +595,37 @@ function journeys(ctx, main, s) {
     chron.append(box);
   }
 }
+// --- The Right of Absence: presence, standing orders, vacation, regent, exile (absence.js) --------------------
+const ORDER_LABELS = {hold: 'Hold position', retreat: 'Retreat from foreign campaigns', defend: 'Defend my holdings', trade: 'Keep existing trade', pause: 'Make no trades', sellSurplus: 'Sell surplus goods', maintain: 'Maintain the household', provide: 'Provide allowances to children'};
+function absenceCard(ctx, overview) {
+  const {s, api, rawApi} = ctx, c = controls(ctx);
+  if (!s?.actor || !rawApi) return;
+  const box = c.el('div', '', overview); box.className = 'ioCard ioAbsence';
+  c.heading(box, 'Absence and standing orders');
+  rawApi('/absence').then(v => {
+    if (!v || v.error) { c.note(box, 'Absence settings are unavailable right now.'); return; }
+    if (v.exile) c.note(box, v.exile.former ? 'You are in protected exile in ' + v.exile.haven + '. Your personal wealth, possessions, heirlooms and claims remain yours.' : 'Your household is in protected exile in ' + v.exile.haven + '.').className = 'ioNote ioStatus';
+    else if (v.protected) c.note(box, v.protection).className = 'ioNote ioStatus';
+    c.note(box, v.rightOfAbsence);
+    if (v.sovereign && v.sovereign.stage !== 'active') c.note(box, v.sovereign.stage === 'vacation' ? 'Your realm is governed by your orders while you are on vacation.' : 'Your realm is under regency while you are away.');
+    for (const p of v.proceedingsAgainstMe ?? []) if (p.status === 'notice') c.note(box, 'Your council has voted to transfer your crown to ' + (p.successor ?? 'a successor') + '. Your return before ' + new Date(p.noticeEndsAt).toLocaleString() + ' sets the decision aside.').className = 'ioNote ioStatus';
+    if ((s.actor.age ?? 0) < 18) return;
+    const picks = {};
+    for (const [k, list] of Object.entries(v.choices ?? {})) { c.el('label', k[0].toUpperCase() + k.slice(1) + ' orders ', box); picks[k] = c.select(box, list.map(x => [x, ORDER_LABELS[x] ?? x])); picks[k].value = v.orders[k]; }
+    c.button(box, 'Save standing orders', () => api('/absence/orders', Object.fromEntries(Object.entries(picks).map(([k, e]) => [k, e.value]))));
+    const people = (s.localContacts ?? []).slice(0, 40);
+    if (v.delegate) { c.note(box, 'Your ' + v.delegate.scope + ': ' + (v.delegate.name ?? v.delegate.delegate) + '.'); c.button(box, 'Revoke delegation', () => api('/absence/delegate', {action: 'revoke'})); }
+    else if (people.length) { const who = c.select(box, people.map(p => [p.id, p.name])); const scope = c.select(box, [['regent', 'as regent'], ['steward', 'as steward']]); c.button(box, 'Name delegate', () => api('/absence/delegate', {delegate: who.value, scope: scope.value})); }
+    const vac = v.vacation;
+    if (vac && ['scheduled', 'active'].includes(vac.status)) { c.note(box, (vac.status === 'active' ? 'On vacation until ' : 'Vacation begins ' + new Date(vac.startsAt).toLocaleString() + ', ends ') + new Date(vac.endsAt).toLocaleString() + '. Aggressive actions are paused.'); c.button(box, vac.status === 'active' ? 'End vacation' : 'Cancel vacation', () => api('/absence/vacation', {action: 'end'})); }
+    else { const days = c.number(box, 'Vacation days', 1, v.rules?.vacationMaxDays ?? 30); c.button(box, 'Declare vacation', () => api('/absence/vacation', {days: Number(days.value)})); }
+    for (const x of v.pendingAnswers ?? []) { c.note(box, x.name + ' asks for ' + (x.kind === 'settlement' ? 'a peaceful settlement (' + x.gold + ' gold)' : 'leave to return') + '.'); c.button(box, 'Accept', () => api('/absence/exile', {action: 'answer', former: x.former, accept: true})); c.button(box, 'Decline', () => api('/absence/exile', {action: 'answer', former: x.former, accept: false})); }
+    for (const r of v.exile?.returnPaths ?? []) if (r.route === '/absence/exile') c.button(box, PRETTY(r.path), () => api(r.route, r.body)); else c.note(box, PRETTY(r.path) + (r.note ? ' — ' + r.note : ''));
+    for (const r of v.reviewable ?? []) c.button(box, 'Open council review of ' + r.name, () => api('/absence/council', {action: 'openReview', sovereign: r.sovereign}));
+    for (const p of v.council ?? []) if (p.status === 'voting' && p.myVote === null) { c.button(box, 'Vote for removal of ' + p.sovereignName, () => api('/absence/council', {action: 'vote', record: p.id, yes: true})); c.button(box, 'Vote against', () => api('/absence/council', {action: 'vote', record: p.id, yes: false})); }
+  }).catch(() => c.note(box, 'Absence settings are unavailable right now.'));
+}
+
 export function enhance(ctx) {
   const {main, s, el, navigate} = ctx;
   if (!s?.actor) return;
@@ -603,6 +634,7 @@ export function enhance(ctx) {
   const overview = sectionOf(main, 'Overview');
   if (overview) {
     consequenceCard(ctx, overview);
+    absenceCard(wrapped, overview);
     const box = el('div', '', overview); box.className = 'ioCard ioGuide';
     const h = el('h3', 'What can I do now?', box); h.className = 'ioHeading';
     for (const step of nextSteps(s)) {
