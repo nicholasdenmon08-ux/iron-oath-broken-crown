@@ -190,6 +190,12 @@ export const LANDMARK_USE = 'atlas-landmarks: summer variants';
 export const LANDMARK_KINDS = Object.freeze({Westmark: {city: 'hall', fortress: 'keep', religious: 'chapel', fiefdom: 'hall', houses: 8}, Ashford: {city: 'hall', fortress: null, religious: 'chapel', fiefdom: 'hall', houses: 3}});
 // Display width (px at icon-size 1) for each kind; the sprite is scaled to it.
 export const LANDMARK_WIDTH = Object.freeze({keep: 74, hall: 60, chapel: 46, house: 30});
+// The ground point under the middle of a kit sprite's footprint, in 1x sprite pixels. The manifest anchor is the
+// footprint-corner cell (column 0, row 0); the iso projection steps half a tile across and down per cell.
+export function footprintCentre(sp, projection = {tileWidth: 64, tileHeight: 32}) {
+  const res = sp.res ?? 1, [fx, fy] = sp.footprint ?? [0, 0], tw = projection?.tileWidth ?? 64, th = projection?.tileHeight ?? 32;
+  return [sp.anchor[0] / res + (fx - fy) * tw / 4, sp.anchor[1] / res + (fx + fy) * th / 4];
+}
 export function landmarkSprite(q, style) {
   const k = LANDMARK_KINDS[style]; if (!k || !q) return null;
   let kind = q.type === 'village' ? 'house' : k[q.type];
@@ -947,15 +953,21 @@ export async function mountAtlas(ctx) {
         const style = styleOf.get(/^region-\d+/.exec(q.id)?.[0]); const key = landmarkSprite(q, style); const sp = key && byKey.get(key); if (!sp) continue;
         if (!made.has(key)) {
           made.set(key, (async () => {
-            const res = sp.res ?? 1, col = await img(sp.file), w = sp.size[0] / res, h = sp.size[1] / res, ax = sp.anchor[0] / res, ay = sp.anchor[1] / res;
-            let sh = null, sx = 0, sy = 0; if (sp.shadow) { sh = await img(sp.shadow.file); const sr = sp.shadow.res ?? res; sx = ax - sp.shadow.anchor[0] / sr; sy = ay - sp.shadow.anchor[1] / sr; sh = {bmp: sh, w: sp.shadow.size[0] / sr, h: sp.shadow.size[1] / sr}; }
+            const res = sp.res ?? 1, col = await img(sp.file), w = sp.size[0] / res, h = sp.size[1] / res;
+            // stand the building on its footprint's CENTRE (the manifest anchor is the footprint's corner cell)
+            const [ax, ay] = footprintCentre(sp, man.projection);
+            // shadow pixels share the colour sprite's resolution (its declared res:1 would double its size); both anchors are the footprint corner
+            let sh = null, sx = 0, sy = 0; if (sp.shadow) { sh = await img(sp.shadow.file); const sr = res, cx = sp.anchor[0] / res, cy = sp.anchor[1] / res; sx = cx - sp.shadow.anchor[0] / sr; sy = cy - sp.shadow.anchor[1] / sr; sh = {bmp: sh, w: sp.shadow.size[0] / sr, h: sp.shadow.size[1] / sr}; }
             const x0 = Math.min(0, sx), y0 = Math.min(0, sy), x1 = Math.max(w, sh ? sx + sh.w : w), y1 = Math.max(h, sh ? sy + sh.h : h) + 6;
             const cv = document.createElement('canvas'); cv.width = Math.ceil(x1 - x0); cv.height = Math.ceil(y1 - y0); const g = cv.getContext('2d');
             if (sh) { g.globalAlpha = .8; g.drawImage(sh.bmp, sx - x0, sy - y0, sh.w, sh.h); g.globalAlpha = 1; }
             else { const gr = g.createRadialGradient(ax - x0, ay - y0, 2, ax - x0, ay - y0, w * .45); gr.addColorStop(0, 'rgba(12,16,20,.55)'); gr.addColorStop(1, 'rgba(12,16,20,0)'); g.save(); g.translate(ax - x0, ay - y0); g.scale(1, .45); g.translate(-(ax - x0), -(ay - y0)); g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.height * 2); g.restore(); }
             g.filter = 'saturate(.82) brightness(.9) contrast(1.04)'; g.drawImage(col, -x0, -y0, w, h); g.filter = 'none';
-            map.addImage('lm-' + key, g.getImageData(0, 0, cv.width, cv.height), {pixelRatio: 1});
-            const ss = LANDMARK_WIDTH[sp.kind] / w; return {ss, off: [-(ax - x0), -(ay - y0)]};
+            // atlas scale never needs more than ~256 px: downsample once (smaller GPU atlas, sharper minification)
+            const k = Math.min(1, 256 / w), out = document.createElement('canvas'); out.width = Math.max(1, Math.round(cv.width * k)); out.height = Math.max(1, Math.round(cv.height * k));
+            const o = out.getContext('2d'); o.imageSmoothingQuality = 'high'; o.drawImage(cv, 0, 0, out.width, out.height);
+            map.addImage('lm-' + key, o.getImageData(0, 0, out.width, out.height), {pixelRatio: 1});
+            const ss = LANDMARK_WIDTH[sp.kind] / (w * k); return {ss, off: [-(ax - x0) * k, -(ay - y0) * k], size: [out.width, out.height]};
           })());
         }
         props.set(q.id, key);

@@ -17,6 +17,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import net from 'node:net';
 import {once} from 'node:events';
+import {inflateSync} from 'node:zlib';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const out = arg('out', 'docs/screenshots/atlas/cinematic-7'), prefix = arg('prefix', 'shot');
@@ -88,6 +89,28 @@ const evaluate = async (expr, ms = 120000) => {
 };
 const shots = [];
 const shot = async name => { const r = await send('Page.captureScreenshot', {format: 'png'}); const f = prefix + '-' + name + '.png'; writeFileSync(join(out, f), Buffer.from(r.data, 'base64')); shots.push(f); };
+// RGBA pixels of a PNG screenshot (8-bit RGB/RGBA, non-interlaced: what Chrome writes)
+function decodePNG(buf) {
+  let p = 8, w = 0, h = 0, ct = 0; const idat = [];
+  while (p < buf.length) { const len = buf.readUInt32BE(p), type = buf.toString('latin1', p + 4, p + 8), d = buf.subarray(p + 8, p + 8 + len);
+    if (type === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); ct = d[9]; } else if (type === 'IDAT') idat.push(d); else if (type === 'IEND') break; p += 12 + len; }
+  const bpp = ct === 6 ? 4 : 3, raw = inflateSync(Buffer.concat(idat)), stride = w * bpp, out = new Uint8Array(w * h * 4), prev = new Uint8Array(stride), cur = new Uint8Array(stride);
+  for (let y = 0; y < h; y++) { const f = raw[y * (stride + 1)]; for (let i = 0; i < stride; i++) { const x = raw[y * (stride + 1) + 1 + i], a = i >= bpp ? cur[i - bpp] : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
+      const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
+      cur[i] = (x + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f]) & 255; }
+    for (let i = 0; i < w; i++) { out.set([cur[i * bpp], cur[i * bpp + 1], cur[i * bpp + 2], bpp === 4 ? cur[i * bpp + 3] : 255], (y * w + i) * 4); } prev.set(cur); }
+  return {w, h, px: out};
+}
+// Visual proof a symbol is on screen: the same clip with the settlement layer shown and hidden must differ.
+const clipShot = async (name, x, y, size = 200) => { const clip = {x: Math.max(0, x - size / 2), y: Math.max(0, y - size * .7), width: size, height: size, scale: 1}; const r = await send('Page.captureScreenshot', {format: 'png', clip}); const b = Buffer.from(r.data, 'base64'); writeFileSync(join(out, prefix + '-' + name + '.png'), b); shots.push(prefix + '-' + name + '.png'); return b; };
+async function spriteVisible(name, x, y) {
+  const on = decodePNG(await clipShot(name, x, y));
+  await run(`M().setLayoutProperty('settlementArt','visibility','none');await sleep(700);`);
+  const off = decodePNG(await clipShot(name + '-without', x, y));
+  await run(`M().setLayoutProperty('settlementArt','visibility','visible');await sleep(700);`);
+  let changed = 0; for (let i = 0; i < on.px.length; i += 4) if (Math.abs(on.px[i] - off.px[i]) + Math.abs(on.px[i + 1] - off.px[i + 1]) + Math.abs(on.px[i + 2] - off.px[i + 2]) > 40) changed++;
+  return {changedPixels: changed, share: +(changed / (on.w * on.h)).toFixed(3)};
+}
 const click = async (x, y) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', {type, x, y, button: 'left', clickCount: 1}); };
 const PRELUDE = `const $q=s=>document.querySelector(s),$a=s=>[...document.querySelectorAll(s)],sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const api=async p=>{const r=await fetch(p,{headers:{Authorization:'Bearer '+sessionStorage.getItem('token')}});return r.json();};
@@ -111,8 +134,8 @@ try {
   await run(`sessionStorage.setItem('token',${JSON.stringify(joined.token)});sessionStorage.setItem('io.opened','1');`);
   await send('Page.navigate', {url: base + '/' + arg('query', '')}); await sleep(2500);
   // 1. where the game opens, untouched apart from dismissing the one-time notices
-  await step('first view after sign-in', `for(let i=0;i<80&&!window.IronNav?.current;i++)await sleep(250);dismiss();for(let i=0;i<60&&!$q('.ioRealmLabel');i++)await sleep(250);if(M())await settle();else await sleep(2000);
-    const sec=$a('main > section').find(s=>!s.hidden),a=$q('.ioAtlas')?.getBoundingClientRect();return {page:sec?.dataset.page,hash:location.hash,atlasShare:a&&a.width?Math.round(a.width*a.height/(innerWidth*innerHeight)*100):0,zoom:M()?.getZoom(),base:globalThis.__ioAtlasBaseZoom};`);
+  await step('first view after sign-in', `const t0=performance.now();for(let i=0;i<80&&!window.IronNav?.current;i++)await sleep(250);dismiss();for(let i=0;i<60&&!$q('.ioRealmLabel');i++)await sleep(250);if(M())await settle();else await sleep(2000);
+    const sec=$a('main > section').find(s=>!s.hidden),a=$q('.ioAtlas')?.getBoundingClientRect();return {coldStartMs:Math.round(performance.now()-t0),page:sec?.dataset.page,hash:location.hash,atlasShare:a&&a.width?Math.round(a.width*a.height/(innerWidth*innerHeight)*100):0,zoom:M()?.getZoom(),base:globalThis.__ioAtlasBaseZoom};`);
   await shot('1-first');
   // 2. continent
   await step('continent', `if(!window.IronNav.go('Map'))throw Error('no Map');for(let i=0;i<120&&!(M()&&$q('.ioRealmLabel'));i++)await sleep(250);await sleep(1500);const m=M();const b0=globalThis.__ioAtlasBaseZoom??2.3;m.jumpTo({center:[0,0],zoom:b0});await settle();
@@ -155,8 +178,16 @@ try {
   results.push({step: 'Castle Delmont drawn at regional zoom', ok: !!delmont?.drawn, detail: delmont}); console.log((delmont?.drawn ? 'PASS' : 'FAIL') + ' Castle Delmont drawn — ' + JSON.stringify(delmont));
   await shot('9-delmont');
   if (delmont?.drawn) {
+    const reg = await spriteVisible('9b-delmont-close-regional', delmont.x, delmont.y);
+    const loc = await run(`const m=M();const q=globalThis.__ioAtlasData.settlements.find(x=>x.name==='Castle Delmont');m.jumpTo({center:pt(q),zoom:(globalThis.__ioAtlasBaseZoom??2.3)+4});await settle();await sleep(800);const p=m.project(pt(q)),r=m.getContainer().getBoundingClientRect();return {x:r.left+p.x,y:r.top+p.y};`);
+    const local = await spriteVisible('9c-delmont-close-local', loc.x, loc.y);
+    const ok = reg.changedPixels > 150 && local.changedPixels > 300;
+    results.push({step: 'Castle Delmont keep sprite visible (pixel check)', ok, detail: {regional: reg, local}}); console.log((ok ? 'PASS' : 'FAIL') + ' Castle Delmont keep sprite visible — ' + JSON.stringify({regional: reg, local}));
+    await run(`const m=M();const q=globalThis.__ioAtlasData.settlements.find(x=>x.name==='Castle Delmont');m.jumpTo({center:pt(q),zoom:(globalThis.__ioAtlasBaseZoom??2.3)+1.8});await settle();await sleep(800);`);
+  }
+  if (delmont?.drawn) {
     await click(delmont.x, delmont.y);
-    await step('Castle Delmont: sheet, travel, route on the terrain', `for(let i=0;i<40&&!$q('.ioKitSheet .ioSheetFoot button');i++)await sleep(200);await sleep(600);const sh=$q('.ioKitSheet');const title=sh?.querySelector('h3')?.textContent;const acts=[...$a('.ioKitSheet .ioSheetFoot button')].map(x=>x.textContent);const b=[...$a('.ioKitSheet .ioSheetFoot button')].find(x=>x.textContent.startsWith('Travel here'));if(!b)return {title,travel:false,actions:acts,note:'Travel here is offered only inside your own realm (game rule)'};b.click();
+    await step('Castle Delmont: sheet, travel, route on the terrain', `for(let i=0;i<50&&!($q('.ioKitSheet .ioSheetFoot button')&&!/Gathering what you know/.test($q('.ioKitSheet')?.textContent??''));i++)await sleep(200);await sleep(600);const sh=$q('.ioKitSheet');const title=sh?.querySelector('h3')?.textContent;const acts=[...$a('.ioKitSheet .ioSheetFoot button')].map(x=>x.textContent);const b=[...$a('.ioKitSheet .ioSheetFoot button')].find(x=>x.textContent.startsWith('Travel here'));if(!b)return {title,travel:false,actions:acts,note:'Travel here is offered only inside your own realm (game rule)'};b.click();
       for(let i=0;i<50&&!(M().getSource('io-route-preview')?._data?.features?.length);i++)await sleep(200);await sleep(1500);const j=[...$a('.ioKitSheet')].at(-1);return {title,chips:[...(j?.querySelectorAll('.ioChip')??[])].map(c=>c.textContent),drawn:M().getSource('io-route-preview')?._data?.features?.length??0,go:j?.querySelector('.ioBtn.primary')?.textContent};`, v => v.title === 'Castle Delmont' && (v.drawn > 0 || (v.travel === false && v.actions?.length > 1)));
     await shot('10-delmont-route');
     await run(`await closeSheets();`);

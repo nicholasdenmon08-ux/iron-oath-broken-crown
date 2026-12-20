@@ -180,3 +180,10 @@ test('every atlas marker skips the per-frame GPU depth readback on 3D terrain', 
   const {opaqueOnTerrain} = await import('../atlas-client.js');
   const el = {style: {opacity: '.2'}}, m = opaqueOnTerrain({getElement: () => el}); m._updateOpacity(); assert.equal(el.style.opacity, '1');
 });
+
+test('landmark sprites stand on their footprint centre, not its corner', async () => {
+  const {footprintCentre} = await import('../atlas-client.js');
+  const keep = {res: 2, anchor: [539, 724], footprint: [11, 9]};
+  assert.deepEqual(footprintCentre(keep, {tileWidth: 64, tileHeight: 32}), [269.5 + 32, 362 + 160]);
+  assert.deepEqual(footprintCentre({res: 1, anchor: [10, 10], footprint: [4, 4]}), [10, 74]);
+});
