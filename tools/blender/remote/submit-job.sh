@@ -11,6 +11,15 @@ CONF=~/.config/merlin/runpod.json
 SSHDEST=$(python3 -I -c "import json;print(json.load(open('$CONF'))['ssh'].split()[0])")
 PORT=$(python3 -I -c "import json;print(json.load(open('$CONF'))['ssh'].split('-p')[1].strip())")
 [[ $SCRIPT == hd || $SCRIPT == ground ]] || { echo "script must be hd or ground"; exit 2; }
+# Compute-pilot guard (mailbox #14: USD 10 per America/New_York day, Dec 20-22, USD 30 total; existing pod only).
+# Cloud is an accelerator, never a dependency: exit 3 (refused or halted), 4 (identical job already queued) and
+# 5 (pod unreachable) all mean "do not submit". tools/blender/remote/render.sh falls back to the local load gate.
+# Each job reserves a conservative estimate at the full pod rate (at least 2 min) under a file lock, before upload.
+# Creating the file $PILOT/STOP halts every remote submission at once.
+PILOT=${IRON_OATH_PILOT_DIR:-$HOME/.local/share/iron-oath-render}; mkdir -p $PILOT
+LEDGER=$PILOT/ledger.jsonl; HERE=${0:A:h}; RATE=${IRON_OATH_POD_USD_PER_HOUR:-0.89}
+[[ -e $PILOT/STOP ]] && { echo "remote rendering halted: $PILOT/STOP exists"; exit 3; }
+CHARGE=$(python3 -I -c "import sys;print(round(max(120,int(sys.argv[1]))/3600*float(sys.argv[2]),4))" ${IRON_OATH_JOB_EST_SECONDS:-120} $RATE)
 COMMIT=$(git -C $WT rev-parse HEAD)
 ID=westmark-$(date -u +%Y%m%dT%H%M%SZ)-${COMMIT[1,8]}
 T=$(mktemp -d); mkdir -p $T/$ID/repo/tools/blender $T/$ID/repo/assets/baked/westmark
@@ -29,8 +38,13 @@ ssh-keygen -q -Y sign -f $KEY -n iron-oath-render $T/$ID.tar   # -> $ID.tar.sig
 shasum -a 256 $T/$ID.tar | awk '{print $1}' > $T/$ID.tar.sha256
 echo "job $ID ($(du -h $T/$ID.tar | cut -f1)) args: ${ARGS[*]}"
 if (( DRY )); then echo "dry run: $T"; exit 0; fi
-SSH="ssh -i $KEY -p $PORT -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KH"
+# identical work (same script, args, script hashes and inputs) is never queued twice
+KEYHASH=$(python3 -I -c "import json,sys,hashlib;d=json.load(open(sys.argv[1]));[d.pop(k,None) for k in('id','created','commit')];d['repeatTag']=sys.argv[2];print(hashlib.sha256(json.dumps(d,sort_keys=True).encode()).hexdigest())" $T/$ID/JOB.json "${IRON_OATH_REPEAT_TAG:-}")
+python3 -I $HERE/pilot_ledger.py reserve $LEDGER $ID $KEYHASH $CHARGE || exit $?
+SSH="ssh -i $KEY -p $PORT -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KH"
 # the .sha256 marker goes last: the runner starts only when all three files are present
-rsync -e "$SSH" $T/$ID.tar $T/$ID.tar.sig $SSHDEST:./
-rsync -e "$SSH" $T/$ID.tar.sha256 $SSHDEST:./
+if ! rsync -e "$SSH" --timeout=60 $T/$ID.tar $T/$ID.tar.sig $SSHDEST:./ || ! rsync -e "$SSH" --timeout=60 $T/$ID.tar.sha256 $SSHDEST:./; then
+  python3 -I $HERE/pilot_ledger.py release $LEDGER $ID "upload failed: pod unreachable"
+  echo "pod unreachable: reservation released; fall back to local rendering"; exit 5
+fi
 rm -rf $T; echo "submitted $ID"

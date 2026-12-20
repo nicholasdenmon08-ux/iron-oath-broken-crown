@@ -45,6 +45,21 @@
    "mobile": "1x (64 px per tile width), WebP",
    "atlas": "max 4096 x 4096 per page"
   },
+  "artDirection": {
+   "role": "reference-only",
+   "uri": "https://github.com/nicholasdenmon08-ux/iron-oath-dev-mailbox/blob/fdf813001d8084cd04a8ebb50b4fec77f45ee96d/art-direction/Iron_Oath_Cinematic_Master_Dark.jpg",
+   "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+   "merlinAssetId": "6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb",
+   "rule": "Visual benchmark for original reusable production assets and cohesive overall rendering; never a static image pasted over the atlas or scene. Preserve canonical geography, live state, collision, interactive hit areas, readability, playable camera, and region-specific kingdom materials.",
+   "layoutReference": "Iron_Oath_Visual_Benchmark.jpg (mailbox commit 1aedd7a; layout only)",
+   "scope": "All 196 current Merlin catalogue requests; all future assets must follow the applicable direction too.",
+   "production": {
+    "method": "Use already authorized local Blender and verified commercially usable open-source assets; existing renderer/manifest and stable keys. One master with derivatives, reuse within a family. No new paid tooling or compute.",
+    "queue": "Ordered groups of up to eight requests; this is a sequencing plan, NOT concurrent dispatch. Current active work finishes first; claim next compatible assets within load gate. Keep actual production status separate from reference coverage and no approval without verified files.",
+    "acceptance": "Actual candidates with checksum/license/anchor and original source; render/contact sheet; game screenshot and functioning interaction after integration; no fabricated or duplicate assets."
+   },
+   "batches": 25
+  },
   "naming": "id is the stable asset key used by the renderer; file names are free, the manifest maps key to file",
   "approval": "Merlin marks pending; Nicholas approves; only approved entries enter the game"
  },
@@ -84,6 +99,7 @@
     "jetty": true
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -92,7 +108,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 15,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -128,6 +152,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -136,7 +161,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 15,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -172,6 +205,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -180,7 +214,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 11,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -216,6 +258,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -224,7 +267,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 11,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -260,6 +311,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -268,7 +320,15 @@
     "forge glow (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 11,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -304,6 +364,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -312,7 +373,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 11,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -348,6 +417,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -356,7 +426,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 11,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -392,6 +470,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -400,7 +479,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 11,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -436,6 +523,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -444,7 +532,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 11,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -480,6 +576,7 @@
     "jetty": true
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -488,7 +585,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 11,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -524,6 +629,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -532,7 +638,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 13,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -568,6 +682,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -576,7 +691,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 14,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -612,6 +735,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -620,7 +744,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 14,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -656,6 +788,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -664,7 +797,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 14,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -700,6 +841,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -708,7 +850,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 14,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -744,6 +894,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -752,7 +903,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 14,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -788,6 +947,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -796,7 +956,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 14,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -832,6 +1000,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -840,7 +1009,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 14,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -876,6 +1053,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -884,7 +1062,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 12,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -920,6 +1106,7 @@
     "jetty": true
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -928,7 +1115,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 12,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -964,6 +1159,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -972,7 +1168,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 12,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1008,6 +1212,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -1016,7 +1221,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 12,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1052,6 +1265,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -1060,7 +1274,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 12,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1096,6 +1318,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -1104,7 +1327,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 12,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1140,6 +1371,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -1148,7 +1380,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 12,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1184,6 +1424,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -1192,7 +1433,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 12,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1228,6 +1477,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -1236,7 +1486,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 13,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1272,6 +1530,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -1280,7 +1539,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 13,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1316,6 +1583,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -1324,7 +1592,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 13,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1360,6 +1636,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -1368,7 +1645,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 13,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1404,6 +1689,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -1412,7 +1698,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 13,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1448,6 +1742,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -1456,7 +1751,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 13,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1492,6 +1795,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -1500,7 +1804,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 13,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1536,6 +1848,7 @@
     "jetty": false
    },
    "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)",
     "docs/screenshots/graphics-011/iso-desktop-flagship.png (engine-painted interim)",
     "docs/art-bible.md#ashford"
    ],
@@ -1544,7 +1857,15 @@
     "chimney smoke (engine)"
    ],
    "priority": "P1",
-   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first"
+   "note": "Ashford capital is the artistic benchmark; worldwide kits outrank it so every settlement improves first",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 14,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   }
   },
   {
    "status": "requested",
@@ -1574,6 +1895,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 3,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1604,6 +1936,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 3,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1634,6 +1977,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 3,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1664,6 +2018,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 3,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1694,6 +2059,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 3,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1724,6 +2100,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 2,
+    "batchTheme": "Westmark city/atlas, tactical and regional character continuity",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1754,6 +2141,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 2,
+    "batchTheme": "Westmark city/atlas, tactical and regional character continuity",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1784,6 +2182,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 3,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1814,6 +2223,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 3,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1844,6 +2264,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 3,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1874,6 +2305,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 4,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1904,6 +2346,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 4,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1934,6 +2387,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 4,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1964,6 +2428,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 4,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -1994,6 +2469,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 4,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2024,6 +2510,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 4,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2054,6 +2551,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 4,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2084,6 +2592,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 4,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2114,6 +2633,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 5,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2144,6 +2674,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 5,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2174,6 +2715,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 5,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2204,6 +2756,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 5,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2234,6 +2797,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 5,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2264,6 +2838,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 5,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2294,6 +2879,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 5,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2324,6 +2920,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 5,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2354,6 +2961,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 6,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2384,6 +3002,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 6,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2414,6 +3043,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 6,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2444,6 +3084,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 6,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2474,6 +3125,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 6,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2504,6 +3166,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 1,
+    "batchTheme": "Character, equipment and first playable Castle Delmont assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2529,6 +3202,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Westmark:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 2,
+    "batchTheme": "Westmark city/atlas, tactical and regional character continuity",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2554,6 +3238,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Dunmere:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 6,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2579,6 +3274,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Yamamah:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 6,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2604,6 +3310,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Northreach:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 6,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2629,6 +3346,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Ashford:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 7,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2654,6 +3382,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Valewood:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 7,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2686,6 +3425,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 7,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2716,6 +3466,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 7,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2746,6 +3507,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 7,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2776,6 +3548,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 7,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2806,6 +3589,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 7,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2836,6 +3630,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 7,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2866,6 +3671,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 2,
+    "batchTheme": "Westmark city/atlas, tactical and regional character continuity",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2896,6 +3712,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 15,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2926,6 +3753,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 15,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2956,6 +3794,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 15,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -2986,6 +3835,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 15,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3016,6 +3876,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 15,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3046,6 +3917,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 15,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3071,6 +3953,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Yamamah:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 16,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3096,6 +3989,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Ashford:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 16,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3121,6 +4025,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Northreach:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 16,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3146,6 +4061,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Valewood:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 16,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3171,6 +4097,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Dunmere:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 16,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3196,6 +4133,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Westmark:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 16,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3226,6 +4174,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 17,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3257,6 +4216,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 9,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3290,6 +4260,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 2,
+    "batchTheme": "Westmark city/atlas, tactical and regional character continuity",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3320,6 +4301,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 16,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3351,6 +4343,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 8,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3384,6 +4387,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 8,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3414,6 +4428,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 17,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3445,6 +4470,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 8,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3478,6 +4514,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 8,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3508,6 +4555,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 17,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3539,6 +4597,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 8,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3572,6 +4641,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 8,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3602,6 +4682,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 16,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3633,6 +4724,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 8,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3666,6 +4768,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 8,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3696,6 +4809,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 17,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3727,6 +4851,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 1,
+    "batchTheme": "Character, equipment and first playable Castle Delmont assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3760,6 +4895,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 1,
+    "batchTheme": "Character, equipment and first playable Castle Delmont assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3785,6 +4931,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Yamamah:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 18,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3810,6 +4967,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Ashford:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 17,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3835,6 +5003,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Northreach:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 17,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3860,6 +5039,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Valewood:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 17,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3885,6 +5075,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Dunmere:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 17,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3910,6 +5111,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Westmark:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 18,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3942,6 +5154,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 18,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3967,6 +5190,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Yamamah:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 18,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -3992,6 +5226,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Ashford:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 18,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4017,6 +5262,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Northreach:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 18,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4042,6 +5298,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Valewood:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 18,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4067,6 +5334,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Dunmere:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 18,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4092,6 +5370,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Westmark:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 1,
+    "batchTheme": "Character, equipment and first playable Castle Delmont assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4117,6 +5406,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Yamamah:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 19,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4142,6 +5442,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Ashford:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 19,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4167,6 +5478,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Northreach:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 19,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4192,6 +5514,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Valewood:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 19,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4217,6 +5550,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Dunmere:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 19,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4242,6 +5586,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Westmark:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 19,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4272,6 +5627,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 9,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4302,6 +5668,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 9,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4332,6 +5709,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 9,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4362,6 +5750,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 9,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4392,6 +5791,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 9,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4422,6 +5832,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 9,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4453,6 +5874,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 9,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4484,6 +5916,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 10,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4515,6 +5958,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 10,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4546,6 +6000,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 10,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4571,6 +6036,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Yamamah:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 20,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4596,6 +6072,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Ashford:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 19,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4621,6 +6108,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Northreach:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 20,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4646,6 +6144,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Valewood:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 20,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4677,6 +6186,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 10,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4702,6 +6222,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Dunmere:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 19,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4727,6 +6258,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Westmark:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 1,
+    "batchTheme": "Character, equipment and first playable Castle Delmont assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4758,6 +6300,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 10,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4783,6 +6336,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Yamamah:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 21,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4808,6 +6372,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Ashford:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 20,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4833,6 +6408,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Northreach:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 20,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4858,6 +6444,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Valewood:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 20,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4883,6 +6480,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Dunmere:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 20,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4908,6 +6516,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Westmark:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 20,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4933,6 +6552,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Yamamah:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 21,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4958,6 +6588,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Ashford:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 21,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -4983,6 +6624,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Northreach:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 21,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5008,6 +6660,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Yamamah:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 21,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5033,6 +6696,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Westmark:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 21,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5058,6 +6732,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Dunmere:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 21,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5083,6 +6768,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Valewood:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 21,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5108,6 +6804,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Westmark:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 22,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5133,6 +6840,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Ashford:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 22,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5158,6 +6876,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Valewood:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 22,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5183,6 +6912,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Dunmere:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 23,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5208,6 +6948,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Northreach:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 23,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5233,6 +6984,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Yamamah:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 23,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5258,6 +7020,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Ashford:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 23,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5283,6 +7056,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Northreach:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 23,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5308,6 +7092,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Valewood:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 23,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5333,6 +7128,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Dunmere:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 23,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5358,6 +7164,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Westmark:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 1,
+    "batchTheme": "Character, equipment and first playable Castle Delmont assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5383,6 +7200,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Yamamah:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 24,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5408,6 +7236,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Ashford:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 24,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5433,6 +7272,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Northreach:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 24,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5458,6 +7308,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Valewood:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 24,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5483,6 +7344,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Dunmere:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 24,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5508,6 +7380,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Westmark:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 24,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5533,6 +7416,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Yamamah:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 25,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5558,6 +7452,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Ashford:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 24,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5583,6 +7488,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Northreach:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 25,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5608,6 +7524,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Valewood:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 25,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5633,6 +7560,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Dunmere:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 24,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5658,6 +7596,17 @@
    "dependsOn": [
     "standard:camera-and-lighting",
     "terrain:Westmark:tileset"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 25,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5689,6 +7638,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 22,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5720,6 +7680,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 23,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5751,6 +7722,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 22,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5782,6 +7764,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 22,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5813,6 +7806,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 22,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5844,6 +7848,17 @@
    ],
    "dependsOn": [
     "standard:camera-and-lighting"
+   ],
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 22,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
    ]
   },
   {
@@ -5864,7 +7879,18 @@
     "move",
     "act"
    ],
-   "priority": "P3"
+   "priority": "P3",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 2,
+    "batchTheme": "Westmark city/atlas, tactical and regional character continuity",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
+   ]
   },
   {
    "status": "requested",
@@ -5884,7 +7910,18 @@
     "move",
     "act"
    ],
-   "priority": "P3"
+   "priority": "P3",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 2,
+    "batchTheme": "Westmark city/atlas, tactical and regional character continuity",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
+   ]
   },
   {
    "status": "requested",
@@ -5904,7 +7941,18 @@
     "move",
     "act"
    ],
-   "priority": "P3"
+   "priority": "P3",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 10,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
+   ]
   },
   {
    "status": "requested",
@@ -5924,7 +7972,18 @@
     "move",
     "act"
    ],
-   "priority": "P3"
+   "priority": "P3",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 10,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
+   ]
   },
   {
    "status": "requested",
@@ -5944,7 +8003,18 @@
     "move",
     "act"
    ],
-   "priority": "P3"
+   "priority": "P3",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 2,
+    "batchTheme": "Westmark city/atlas, tactical and regional character continuity",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
+   ]
   },
   {
    "status": "requested",
@@ -5964,7 +8034,18 @@
     "move",
     "act"
    ],
-   "priority": "P3"
+   "priority": "P3",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 1,
+    "batchTheme": "Character, equipment and first playable Castle Delmont assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
+   ]
   },
   {
    "status": "requested",
@@ -5984,7 +8065,18 @@
     "move",
     "act"
    ],
-   "priority": "P3"
+   "priority": "P3",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 10,
+    "batchTheme": "Next reusable or location-specific catalogue assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
+   ]
   },
   {
    "status": "requested",
@@ -6004,7 +8096,18 @@
     "move",
     "act"
    ],
-   "priority": "P3"
+   "priority": "P3",
+   "artDirection": {
+    "reference": "Iron_Oath_Cinematic_Master_Dark.jpg",
+    "sha256": "afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b",
+    "role": "reference-only",
+    "batch": 1,
+    "batchTheme": "Character, equipment and first playable Castle Delmont assets",
+    "adapt": "per-kingdom materials, climate and architecture"
+   },
+   "reference": [
+    "art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 afee73d845eab7699a1b70314968d8d669ca7fe32a933813d9a1793c44426f8b (reference only; Merlin asset 6148f8c2d650c0105e3bc185982788d8e380b58627d76a62e684ad6805fb7aeb)"
+   ]
   }
  ]
 }

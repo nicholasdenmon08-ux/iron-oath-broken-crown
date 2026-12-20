@@ -1,6 +1,9 @@
 # Remote Blender rendering on the RunPod RTX 4090
 
-Status: **prepared on the Mac; waiting for Rowan to install the pod side.** Nothing was purchased. The existing pod
+Status: **working** (verified 2026-12-20 20:19Z: a keep sprite rendered with OptiX on the RTX 4090; 38 s from submit to checksum-verified files on the Mac). Compute pilot (mailbox #14): **USD 10 per America/New_York day, Dec 20–22 only, USD 30 in total**, existing pod only; RunPod's own billing (idle and storage included) is authoritative and Rowan checks it.
+- `pilot_ledger.py` is an append-only ledger with a file lock: each job reserves a conservative estimate (full pod rate, at least 2 min; character jobs 8 min) **before** upload; concurrent submitters cannot overrun a cap (8 simultaneous USD 1.90 jobs: exactly 5 reserved). Identical work is never queued twice (exit 4; set `IRON_OATH_REPEAT_TAG` to re-render on purpose). A failed upload appends a release. Never truncate the ledger.
+- **Cloud is an accelerator, not a dependency:** `tools/blender/remote/render.sh` submits remotely when allowed and otherwise (cap reached, outside the window, `STOP` file present, pod unreachable) renders locally through `scripts/heavy.sh`. Remote results arrive through the `merlin_renders` sync; local results land in place.
+- `~/.local/share/iron-oath-render/STOP` halts all remote submissions at once. This tool cannot stop or bill the pod.
 (n9ifq18x3thwef) is reused. Merlin's ComfyUI services and artwork are untouched: the runner writes only to
 `/workspace/render-jobs/` and to the new folder `ComfyUI/output/merlin_renders/`.
 

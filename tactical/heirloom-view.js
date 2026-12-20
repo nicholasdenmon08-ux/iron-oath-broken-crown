@@ -2,7 +2,7 @@
 // family's heirlooms; and the Grand Library's armoury roll of storied arms. Verified history and what is only
 // said of an item are kept apart. Protected heirs are never named, and minors are named only to themselves
 // and their parents (heir-privacy.js rules).
-import {itemChronicle, itemFame, notable} from './heirlooms.js';
+import {itemChronicle, itemFame, notable, combatRecord, itemEpithet} from './heirlooms.js';
 import {hiddenHeirs} from '../heir-privacy.js';
 import {visibleAppearance} from '../appearance.js';
 import {WARDROBE} from '../apparel.js';
@@ -27,7 +27,11 @@ export function describeItem(w, viewerId, ownerId, item) {
     confirmedPersonalKills: c.confirmedPersonalKills, kills: c.kills.map(k => ({day: k.day, opponent: name(k.opponent), battle: w.tactical?.history?.find(h => h.id === k.battleId)?.title ?? 'a battle'})),
     deeds: c.deeds.map(d => ({day: d.day, deed: d.deed, by: name(d.wielder)})), repairs: c.repairs, damage: c.damage, captures: c.captures, losses: c.losses, recoveries: c.recoveries, durability: c.durability,
     verified: c.history.map(e => ({day: e.day ?? null, event: e.event, owner: name(e.owner), from: e.from ? name(e.from) : undefined, outcome: e.outcome, deed: e.deed, opponent: e.opponent ? name(e.opponent) : undefined})),
-    said: c.legends.map(l => ({claim: l.claim, source: l.source, day: l.day, status: 'unverified: told, not recorded'}))};
+    said: c.legends.map(l => ({claim: l.claim, source: l.source, day: l.day, status: 'unverified: told, not recorded'})),
+    // Round 2: verified combat statistics, each wielder's own share, and the line of keepers (names privacy-filtered).
+    record: (r => ({battles: r.battles, victories: r.victories, defeats: r.defeats, undecided: r.undecided, confirmedKills: r.confirmedKills, bestedInSingleCombat: r.bestedInSingleCombat, lostSingleCombats: r.lostSingleCombats, generations: r.generations,
+      wielders: r.wielders.map(x => ({name: name(x.id), battles: x.battles, victories: x.victories, kills: x.kills, bested: x.bested, first: x.first, last: x.last})), line: r.line.map(l => ({event: l.event, owner: name(l.owner), day: l.day})), documented: true}))(combatRecord(item)),
+    epithet: itemEpithet(item)};
 }
 
 // One item: the viewer's own, or one worn by someone the viewer can see in person.

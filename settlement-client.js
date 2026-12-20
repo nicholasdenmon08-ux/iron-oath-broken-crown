@@ -77,6 +77,7 @@ async function createInstance(host, ctx) {
   root.innerHTML = '<div class="ioTownHead"></div><div class="ioTownStage" tabindex="0" aria-label="Settlement scene. Arrow keys move you, or pan when you are not here. Plus and minus zoom. Enter uses the nearest door."></div><div class="ioTownPanel" aria-live="polite"></div><details class="ioTownList" open><summary>Places and people here</summary><div></div></details>';
   const head = root.querySelector('.ioTownHead'), stage = root.querySelector('.ioTownStage'), panel = root.querySelector('.ioTownPanel'), list = root.querySelector('.ioTownList div');
   let view = null, ex = null, map = null, room = null, venue = null, game = null, selected = null, destroyed = false, libView = null, inside = null, insideView = null;
+  let talk = null; // a conversation in progress stays in the scene across re-reads and page renders until the player closes it
   const api = (p, b) => ctx.api(p, b);
   const self = {placeId: ctx.placeId, root, loadedAt: 0,
     attach(h, c) { ctx = c; if (root.parentNode !== h) h.append(root); },
@@ -132,7 +133,7 @@ async function createInstance(host, ctx) {
     const remote = view.access === 'remote';
     head.append(el('p', {className: 'ioTownStatus ioTownStatus-' + (view.access ?? 'observed'), textContent: view.status ?? (v.present ? 'Currently present' : 'Viewing from afar')}));
     head.append(el('p', {className: 'ioNote', textContent: (remote ? [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), view.public?.terrain, r.season]
-      : [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), r.prosperity, r.season, r.weather, r.war ? 'at war' : null, view.presentCount + ' named ' + (view.presentCount === 1 ? 'person' : 'people') + ' here now, ' + view.residents + ' living here']).filter(Boolean).join(' \u00b7 ')}));
+      : [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), r.prosperity, r.season, r.weather, r.war ? 'at war' : null, view.presentCount + ' named ' + (view.presentCount === 1 ? 'person' : 'people') + ' here now, ' + view.residents + ' living here', ex?.encounter ? 'a traveller has stopped you on the road' : talk && talk.placeId === view.place.id ? 'speaking with a traveller met on the road' : null]).filter(Boolean).join(' \u00b7 ')}));
     if (view.life && v.present) { // the hour of the game day (one day per real hour) and what the town is doing
       const here = view.people.filter(p => p.present && p.schedule), out = here.filter(p => !p.schedule.indoors).length;
       head.append(el('p', {className: 'ioTownLife', textContent: view.life.label + (view.life.holyDay ? ', a holy day' : '') + ' \u00b7 ' + out + ' about the streets, ' + (here.length - out) + ' indoors at work, at prayer or at home'}));
@@ -155,10 +156,22 @@ async function createInstance(host, ctx) {
     const enc = ex?.encounter;
     if (enc) { // the simulation stops you on arrival; nothing else moves until you answer
       const box = el('div', {className: 'ioTownEncounter ioCard'}, el('h4', {textContent: 'On the road: ' + enc.name}), el('p', {textContent: 'A ' + enc.kind + ', ' + enc.name + ', stops you. Listening sharpens your insight a little and they will remember meeting you; moving on costs nothing. You cannot travel further until you answer.'}));
-      actionButton(box, 'Listen to ' + enc.name, () => api('/road-encounter', {choice: 'listen'}));
-      actionButton(box, 'Excuse yourself and move on', () => api('/road-encounter', {choice: 'continue'}));
+      // Listening opens the conversation here, in this settlement, with the speaker named (task #5: it used to
+      // re-render the whole page and drop the player elsewhere with nothing said).
+      const listen = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Listen to ' + enc.name});
+      listen.onclick = async () => {
+        listen.disabled = true; listen.setAttribute('aria-busy', 'true'); moveOn.disabled = true;
+        try {
+          const r = await api('/road-encounter', {choice: 'listen'}), x = r?.result ?? {};
+          // the encounter belongs to the place you arrived at (the server's record), not to whichever settlement is on screen
+          talk = {placeId: x.place ?? enc.place ?? view.place.id, placeName: x.placeName ?? (view.place.id === (x.place ?? enc.place) ? view.place.name : null), contact: x.contact ?? enc.contact, age: x.age ?? null, name: x.name ?? enc.name, kind: x.kind ?? enc.kind, lines: x.dialogue?.length ? x.dialogue : ['You stop and listen to ' + (x.name ?? enc.name) + '.']};
+          lastSig = null; await load(); ctx.onChanged?.();
+        } catch (e) { flash(e.message, true); listen.disabled = moveOn.disabled = false; listen.removeAttribute('aria-busy'); }
+      };
+      box.append(listen);
+      const moveOn = actionButton(box, 'Excuse yourself and move on', () => api('/road-encounter', {choice: 'continue'}));
       head.append(box);
-    }
+    } else if (talk) head.append(conversationCard());
     const hosp = view.hospitality;
     if (v.present && !venue && !inside && hosp) { // where to eat and sleep, always findable
       const row = el('p', {className: 'ioTownHosp'});
@@ -254,7 +267,33 @@ async function createInstance(host, ctx) {
     };
     parent.append(b); return b;
   }
-  function flash(text, error) { const p = el('p', {className: error ? 'ioTownError' : 'ioTownDone', textContent: text}); panel.prepend(p); setTimeout(() => p.remove(), 7000); }
+  // The conversation, kept in the scene: who is speaking, what they said, what you can do next, and the way back.
+  function conversationCard() {
+    const who = view.people.find(p => p.id === talk.contact);
+    const card = el('div', {className: 'ioTownConversation ioCard', role: 'region', ariaLabel: 'Conversation with ' + talk.name});
+    // the speaker's face beside their name: the approved portrait assigned to this person (cinematic person -> portrait
+    // contract, server-gated) when there is one, else the same procedural face the roster draws for this id and age
+    const face = el('div', {className: 'ioTownPortrait ioTalkFace'}); face.style.cssText = 'flex:0 0 96px;width:96px;min-height:96px;border-radius:8px;overflow:hidden;border:1px solid #6b5532';
+    face.innerHTML = portraitSVG(talk.contact, {age: who?.age ?? talk.age ?? 40, name: talk.name, size: 96});
+    talk.face ??= import('/cinematic-ui.js?v=2').then(ui => ui.portraitImage(talk.contact, (() => { try { return sessionStorage.getItem('token') ?? localStorage.getItem('token'); } catch { return null; } })(), {alt: talk.name, className: 'ioTalkPortraitImg'})).catch(() => null);
+    talk.face.then(img => { if (img && face.isConnected) { img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; face.replaceChildren(img); } });
+    card.append(el('div', {className: 'ioTownWho'}, face, el('div', {}, el('h4', {textContent: talk.name + (talk.kind ? ' \u2014 ' + talk.kind : '')}), el('p', {className: 'ioNote', textContent: talk.placeName ? 'Stopped you on the road as you arrived at ' + talk.placeName + '.' : 'Stopped you on the road.'}))));
+    card.append(el('div', {className: 'ioTownTalk', role: 'log', 'aria-live': 'polite'}, ...talk.lines.map(t => el('p', {textContent: t}))));
+    const row = el('div', {className: 'ioRow'});
+    if (who?.present && view.viewer.present) row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Keep talking with ' + talk.name + ' \u2026', onclick: () => { select('person', who); panel.scrollIntoView?.({block: 'nearest'}); }}));
+    else {
+      // only actions the game really has: talking further needs them here in person; trade happens at the market
+      row.append(el('p', {className: 'ioNote', textContent: talk.name + ' goes on their way, so you cannot talk further today; they will remember meeting you.' + (/merchant/.test(talk.kind ?? '') ? ' Their prices are not for sale on the road: trade at the regional market.' : '')}));
+      if (ctx.navigate) {
+        row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Trade at the market \u2192', title: 'Opens the Market page (buy and sell at regional prices)', onclick: () => ctx.navigate('Market')}));
+        row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'People you have met \u2192', title: 'Opens the People of the realm page', onclick: () => ctx.navigate('People of the realm')}));
+      }
+    }
+    row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Farewell \u2014 back to ' + (talk.placeId === view.place.id ? view.place.name : 'the settlement'), onclick: () => { talk = null; renderHead(); }}));
+    card.append(row);
+    return card;
+  }
+  function flash(text, error) { const p = el('p', {className: error ? 'ioTownError' : 'ioTownDone', textContent: text}); panel.prepend(p); setTimeout(() => p.remove(), 7000); window.ioToast?.(text, {error}); } // the toast outlives the panel re-render that follows an action
   const nav = (label, page) => el('button', {type: 'button', textContent: label, onclick: () => ctx.navigate?.(page)});
 
   function select(kind, ref, fromList) {

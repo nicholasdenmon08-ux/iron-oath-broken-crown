@@ -72,8 +72,18 @@ for (const k of KINGDOMS) push({id: `tent:${k}:kit`, kingdom: k, style: STYLES[k
 for (const [id, use] of [['unit:*:levy', 'levy infantry'], ['unit:*:cavalry', 'mounted knights and horses'], ['unit:*:caravan', 'merchant caravan with carts'], ['unit:*:ship', 'river and sea ships'], ['unit:*:siege', 'siege engines and camp tents'], ['interior:*:tavern', 'tavern interior set and furniture'], ['interior:*:library', 'library interior set'], ['item:*:equipment', 'equipment icons and paper-doll layers']])
   push({id, category: id.split(':')[0], kingdom: 'all (regional variants)', style: 'per kingdom', use, footprintCells: 'per item', dimensions: 'per item', anchor: 'per item', depth: 'per item', collision: 'from simulation', animation: ['idle', 'move', 'act'], priority: 'P3'});
 
+// Catalogue-wide art direction (Nicholas, 2026-12-20): one reference-only master and an ordered batch plan for all
+// requests. Each request carries its batch and the shared reference; the image itself lives only in the private
+// mailbox and Merlin's incoming folder (never in this public repository, never shipped as game art).
+const direction = existsSync(root + 'coordination/art-direction-catalogue.json') ? JSON.parse(readFileSync(root + 'coordination/art-direction-catalogue.json', 'utf8')) : null;
+const batchOf = new Map((direction?.batches ?? []).flatMap(b => b.requests.map(r => [r.id, {batch: b.order, theme: b.theme}])));
+if (direction) for (const r of requests) {
+  const b = batchOf.get(r.id);
+  r.artDirection = {reference: 'Iron_Oath_Cinematic_Master_Dark.jpg', sha256: direction.reference.sha256, role: 'reference-only', batch: b?.batch ?? null, batchTheme: b?.theme ?? null, adapt: 'per-kingdom materials, climate and architecture'};
+  r.reference = ['art-direction: Iron_Oath_Cinematic_Master_Dark.jpg sha256 ' + direction.reference.sha256 + ' (reference only; Merlin asset ' + direction.reference.merlinAssetId + ')', ...(r.reference ?? [])];
+}
 const queue = {version: 1, owner: 'Merlin Studios (asset pipeline) with Rowan', generatedBy: 'scripts/merlin-catalog.mjs', flagship: FLAGSHIP, publicFacts: {kingdom: known.kingdom, landmarks: known.landmarks.map(l => l.name), specialisations: known.specialisations},
-  standard: {camera, lighting, transparency, delivery: PROJECTION.delivery, naming: 'id is the stable asset key used by the renderer; file names are free, the manifest maps key to file', approval: 'Merlin marks pending; Nicholas approves; only approved entries enter the game'},
+  standard: {camera, lighting, transparency, delivery: PROJECTION.delivery, ...(direction ? {artDirection: {...direction.reference, layoutReference: 'Iron_Oath_Visual_Benchmark.jpg (mailbox commit 1aedd7a; layout only)', scope: direction.scope, production: direction.production, batches: direction.batches.length}} : {}), naming: 'id is the stable asset key used by the renderer; file names are free, the manifest maps key to file', approval: 'Merlin marks pending; Nicholas approves; only approved entries enter the game'},
   expenses: 'No paid generation is authorised. Requests that need paid generation must be flagged to Nicholas before work starts.', requests};
 
 // Manifest: preserve approval decisions already recorded; add interim engine-painted entries and the CC0 placeholders.
