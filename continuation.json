@@ -381,6 +381,30 @@
       },
       "test": "npm test 424/424; 3,000 NPC x 120 days: gold totals identical to pre-change HEAD, double same-profession apprenticeships 80 -> 0; 10,000 NPC x 30 days after merge: 0.94 s/day avg, worst 2.3 s (under load ~20)",
       "scope": "One apprenticeship model across advancement, institutions and mentorship (one live apprenticeship per profession; shared mentor capacity); knowledge teaching through mentorship bonds; NPC-only legacy conflicts resolved deterministically; conflicts involving a player are never auto-closed (logged in society.apprenticeshipPending). rowan-realism-trade reviewed: only the cargo-while-travelling guard ported; economic commits (spoilage +38% demand, loss sales, recovery markets, rent reserve) and NPC auto-apprenticeships not ported pending owner/Rowan decisions."
+    },
+    {
+      "files": [
+        "tools/blender/kit.py",
+        "tools/blender/contact_sheet.py",
+        "baked-kit.js",
+        "iso-town.js",
+        "settlement-client.js",
+        "integration-ui.js",
+        "mobile.html",
+        "server.js",
+        "assets/baked/westmark/*",
+        "tests/baked-kit.test.js",
+        "scripts/westmark-shots.mjs",
+        "docs/westmark-baked-kit.md"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "npm test 419/419 (4 new baked-kit tests); local headless Chrome (Metal) Juniperwatercross: desktop 1440x900 59-60 fps, phone 390x844 emulated 60 fps, 293 baked sprites drawn, 1 painted building",
+      "scope": "Blender 3D master -> baked 2.5D -> Phaser 4: procedural modular medieval kit (Westmark + Ashford variants, trees, props; summer/autumn/winter), 90 WebP sprites 1.48 MB, manifest with anchors/footprints/collision/hit/smoke/forge/door, licence and approval pending Rowan/Merlin review; iso-town draws baked art only when loaded, approved Merlin overrides win, canvas painting remains the fallback"
     }
   ],
   "remaining": [
