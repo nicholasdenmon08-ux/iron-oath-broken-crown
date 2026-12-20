@@ -7,6 +7,7 @@
 // day's activity turns at the server route), and a battle left unfinished is settled by standing orders when
 // the natural day turns.
 import {createBattle, deploy, aiDeployment, resolveTurn, aiOrders, tacticalView, report} from './engine.js';
+import {commandMoraleBonus} from '../knowledge-influence.js';
 import {appendItemEvent, recordBattleEquipment, notable, itemFame, addLegend} from './heirlooms.js';
 import {detach, restore, normalizeArmy, pledgedLosses} from '../army.js';
 import {warLedger} from '../warplus.js';
@@ -129,7 +130,7 @@ export function engage(w, attacker, defender, secret) {
   const take = (owner, side, opts) => { const a = w.actors[owner]; before[owner] = {...normalizeArmy(a)}; const army = detach(a, a.soldiers); escrow[owner] = {side, army}; return formationsOf(w, owner, army, {...opts, prefix: id}); };
   [[attacker, defender, 0], [defender, attacker, 1]].forEach(([cid, enemy, side]) => {
     const snap = personSnapshot(w, cid), allies = reinforcementsFor(w, cid, enemy, place?.id), officers = officersFor(w, cid).filter(o => !allies.some(x => x.id === o.id));
-    const groups = take(cid, side, {}); attachCommander(groups, snap); people[cid] = {side, role: 'commander'};
+    const groups = take(cid, side, {}); attachCommander(groups, snap); for (const g of groups) if (g.commander) g.morale = clamp(g.morale + commandMoraleBonus(w, cid), 10, 100); /* the library: military science (cap +3) */ people[cid] = {side, role: 'commander'};
     groups.filter(g => !g.commander).forEach((g, i) => { const o = officers[i]; if (o) { g.officer = personSnapshot(w, o.id); people[o.id] = {side, role: 'officer'}; } });
     for (const ally of allies) { sides[side].push(...take(ally.id, side, {arrives: ally.arrives, single: true})); people[ally.id] = {side, role: 'ally'}; }
     sides[side].unshift(...groups);

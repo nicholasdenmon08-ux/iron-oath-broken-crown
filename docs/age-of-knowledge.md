@@ -229,11 +229,17 @@ resident scribe at Rowan's expense and returned when the copy is done (at most 2
 ## Knowledge influence (`knowledge-influence.js`)
 Single best source per domain, never summed; caps: profession +10% xp (wired into `professions.js#careerAction`
 'work', with the fractional remainder carried on the profession record), agriculture ×1.04 food production,
-governance +0.5 unrest relief per week, diplomacy +5 acceptance points, military +3 morale. Only the profession bonus
-is wired. Hooks for the owners of those systems:
-* agriculture: `economy.js`, food production in the market loop: multiply by `agricultureYieldMultiplier(w,r.id)`.
-* governance / diplomacy / military: `governanceUnrestRelief(w,ruler,region)`, `diplomacyBonus(w,envoy)`,
-  `commandMoraleBonus(w,commander)` wherever those systems compute weekly relief, acceptance and morale.
+governance +0.5 unrest relief per week, diplomacy +5 acceptance points, military +3 morale. All five are wired
+(the last four on branch `overnight-ambitions`, tests in `tests/knowledge-wiring.test.js`):
+* agriculture: `economy.js economicTick`, market food production × `agricultureYieldMultiplier(w,r.id)`. The regional
+  granary harvest in `world.js` is not multiplied (left for a decision: it would be the larger effect).
+* governance: `world.js applyLawRelief`, weekly, `governanceUnrestRelief(w,r.owner,r.id)` accumulated on
+  `r.lawRelief` and applied in whole points (so at most 1 point per fortnight).
+* diplomacy: `intrigue.js diplomaticChoice` (NPC acceptance of peace/alliance offers: proposer's
+  `diplomacyBonus` added to the trust test) and `diplomacy.js` (Rowan's relief accord: Rowan's bonus added to the
+  sovereign's trust test). Human sovereigns are never auto-decided, as before.
+* military: `tactical/encounter.js engage`, the commander's own formation starts with
+  `+commandMoraleBonus(w,commander)` morale (clamped 10..100). The pure engine is unchanged.
 
 ## Served-file versions bumped
 `settlement-map.js` v=2→3 (in settlement-client.js), `settlement-client.js` v=33→34 (in integration-ui.js),
