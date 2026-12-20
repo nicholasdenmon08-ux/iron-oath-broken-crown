@@ -11,9 +11,9 @@ import {territory, chain, chaikin} from './atlas-live.js';
 import {initializeGeography} from './geography.js';
 import {weatherCondition} from './weather.js';
 
-export const SEASON_VERSION = 1;
+export const SEASON_VERSION = 2; // 2: every other land cell carries the seasonal wash (atlas round 2)
 export const SEASON_COLS = 300, SEASON_ROWS = 200;
-export const GROUND = Object.freeze({none: 0, snowcap: 1, snow: 2, mud: 3, parched: 4, fog: 5, frost: 6});
+export const GROUND = Object.freeze({none: 0, snowcap: 1, snow: 2, mud: 3, parched: 4, fog: 5, frost: 6, wash: 7});
 // Snowline in metres by season (the highest peaks reach about 2,750 m).
 export const SNOWLINE = Object.freeze({winter: 1000, spring: 1950, summer: 2450, autumn: 2050});
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
@@ -54,6 +54,7 @@ export function seasonalAtlas(w, seen) {
     else if (!v && c === 'drought' && e < 1200) v = GROUND.parched;
     else if (!v && c === 'fog' && e < 700) v = GROUND.fog;
     else if (!v && season === 'winter' && e < line) v = GROUND.frost;
+    if (!v) v = GROUND.wash; // the season's colour over the rest of the land (spring green, summer gold, autumn russet)
     grid[k] = v;
     if (v) counts[v] = (counts[v] ?? 0) + 1;
   }

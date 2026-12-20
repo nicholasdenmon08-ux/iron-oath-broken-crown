@@ -12,6 +12,16 @@ const roadW = k => Z(2, ['match', ['get', 'cls'], 'highway', .9 * k, 'road', .45
   9.5, ['match', ['get', 'cls'], 'highway', 15 * k, 'road', 10 * k, 5.6 * k]);
 // pixel width of water at a zoom, from the river's discharge width w (0.5 .. 4.6)
 const waterW = k => Z(2, ['*', ['get', 'w'], .5 * k], 4, ['*', ['get', 'w'], .95 * k], 6, ['*', ['get', 'w'], 2.3 * k], 8, ['*', ['get', 'w'], 5.4 * k], 9.5, ['*', ['get', 'w'], 9 * k]);
+// MapLibre allows one zoom interpolation per expression, at the top level. Widths and offsets that add a
+// zoom-dependent margin to a road or river width are therefore expanded stop by stop (atlas round 2: the
+// banks, reeds, reflection, worn road edges and wheel ruts were rejected by the style validator and never drawn;
+// banks and worn edges now start at the kingdom zoom, so the continent view costs no more than before).
+const lerp = (stops, z) => { if (z <= stops[0][0]) return stops[0][1]; for (let i = 1; i < stops.length; i++) if (z <= stops[i][0]) { const [z0, v0] = stops[i - 1], [z1, v1] = stops[i]; return v0 + (v1 - v0) * (z - z0) / (z1 - z0); } return stops.at(-1)[1]; };
+const WATER_STOPS = [[2, .5], [4, .95], [6, 2.3], [8, 5.4], [9.5, 9]];
+const ROAD_STOPS = [[2, .9, .45, .25], [4, 1.7, .9, .45], [6, 4, 2.4, 1.1], [8, 9, 6, 3.4], [9.5, 15, 10, 5.6]];
+// side * (water width * k + extra(zoom))
+const waterPlus = (k, extra = [[2, 0]], side = 1) => Z(...WATER_STOPS.flatMap(([z, c]) => [z, ['*', side, ['+', ['*', ['get', 'w'], c * k], lerp(extra, z)]]]));
+const roadPlus = (k, extra = [[2, 0]], side = 1) => Z(...ROAD_STOPS.flatMap(([z, h, r, t]) => [z, ['*', side, ['+', ['match', ['get', 'cls'], 'highway', h * k, 'road', r * k, t * k], lerp(extra, z)]]]));
 const MAT = {cobble: '#9a8f7e', flagstone: '#d2b483', gravel: '#b5a586', earth: '#9b7a50', sand: '#dcc38f', snow: '#cfd5d9', stone: '#8d877c', causeway: '#8f7650'};
 const EDGE = {cobble: '#4f463a', flagstone: '#7d6444', gravel: '#5f5440', earth: '#5a4228', sand: '#9c8252', snow: '#6f7880', stone: '#4b463f', causeway: '#4a3a25'};
 const mat = table => ['match', ['get', 'mat'], ...Object.entries(table).flat(), '#9b7a50'];
@@ -62,17 +72,17 @@ export function addNetworkLayers(map, data, {riversBefore, roadsBefore} = {}) {
     L({id: 'net-marsh', type: 'fill', source: 'net-lakes', filter: ['==', ['get', 'kind'], 'deltaMarsh'], paint: {'fill-color': '#6d8461', 'fill-opacity': .45, 'fill-antialias': true}}, riversBefore),
     L({id: 'net-lake', type: 'fill', source: 'net-lakes', filter: ['==', ['get', 'kind'], 'lake'], paint: {'fill-color': '#4a7a90', 'fill-outline-color': '#6f9bab'}}, riversBefore),
     // banks: sandy / rocky edge a little wider than the water
-    L({id: 'net-bank', type: 'line', source: 'net-rivers', layout: {'line-join': 'round', 'line-cap': 'round'},
-      paint: {'line-color': ['case', ['>=', ['get', 'w'], 2.6], '#a08d63', '#8a7b5b'], 'line-width': ['+', waterW(1), Z(2, .4, 6, 1.6, 9, 4)], 'line-opacity': Z(2, .5, 5, .85), 'line-blur': .6}}, riversBefore),
+    L({id: 'net-bank', type: 'line', source: 'net-rivers', minzoom: 4.5, layout: {'line-join': 'round', 'line-cap': 'round'},
+      paint: {'line-color': ['case', ['>=', ['get', 'w'], 2.6], '#a08d63', '#8a7b5b'], 'line-width': waterPlus(1, [[2, .4], [6, 1.6], [9, 4]]), 'line-opacity': Z(2, .5, 5, .85), 'line-blur': .6}}, riversBefore),
     // reeds and riverside vegetation in clumps along both banks
     ...[1, -1].map(side => L({id: 'net-reeds' + (side > 0 ? 'L' : 'R'), type: 'line', source: 'net-rivers', minzoom: 6.2, filter: ['<', ['get', 'w'], 4],
-      paint: {'line-color': '#5d7a40', 'line-width': Z(6.2, 1.2, 9, 4), 'line-offset': ['*', side, ['+', ['*', waterW(1), .5], Z(6.2, 1.4, 9, 4)]], 'line-dasharray': [.6, 1.9], 'line-opacity': .75}}, riversBefore)),
+      paint: {'line-color': '#5d7a40', 'line-width': Z(6.2, 1.2, 9, 4), 'line-offset': waterPlus(.5, [[6.2, 1.4], [9, 4]], side), 'line-dasharray': [.6, 1.9], 'line-opacity': .75}}, riversBefore)),
     // water, darker as rivers deepen downstream
     L({id: 'net-water', type: 'line', source: 'net-rivers', layout: {'line-join': 'round', 'line-cap': 'round'},
       paint: {'line-color': ['interpolate', ['linear'], ['get', 'w'], .5, '#7fb0c2', 2, '#5b90a8', 4.5, '#3c6a83'], 'line-width': waterW(1)}}, riversBefore),
     // reflection along the sunlit side
     L({id: 'net-shine', type: 'line', source: 'net-rivers', minzoom: 4.5, filter: major,
-      paint: {'line-color': '#cfe6ea', 'line-opacity': .45, 'line-width': waterW(.22), 'line-offset': ['*', waterW(1), -.2], 'line-blur': waterW(.15)}}, riversBefore),
+      paint: {'line-color': '#cfe6ea', 'line-opacity': .45, 'line-width': waterW(.22), 'line-offset': waterW(-.2), 'line-blur': waterW(.15)}}, riversBefore),
     // slow current: moving dashes (phase animated below)
     L({id: 'net-current', type: 'line', source: 'net-rivers', minzoom: 5, filter: major,
       paint: {'line-color': '#e2f1f3', 'line-opacity': .35, 'line-width': waterW(.12), 'line-dasharray': [0, 2, 1.2, 4]}}, riversBefore),
@@ -83,8 +93,8 @@ export function addNetworkLayers(map, data, {riversBefore, roadsBefore} = {}) {
     L({id: 'net-verge', type: 'line', source: 'net-roads', minzoom: 6, filter: roadFilter, layout: {'line-join': 'round', 'line-cap': 'round'},
       paint: {'line-color': ['match', ['get', 'mat'], ['sand', 'flagstone'], '#c9ad78', ['snow'], '#dfe3e6', '#6f7f48'], 'line-opacity': Z(6, 0, 7, .35), 'line-width': roadW(2.6), 'line-blur': roadW(1)}}, roadsBefore),
     // worn edge
-    L({id: 'net-road-edge', type: 'line', source: 'net-roads', filter: roadFilter, layout: {'line-join': 'round', 'line-cap': 'round'},
-      paint: {'line-color': mat(EDGE), 'line-width': ['+', roadW(1), Z(2, .5, 6, 1.4, 9, 3)], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 3.6, ['case', ['==', ['get', 'cls'], 'highway'], .6, .3], 5.5, .9], 'line-blur': Z(2, .2, 7, .9)}}, roadsBefore),
+    L({id: 'net-road-edge', type: 'line', source: 'net-roads', minzoom: 5, filter: roadFilter, layout: {'line-join': 'round', 'line-cap': 'round'},
+      paint: {'line-color': mat(EDGE), 'line-width': roadPlus(1, [[2, .5], [6, 1.4], [9, 3]]), 'line-opacity': ['interpolate', ['linear'], ['zoom'], 3.6, ['case', ['==', ['get', 'cls'], 'highway'], .6, .3], 5.5, .9], 'line-blur': Z(2, .2, 7, .9)}}, roadsBefore),
     // surface
     L({id: 'net-road', type: 'line', source: 'net-roads', filter: roadFilter, layout: {'line-join': 'round', 'line-cap': 'round'},
       paint: {'line-color': mat(MAT), 'line-width': roadW(1), 'line-opacity': ['interpolate', ['linear'], ['zoom'], 3.6, ['case', ['==', ['get', 'cls'], 'highway'], 1, .55], 5.5, 1]}}, roadsBefore),
@@ -94,7 +104,7 @@ export function addNetworkLayers(map, data, {riversBefore, roadsBefore} = {}) {
         'line-dasharray': [.35, .45]}}, roadsBefore),
     // wheel ruts on unpaved surfaces
     ...[1, -1].map(side => L({id: 'net-ruts' + (side > 0 ? 'L' : 'R'), type: 'line', source: 'net-roads', minzoom: 6.4, filter: ['in', ['get', 'mat'], ['literal', ['earth', 'sand', 'snow', 'causeway', 'gravel']]],
-      paint: {'line-color': ['match', ['get', 'mat'], 'snow', '#9aa3ab', 'sand', '#a88c5a', '#5a4128'], 'line-width': roadW(.11), 'line-offset': ['*', side, roadW(.2)], 'line-opacity': .6}}, roadsBefore)),
+      paint: {'line-color': ['match', ['get', 'mat'], 'snow', '#9aa3ab', 'sand', '#a88c5a', '#5a4128'], 'line-width': roadW(.11), 'line-offset': roadPlus(.2, [[2, 0]], side), 'line-opacity': .6}}, roadsBefore)),
     // raised crown of the great roads
     L({id: 'net-crown', type: 'line', source: 'net-roads', minzoom: 5, filter: ['==', ['get', 'cls'], 'highway'],
       paint: {'line-color': '#f2e7cf', 'line-opacity': .22, 'line-width': roadW(.25), 'line-blur': roadW(.2)}}, roadsBefore),

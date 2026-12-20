@@ -130,12 +130,22 @@ export function motionPoint(item, nowMs) {
   return seg.at(-1);
 }
 
+// Stacking order of movers that share a spot: your own forces, then allies, armies and fleets, convoys and
+// travellers, sieges and campaigns, weather; stale sightings lowest. Higher is drawn on top (and tapped first).
+export function moverLayer(item) {
+  if (item.stale) return 1;
+  const base = {army: 7, column: 6, fleet: 6, caravan: 5, ship: 5, traveller: 5, siege: 4, campaign: 4, weather: 2}[item.kind] ?? 3;
+  return base + (item.own ? 20 : item.relation === 'allied' ? 10 : 0);
+}
 // Seasonal ground (atlas-season.js codes) as RGBA pixels, with a little grain so it reads as painted.
 export const GROUND_RGBA = Object.freeze({1: [246, 247, 250, 150], 2: [238, 242, 247, 150], 3: [96, 72, 44, 92], 4: [216, 172, 92, 70], 5: [222, 226, 228, 105], 6: [226, 234, 242, 58]});
-export function seasonPixels(codes, cols, rows) {
-  const px = new Uint8ClampedArray(cols * rows * 4);
+// Seasonal wash over the rest of the land (code 7), from the in-game date: fresh spring green, high-summer
+// gold, autumn russet; winter is already painted by frost and snow.
+export const SEASON_WASH = Object.freeze({spring: [126, 172, 84, 30], summer: [226, 184, 92, 34], autumn: [176, 98, 46, 46]});
+export function seasonPixels(codes, cols, rows, season = null) {
+  const px = new Uint8ClampedArray(cols * rows * 4), wash = SEASON_WASH[season];
   for (let k = 0; k < cols * rows && k < codes.length; k++) {
-    const c = GROUND_RGBA[codes[k]]; if (!c) continue;
+    const c = codes[k] === 7 ? wash : GROUND_RGBA[codes[k]]; if (!c) continue;
     let n = Math.imul(k, 2654435761) >>> 0; n = ((n ^ (n >>> 15)) >>> 0) % 1000 / 1000;
     const speckle = codes[k] === 3 ? (n < .55 ? 1 : .25) : .8 + n * .4;
     px[k * 4] = c[0]; px[k * 4 + 1] = c[1]; px[k * 4 + 2] = c[2]; px[k * 4 + 3] = Math.min(255, c[3] * speckle);
@@ -145,6 +155,51 @@ export function seasonPixels(codes, cols, rows) {
 // Bands are relative to the zoom that fits the whole continent on this screen (phones fit lower than desktops).
 export function zoomBand(z, base = 2.3) { return z < base + 1 ? 'continent' : z < base + 3.5 ? 'region' : 'local'; }
 export const ZOOM_BAND_LABEL = {continent: 'Continent', region: 'Kingdoms', local: 'Local'};
+
+// ---- Label placement (atlas round 2): zoom-gated tiers, priority order and variable anchors ----------
+// Settlement names appear by tier as you zoom in, relative to the zoom that fits the continent on this screen;
+// phones wait a little longer so a 390 px screen is never crowded.
+export const LABEL_TIERS = Object.freeze({city: 2.6, fortress: 3, religious: 3.5, fiefdom: 3.5, village: 4.2});
+export function labelTier(type, z, base = 2.3, phone = false) {
+  const need = LABEL_TIERS[type]; if (need == null) return false;
+  return z - base >= need + (phone ? .6 : 0);
+}
+export const LABEL_SIDES = Object.freeze(['bottom', 'right', 'left', 'top']);
+// The screen box of a label of size w x h placed on one side of its anchor point (x, y), `gap` px away.
+export function labelBox({x, y, w, h}, side, gap = 8) {
+  switch (side) {
+    case 'top': return {l: x - w / 2, t: y - gap - h, r: x + w / 2, b: y - gap};
+    case 'right': return {l: x + gap, t: y - h / 2, r: x + gap + w, b: y + h / 2};
+    case 'left': return {l: x - gap - w, t: y - h / 2, r: x - gap, b: y + h / 2};
+    case 'center': return {l: x - w / 2, t: y - h / 2, r: x + w / 2, b: y + h / 2};
+    default: return {l: x - w / 2, t: y + gap, r: x + w / 2, b: y + gap + h};
+  }
+}
+export const boxesOverlap = (a, b, pad = 0) => a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad;
+// Greedy placement, most important first (lower priority value wins; ids break ties): each label takes the
+// first side that stays inside the view and clear of the obstacles (map controls, movers) and of labels
+// already placed; a label with no free side is hidden. Pure, so it is tested in Node.
+//   cands: [{id, x, y, w, h, priority, sides?, gap?}]  ->  Map(id -> {side, box} | null)
+export function placeLabels(cands, {width, height, obstacles = [], pad = 2, edge = 3} = {}) {
+  const taken = obstacles.slice(), out = new Map();
+  const order = [...cands].sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const c of order) {
+    let pick = null;
+    for (const side of c.sides ?? LABEL_SIDES) {
+      const box = labelBox(c, side, c.gap ?? 8);
+      if (box.l < edge || box.t < edge || box.r > width - edge || box.b > height - edge) continue;
+      if (taken.some(o => boxesOverlap(o, box, pad))) continue;
+      pick = {side, box}; break;
+    }
+    out.set(c.id, pick);
+    if (pick) taken.push(pick.box);
+  }
+  return out;
+}
+// Marker offset (anchor 'center') that puts a w x h label on the chosen side of its point.
+export function labelOffset(side, w, h, gap = 8) {
+  return side === 'top' ? [0, -(gap + h / 2)] : side === 'right' ? [gap + w / 2, 0] : side === 'left' ? [-(gap + w / 2), 0] : side === 'center' ? [0, 0] : [0, gap + h / 2];
+}
 
 // A small heater shield in the bearer's tinctures and division (appearance.js heraldryOf).
 export function shieldSvg(arms, fallback = '#6b5a44', x = 6, y = 2, w = 20) {
@@ -209,7 +264,7 @@ function webglAvailable() {
 }
 async function rasterSource(width) {
   // Preferred: server PNG decoded natively by the browser. Fallback: legacy raw RGB endpoint.
-  const url = '/atlas/raster.png?v=2&w=' + width;
+  const url = '/atlas/raster.png?v=3&w=' + width; // v3: hillshade baked in (atlas round 2)
   const ok = await new Promise(resolve => { const img = new Image(); img.onload = () => resolve(true); img.onerror = () => resolve(false); img.src = url; });
   if (ok) return url;
   const rr = await fetch('/atlas/raster', {cache: 'no-store'});
@@ -250,7 +305,8 @@ export function activityTitle(item) {
 const ATLAS_CSS = `
 .ioActivity.ioStale{opacity:.62;filter:grayscale(.65) drop-shadow(0 1px 1px #30291d88)}
 .ioActivity.ioStale::after{content:"?";position:absolute;right:0;top:0;font:bold 12px Georgia,serif;color:#f6ecd0;background:#5a4a35;border-radius:50%;width:15px;height:15px;line-height:15px;text-align:center}
-.ioActivity{position:relative}
+/* Markers stay absolutely positioned (MapLibre places them by transform): never relative or static. */
+.maplibregl-marker.ioActivity{position:absolute}
 .ioActivity.ioAllied{filter:drop-shadow(0 0 3px #9fd3c7)}
 .ioActivity.ioMoving svg{animation:ioMarch 1.6s ease-in-out infinite alternate}
 @keyframes ioMarch{from{transform:translateY(0)}to{transform:translateY(-1.5px)}}
@@ -324,6 +380,7 @@ export async function mountAtlas(ctx) {
 
   const realmLabels = [];
   const markers = new Map();
+  const nameLabels = new Map(); // settlement name markers in view (applyZoomBand), placed by arrangeLabels
   const layerState = {borders: true, provinces: true, roads: true, trade: true, armies: true, travellers: true, weather: true, seasons: true};
   injectAtlasStyles();
   let clockOffset = 0, seasonSignature = null;
@@ -377,7 +434,7 @@ export async function mountAtlas(ctx) {
     seasonNow = sz.season;
     const {cols, rows, data} = sz.grid, c = document.createElement('canvas'); c.width = cols; c.height = rows;
     const ctx2 = c.getContext('2d'), im = ctx2.createImageData(cols, rows);
-    im.data.set(seasonPixels(decodeGrid(data, cols * rows), cols, rows)); ctx2.putImageData(im, 0, 0);
+    im.data.set(seasonPixels(decodeGrid(data, cols * rows), cols, rows, sz.season)); ctx2.putImageData(im, 0, 0);
     const url = c.toDataURL('image/png');
     if (map.getSource('seasonTint')) map.getSource('seasonTint').updateImage({url, coordinates: ATLAS_EXTENT});
     else { map.addSource('seasonTint', {type: 'image', url, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'seasonTint', type: 'raster', source: 'seasonTint', layout: {visibility: layerState.seasons ? 'visible' : 'none'}, paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': .9}}, map.getLayer('coastSurf') ? 'coastSurf' : 'provinceBorders'); }
@@ -408,13 +465,46 @@ export async function mountAtlas(ctx) {
     arrangeLabels();
     renderLegend();
   }
-  function arrangeLabels() {
-    const used = [];
-    for (const m of realmLabels) {
-      const el = m.getElement(); el.style.visibility = 'visible';
-      const b = el.getBoundingClientRect();
-      if (used.some(a => a.left < b.right + 4 && a.right > b.left - 4 && a.top < b.bottom + 4 && a.bottom > b.top - 4)) el.style.visibility = 'hidden'; else used.push(b);
+  // Labels: realm names first (clear of the map's own controls), then settlement names by tier and rank,
+  // each on the first free side of its icon, clear of controls, movers and the icons of other named places.
+  const phone = () => host.clientWidth < 600;
+  // Label sizes: settlement names are measured once (their text never changes), realm labels every time.
+  const sizeOf = (el, fresh = false) => { if (!fresh && el._ioSize) return el._ioSize; const v = [el.offsetWidth, el.offsetHeight]; if (!v[0]) return [60, 14]; if (!fresh) el._ioSize = v; return v; };
+  function chromeBoxes(origin) {
+    const boxes = [];
+    for (const el of host.querySelectorAll('.ioAtlasSearch, .ioAtlasResults:not([hidden]), .ioAtlasLegend, .ioAtlasCompass, .ioAtlasLayers button, .maplibregl-ctrl-group')) {
+      if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
+      const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+      boxes.push({l: r.left - origin.left, t: r.top - origin.top, r: r.right - origin.left, b: r.bottom - origin.top});
     }
+    return boxes;
+  }
+  function arrangeLabels() {
+    if (!host.isConnected) return;
+    const origin = mapEl.getBoundingClientRect(), width = origin.width, height = origin.height;
+    if (!width || !height) return;
+    const chrome = chromeBoxes(origin);
+    const realms = layerState.borders ? realmLabels : [];
+    const realmPick = placeLabels(realms.map((m, i) => { const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement(), true); return {id: 'realm-' + i, x: p.x, y: p.y, w, h, priority: i, sides: ['center']}; }), {width, height, obstacles: chrome, pad: 4});
+    realms.forEach((m, i) => { m.getElement().style.visibility = realmPick.get('realm-' + i) ? 'visible' : 'hidden'; });
+    const movers = [];
+    const moverSize = host.dataset.zoomBand === 'continent' ? 26 : 34;
+    for (const entry of markers.values()) { if (moverSize === 26 && entry.item?.kind === 'traveller') continue; const p = map.project(entry.marker.getLngLat()); if (p.x > -40 && p.y > -40 && p.x < width + 40 && p.y < height + 40) movers.push({l: p.x - moverSize / 2, t: p.y - moverSize / 2, r: p.x + moverSize / 2, b: p.y + moverSize / 2}); }
+    const cands = [], dots = [];
+    for (const [id, m] of nameLabels) {
+      const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement());
+      cands.push({id, x: p.x, y: p.y, w, h, priority: (TYPE_RANK[m._ioType] ?? 9) * 1000 + (m._ioOrder ?? 0)});
+      dots.push({l: p.x - 4, t: p.y - 4, r: p.x + 4, b: p.y + 4});
+    }
+    const placedRealms = [...realmPick.values()].filter(Boolean).map(v => v.box);
+    const pick = placeLabels(cands, {width, height, obstacles: [...chrome, ...placedRealms, ...movers, ...dots], pad: phone() ? 3 : 2});
+    let shown = 0;
+    for (const [id, m] of nameLabels) {
+      const v = pick.get(id), el = m.getElement();
+      if (!v) { el.style.visibility = 'hidden'; continue; }
+      const [w, h] = sizeOf(el); m.setOffset(labelOffset(v.side, w, h)); el.style.visibility = 'visible'; el.dataset.side = v.side; shown++;
+    }
+    host.dataset.labels = String(shown);
   }
   function tween(marker, to) {
     const from = marker.getLngLat(), start = performance.now();
@@ -439,7 +529,12 @@ export async function mountAtlas(ctx) {
         node.onclick = e => { e.stopPropagation(); const cur = entry.item; if (cur.kind === 'army' && cur.stale) return openPopup(cur.position, cur.commander ? cur.commander + '\u2019s army' : 'Reported army', [describeActivity(cur, regionName), cur.confidence != null ? 'Your agents rated the report ' + cur.confidence + '% reliable.' : null, 'This is old news, not live sight: travel there or send scouts to learn more.'], [], 'Last reported'); if (cur.kind === 'army' && cur.actorId) { const acts = armyActions(cur, state); return openInspector('army', cur.actorId, cur.own ? 'Your army' : cur.commander ?? 'Army', acts.length ? [...acts, militaryHandoff(cur)] : acts); } if (['traveller', 'fleet', 'column'].includes(cur.kind) || cur.merchant) return openPopup(cur.position, activityTitle(cur), [describeActivity(cur, regionName), cur.relation === 'allied' ? 'Allied: their movements are shared with you.' : cur.relation === 'observed' ? 'Seen in lands you observe.' : null], destinationActions(cur), regionName(cur.region ?? cur.from ?? '')); if ('army', cur.actorId, cur.own ? 'Your army' : cur.commander ?? 'Army', armyActions(cur, state)); if ((cur.kind === 'caravan' || cur.kind === 'ship') && cur.id) return openInspector('convoy', cur.id, cur.kind === 'ship' ? 'Merchant ship' : 'Caravan', []); openPopup(cur.position, cur.kind.replace(/^./, c => c.toUpperCase()), [describeActivity(cur, regionName)], armyActions(cur, state), regionName(cur.region ?? cur.from ?? '')); };
         markers.set(item.id, entry);
       } else if (item.motion) entry.marker.setLngLat(at); else tween(entry.marker, item.position);
-      entry.node.className = 'ioActivity ioActivity-' + item.kind + (item.own ? ' ioOwn' : '') + (item.stale ? ' ioStale' : '') + (item.relation === 'allied' ? ' ioAllied' : '') + (item.motion ? ' ioMoving' : '');
+      // Swap only our own classes: MapLibre's maplibregl-marker classes (absolute position, anchor) must stay, or
+      // every marker after the first falls into the normal flow, drawn sideways from where it is (atlas round 2).
+      const cls = ['ioActivity', 'ioActivity-' + item.kind, item.own && 'ioOwn', item.stale && 'ioStale', item.relation === 'allied' && 'ioAllied', item.motion && 'ioMoving'].filter(Boolean);
+      if (entry.cls) entry.node.classList.remove(...entry.cls);
+      entry.node.classList.add(...cls); entry.cls = cls;
+      entry.node.style.zIndex = String(moverLayer(item)); // your own forces on top where parties share a spot
       if (entry.svg !== svg) { entry.node.innerHTML = '<svg viewBox="0 -10 44 44" width="40" height="40" aria-hidden="true">' + svg + '</svg>'; entry.svg = svg; }
       entry.item = item;
       entry.node.setAttribute('aria-label', describeActivity(item, regionName));
@@ -448,16 +543,18 @@ export async function mountAtlas(ctx) {
     for (const [id, entry] of markers) if (!keep.has(id)) { entry.marker.remove(); markers.delete(id); }
     // Today's leg of every visible moving party: where it is heading on its real road before tomorrow.
     map.getSource('io-legs')?.setData({type: 'FeatureCollection', features: (data.items ?? []).filter(i => i.motion?.segment?.length > 1 && keep.has(i.id)).map(i => ({type: 'Feature', properties: {own: !!i.own, kind: i.kind}, geometry: {type: 'LineString', coordinates: i.motion.segment}}))});
-    renderLegend();
+    renderLegend(); arrangeLabels();
   }
   function renderLegend() {
     const legend = host.querySelector('.ioAtlasLegend');
     const c = live?.counts ?? {};
     const parts = [];
-    if (political) parts.push(political.realms.length + ' realms');
+    const compact = host.clientWidth < 600; // one line on a phone: no realm count, no zero counts
+    if (political && !compact) parts.push(political.realms.length + ' realms');
     parts.unshift(ZOOM_BAND_LABEL[host.dataset.zoomBand] ?? 'Continent');
     if (seasonNow) parts.unshift(seasonNow.replace(/^./, x => x.toUpperCase()));
-    parts.push((c.army ?? 0) + ' armies', ((c.caravan ?? 0) + (c.ship ?? 0)) + ' trade convoys');
+    if (!compact || c.army) parts.push((c.army ?? 0) + ' armies');
+    if (!compact || c.caravan || c.ship) parts.push(((c.caravan ?? 0) + (c.ship ?? 0)) + ' trade convoys');
     if (c.traveller) parts.push(c.traveller + ' travellers');
     if (c.fleet) parts.push(c.fleet + ' fleets');
     if (c.column) parts.push(c.column + ' columns');
@@ -544,7 +641,7 @@ export async function mountAtlas(ctx) {
     globalThis.__ioRoutesLoaded = loadActive();
     globalThis.__ioAtlasNetwork = (async () => {
     try {
-      const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=1')]);
+      const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=2')]);
       if (!net || !host.isConnected) return false;
       const ids = mod.addNetworkLayers(map, net, {riversBefore: 'provinceBorders', roadsBefore: 'flows'});
       for (const id of ['rivers', 'roads']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
@@ -556,35 +653,30 @@ export async function mountAtlas(ctx) {
   })();
   map.on('mouseenter', 'settlementArt', () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', 'settlementArt', () => { map.getCanvas().style.cursor = ''; });
-  map.on('moveend', arrangeLabels); map.on('resize', arrangeLabels);
+  map.on('resize', arrangeLabels);
   // Meaningful zoom levels: continent (realms and great movements), kingdoms (borders, provinces, every
-  // party on the roads) and local (settlement names, today's legs). Names are HTML labels for the few
-  // settlements in view, so no glyph server is needed.
-  const placeLabels = new Map();
+  // party on the roads, city names) and local (lesser settlement names, today's legs). Names are HTML labels
+  // for the settlements in view, so no glyph server is needed; arrangeLabels places them without overlap.
   let baseZoom = null;
   function applyZoomBand() {
-    const band = zoomBand(map.getZoom(), baseZoom ?? 2.3);
+    const z = map.getZoom(), band = zoomBand(z, baseZoom ?? 2.3);
     if (host.dataset.zoomBand !== band) { host.dataset.zoomBand = band; renderLegend(); }
-    const wanted = new Set();
-    if (band === 'local') {
-      const b = map.getBounds(), inView = [];
-      for (const q of mapData.settlements ?? []) { const c = coord(q.mapX ?? q.x, q.mapY ?? q.y); if (c[0] > b.getWest() && c[0] < b.getEast() && c[1] > b.getSouth() && c[1] < b.getNorth()) inView.push([TYPE_RANK[q.type] ?? 9, q, c]); }
-      inView.sort((a, b2) => a[0] - b2[0] || a[1].name.localeCompare(b2[1].name));
-      for (const [, q, c] of inView.slice(0, touch ? 18 : 36)) {
-        wanted.add(q.id);
-        if (placeLabels.has(q.id)) continue;
-        const el = document.createElement('div'); el.className = 'ioPlaceLabel ioPlace-' + q.type; el.textContent = q.name;
-        placeLabels.set(q.id, new maplibregl.Marker({element: el, anchor: 'top', offset: [0, 9]}).setLngLat(c).addTo(map));
-      }
+    const wanted = new Set(), b = map.getBounds(), inView = [];
+    for (const q of mapData.settlements ?? []) {
+      if (!labelTier(q.type, z, baseZoom ?? 2.3, phone())) continue;
+      const c = coord(q.mapX ?? q.x, q.mapY ?? q.y);
+      if (c[0] > b.getWest() && c[0] < b.getEast() && c[1] > b.getSouth() && c[1] < b.getNorth()) inView.push([TYPE_RANK[q.type] ?? 9, q, c]);
     }
-    for (const [id, m] of placeLabels) if (!wanted.has(id)) { m.remove(); placeLabels.delete(id); }
-    // Larger places win: a label that would overlap a more important one (or a realm name) is hidden.
-    const used = realmLabels.filter(m => m.getElement().style.visibility !== 'hidden').map(m => m.getElement().getBoundingClientRect());
-    for (const id of wanted) {
-      const el = placeLabels.get(id)?.getElement(); if (!el) continue;
-      el.style.visibility = 'visible'; const b = el.getBoundingClientRect();
-      if (used.some(a => a.left < b.right + 3 && a.right > b.left - 3 && a.top < b.bottom + 2 && a.bottom > b.top - 2)) el.style.visibility = 'hidden'; else used.push(b);
-    }
+    inView.sort((a, b2) => a[0] - b2[0] || a[1].name.localeCompare(b2[1].name));
+    inView.slice(0, phone() ? 40 : 90).forEach(([, q, c], order) => {
+      wanted.add(q.id);
+      const have = nameLabels.get(q.id); if (have) { have._ioOrder = order; return; }
+      const el = document.createElement('div'); el.className = 'ioPlaceLabel ioPlace-' + q.type; el.textContent = q.name; el.style.visibility = 'hidden';
+      const m = new maplibregl.Marker({element: el, anchor: 'center'}).setLngLat(c).addTo(map); m._ioType = q.type; m._ioOrder = order;
+      nameLabels.set(q.id, m);
+    });
+    for (const [id, m] of nameLabels) if (!wanted.has(id)) { m.remove(); nameLabels.delete(id); }
+    arrangeLabels();
   }
   map.on('moveend', applyZoomBand); applyZoomBand();
   // Moving parties glide along today's leg (once a second; nothing runs while the atlas is hidden).

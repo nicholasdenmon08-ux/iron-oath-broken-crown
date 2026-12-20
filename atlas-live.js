@@ -15,6 +15,9 @@ export {visualPosition, roadPath};
 import {initializeGeography} from './geography.js';
 import {atlasSight, relationTo, armySight, dayProgress, travelRegion, destinationKnown, nameable, reportedArmies, homeRegion} from './atlas-sight.js';
 import {heraldryOf} from './appearance.js';
+import {seaLane, distanceToSea, anchorage} from './atlas-sea.js';
+import {withRelief} from './atlas-relief.js';
+export {seaLane};
 import {DAY_MS} from './world-clock.js';
 
 export const ATLAS_LIVE_VERSION = 1;
@@ -203,6 +206,8 @@ function along(path, f) {
   }
   return {point: path.at(-1), heading: 0};
 }
+// At most n points of a path, evenly spaced, ends kept (sea-lane flows stay small on the wire).
+export function thin(path, n) { if (path.length <= n) return path; const step = (path.length - 1) / (n - 1); return Array.from({length: n}, (_, k) => path[Math.round(k * step)]); }
 export function regionSeat(w, regionId) {
   const p = w.geography?.places?.[regionId];
   return p ? visualPosition(p) : null;
@@ -246,15 +251,17 @@ export function armsOf(w, actor) {
   return {field: h.colours?.field ?? '#6b5a44', other: h.colours?.other ?? '#e8e4d8', division: h.division ?? 'plain', charge: h.charge ?? 'none'};
 }
 export function fleetLabel(n) { return n >= 30 ? 'armada' : n >= 10 ? 'fleet' : n >= 3 ? 'squadron' : 'a few ships'; }
-// A coastal place of a region (nearest coast settlement or site to its seat), for ships and fleets.
+// The port of a region for ships and fleets: its most coastal place (atlas round 2; before, any place tagged
+// 'coast' nearest the seat, which could stand far inland). Sea routes between ports follow seaLane.
 const portCache = new WeakMap();
 export function portOf(w, regionId) {
   const g = w.geography; if (!g) return null;
   let ports = portCache.get(g.places);
   if (!ports) portCache.set(g.places, ports = new Map());
   if (ports.has(regionId)) return ports.get(regionId);
+  // The region's place standing closest to open water (as drawn), then nearest its seat; ids break ties.
   const seat = regionSeat(w, regionId); let best = null, bd = Infinity;
-  if (seat) for (const p of Object.values(g.places)) if (p.region === regionId && p.terrain === 'coast') { const q = visualPosition(p), d = (q[0] - seat[0]) ** 2 + (q[1] - seat[1]) ** 2; if (d < bd) { bd = d; best = q; } }
+  if (seat) for (const p of Object.values(g.places).filter(p => p.region === regionId).sort((x, y) => x.id < y.id ? -1 : x.id > y.id ? 1 : 0)) { const q = visualPosition(p), d = distanceToSea(q[0], q[1]) * 1000 + Math.hypot(q[0] - seat[0], q[1] - seat[1]); if (d < bd) { bd = d; best = q; } }
   const value = best ?? seat; ports.set(regionId, value);
   return value;
 }
@@ -264,7 +271,7 @@ function placePoint(w, id) { const p = w.geography?.places?.[id]; return p ? vis
 function travelPath(w, t, originRegion) {
   if (t.route?.edges?.length) { const pts = routePoints(w, t.route); if (pts?.length > 1) return pts; }
   const destRegion = w.regions[t.destination] ? t.destination : w.geography?.places?.[t.destination]?.region;
-  if (t.mode === 'sea') { const a = portOf(w, originRegion), b = portOf(w, destRegion); return a && b ? [a, b] : null; }
+  if (t.mode === 'sea') { const a = portOf(w, originRegion), b = portOf(w, destRegion); return a && b ? seaLane(a, b) : null; }
   const a = regionSeat(w, originRegion), b = w.regions[t.destination] ? regionSeat(w, t.destination) : placePoint(w, t.destination);
   return a && b ? roadPath(a, b) : null;
 }
@@ -284,7 +291,7 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
     const own = t.id === viewerId;
     if (t.status !== 'traveling' || !(own || (seen.has(t.from) && seen.has(t.to)))) continue;
     const a = regionSeat(w, t.from), b = regionSeat(w, t.to); if (!a || !b) continue;
-    const sea = t.mode === 'sea', path = sea ? [portOf(w, t.from), portOf(w, t.to)] : roadPath(a, b);
+    const sea = t.mode === 'sea', path = sea ? seaLane(portOf(w, t.from), portOf(w, t.to)) ?? [a, b] : roadPath(a, b);
     const tl = timeline(w, {due: t.due, departed: t.due - 3}, 3, clock);
     items.push({id: 'trade-' + hashString(key).toString(36), kind: sea ? 'ship' : 'caravan', own, relation: own ? 'own' : 'observed', from: t.from, to: t.to, good: t.good,
       quantity: own ? t.quantity : undefined, eta: Math.max(0, t.due - w.day), ...placed(path, tl)});
@@ -355,8 +362,8 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
     const region = v ? travelRegion(w, t, v.from, dayProgress(w, t, 3)) : f.region;
     if (!relation && !seen.has(region)) continue;
     let where;
-    if (v) { const a = portOf(w, v.from), b = portOf(w, v.to); if (!a || !b) continue; where = placed([a, b], timeline(w, t, 3, clock)); }
-    else { const p = portOf(w, f.region); if (!p) continue; where = {...staticAt(jitter(p, f.id, 2, 3)), progress: null, heading: 0}; }
+    if (v) { const a = portOf(w, v.from), b = portOf(w, v.to); if (!a || !b) continue; where = placed(seaLane(a, b), timeline(w, t, 3, clock)); }
+    else { const p = portOf(w, f.region); if (!p) continue; where = {...staticAt(anchorage(p, f.id)), progress: null, heading: 0}; }
     const owner = w.actors[f.owner], known = v && destinationKnown(sight, relation ?? 'observed', v.to);
     items.push({id: 'fleet-' + hashString(f.id).toString(36), kind: 'fleet', own, relation: relation ?? 'observed', region, ships: own ? f.ships : undefined, strength: fleetLabel(f.ships),
       admiral: named(w.actors[f.admiral]), owner: named(owner), arms: named(owner) ? armsOf(w, owner) : null, color: colorOf(owner), sailing: !!v,
@@ -400,7 +407,7 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
     signature: political.signature, quiet, items: shown, truncated: items.length > limit, counts,
     flows: [...flows.values()].map(f => {
       const a = regionSeat(w, f.from), b = regionSeat(w, f.to);
-      return {...f, coordinates: (f.sea ? [portOf(w, f.from), portOf(w, f.to)] : roadPath(a, b)).map(toMap)};
+      return {...f, coordinates: (f.sea ? thin(seaLane(portOf(w, f.from), portOf(w, f.to)) ?? [a, b], 64) : roadPath(a, b)).map(toMap)};
     })};
 }
 
@@ -415,16 +422,16 @@ function chunk(type, data) {
   const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
   return Buffer.concat([head, data, crc]);
 }
-export function encodePNG(rgb, width, height) {
-  if (!Number.isInteger(width) || !Number.isInteger(height) || rgb.length !== width * height * 3) throw Error('invalid raster');
-  const stride = width * 3, raw = Buffer.alloc((stride + 1) * height);
+export function encodePNG(rgb, width, height, channels = 3) {
+  if (![3, 4].includes(channels) || !Number.isInteger(width) || !Number.isInteger(height) || rgb.length !== width * height * channels) throw Error('invalid raster');
+  const stride = width * channels, raw = Buffer.alloc((stride + 1) * height);
   for (let y = 0; y < height; y++) {
     // Filter type 1 (Sub) compresses smooth terrain gradients well and is cheap to compute.
     const o = y * (stride + 1), s = y * stride; raw[o] = 1;
-    for (let x = 0; x < stride; x++) raw[o + 1 + x] = (rgb[s + x] - (x >= 3 ? rgb[s + x - 3] : 0)) & 255;
+    for (let x = 0; x < stride; x++) raw[o + 1 + x] = (rgb[s + x] - (x >= channels ? rgb[s + x - channels] : 0)) & 255;
   }
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = channels === 4 ? 6 : 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, {level: 9})), chunk('IEND', Buffer.alloc(0))]);
 }
 const pngCache = new Map();
@@ -444,6 +451,7 @@ export function featherEdges(px, w, h, margin = Math.round(w * .06)) {
 export function rasterPNG(width = 1500) {
   const w = RASTER_WIDTHS.includes(width) ? width : 1500, h = Math.round(w * 2 / 3);
   let png = pngCache.get(w);
-  if (!png) { png = encodePNG(featherEdges(terrainRaster(w, h), w, h), w, h); pngCache.set(w, png); }
+  // Hillshade (atlas-relief.js) is baked into the painted raster: relief at no cost per frame.
+  if (!png) { png = encodePNG(featherEdges(withRelief(terrainRaster(w, h), w, h), w, h), w, h); pngCache.set(w, png); }
   return {png, width: w, height: h};
 }
