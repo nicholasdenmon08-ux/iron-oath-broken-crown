@@ -186,14 +186,20 @@ export function paintAt(x, y, ps = .2) {
     // spurs branch off perpendicular to it with valleys between, lower away from the crest; fine noise is faint.
     const mtn = clamp((h - 650) / 1300), sm = mtn * mtn * (3 - 2 * mtn), dd = Math.max(.25, ps * 1.2);
     const relief = (u, w) => {
-      const dy = w - (65 + 23 * Math.sin(u / 47) + 7 * Math.sin(u / 11)), ad = Math.abs(dy);
-      const along = u + dy * .25 * Math.sign(dy) + (noise(u / 9, w / 9) - .5) * 3; // spurs lean down-slope
-      const spur = 1 - Math.abs(noise(along / 3.4, ad / 14) * 2 - 1), spur2 = 1 - Math.abs(noise(along / 1.5 + 30, ad / 6) * 2 - 1);
-      const fall = Math.max(0, 1 - ad / 16);
-      return elevation(u, w) + 420 * fall * spur + 150 * fall * spur2 - 90 * Math.min(ad, 12) + 25 * noise(u * 2.5, w * 2.5);
+      const dy = w - (65 + 23 * Math.sin(u / 47) + 7 * Math.sin(u / 11)), ad = Math.abs(dy), fall = Math.max(0, 1 - ad / 20);
+      // a chain of separate summits along the crest, at varying heights
+      const summits = Math.max(0, noise(u / 4.2 + 3, 7) - .35) * 900 * Math.max(0, 1 - ad / 9);
+      // a broad massif of peaks across the whole band: isotropic ridged noise, two octaves
+      const peaks = (1 - Math.abs(noise(u / 4.6 + 11, w / 4.6) * 2 - 1)) * 380 + (1 - Math.abs(noise(u / 2 - 7, w / 2 + 4) * 2 - 1)) * 150;
+      // spurs on both flanks, varying in length and leaning down-slope in different directions
+      const lean = (noise(u / 7, w / 7 + 19) - .5) * 1.6, along = u + dy * lean;
+      const spur = (1 - Math.abs(noise(along / 2.8, ad / (6 + 8 * noise(u / 10, 3))) * 2 - 1)) * 260;
+      // rounded foothills at the edge of the range
+      const foot = noise(u / 1.8 + 40, w / 1.8) * 140 * clamp(1 - Math.abs(ad - 15) / 7);
+      return elevation(u, w) + fall * (summits + peaks + spur) + foot + 20 * noise(u * 2.5, w * 2.5);
     };
     const gx = (relief(x + dd, y) - relief(x - dd, y)) / (2 * dd), gy = (relief(x, y + dd) - relief(x, y - dd)) / (2 * dd);
-    const lit = clamp(.5 + (gx + gy) * .0028), t = clamp((h - 1250) / 800); // facing the north-west sun: lit
+    const lit = clamp(.5 + (gx + gy) * .0022), t = clamp((h - 1250) / 800); // facing the north-west sun: lit
     c = mix(c, mix([92, 86, 76], [122, 116, 104], noise(x * .5, y * .5)), t);
     c = mix(c, lit < .5 ? [34, 40, 50] : [168, 160, 144], (lit < .5 ? Math.min(.8, (.5 - lit) * 1.8) : Math.min(.5, (lit - .5) * 1.3)) * sm);
     const dy = Math.abs(y - (65 + 23 * Math.sin(x / 47) + 7 * Math.sin(x / 11)));
