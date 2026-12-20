@@ -428,20 +428,29 @@ export function buildIsoTown(s, env) {
   const doors = L.buildings.filter(b => b.kind !== 'well').map(b => [b.door[0], Math.min(map.rows - 1, b.door[1])]);
   const stallCells = L.buildings.filter(b => b.kind === 'market').flatMap(b => [[b.tx + 2, b.ty + 3], [b.tx + 6, b.ty + 3], [b.tx + 4, b.ty + 5]]);
   const byId = new Map(L.buildings.map(b => [b.id, b]));
-  for (const p of present.slice(0, 40)) {
+  // Round 5: the schedule decides where a named person is and how they move there. Merchants keep their stall (pacing a
+  // step or two), workers stay at their workshop's door, people at home or at prayer linger by that door, soldiers on
+  // watch patrol the lanes under the walls between towers; only people out and about walk across town.
+  const lanes = map.paths ?? [], near = (cell, k, r) => { const c = lanes.filter(([x, y]) => Math.abs(x - cell[0]) + Math.abs(y - cell[1]) <= k && (x !== cell[0] || y !== cell[1])); return c.length ? c[Math.floor(r() * c.length)] : null; };
+  const patrol = []; if (L.walls?.towers?.length) for (const t of L.walls.towers) { let best = null, bd = 1e9; for (const [x, y] of lanes) { const d = Math.abs(x - t[0]) + Math.abs(y - t[1]); if (d < bd) { bd = d; best = [x, y]; } } if (best && bd <= 8 && !patrol.some(q => q[0] === best[0] && q[1] === best[1])) patrol.push(best); }
+  const placed = bakedStats.placed = {stall: 0, work: 0, home: 0, patrol: 0, about: 0};
+  present.slice(0, 40).forEach((p, idx) => {
     const r = rng('walk:' + p.id + ':' + view.day), role = (p.professions ?? []).join(' ');
     const pool = /merchant|trader/.test(role) && stallCells.length ? stallCells : doors;
-    // The person's own schedule (npc-schedule.js, sent with the view) places them: they start at the door of the
-    // building their hour takes them to and walk from there, so the town is right from the first frame.
-    const at = p.schedule?.building && byId.get(p.schedule.building), home = at && at.kind !== 'well' ? [at.door[0], Math.min(map.rows - 1, at.door[1])] : null;
-    const a = home ?? pool[Math.floor(r() * pool.length)], z = pool[Math.floor(r() * pool.length)];
+    const sc = p.schedule, at = sc?.building && byId.get(sc.building), door = at && at.kind !== 'well' ? [at.door[0], Math.min(map.rows - 1, at.door[1])] : null;
+    let a, z, mode;
+    if (/soldier|swordsman|guard/.test(role) && patrol.length > 1 && (!at || ['keep', 'barracks', 'market', 'gate', 'hall'].includes(at.kind))) { const i = Math.floor(r() * patrol.length); a = patrol[i]; z = patrol[(i + 1) % patrol.length]; mode = 'patrol'; }
+    else if (at?.kind === 'market' && stallCells.length) { a = stallCells[Math.floor(r() * stallCells.length)]; z = near(a, 2, r) ?? a; mode = 'stall'; }
+    else if (door) { a = door; z = near(door, 2, r) ?? door; mode = at.kind === 'house' ? 'home' : 'work'; }
+    else { a = pool[Math.floor(r() * pool.length)]; z = pool[Math.floor(r() * pool.length)]; mode = 'about'; }
+    placed[mode]++;
     const cells = walkPath(map, a, z) ?? [a];
     const spr = addFigure(p, cells[0]); s.__objects.set(p.id, spr);
     const walk = spr.__walk = isoWalker(spr, cells, {speed: .9 + r() * .7});
     spr.__name = p.name;
     spr.__person = p; // picked by the scene-level person picker below (generous, drift-tolerant, wins over buildings)
-    spr.__schedule = p.schedule ?? null;
-  }
+    spr.__schedule = p.schedule ?? null; spr.__placement = mode;
+  });
   // Decorative townsfolk (round 4; presentation only, HD towns): the named people present are few, so the streets of a
   // town with many households read empty. A handful of anonymous passers-by, scaled to the households the town plan
   // draws, the named resident count and the hour, walk between doors. They are never interactive, never in s.__objects (the picker and selection only see named
