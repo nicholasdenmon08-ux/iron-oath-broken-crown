@@ -1,4 +1,5 @@
 // Public grain is distinct from household food and commercial market inventory.
+import {releaseGranary} from './public-finance.js';
 export function provisionsTick(w){
  if(w.day%7)return;
  const regions=Object.values(w.regions),s=w.provisions??={lastDay:-1};
@@ -9,6 +10,7 @@ export function provisionsTick(w){
  const demand=r.foodDemand;
  if(r.foodSupply>7*demand){const n=Math.min(Math.floor(r.foodSupply-7*demand),Math.max(0,14*demand-r.grainReserve),demand);r.foodSupply-=n;r.grainReserve+=n;}
  if(r.foodSupply<2*demand){const n=Math.min(r.grainReserve,2*demand-r.foodSupply);r.grainReserve-=n;r.foodSupply+=n;}
+ releaseGranary(r);
  }
  for(const r of regions){
  if(!(r.foodDemand>0&&r.foodSupply<2*r.foodDemand&&r.treasury>0))continue;
