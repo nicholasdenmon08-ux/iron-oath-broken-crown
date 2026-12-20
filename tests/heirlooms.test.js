@@ -76,3 +76,14 @@ test('storied items are visibly marked in appearance and the army inspection, wi
   assert.equal(appearanceOf(w, a.id).worn.main.storied, true);
   const gear = inspectArmy(w, a.id, a.id).commanderGear; assert.match(gear.find(g => g.slot === 'main').name, /^\u2726 .*heirloom/);
 });
+
+test('the Grand Library receives documented battle and capture records and keeps legends disputed, through its deposit API', async () => {
+  const {recordsAbout, migrateKnowledge} = await import('../knowledge.js'); const {institutionTick} = await import('../institutions.js');
+  const {w, a, b} = armies(); institutionTick(w); migrateKnowledge(w);
+  const rec = engage(w, a.id, b.id, SECRET); tacticalAction(w, a.id, {action: 'deploy', placements: []}, SECRET); tacticalAction(w, a.id, {action: 'surrender'}, SECRET);
+  assert.ok(rec.archive.length >= 2, JSON.stringify(rec.archive));
+  const battle = recordsAbout(w, b.id, 'battle', rec.id); assert.equal(battle.documented.length, 1); assert.equal(battle.disputed.length, 0);
+  assert.equal(recordsAbout(w, b.id, 'item', 'blade-1').documented.length, 1);
+  const legends = rec.archive.filter(x => x.key.startsWith('legend:'));
+  for (const l of legends) assert.equal(l.reliability, 'disputed');
+});

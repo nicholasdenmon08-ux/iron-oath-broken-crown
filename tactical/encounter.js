@@ -18,6 +18,15 @@ import {WARDROBE} from '../apparel.js';
 import {injure} from '../life.js';
 import {death} from '../world.js';
 import {draw} from '../variation.js';
+import {depositRecord} from '../knowledge.js';
+
+// Significant outcomes go to the Grand Library through its public deposit API (idempotent keys, its own daily
+// and total limits, its own privacy filters). A refused deposit never blocks the battle's settlement.
+const plain = t => String(t ?? '').replace(/[^\p{L}\p{N}' ,.()-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 78) || 'Unnamed';
+function archive(w, rec, entry) {
+  try { const r = depositRecord(w, {...entry, subject: {...entry.subject, name: plain(entry.subject.name)}}); (rec.archive ??= []).push({key: entry.key, ...r}); return r; }
+  catch (e) { (rec.archive ??= []).push({key: entry.key, refused: e.message}); return null; }
+}
 
 const need = (ok, msg) => { if (!ok) throw Error(msg); };
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
@@ -168,6 +177,8 @@ function takeItem(w, fromId, toId, itemId, rec, why) {
   // Taken back by someone who once owned it is a recovery, not a capture.
   const back = (item.history ?? []).some(e => e.owner === toId && e.event !== 'captured');
   appendItemEvent(item, {id: rec.id + ':' + (back ? 'recovered' : 'captured') + ':' + itemId, itemId, event: back ? 'recovered' : 'captured', day: w.day, owner: toId, from: fromId, battleId: rec.id, how: why});
+  archive(w, rec, {key: 'heirloom:' + itemId + ':' + rec.id + ':' + (back ? 'recovered' : 'captured'), kind: 'heirloom', subject: {type: 'item', id: itemId, name: item.name ?? WARDROBE[item.type]?.name ?? item.type}, verified: true, source: 'witnessed', region: rec.region, actors: [fromId, toId],
+    facts: {event: back ? 'recovered' : 'captured', battle: rec.id, fame: itemFame(item).tier}});
   return item;
 }
 function deed(w, id, rec, text, k) {
@@ -176,6 +187,7 @@ function deed(w, id, rec, text, k) {
   const dk = rec.id + ':' + k; if (m.deeds.some(d => d.key === dk)) return false;
   m.deeds.push({key: dk, battleId: rec.id, day: w.day, deed: text}); if (m.deeds.length > 60) m.deeds.splice(0, m.deeds.length - 60);
   m.heroicDeeds = (m.heroicDeeds ?? 0) + 1;
+  archive(w, rec, {key: 'deed:' + dk, kind: 'deed', subject: {type: 'person', id, name: a.name}, verified: true, source: 'witnessed', region: rec.region, actors: [id], facts: {battle: rec.id, deed: plain(text).slice(0, 58), deeds: m.heroicDeeds}});
   const rank = rankOf(m.heroicDeeds), title = {distinguished: 'Distinguished in the field', renowned: 'Renowned captain', heroic: 'Hero of the realm', legendary: 'Legend of the Broken Crown'}[rank];
   m.honors ??= []; if (title && !m.honors.includes(title)) m.honors.push(title);
   return true;
@@ -253,6 +265,7 @@ export function settle(w, rec, secret) {
   // What the soldiers say afterwards: a tale about the victor's notable blade, kept as unverified legend only.
   if (s.winner !== null) { const v = w.actors[winnerId], blade = v?.items?.[v?.equipment?.main];
     if (blade && notable(blade)) { const tales = ['that it never once broke in the hand that bore it', 'that it was quenched in a river at night by the first smith of the house', 'that the enemy line wavered at the sight of it', 'that it has drunk the blood of a hundred men'];
+      archive(w, rec, {key: 'legend:' + rec.id + ':' + blade.id, kind: 'heirloom', subject: {type: 'item', id: blade.id, name: blade.name ?? WARDROBE[blade.type]?.name ?? 'blade'}, verified: false, source: 'legend', region: rec.region, actors: [winnerId], facts: {told: 'by soldiers after battle', battle: rec.id}});
       addLegend(blade, {id: rec.id + ':tale', claim: 'Soldiers of ' + v.name + ' say of ' + (blade.name ?? WARDROBE[blade.type]?.name ?? 'the blade') + ' ' + tales[Math.floor(rand('tale') * tales.length)] + '.', source: 'social-memory', day: w.day, teller: winnerId}); } }
   // Reputation and the commanders' records.
   const commanders = [rec.attacker, rec.defender];
@@ -275,6 +288,9 @@ export function settle(w, rec, secret) {
   chron.events.push({id: ++chron.serial, day: w.day, type: 'battle', actor: winnerId ?? rec.attacker, name: title, related: [...new Set([...commanders, ...Object.keys(rec.people)])].filter(x => x !== (winnerId ?? rec.attacker)), battle: rec.id, place: rec.place, summary});
   const result = {id: rec.id, title, day: w.day, place: rec.place, placeName, region: rec.region, terrain: s.terrainKind, weather: s.weather, outcome: s.outcome, turns: s.turn - 1, attacker: rec.attacker, defender: rec.defender, winner: winnerId,
     summary, sides: [side(ra), side(rd)], people, fates};
+  archive(w, rec, {key: 'battle:' + rec.id, kind: 'battle', subject: {type: 'battle', id: rec.id, name: title}, verified: true, source: 'witnessed', region: rec.region, actors: [...new Set([...commanders, ...Object.keys(rec.people)])],
+    facts: {outcome: s.outcome, winnerSide: s.winner === null ? 'none' : s.winner === 0 ? 'attacker' : 'defender', attackerMen: ra.initial, defenderMen: rd.initial, attackerFallen: ra.fallen, defenderFallen: rd.fallen, taken: ra.captured + rd.captured, turns: s.turn - 1}});
+  result.archive = (rec.archive ?? []).map(x => ({key: x.key, reliability: x.reliability ?? null, refused: x.refused ?? null}));
   const t = tacticalState(w); t.history.push(result); if (t.history.length > 200) t.history.splice(0, t.history.length - 200);
   for (const p of Object.keys(rec.people)) if (t.active[p] === rec.id) delete t.active[p];
   rec.settled = true; rec.result = result; rec.state.log = rec.state.log.slice(-40);
