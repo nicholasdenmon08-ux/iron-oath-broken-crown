@@ -75,10 +75,30 @@ Requirements already built into the code paths:
 1. **Settlement acceptance.** Nicholas's live re-test of the settlement fixes is pending.
 2. **Three apprenticeship systems** coexist (`advancement.js`, `institutions.js`, `mentorship.js`). The new one
    respects the old limits; merging them is a later decision.
-3. **Cinematic art and sprite art have no approved images yet.** A reviewer must set categories, rights and
-   approvals. 2,071 unique images were found in Merlin's registry; 21 are first-pass candidates.
+3. **Cinematic art is only partly approved.** Rowan approved 10 images on 2026-12-20; they are live in
+   settlement and venue headers, filtered by kingdom. The remaining batches await Rowan's or Merlin's review.
 4. **Straw and stone** need prices, demand and depletion before they can be traded.
 5. **Raw ID questions.** Many advanced actions still ask for an ID. The themed dialog offers names, but
    purpose-built pickers are pending.
 6. **No physical-device benchmarks.** Mobile figures are emulated.
 7. **`rowan-realism-trade` not merged.** Its `advancement.js` and food-spoilage changes need their own tests.
+
+## Overnight results (2026-12-20)
+
+Merged into `rowan-chat-development` and deployed as integration-ui 0.40.48. The live world clock ran
+through every deploy without a reset or manual advance: day 6 at 04:48Z to day 16 at 14:18Z, with no
+failures.
+
+| Area | Delivered | Verified | Open |
+|---|---|---|---|
+| Westmark visuals | Baked granite kit, HD walls, layout-free ground tiles, regional styles | 55–60 fps desktop, 60 fps emulated phone, 6.4 MB of art; `docs/screenshots/westmark/compare-03.jpg`, `compare-04.jpg` | Grass too saturated, tiles visibly repeat, plaza not distinct, no weather, few people; phone heap 99 MB needs a real device |
+| Remote rendering | Signed Blender jobs to the RunPod RTX 4090 (`docs/remote-rendering.md`) | Test job rendered with OptiX and returned verified checksums | Production rounds not yet moved to the pod |
+| Atlas | Live movers (armies, caravans, fleets, travellers, camps) behind fog of war | 22/22 tour steps, desktop and phone, 60 fps | Fleets sail straight lines; phone labels overlap; no hillshade |
+| Tactical battle | One playable field encounter: deployment, formations, morale, fatigue, reserves, retreat, surrender, casualties to real soldiers | Balance at 1:1 is 49/42/9 (win/loss/draw), 1.3:1 is 91%, 2:1 is 100% | River battles often reach nightfall; procedural art; NPC-vs-NPC battles still abstract |
+| Heirlooms | Provenance, deeds, damage, capture and recovery; verified history kept apart from rumour | Unit tests; routes refuse without login | — |
+| Grand Library | Manuscripts, copying, research, mentorship | 9/9 capture steps | Rowan may have lost library leadership on the live world before the fix |
+| Economy | Structural fixes for granaries, treasuries and unrest, with no injected resources | 600 NPCs × 730 days: treasury-short region-days 2,165 → 1, famine 26 → 0, unrest ≥ 60 43 → 0; 10k NPCs at 1.22 days/s | Eight balance choices await Nicholas (see `continuation.json`) |
+| Settlements and characters | Walkable interiors, NPC schedules, paper-doll appearance and equipment | 12/13 capture steps | Barracks capture failed |
+| Ambitions | NPC life aims, wills, office and land goals | Simulation cost +0.6% to +4.7% | NPC claims against canonical crowns are switched off until Nicholas decides |
+
+The full suite passes: 544 tests, 0 failures, 0 skipped.
