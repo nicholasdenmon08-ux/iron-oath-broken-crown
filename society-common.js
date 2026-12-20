@@ -25,7 +25,10 @@ export class Refusal extends Error {
 }
 export const refuse = (code, message) => { throw new Refusal(code, message); };
 
-export const isMinor = (w, a) => !a || !(a.age >= 18) || a.provisionalAge === true ||
+// Sir Rowan, a canonical authority, carries no recorded age and is an adult (the same convention as
+// library.js, knowledge.js and institutions.js), so his agent can write letters and keep ordinary bonds.
+const canonicalAdult = a => a.id === 'rowan' && a.kind === 'authority' && a.age == null;
+export const isMinor = (w, a) => !a || !(a.age >= 18 || canonicalAdult(a)) || a.provisionalAge === true ||
   ['minor', 'unknown'].includes(w.accounts?.[a.accountId]?.ageBand);
 export const isCaptive = (w, id) => !!w.warLedger?.captives?.[id];
 export const isPlayer = a => !!a && (a.kind === 'player' || !!a.accountId);

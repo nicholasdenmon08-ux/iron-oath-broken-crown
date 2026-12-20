@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {migrateRowanAgent, keeperStatus, mintAgentToken, agentGate, agentSettle, agentDriving, routeAllowed, bodySummary,
   agentState, MEMORY_LIMIT, JOURNAL_LIMIT, ALLOW_POST} from '../agent-access.js';
 import {rowanDailyLife} from '../rowan.js';
+import {choose, validateBase, runOnce, RESERVE} from '../scripts/rowan-agent.mjs';
 
 function world() {
   return {day: 40, actors: {
@@ -110,7 +111,7 @@ test('the daily-life fallback stands down only while the agent is driving Rowan'
   agentState(w).lastActionDay = w.day - 1;
   assert.equal(agentDriving(w, env), true);
   assert.equal(agentDriving(w, {ROWAN_AGENT_PAUSED: 'yes'}), false, 'paused: the fallback takes over');
-  agentState(w).lastActionDay = w.day - 3;
+  agentState(w).lastActionDay = w.day - 4;
   assert.equal(agentDriving(w, env), false, 'idle agent: the fallback takes over');
   agentState(w).lastActionDay = w.day;
   const snap = JSON.stringify(w.actors.rowan);
@@ -122,4 +123,37 @@ test('the daily-life fallback stands down only while the agent is driving Rowan'
 test('request summaries keep identifiers only, never free text', () => {
   assert.deepEqual(bodySummary({action: 'send', template: 'greeting', to: 'npc-1-2', count: 3, buy: true, text: 'hello there, a long sentence with punctuation!', nested: {a: 1}}),
     {action: 'send', template: 'greeting', to: 'npc-1-2', count: 3, buy: true});
+});
+
+const ctxBase = () => ({day: 9, paused: {paused: false}, limits: {actionGold: 20, dailyGold: 60, actionsPerHour: 12, actionsPerGameDay: 6},
+  usage: {thisHour: 0, thisGameDay: 0, goldToday: 0}, self: {gold: 5000, food: 50}, location: {place: 'r-city', name: 'Town', venue: 'library', journey: null, encounter: null},
+  nearby: {places: [{id: 'r-lib', name: 'Library', type: 'library'}, {id: 'r-tav', name: 'Inn', type: 'tavern'}], neighbouringTowns: []},
+  obligations: {missions: []}, openMissions: [{id: 'm1', approaches: ['assault'], cost: {gold: 0}}, {id: 'm2', title: 'Mediate', approaches: ['assault', 'mediate'], cost: {gold: 5}}],
+  letters: {unread: []}, memory: [], journal: []});
+
+test('runner policy: peaceful, cautious with money, stops when paused or out of budget', () => {
+  assert.match(choose({...ctxBase(), paused: {paused: true, by: 'operator'}}).stop, /paused/);
+  assert.match(choose({...ctxBase(), usage: {thisHour: 0, thisGameDay: 6, goldToday: 0}}).stop, /limit/);
+  const d = choose(ctxBase());
+  assert.deepEqual(d.actions.map(a => a.path), ['/decide', '/venue', '/personal-travel']);
+  assert.equal(d.actions[0].body.approach, 'mediate', 'never chooses force');
+  assert.ok(d.actions.every(a => a.reason.length > 10));
+  const poor = choose({...ctxBase(), self: {gold: RESERVE + 1, food: 50}});
+  assert.deepEqual(poor.actions.map(a => a.path), ['/personal-travel'], 'no spending that would breach the library reserve');
+  const enc = choose({...ctxBase(), location: {place: 'x', encounter: {name: 'Pilgrim'}}});
+  assert.deepEqual(enc.actions.map(a => [a.path, a.body.choice]), [['/road-encounter', 'listen']]);
+});
+
+test('runner: https only (http for localhost), token from the environment only, exits cleanly when paused', async () => {
+  assert.throws(() => validateBase('http://example.com'));
+  assert.equal(validateBase('http://127.0.0.1:8080/x'), 'http://127.0.0.1:8080');
+  assert.equal(validateBase('https://alpha.example'), 'https://alpha.example');
+  const token = 'rwa_' + 'a'.repeat(64);
+  await assert.rejects(runOnce({env: {IRON_OATH_BASE: 'https://alpha.example'}, argv: ['--token', token], fetchImpl: async () => { throw Error('no network'); }, log: () => {}}), /argument/);
+  const calls = [], logs = [];
+  const fetchImpl = async (url, opts) => { calls.push([url, opts.method]); return {status: 200, ok: true, json: async () => ({...ctxBase(), paused: {paused: true, by: 'operator'}})}; };
+  const r = await runOnce({env: {ROWAN_AGENT_TOKEN: token, IRON_OATH_BASE: 'https://alpha.example'}, argv: [], fetchImpl, log: m => logs.push(m)});
+  assert.deepEqual(r, {paused: true, acted: 0});
+  assert.deepEqual(calls, [['https://alpha.example/agent/context', 'GET']], 'a paused run only reads its context');
+  assert.ok(!logs.join('').includes(token));
 });

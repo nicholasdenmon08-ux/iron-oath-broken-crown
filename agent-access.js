@@ -33,7 +33,7 @@ export const TOKEN_PREFIX = 'rwa_';
 export const DEFAULT_LIMITS = Object.freeze({actionGold: 20, dailyGold: 60, actionsPerHour: 12, actionsPerGameDay: 6});
 export const LIMIT_BOUNDS = Object.freeze({actionGold: [0, 500], dailyGold: [0, 2000], actionsPerHour: [0, 120], actionsPerGameDay: [0, 100]});
 export const MEMORY_LIMIT = 200, MEMORY_TEXT = 500, JOURNAL_LIMIT = 500, REASON_TEXT = 240;
-export const TOKEN_MAX_DAYS = 90, ACTIVE_DAYS = 2, OVERLIMIT_PAUSE = 5;
+export const TOKEN_MAX_DAYS = 90, ACTIVE_DAYS = 3, OVERLIMIT_PAUSE = 5;
 export const KEEPER_TITLES = Object.freeze(['Keeper of the Grand Library', 'Keeper of History']);
 const LIBRARY = 'grand-library';
 const digest = t => createHash('sha256').update(t).digest('hex');
@@ -351,6 +351,8 @@ function statusView(w, env, now) {
     journalEntries: s.journal.length, memoryNotes: s.memory.length, keeper: keeperStatus(w),
     scope: {get: ALLOW_GET, post: [...ALLOW_POST, ...AGENT_POST]}};
 }
+const PLACE_ORDER = ['library', 'religious', 'tavern', 'city', 'village', 'fortress', 'fiefdom'];
+const placeRank = p => { const i = PLACE_ORDER.indexOf(p.type); return i < 0 ? 99 : i; };
 const tryView = f => { try { return f(); } catch (e) { return {unavailable: e.message}; } };
 // What Rowan knows, through the same views as any player: his own region and venue (fog of war), people at
 // his venue, his own letters, bonds, estates and dispatches. Nothing about other regions' people or purses.
@@ -370,7 +372,7 @@ export function agentContext(w, env = process.env, now = Date.now()) {
     location: ex.unavailable ? ex : {place: ex.location, name: placeName(ex.location), venue: ex.venue, town: ex.town ?? null, journey: ex.journey ? {to: ex.journey.destination ?? ex.journey.to ?? null, arrives: ex.journey.arrives ?? ex.journey.due ?? null} : null, encounter: ex.encounter ? {name: ex.encounter.name ?? null, kind: ex.encounter.kind ?? null} : null},
     nearby: ex.unavailable ? {} : {
       people: (ex.contacts ?? []).slice(0, 20),
-      places: (ex.places ?? []).slice(0, 60).map(p => ({id: p.id, name: p.name, type: p.type, parent: p.parent ?? null})),
+      places: [...(ex.places ?? [])].sort((x, y) => placeRank(x) - placeRank(y) || x.id.localeCompare(y.id)).slice(0, 80).map(p => ({id: p.id, name: p.name, type: p.type, parent: p.parent ?? null})),
       neighbouringTowns: (ex.neighborPlaces ?? []).slice(0, 30)
     },
     obligations: {missions: missions.filter(m => m.mine), estates: tryView(() => estateView(w, id).slice(0, 20).map(e => ({id: e.id, kind: e.kind, place: e.place})))},

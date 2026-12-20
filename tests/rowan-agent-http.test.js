@@ -30,6 +30,11 @@ test('Rowan agent account, scoped token, limits, pause, journal and memory', {ti
   }
   async function stop() { if (child && child.exitCode === null) { const e = once(child, 'exit'); child.kill(); await e; } child = null; }
   const reason = text => ({'X-Agent-Reason': text});
+  async function runner(env) {
+    const p = spawn(process.execPath, ['scripts/rowan-agent.mjs'], {env: {PATH: process.env.PATH, ...env}, stdio: ['ignore', 'pipe', 'pipe']});
+    let out = '', err = ''; p.stdout.on('data', c => { out += c; }); p.stderr.on('data', c => { err += c; });
+    const [code] = await once(p, 'exit'); return {code, out, err};
+  }
   try {
     await start();
     // --- account and claimability ---
@@ -96,12 +101,16 @@ test('Rowan agent account, scoped token, limits, pause, journal and memory', {ti
     const failed = await call('/venue', {action: 'research'}, T, reason('Hoped to study'));
     assert.equal(failed.status, 400);
     assert.equal((await call('/agent/journal', undefined, T)).data.entries.at(-1).kind, 'failed');
+    const letter = await call('/society', {system: 'correspondence', action: 'send', to: 'npc-0-5', template: 'greeting', choices: {tone: 'formal'}}, T, reason('Courtesy to a neighbour of the library'));
+    assert.equal(letter.status, 200, 'Rowan corresponds through the ordinary templated letters: ' + JSON.stringify(letter.data));
+    assert.equal((await call('/society', {system: 'correspondence', action: 'send', to: 'npc-0-5', template: 'greeting', choices: {tone: 'formal'}, text: 'free words'}, T)).status, 400, 'free text stays locked for Rowan too');
 
     // --- spending caps (server-enforced; the action is undone and the agent pauses) ---
     assert.equal((await call('/operator/alpha/agent', {limits: {actionGold: 1}}, operator)).status, 200);
+    const g2 = (await call('/agent/context', undefined, T)).data.self.gold;
     const over = await call('/trade', {good: 'food', count: 1, buy: true}, T, reason('Too dear'));
     assert.equal(over.status, 423);
-    assert.equal((await call('/agent/context', undefined, T)).data.self.gold, g1, 'the over-limit purchase was rolled back');
+    assert.equal((await call('/agent/context', undefined, T)).data.self.gold, g2, 'the over-limit purchase was rolled back');
     let st = (await call('/operator/alpha/agent', undefined, operator)).data;
     assert.equal(st.paused.paused, true); assert.equal(st.paused.by, 'limit');
     assert.equal((await call('/agent/pause', {paused: false}, T)).status, 403, 'Rowan cannot lift a limit pause himself');
@@ -144,6 +153,17 @@ test('Rowan agent account, scoped token, limits, pause, journal and memory', {ti
     for (const k of ['migration', 'token', 'action', 'failed', 'limit', 'pause', 'resume', 'denied']) assert.ok(oj.data.entries.some(e => e.kind === k), 'journal has ' + k);
     assert.ok(!JSON.stringify(oj.data).includes(T), 'the journal never contains the token');
 
+    // --- the scheduled runner acts through the same token, with reasons in the journal ---
+    await call('/operator/alpha/advance', {days: 1}, operator);
+    const seqBefore = (await call('/agent/journal', undefined, T)).data.entries.at(-1).seq;
+    const run1 = await runner({ROWAN_AGENT_TOKEN: T, IRON_OATH_BASE: base});
+    assert.equal(run1.code, 0, run1.err);
+    assert.ok(!run1.out.includes(T) && !run1.err.includes(T), 'the runner never prints the token');
+    const ran = (await call('/agent/journal?since=' + seqBefore, undefined, T)).data.entries.filter(e => ['action', 'failed'].includes(e.kind));
+    assert.ok(ran.length >= 1, 'the runner took at least one action: ' + run1.out);
+    assert.ok(ran.every(e => e.reason.length > 10), 'every runner action carries its reason');
+    assert.ok((await call('/agent/memory', undefined, T)).data.notes.some(n => n.topic === 'plan' || n.topic === 'place'), 'the runner keeps memory notes');
+
     // --- revoke and rotate ---
     const rotated = await call('/operator/alpha/agent-token', {days: 1}, operator);
     assert.equal((await call('/state', undefined, T)).status, 401, 'minting rotates the earlier token out');
@@ -164,5 +184,9 @@ test('Rowan agent account, scoped token, limits, pause, journal and memory', {ti
     assert.equal(envCtx.data.paused.by, 'environment');
     assert.equal((await call('/trade', {good: 'food', count: 1, buy: true}, T2)).status, 423);
     assert.equal((await call('/operator/alpha/agent', {paused: false}, operator)).data.status.paused.paused, true, 'the environment pause cannot be lifted from the API');
+    const run2 = await runner({ROWAN_AGENT_TOKEN: T2, IRON_OATH_BASE: base});
+    assert.equal(run2.code, 0, run2.err); assert.match(run2.out, /paused \(environment\)/);
+    const run3 = await runner({ROWAN_AGENT_TOKEN: T2, IRON_OATH_BASE: 'http://example.com'});
+    assert.equal(run3.code, 2, 'plain http to a remote host is refused'); assert.ok(!run3.err.includes(T2));
   } finally { await stop(); await rm(dir, {recursive: true, force: true}); }
 });
