@@ -2,6 +2,13 @@
 
 Merlin Studios is the single art-production and asset-management pipeline. There is no separate game asset library.
 
+This document covers interactive sprites and tiles. Cinematic art (portraits, settlement illustrations, dialogue backgrounds,
+seasonal landscapes and historical illustrations) has its own lane: see [cinematic-pipeline.md](cinematic-pipeline.md).
+
+**Approval is delegated.** Nicholas has removed himself as a mandatory approval gate. Rowan and Merlin approve as delegated
+reviewers (individually or in batches); Nicholas may still approve but is never required. The game accepts approvals by
+`Nicholas`, `Rowan` or `Merlin` and refuses any other name.
+
 ## Flow
 
 1. `node scripts/merlin-catalog.mjs` generates every canonical settlement (2,832) and measures what art is used. It writes:
@@ -19,9 +26,9 @@ Merlin Studios is the single art-production and asset-management pipeline. There
    | `iron_oath_discover` | Search Merlin's indexed library for images (metadata search) |
    | `iron_oath_attach` | Fetch a checksum-selected image through the authenticated media bridge and attach it as a `reference` or an in-game `candidate` |
    | `iron_oath_review` | Merlin's recommendation. This is not approval. |
-   | `iron_oath_deliveries` | Approved art, and submissions awaiting Nicholas |
+   | `iron_oath_deliveries` | Approved art, and submissions awaiting a reviewer |
 
-4. **Approval is Nicholas's alone.** The connector has no approval tool. Approval is recorded locally:
+4. **Approval is delegated to Rowan and Merlin** (Nicholas optional). The connector has no approval tool. Approval is recorded locally:
 
    `python3 ~/Downloads/merlin-bridge/merlin_game.py approve REQUEST SHA256 --by Nicholas --key building:Ashford:house:0 --anchor X,Y --footprint W,D --licence NAME --commercial --confirm`
 
@@ -35,7 +42,7 @@ Merlin Studios is the single art-production and asset-management pipeline. There
    Approval copies the file to `iron-oath/game/` and writes `iron-oath/game-manifest.json`.
 5. Approved art reaches the game in one of two ways, both without code changes:
    - **Locally:** `MERLIN_ART_ROOT=~/Downloads/Merlin_Studios/iron-oath npm start`.
-   - **For deployment:** `node scripts/merlin-sync.mjs pull` copies only Nicholas-approved, hash-verified files into `assets/art/` and merges them into `assets/manifest.json`. Commit and deploy.
+   - **For deployment:** `node scripts/merlin-sync.mjs pull` copies only reviewer-approved (Nicholas, Rowan or Merlin), hash-verified files into `assets/art/` and merges them into `assets/manifest.json`. Commit and deploy.
 6. At runtime the server publishes `/assets/overrides.json`, listing only approved files with matching hashes. The renderer looks art up by its stable key:
    - First it tries the exact key, for example `building:Ashford:<place>:<building>`.
    - Otherwise it tries a footprint-matched family variant `building:<Kingdom>:<kind>:<n>`, chosen from the building's design seed.
@@ -71,10 +78,10 @@ image goes through the same queue, checks and approval as any other art. Priorit
    - the footprint;
    - the provenance fields.
 6. **Review**: Merlin may add `iron_oath_review` notes. These are recommendations only.
-7. **Nicholas approves locally** (the connector has no approval tool). First check the contact sheet, then run:
+7. **A delegated reviewer (Rowan or Merlin) approves locally** (the connector has no approval tool; until `merlin_game.py` is updated the Merlin-side command still records `--by Nicholas`, see Known limits). First check the contact sheet, then run:
 
    ```
-   .venv/bin/python merlin_game.py batch-approve --by Nicholas                      # plan only
+   .venv/bin/python merlin_game.py batch-approve --by Nicholas                      # plan only (see Known limits)
    .venv/bin/python merlin_game.py batch-approve --by Nicholas \
        --reject 'building:Ashford:house:kit:<sha256>:roof too steep' --confirm   # approve the rest
    ```
@@ -98,6 +105,10 @@ image goes through the same queue, checks and approval as any other art. Priorit
 - Status at the time of the run: 0 approved, 0 awaiting approval.
 
 ## Known limits
+
+- `merlin_game.py` in the Merlin bridge still refuses any approver other than Nicholas (`batch_approve` and `approve`). Until
+  that check is relaxed to Nicholas/Rowan/Merlin, sprite approvals must be recorded with `--by Nicholas` on the Merlin side,
+  even though the game side already accepts Rowan and Merlin. The cinematic lane (`merlin_cinematic.py`) already accepts all three.
 
 - The bridge searches filenames and paths, not image content. All 8,351 indexed library items are still `unreviewed`.
 - `bridge.py`'s own `test_review_invalidation` test fails. The failure predates this work, and that file was not modified.
