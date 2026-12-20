@@ -790,7 +790,7 @@ export async function mountAtlas(ctx) {
       } else m.setLngLat(p.position);
       const node = m.getElement(); m._ioPerson = p;
       const fan = p.own ? null : p.place ?? (p.approximate ? 'near:' + p.region : null); // approximate people sit by their region's seat
-      if (fan) { const i = atPlace.get(fan) ?? 0; atPlace.set(fan, i + 1); m.setOffset([(phone() ? 30 : 36) + i * (phone() ? 26 : 30), -28]); } else m.setOffset([0, -28]);
+      if (fan) { const i = atPlace.get(fan) ?? 0; atPlace.set(fan, i + 1); const half = Math.ceil((node.offsetWidth || 120) / 2); m.setOffset([(phone() ? 22 : 28) + half, -28 - i * (phone() ? 40 : 46)]); } // the whole button clears the settlement: its left edge starts beside it; several stack upward else m.setOffset([0, -28]);
       node.querySelector('.ioPersonName').textContent = p.own ? 'You' : p.name;
       const role = node.querySelector('.ioPersonRole'); if (role) role.textContent = p.role ?? '';
       node.style.zIndex = p.own ? '40' : '8';
