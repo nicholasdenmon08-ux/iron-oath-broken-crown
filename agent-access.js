@@ -108,7 +108,7 @@ export function migrateRowanAgent(w, now = Date.now()) {
   const changes = [];
   w.accounts ??= {};
   const holder = Object.values(w.accounts).find(a => a.actorId === AGENT_ID && a.id !== AGENT_ID);
-  if (holder) changes.push('another account (' + holder.id.slice(0, 8) + ') held rowan: left in place for operator review');
+  if (holder) return {ok: false, reason: 'another account (' + holder.id.slice(0, 8) + ') holds rowan: left in place for operator review', keeper: keeperStatus(w)};
   if (!w.accounts[AGENT_ID]) {
     w.accounts[AGENT_ID] = {id: AGENT_ID, ageBand: 'adult', actorId: AGENT_ID, blocked: [], membership: 'free', agent: true, chatRestricted: true, created: nowIso(now)};
     changes.push('account created');

@@ -157,3 +157,10 @@ test('runner: https only (http for localhost), token from the environment only, 
   assert.deepEqual(calls, [['https://alpha.example/agent/context', 'GET']], 'a paused run only reads its context');
   assert.ok(!logs.join('').includes(token));
 });
+
+test('migration never takes Rowan over from an account that already holds him', () => {
+  const w = world(); w.accounts.human = {id: 'human', actorId: 'rowan'};
+  const r = migrateRowanAgent(w);
+  assert.equal(r.ok, false); assert.match(r.reason, /operator review/);
+  assert.equal(w.accounts.rowan, undefined);
+});
