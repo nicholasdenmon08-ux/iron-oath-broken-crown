@@ -12,7 +12,7 @@
 // Minors and concealed heirs are never named.
 import {observedRegions} from './visibility.js';
 import {hiddenHeirs} from './heir-privacy.js';
-import {heraldryOf, houseOf} from './appearance.js';
+import {heraldryOf, houseOf, visibleAppearance} from './appearance.js';
 import {hospitality, profileOf, publicKnowledge, prosperity, travelEstimate, encampmentAt, lastVisit, SETTLEMENT_TYPES} from './settlement-view.js';
 import {armyMovementView} from './army-movement.js';
 import {strengthLabel, hashString} from './atlas-live.js';
@@ -84,6 +84,8 @@ export function inspectArmy(w, viewerId, actorId) {
   const out = {version: INSPECT_VERSION, kind: 'army', day: w.day, own,
     commander: commander ? person(w, commander, viewerId) : {name: 'A commander whose name is not known to you', arms: null},
     allegiance: {realm: a.realm ?? null, region: regionName(a.regionId), hostile: !own && atWar(w, viewer.regionId, a.regionId)},
+    // The commander as they would be seen in person (same rule as /appearance); null when they could not be.
+    commanderLook: commander ? (() => { try { return visibleAppearance(w, viewerId, commander.id); } catch { return null; } })() : null,
     strength: {label: strengthLabel(a.soldiers)}, orders, location: {region: a.regionId, regionName: regionName(a.regionId)}};
   if (own) {
     const perDay = Math.max(1, Math.ceil(a.soldiers / 3)), worn = Object.entries(a.equipment ?? {}).map(([slot, itemId]) => { const item = a.items?.[itemId], fame = item ? itemFame(item).tier : 'ordinary', base = WARDROBE[item?.type]?.name ?? word(item?.type);

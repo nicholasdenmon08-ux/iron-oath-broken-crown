@@ -15,6 +15,15 @@ function crest(arms, size = 52) {
   (doll ??= import('/paperdoll.js?v=2')).then(m => { const ctx = c.getContext('2d'); ctx.lineWidth = 3; m.drawArms(ctx, arms, 6, 6, c.width - 12, c.height - 12); });
   return c;
 }
+// The commander drawn by the paper-doll renderer from their real appearance and worn equipment, gently idling.
+function figure(look) {
+  const mounted = !!look.worn?.mount, c = h('canvas', {class: 'ioInspectFigure', width: 192, height: mounted ? 300 : 256, 'aria-label': 'How ' + (look.name ?? 'the commander') + ' looks'});
+  c.style.width = '96px'; c.style.height = (mounted ? 150 : 128) + 'px';
+  (doll ??= import('/paperdoll.js?v=2')).then(m => { let t = 0; const ctx = c.getContext('2d');
+    const step = () => { if (!c.isConnected && t > 0) return clearInterval(timer); ctx.clearRect(0, 0, c.width, c.height); m.drawFigure(ctx, look, {anim: mounted ? 'mounted' : 'idle', t: (t++ % 8) / 8, x: 96, y: c.height - 24, scale: 2 * (mounted ? .72 : 1)}); };
+    const timer = setInterval(step, 160); step(); }).catch(() => {});
+  return c;
+}
 const section = (title, ...kids) => { const body = kids.flat().filter(Boolean); return body.length ? h('section', {class: 'ioInspectSec'}, h('h4', {text: title}), ...body) : null; };
 const facts = rows => { rows = rows.filter(r => r && r[1] != null && r[1] !== ''); return rows.length ? h('dl', {class: 'ioFacts'}, ...rows.flatMap(([k, v]) => [h('dt', {text: k}), h('dd', {text: String(v)})])) : null; };
 const who = p => p ? p.name + (p.self ? ' (you)' : '') + (p.house ? ' \u00b7 ' + p.house : '') : null;
@@ -48,6 +57,7 @@ function armyBody(v) {
     section('Orders', h('p', {text: orders})),
     v.strength.composition ? section('Composition', h('ul', {class: 'ioInspectList'}, ...v.strength.composition.map(c => h('li', {}, h('b', {text: String(c.count)}), ' ' + c.type)))) : null,
     v.supplies ? section('Supplies', facts([['Food', v.supplies.food + ' (' + v.supplies.perDay + ' a day on the march)'], ['Treasury', v.supplies.gold + ' gold']])) : null,
+    v.commanderLook ? section('The commander', figure(v.commanderLook)) : null,
     v.commanderGear?.length ? section('Commander\u2019s equipment', h('p', {text: v.commanderGear.map(g => g.name).join(', ')})) : null,
     note(v.notice)];
 }
