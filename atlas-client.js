@@ -774,6 +774,8 @@ export async function mountAtlas(ctx) {
     const list = live?.people ?? [], band = host.dataset.zoomBand, b = map.getBounds(), keepP = new Set();
     const inView = p => p.position[0] > b.getWest() && p.position[0] < b.getEast() && p.position[1] > b.getSouth() && p.position[1] < b.getNorth();
     let shown = 0;
+    // people standing at a settlement fan out beside it, so the settlement itself stays clickable
+    const atPlace = new Map();
     for (const p of peopleForBand(list.filter(p => p.own || (layerState.people && inView(p))), band, phone() ? 14 : 30)) {
       if (!p.own) shown++;
       keepP.add(p.id);
@@ -787,6 +789,8 @@ export async function mountAtlas(ctx) {
         peopleMarkers.set(p.id, m);
       } else m.setLngLat(p.position);
       const node = m.getElement(); m._ioPerson = p;
+      const fan = p.own ? null : p.place ?? (p.approximate ? 'near:' + p.region : null); // approximate people sit by their region's seat
+      if (fan) { const i = atPlace.get(fan) ?? 0; atPlace.set(fan, i + 1); m.setOffset([(phone() ? 30 : 36) + i * (phone() ? 26 : 30), -28]); } else m.setOffset([0, -28]);
       node.querySelector('.ioPersonName').textContent = p.own ? 'You' : p.name;
       const role = node.querySelector('.ioPersonRole'); if (role) role.textContent = p.role ?? '';
       node.style.zIndex = p.own ? '40' : '8';
