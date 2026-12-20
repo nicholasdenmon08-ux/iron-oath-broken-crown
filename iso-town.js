@@ -82,7 +82,8 @@ function paintYards(ctx, L, P, st, R) {
     }
     for (const [p0, p1] of edges) {
       const n = Math.max(2, Math.round(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / (westmark ? 5 : 7)));
-      if (westmark) for (let j = 0; j <= n; j++) { const x = p0[0] + (p1[0] - p0[0]) * j / n, yy = p0[1] + (p1[1] - p0[1]) * j / n; for (const [dy, k] of [[-2, .78], [-5, .95], [-8, 1.08]]) { ctx.fillStyle = shade(winter && dy === -8 ? '#e8ecee' : '#8c8a84', k * (.88 + R() * .22)); ctx.beginPath(); ctx.ellipse(x + (R() - .5) * 2, yy + dy, 3.2 + R() * 1.4, 2.2 + R() * .6, 0, 0, 7); ctx.fill(); } } // dry-stone wall, three courses
+      if (westmark) { ctx.strokeStyle = 'rgba(30,28,24,.45)'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(p0[0] + 2, p0[1] + 1); ctx.lineTo(p1[0] + 2, p1[1] + 1); ctx.stroke(); ctx.lineCap = 'butt'; // the wall's foot in shadow
+        for (let j = 0; j <= n; j++) { const x = p0[0] + (p1[0] - p0[0]) * j / n, yy = p0[1] + (p1[1] - p0[1]) * j / n; for (const [dy, k] of [[-2, .72], [-6, .92], [-10, 1.1]]) { ctx.fillStyle = shade(winter && dy === -10 ? '#e8ecee' : '#8c8a84', k * (.86 + R() * .26)); ctx.beginPath(); ctx.ellipse(x + (R() - .5) * 2, yy + dy, 4 + R() * 1.6, 2.7 + R() * .7, 0, 0, 7); ctx.fill(); } } } // dry-stone wall, three courses
       else { ctx.strokeStyle = shade(st.timber[0], 1.15); ctx.lineWidth = 2; for (const dy of [-4, -8]) { ctx.beginPath(); ctx.moveTo(p0[0], p0[1] + dy); ctx.lineTo(p1[0], p1[1] + dy); ctx.stroke(); } for (let j = 0; j <= n; j++) { const x = p0[0] + (p1[0] - p0[0]) * j / n, yy = p0[1] + (p1[1] - p0[1]) * j / n; ctx.fillStyle = shade(st.timber[0], .8); ctx.fillRect(x - 1, yy - 11, 2, 11); } }
     }
   }
