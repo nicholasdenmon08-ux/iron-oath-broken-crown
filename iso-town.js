@@ -235,6 +235,10 @@ export function buildIsoTown(s, env) {
       const key = 'iso-b:' + placeKey + ':' + b.id, baked = bk(bakedBuilding(BK, KD, b, L.season, cond), keys), m = baked || texture(key, () => paintBuilding(b, L.style, {res, season: L.season}), keys);
       if (!baked) bakedStats.painted++;
       const img = place(key, m, x, y, b.depth), mass = m.mass ?? massOf(b);
+      if (baked && b.kind === 'house') { // lived-in clutter (reference pass): a barrel, log pile, bucket or cart against the front and the east wall, inside the footprint, never on the walk graph
+        const r = rng('clutter:' + b.id);
+        for (const [c, rr] of [[b.tx + .6, b.ty + b.th - .12], [b.tx + b.tw - .12, b.ty + b.th * .45]]) if (r() < .72) { const pm = bk(bakedProp(BK, KD, ['barrel', 'logs', 'bucket', 'barrel', 'logs', 'cart', 'barrel'][Math.floor(r() * 7)])); if (pm) place(pm.key, pm, ...L.toWorld(c, rr), b.depth + 1).setScale(.85 / pm.res); }
+      }
       if (baked && b.kind === 'house' && rng('shrub:' + b.id)() < .6) { const sb = bk(bakedProp(BK, KD, 'bush')); if (sb) { const c = b.tx + b.tw - .25, r = b.ty + b.th - .25; place(sb.key, sb, ...L.toWorld(c, r), b.depth + 1).setScale(.8 / sb.res); } } // a shrub at the front corner
       if (!castShadow(m, x, y)) casters.push({kind: 'box', x0: b.tx + mass.x0, y0: b.ty + mass.y0, x1: b.tx + mass.x1, y1: b.ty + mass.y1, h: mass.h * .78});
       contacts.push({x0: b.tx + mass.x0, y0: b.ty + mass.y0, x1: b.tx + mass.x1, y1: b.ty + mass.y1});
@@ -361,7 +365,7 @@ export function buildIsoTown(s, env) {
   if (bakedStats.sprites > 0 && doors.length > 1 && walkPath) {
     const phase = view.life?.phase, quiet = phase === 'night' ? .15 : phase === 'dawn' || phase === 'evening' ? .55 : 1;
     const homes = L.buildings.filter(b => b.kind === 'house').length; // the households the town plan draws (named residents are only its notable people)
-    const n = Math.round(Math.min(MOBILE ? 12 : 26, Math.max(4, (view.residents ?? 0) * .35, homes * .45)) * quiet);
+    const n = Math.round(Math.min(MOBILE ? 14 : 30, Math.max(4, (view.residents ?? 0) * .35, homes * .6)) * quiet);
     const roles = [['farmer'], [], ['fisher'], ['merchant'], [], ['labourer'], ['carpenter'], []];
     for (let i = 0; i < n; i++) {
       const r = rng('decor:' + view.place.id + ':' + i + ':' + view.day), v = i % 10, fig = {id: 'decor:' + L.style.kingdom + ':' + v, age: 20 + (v * 7) % 38, professions: roles[v % roles.length]};
@@ -473,8 +477,36 @@ export function buildIsoTown(s, env) {
       for (let i = 0; i < (MOBILE ? 2 : 4); i++) { const r = rng('cloud:' + view.place.id + ':' + i), img = s.add.image(r() * L.width, L.height * (.15 + r() * .7), 'io-cloud').setDepth(7.9e6).setAlpha(.55).setScale(6 + r() * 5); clouds.push(img); s.tweens.add({targets: img, x: img.x + L.width * (.35 + r() * .3), y: img.y - L.height * .1, duration: 140000 + r() * 90000, yoyo: true, repeat: -1, ease: 'Sine.inOut'}); }
     }
   }
+  // Colour grade and light of the hour (reference pass: the approved Merlin references use low golden or overcast light,
+  // warm highlights against cool shadow, slightly muted colour, and lantern glow at dusk). One colour-matrix pass on the
+  // camera, one screen-space sun wash and, from evening to dawn, an additive lantern glow at each door. HD towns only.
+  let graded = null, lanterns = 0, sunwash = null;
+  if (bakedStats.sprites > 0) {
+    const phase = view.life?.phase ?? 'midday', dusk = phase === 'dawn' || phase === 'evening', night = phase === 'night', wet = ['rain', 'storm', 'fog', 'snow'].includes(cond);
+    try {
+      const cm = cam.filters?.internal?.addColorMatrix?.();
+      if (cm?.colorMatrix) {
+        const M = cm.colorMatrix; M.saturate(night ? -.45 : wet ? -.3 : dusk ? -.12 : -.2);
+        M.multiply(night ? [.6, 0, 0, 0, 0, 0, .68, 0, 0, .005, 0, 0, .92, 0, .03, 0, 0, 0, 1, 0]
+          : dusk ? [1.1, 0, 0, 0, .01, 0, .96, 0, 0, 0, 0, 0, .8, 0, .035, 0, 0, 0, 1, 0]
+          : [1.05, 0, 0, 0, -.012, 0, 1.0, 0, 0, -.004, 0, 0, .9, 0, .03, 0, 0, 0, 1, 0], true);  // warm gain in the highlights, a cool lift in the shadows
+        M.contrast(.07, true); graded = phase; s.events.once('shutdown', () => { try { cam.filters.internal.remove(cm); } catch {} });
+      }
+    } catch (e) { graded = null; }
+    if (!s.textures.exists('io-sunwash')) { const c = canvas(256, 160), x = c.getContext('2d'), g = x.createRadialGradient(0, 170, 10, 0, 170, 300); g.addColorStop(0, 'rgba(255,186,110,1)'); g.addColorStop(.45, 'rgba(255,186,110,.35)'); g.addColorStop(1, 'rgba(255,186,110,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 160); s.textures.addCanvas('io-sunwash', c); }
+    if (!night && !wet) sunwash = s.add.image(0, 0, 'io-sunwash').setDepth(8.25e6).setOrigin(.5).setBlendMode(PH.BlendModes.SCREEN).setAlpha(dusk ? .42 : .2); // low sun from the south-west (lower left)
+    if (dusk || night || cond === 'storm') {
+      if (!s.textures.exists('io-glow')) { const c = canvas(64, 64), x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,214,150,1)'); g.addColorStop(.25, 'rgba(255,170,80,.55)'); g.addColorStop(1, 'rgba(255,140,50,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); s.textures.addCanvas('io-glow', c); }
+      for (const b of L.buildings) {
+        if (b.kind === 'well' || b.kind === 'market' || (b.kind === 'house' && rng('lamp:' + b.id)() < .35)) continue; // not every cottage keeps a light burning
+        const [x, y] = L.toWorld(b.door[0] + .5, b.door[1] - .05, 2.1), g = s.add.image(x, y, 'io-glow').setDepth(7.85e6).setBlendMode(PH.BlendModes.ADD).setScale(b.kind === 'house' ? .9 : 1.4).setAlpha(night ? .85 : .6); lanterns++;
+        if (b.kind === 'tavern' || b.kind === 'smithy') s.tweens.add({targets: g, alpha: g.alpha * .75, duration: 380 + rng('flick:' + b.id)() * 300, yoyo: true, repeat: -1});
+      }
+    }
+  }
+  bakedStats.grade = graded; bakedStats.lanterns = lanterns;
   bakedStats.atmosphere = haze ? 'haze' + (clouds.length ? '+' + clouds.length + ' clouds' : '') : null;
-  const cover = () => { if (!tone.geom) return; const w = cam.width / cam.zoom + 8, h = cam.height / cam.zoom + 8; for (const r of [grade, tone, sun]) r?.setPosition(cam.midPoint.x, cam.midPoint.y).setSize(w, h).setOrigin(.5); vignette?.setPosition(cam.midPoint.x, cam.midPoint.y).setDisplaySize(w, h); haze?.setPosition(cam.midPoint.x, cam.midPoint.y).setDisplaySize(w, h).setAlpha(Math.min(.6, Math.max(.14, .78 - cam.zoom * .62))); };
+  const cover = () => { if (!tone.geom) return; const w = cam.width / cam.zoom + 8, h = cam.height / cam.zoom + 8; for (const r of [grade, tone, sun]) r?.setPosition(cam.midPoint.x, cam.midPoint.y).setSize(w, h).setOrigin(.5); vignette?.setPosition(cam.midPoint.x, cam.midPoint.y).setDisplaySize(w, h); sunwash?.setPosition(cam.midPoint.x, cam.midPoint.y).setDisplaySize(w, h); haze?.setPosition(cam.midPoint.x, cam.midPoint.y).setDisplaySize(w, h).setAlpha(Math.min(.6, Math.max(.14, .78 - cam.zoom * .62))); };
   on('update', cover);
   if (cond === 'fog') { const c = canvas(256, 256), x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 10, 128, 128, 128); g.addColorStop(0, 'rgba(230,234,238,.55)'); g.addColorStop(1, 'rgba(230,234,238,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); if (!s.textures.exists('io-fog')) s.textures.addCanvas('io-fog', c); // fewer, broader banks: the same veil with a fraction of the overdraw (26 stacked layers stalled low-end GPUs)
   for (let i = 0; i < 9; i++) { const r = rng('fog' + i), f = s.add.image((i % 3 + .2 + r() * .6) * L.width / 3, PAD(L) + (Math.floor(i / 3) + .2 + r() * .6) * (L.height - PAD(L)) / 3, 'io-fog').setScale(7 + r() * 3, 3.5 + r() * 1.5).setDepth(7.9e6).setAlpha(.85); s.tweens.add({targets: f, x: f.x + 400 + r() * 400, duration: 40000 + r() * 30000, yoyo: true, repeat: -1, ease: 'Sine.inOut'}); } }
