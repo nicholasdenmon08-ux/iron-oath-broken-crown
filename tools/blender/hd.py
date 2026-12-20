@@ -171,7 +171,9 @@ def granite(name, base, coursed=False, wash=None, lichen=.35, grime=.3):
             # rising damp: a soft band at the foot of the wall, not blotches
             damp = t.math('MULTIPLY', t.n('ShaderNodeMapRange', Value=t.z(), **{'From Min': .15, 'From Max': 1.0, 'To Min': .5, 'To Max': 0}).outputs[0], t.math('ADD', .75, t.math('MULTIPLY', t.noise(t.coords('xyz'), 3, 6), .3)))
             wcol = t.mix(damp, wcol, shade('#8e8a78', 1.0))
-            wcol = t.mix(t.math('MULTIPLY', tuck, .5), wcol, shade('#8a8676', 1.0))   # grime collects in the tucks
+            wcol = t.mix(t.math('MULTIPLY', tuck, .6), wcol, shade('#7e7a6a', 1.0))   # grime collects in the tucks
+            soot = t.math('MULTIPLY', t.math('GREATER_THAN', t.noise(t.coords('wall', (3, .5, 3)), 1.2, 4), .58), .22)   # long weather stains down the wall
+            wcol = t.mix(soot, wcol, shade('#8a8572', 1.0))
             streak = t.math('MULTIPLY', t.math('GREATER_THAN', t.noise(t.coords('wall', (14, .6, 14)), 1, 3), .62), .25)
             wcol = t.mix(streak, wcol, shade('#9c9a8e', 1.0))
             col = t.mix(worn, wcol, col)
@@ -484,7 +486,7 @@ class HDStyle(K.Style):
         p = K.PAL[name]; self.hd = True
         self.stone = granite(name + ':hd-ashlar', '#8c8984', coursed=True, lichen=.3)
         self.rubble = granite(name + ':hd-rubble', '#8a8580', lichen=.45)
-        self.whitewash = granite(name + ':hd-wash', '#8a8580', wash='#cfcabe', lichen=.15)  # weathered limewash, not paint-white
+        self.whitewash = granite(name + ':hd-wash', '#8a8580', wash='#b8b1a1', lichen=.3)  # weathered limewash, not paint-white (round 4: aged to a warm grey so it never reads toy-like)
         self.plaster = granite(name + ':hd-plaster', '#8a8478', wash=p['plaster'], lichen=.1)
         self.timber = oak(name + ':hd-oak', p['timber'], .3); self.wood = oak(name + ':hd-wood', '#5e4a36', .25)
         self.plank = oak(name + ':hd-plank', '#6e5a44', .45); self.door = oak(name + ':hd-door', p['door'], .15)
