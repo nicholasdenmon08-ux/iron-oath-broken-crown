@@ -105,7 +105,17 @@ async function createInstance(host, ctx) {
     renderHead(); renderList();
     if (!view.viewer.present && !venue && (!selected || !document.contains(panel.firstChild))) renderPublic();
     if ((venue || inside) && changed) renderInteriorPanel(); // the venue's actions do not wait for the interior scene to draw
+    if (game && bakedBase && !venue && bakedLightView(bakedBase, lightSetNow()) !== baked) { baked = bakedLightView(bakedBase, lightSetNow()); await swapLightSet(); } // the hour or weather turned: change sprite sets in place
     if (game) show();
+  }
+  function lightSetNow() { return bakedLightSet(view.life?.phase, view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear')); }
+  // Round 5: load the new light set's textures into the running game, then (after the scene has restarted on them)
+  // drop every baked colour/shadow texture the new set does not use, so memory stays one set deep.
+  async function swapLightSet() {
+    const needs = bakedNeeds(baked, isoLayout(view, map), view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear')), mob = isCoarse(), keep = new Set();
+    const one = (key, url) => new Promise(r => { keep.add(key); if (game.textures.exists(key)) return r(); const im = new Image(); im.onload = () => { if (!destroyed && !game.textures.exists(key)) game.textures.addImage(key, im); r(); }; im.onerror = () => r(); im.src = url; });
+    await Promise.all(needs.flatMap(sp => [one(bakedTextureKey(sp, mob), bakedUrl(baked, sp, mob)), ...(sp.shadow ? [one(bakedShadowKey(sp), bakedShadowUrl(baked, sp))] : [])]));
+    setTimeout(() => { if (destroyed || !game) return; for (const k of game.textures.getTextureKeys()) if (/^bks?1?:/.test(k) && !keep.has(k)) game.textures.remove(k); }, 1500);
   }
   let lastSig = null, myLook = null, libUi = null;
   const lookChanged = () => { if (!root.isConnected) return window.removeEventListener('io:appearance-changed', lookChanged); myLook = null; lastSig = null; };
@@ -394,7 +404,7 @@ async function createInstance(host, ctx) {
   }
 
   // The town is drawn by the isometric renderer (iso-town.js); gameplay handlers stay here.
-  let overrides = {}, baked = null;
+  let overrides = {}, baked = null, bakedBase = null; // bakedBase: the manifest; baked: its view for the current light set
   const isCoarse = () => matchMedia?.('(pointer: coarse)').matches || stage.clientWidth < 700;
   // Loading card: the settlement's name, kingdom and progress over a regional illustration, never a blank canvas.
   function loadingCard(text) {
@@ -547,9 +557,9 @@ async function createInstance(host, ctx) {
   try { await load(); tr('fetched'); } catch (e) { panel.textContent = 'This settlement cannot be shown: ' + e.message; throw e; }
   if (ctx.isCurrent && !ctx.isCurrent()) { destroyed = true; root.remove(); return self; }
   // Paint the town's art in time slices before the scene starts (controls stay responsive; nearest first).
-  baked = await loadBaked(view.region?.name); // lazy: only settlements of a kit kingdom fetch it
+  bakedBase = await loadBaked(view.region?.name); // lazy: only settlements of a kit kingdom fetch it
   // round 5: the server's hour and weather pick one baked light set (day, evening, night, overcast); only that set loads
-  if (baked) baked = bakedLightView(baked, bakedLightSet(view.life?.phase, view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear')));
+  baked = bakedBase ? bakedLightView(bakedBase, lightSetNow()) : null;
   if (!venue) { try { const t = performance.now(); loadingCard('Drawing ' + view.place.name + '\u2026'); await prepaintTown(townEnvBase(), loadingProgress); globalThis.__ioSettlementPrepaintMs = Math.round(performance.now() - t); } catch (e) { console.warn('prepaint', e); } }
   tr('prepainted');
   if (destroyed || (ctx.isCurrent && !ctx.isCurrent())) { destroyed = true; root.remove(); return self; }
