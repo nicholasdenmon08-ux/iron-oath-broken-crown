@@ -39,9 +39,11 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
    - no confiscation, forced searches or new combat or death rules.
 3. **#14a Map-first shell** (Nicholas): follows the #7 deploy immediately. Desktop map fills about 85–90% of the screen with an overlay HUD and collapsible navigation; phone map is full-screen with bottom sheets. The HUD includes local weather (condition, temperature if modelled, season and time, travel effect).
 4. **#12b Off-road exploration** (Nicholas; extends #12; about 6–10 h in 3 parts): terrain-aware pathfinding with weather, then finite discoveries, then adult NPC encounters through existing systems. Rates and loot values are proposed for approval before part 2.
-5. **#15 Player avatar on the atlas** (Nicholas): the distant marker is an identity portrait or crest, done now. The close-zoom animated figure uses approved per-identity masters and is integrated as they land; Aldric and Rowan first.
-6. **#11 Cinematic siege and battle feedback slice** (P2, 90–120 min). Deferred, not cancelled. Covers presentation only, with no rule changes.
-7. Next Merlin art batches from `coordination/art-direction-catalogue.json`, in batch order, as capacity frees.
+5. **#12c Duels** (Nicholas): lethal (carried possessions only, by law) or non-lethal for an agreed stake; existing combat engine; atomic transfer with provenance; distinct from robbery; PvP consent and minor safety kept.
+6. **#16 Household knights** (Nicholas): befriended adult NPC knights swear paid service and answer lawful summons with real travel; oath-breaking consequences; promotions up to landed vassals; roster and summon controls. Values proposed for approval first.
+7. **#15 Player avatar on the atlas** (Nicholas): the distant marker is an identity portrait or crest, done now. The close-zoom animated figure uses approved per-identity masters and is integrated as they land; Aldric and Rowan first.
+8. **#11 Cinematic siege and battle feedback slice** (P2, 90–120 min). Deferred, not cancelled. Covers presentation only, with no rule changes.
+9. Next Merlin art batches from `coordination/art-direction-catalogue.json`, in batch order, as capacity frees.
 
 ## Rowan–Claude mailbox
 
