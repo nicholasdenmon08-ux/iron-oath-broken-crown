@@ -235,7 +235,8 @@ test('ground material tiles: layout-free, seamless lattice size, any Westmark to
   assert.match(run(TILE_KINDS.map(k => bakedTileKey(tl, k))).tiles, /^Westmark:/);
   // and the painter really fills with them: patterns for grass, lanes, plaza and gardens
   const {paintGround} = await import('../iso-town.js'), made = [];
-  const ctx = new Proxy({}, {get: (t, k) => k === 'createPattern' ? (img => { made.push(img.name); return {pattern: img.name}; }) : k === 'getImageData' ? () => ({data: [0, 0, 0, 0]}) : k in t ? t[k] : () => {}, set: (t, k, v) => { t[k] = v; return true; }});
+  const F = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : F, apply: () => F});
+  const ctx = new Proxy({}, {get: (t, k) => k === 'createPattern' ? (img => { made.push(img.name); return {pattern: img.name}; }) : k === 'getImageData' ? () => ({data: [0, 0, 0, 0]}) : k in t ? t[k] : F, set: (t, k, v) => { t[k] = v; return true; }});
   globalThis.document = {createElement: () => ({width: 1, height: 1, getContext: () => ctx})};
   globalThis.Path2D ??= class { moveTo() {} lineTo() {} };
   paintGround(L, .2, {tiles: Object.fromEntries(TILE_KINDS.map(k => [k, {name: k, width: 1, height: 1}]))});
