@@ -159,7 +159,8 @@ export function autoResolve(w, rec, secret) {
   rec.state = s; settle(w, rec, secret);
 }
 
-const killable = (w, id) => { const a = w.actors[id]; return a?.kind === 'npc' && !playerActors(w).has(id) && !Object.values(w.regions).some(r => r.owner === id) && !a.canonical && !a.canonKey; };
+// Only generated common folk may die in battle: never players, rulers, or any authored or canonical character.
+const killable = (w, id) => { const a = w.actors[id]; return a?.kind === 'npc' && /^npc-\d+-\d+$/.test(id) && !playerActors(w).has(id) && !Object.values(w.regions).some(r => r.owner === id) && !a.canonical && !a.canonKey; };
 function takeItem(w, fromId, toId, itemId, rec, why) {
   const a = w.actors[fromId], b = w.actors[toId], item = a?.items?.[itemId]; if (!item || !b?.alive) return null;
   delete a.items[itemId]; for (const k of Object.keys(a.equipment ?? {})) if (a.equipment[k] === itemId) delete a.equipment[k];

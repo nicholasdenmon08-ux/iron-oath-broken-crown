@@ -62,6 +62,7 @@ async function battlefield({call, done}) {
   root.append(stage, panel); document.body.append(root);
   let view = null, game = null, scene = null, selected = null, mode = null, chargeAt = null, busy = false;
   const orders = new Map(), placements = new Map();
+  const layers = {}; let flashText = '';
   const close = async () => { game?.destroy(true); root.remove(); await done?.(); };
   const refresh = async () => { const o = await call('/tactical'); view = o.battle ?? (o.last && view ? {...o.last.view, result: o.last.result} : null); return o; };
   await refresh();
@@ -74,7 +75,6 @@ async function battlefield({call, done}) {
     const c = view.units.find(u => u.side === side && u.commander?.heraldry)?.commander.heraldry;
     return {field: hex(c?.colours?.field) ?? (side === view.side ? 0x2b4f8c : 0x8c2b2b), other: hex(c?.colours?.other) ?? 0xd4a93a, division: c?.division ?? 'plain'};
   }
-  const layers = {};
   function build() {
     const W = view.width * T, H = view.height * T;
     layers.ground = scene.add.graphics(); layers.zone = scene.add.graphics(); layers.marks = scene.add.graphics(); layers.orders = scene.add.graphics();
@@ -195,9 +195,8 @@ async function battlefield({call, done}) {
     if (sel && here && here.side !== view.side && sel.targets?.includes(here.id)) return setOrder({unit: sel.id, kind: 'attack', target: here.id});
     if (sel && (sel.reach ?? []).some(([rx, ry]) => rx === x && ry === y)) return setOrder({unit: sel.id, kind: 'move', x, y});
   }
-  let flashText = '';
   function flash(t) { flashText = t; renderPanel(); }
-  const btn = (label, fn, opts = {}) => h('button', {type: 'button', class: 'ioBtn' + (opts.primary ? ' primary' : '') + (opts.on ? ' tbOn' : ''), disabled: opts.disabled || busy || null, title: opts.why ?? null, onclick: fn, text: label});
+  function btn(label, fn, opts = {}) { return h('button', {type: 'button', class: 'ioBtn' + (opts.primary ? ' primary' : '') + (opts.on ? ' tbOn' : ''), disabled: opts.disabled || busy || null, title: opts.why ?? null, onclick: fn, text: label}); }
   async function send(body) {
     busy = true; renderPanel();
     try { await call('/tactical', body); orders.clear(); placements.clear(); mode = null; chargeAt = null; flashText = ''; await refresh(); }
