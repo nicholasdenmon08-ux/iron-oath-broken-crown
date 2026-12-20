@@ -889,8 +889,8 @@ export async function mountAtlas(ctx) {
     const dem = {type: 'raster-dem', tiles: ['/atlas/raster-dem/{z}/{x}/{y}.png?v=2'], tileSize: 256, encoding: 'terrarium', minzoom: 3, maxzoom: 8};
     if (tq !== '0') {
       map.addSource('demShade', dem);
-      // snow only on the high peaks, from the real heights (stored x DEM_SCALE 10: 2,300 m = 23,000)
-      try { map.addLayer({id: 'snowline', type: 'color-relief', source: 'demShade', paint: {'color-relief-opacity': .85, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], 0, 'rgba(0,0,0,0)', 21000, 'rgba(0,0,0,0)', 23000, 'rgba(214,220,226,0.55)', 26000, 'rgba(236,240,244,0.95)']}}, 'provinceBorders'); } catch (e) { console.warn('No colour relief', e); }
+      // snow only on the high peaks, from the real heights (stored x DEM_SCALE 10: 2,550 m = 25,500)
+      try { map.addLayer({id: 'snowline', type: 'color-relief', source: 'demShade', paint: {'color-relief-opacity': .85, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], 0, 'rgba(0,0,0,0)', 24000, 'rgba(0,0,0,0)', 25500, 'rgba(214,220,226,0.5)', 27000, 'rgba(236,240,244,0.92)']}}, 'provinceBorders'); } catch (e) { console.warn('No colour relief', e); }
       map.addLayer({id: 'hillshade', type: 'hillshade', source: 'demShade', paint: {'hillshade-exaggeration': .55, 'hillshade-shadow-color': '#1a2430', 'hillshade-highlight-color': '#e9dcc0', 'hillshade-accent-color': '#2a3238', 'hillshade-illumination-direction': 315}}, 'provinceBorders');
     }
     if (useTerrain) {
@@ -941,7 +941,7 @@ export async function mountAtlas(ctx) {
         if (!made.has(key)) {
           made.set(key, (async () => {
             const res = sp.res ?? 1, col = await img(sp.file), w = sp.size[0] / res, h = sp.size[1] / res, ax = sp.anchor[0] / res, ay = sp.anchor[1] / res;
-            let sh = null, sx = 0, sy = 0; if (sp.shadow) { sh = await img(sp.shadow.file); const sr = sp.shadow.res ?? 1; sx = ax - sp.shadow.anchor[0] / sr; sy = ay - sp.shadow.anchor[1] / sr; sh = {bmp: sh, w: sp.shadow.size[0] / sr, h: sp.shadow.size[1] / sr}; }
+            let sh = null, sx = 0, sy = 0; if (sp.shadow) { sh = await img(sp.shadow.file); const sr = sp.shadow.res ?? res; sx = ax - sp.shadow.anchor[0] / sr; sy = ay - sp.shadow.anchor[1] / sr; sh = {bmp: sh, w: sp.shadow.size[0] / sr, h: sp.shadow.size[1] / sr}; }
             const x0 = Math.min(0, sx), y0 = Math.min(0, sy), x1 = Math.max(w, sh ? sx + sh.w : w), y1 = Math.max(h, sh ? sy + sh.h : h) + 6;
             const cv = document.createElement('canvas'); cv.width = Math.ceil(x1 - x0); cv.height = Math.ceil(y1 - y0); const g = cv.getContext('2d');
             if (sh) { g.globalAlpha = .8; g.drawImage(sh.bmp, sx - x0, sy - y0, sh.w, sh.h); g.globalAlpha = 1; }
