@@ -193,6 +193,32 @@ function societyControls(ctx, section) {
     c.button(card, 'Send thanks in reply', send({system: 'correspondence', action: 'send', to: l.from, template: 'reply', choices: {answer: 'thanks'}, replyTo: l.id}));
   }
 }
+// Age of Knowledge (Phase III): your learning, a scholarly work in progress, the manuscripts you hold, and the
+// Grand Library of Nicholi De'mon. Titles come from fixed vocabulary; every rule is enforced by the server.
+function knowledgeControls(ctx, section) {
+  const {s, api} = ctx, c = controls(ctx), k = s.knowledge;
+  if (!k) return;
+  const box = c.el('div', '', section); box.className = 'ioCard ioKnowledge';
+  c.heading(box, 'Learning and manuscripts');
+  const fields = Object.values(k.fields ?? {});
+  c.note(box, (k.literate ? 'You can read and write. ' : 'You cannot yet read: study public works or find a teacher. ') + 'Scholarly standing: ' + (k.standing ?? 'unknown') + (fields.length ? '. Knowledge: ' + fields.map(f => f.label + ' ' + f.level).join(', ') : '') + '.');
+  const go = body => () => api('/knowledge', body);
+  if (k.project) { c.note(box, 'Work in progress: a ' + (k.vocabulary?.forms?.[k.project.form] ?? k.project.form) + ' on ' + (k.vocabulary?.fields?.[k.project.field] ?? k.project.field) + ' \u2014 ' + Math.round(100 * (k.project.progress ?? 0) / (k.project.required || 1)) + '%' + (k.project.venue ? ' at ' + k.project.venue : '') + (k.project.stalled ? ' (stalled)' : '')); c.button(box, 'Work on it today', go({action: 'work'})); c.button(box, 'Abandon the work', go({action: 'abandon'})); }
+  else if (k.literate && (s.actor.age ?? 0) >= 18) {
+    const form = c.select(box, Object.entries(k.vocabulary?.forms ?? {})); const field = c.select(box, Object.entries(k.vocabulary?.fields ?? {}));
+    c.button(box, 'Begin writing (' + (k.costs?.research ?? 2) + ' gold)', () => api('/knowledge', {action: 'research', form: form.value, field: field.value}));
+  }
+  for (const p of k.openProjects ?? []) c.button(box, 'Join a scholar\u2019s work on ' + (k.vocabulary?.fields?.[p.field] ?? p.field), go({action: 'join', project: p.id}));
+  for (const copy of (k.collection ?? []).slice(0, 8)) {
+    const row = c.el('div', '', box); row.className = 'ioLetter';
+    c.el('p', (copy.title ?? 'A manuscript') + (copy.condition ? ' \u2014 ' + copy.condition : ''), row);
+    if (copy.canStudy === false) c.note(row, 'You cannot study this here and now.');
+    c.button(row, 'Study it', go({action: 'study', copy: copy.id}));
+    c.button(row, 'Copy it (' + (k.costs?.copy ?? 3) + ' gold)', go({action: 'copy', copy: copy.id, destination: 'self'}));
+    if (k.library) c.button(row, 'Give it to the ' + k.library.name, go({action: 'donate', copy: copy.id, to: 'grand-library'}));
+  }
+  if (k.library) c.note(box, k.library.name + (k.library.keeperName ? ', kept by ' + k.library.keeperName : '') + ': ' + (k.library.holdings ?? 0) + ' manuscripts' + (k.library.open ? '' : ' (closed)') + '. Study there when you visit its region.');
+}
 function livelihoodControls(ctx, section) {
   const {s, api} = ctx, c = controls(ctx), l = s.livelihood;
   if (!l || (s.actor.age ?? 0) < 18) return;
@@ -574,7 +600,7 @@ export function enhance(ctx) {
   }
   const military = sectionOf(main, 'Military'); if (military) militaryControls(wrapped, military);
   const market = sectionOf(main, 'Market'); if (market) productionControls(wrapped, market);
-  const guilds = sectionOf(main, 'Guilds & contracts') ?? sectionOf(main, 'Professions'); if (guilds) { institutionControls(wrapped, guilds); livelihoodControls(wrapped, guilds); }
+  const guilds = sectionOf(main, 'Guilds & contracts') ?? sectionOf(main, 'Professions'); if (guilds) { institutionControls(wrapped, guilds); livelihoodControls(wrapped, guilds); knowledgeControls(wrapped, guilds); }
   const family = sectionOf(main, 'Family'); if (family) familyGrantControls(wrapped, family);
   const people = sectionOf(main, 'People of the realm') ?? sectionOf(main, 'Family'); if (people) societyControls(wrapped, people);
   const realm = sectionOf(main, 'Governance') ?? sectionOf(main, 'Realm'); if (realm) rulerControls(wrapped, realm);
