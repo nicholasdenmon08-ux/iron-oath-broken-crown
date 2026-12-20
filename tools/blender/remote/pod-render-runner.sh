@@ -20,8 +20,11 @@ while true; do
     if [ "$(sha256sum "$tarf" | cut -d' ' -f1)" != "$(tr -d ' \n' < "$m")" ]; then status refused "checksum"; mv "$tarf" "$tarf.sig" "$m" "$DONE/"; continue; fi
     rm -rf "$WORK/$id"; tar -C "$WORK" -xf "$tarf" --no-same-owner
     mapfile -t args < <(python3 -c "import json,sys;print('\n'.join(json.load(open(sys.argv[1]))['args']))" "$WORK/$id/JOB.json")
+    script=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('script','tools/blender/hd.py'))" "$WORK/$id/JOB.json")
+    commit=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('commit',''))" "$WORK/$id/JOB.json")
+    case "$script" in tools/blender/hd.py|tools/blender/ground.py) ;; *) status refused "script"; mv "$tarf" "$tarf.sig" "$m" "$DONE/"; rm -rf "$WORK/$id"; continue;; esac
     status rendering "$DEVICE"
-    ( cd "$WORK/$id" && IRON_OATH_CYCLES_DEVICE=$DEVICE nice -n 5 "$BLENDER" -b --factory-startup --python repo/tools/blender/hd.py -- "${args[@]}" ) > "$dst/render.txt" 2>&1
+    ( cd "$WORK/$id" && IRON_OATH_CYCLES_DEVICE=$DEVICE IRON_OATH_GENERATOR_COMMIT=$commit nice -n 5 "$BLENDER" -b --factory-startup --python "repo/$script" -- "${args[@]}" ) > "$dst/render.txt" 2>&1
     rc=$?
     if [ $rc -eq 0 ]; then
       mkdir -p "$dst/files"; cp -p "$WORK/$id"/repo/assets/baked/westmark/* "$dst/files/" 2>/dev/null
