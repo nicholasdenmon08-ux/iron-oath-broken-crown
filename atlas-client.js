@@ -619,6 +619,14 @@ export async function mountAtlas(ctx) {
   }
   // Selection: a gold ring stays on the place (or person) you picked, so the sheet and the map agree.
   function select(lngLat) { map.getSource('io-selected')?.setData({type: 'FeatureCollection', features: lngLat ? [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: lngLat}}] : []}); }
+  let anchorBins = null;
+  function onSettlement(pos) {
+    if (!pos) return false;
+    if (!anchorBins) { anchorBins = new Map(); for (const q of mapData.settlements ?? []) { const c = coord(q.mapX ?? q.x, q.mapY ?? q.y), k = Math.round(c[0] * 20) + ',' + Math.round(c[1] * 20); (anchorBins.get(k) ?? anchorBins.set(k, []).get(k)).push(c); } }
+    const bx = Math.round(pos[0] * 20), by = Math.round(pos[1] * 20);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const c of anchorBins.get((bx + dx) + ',' + (by + dy)) ?? []) if (Math.hypot(c[0] - pos[0], c[1] - pos[1]) < .04) return true;
+    return false;
+  }
   function showSettlement(id) {
     const q = placeInfo(id); if (!q) return;
     select(coord(q.mapX ?? q.x, q.mapY ?? q.y));
@@ -748,6 +756,8 @@ export async function mountAtlas(ctx) {
       entry.node.style.zIndex = String(moverLayer(item)); // your own forces on top where parties share a spot
       if (entry.svg !== svg) { entry.node.innerHTML = '<svg viewBox="0 -10 44 44" width="40" height="40" aria-hidden="true">' + svg + '</svg>'; entry.svg = svg; }
       entry.item = item;
+      // a party halted at a settlement stands just left of it, so the settlement itself stays clickable
+      entry.marker.setOffset(!item.motion && !item.own && onSettlement(item.position) ? [-(phone() ? 26 : 30), 0] : [0, 0]);
       entry.node.setAttribute('aria-label', describeActivity(item, regionName));
       entry.node.title = describeActivity(item, regionName);
     }

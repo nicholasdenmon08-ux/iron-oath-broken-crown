@@ -1,0 +1,466 @@
+{
+  "width": 1440,
+  "height": 900,
+  "passed": 12,
+  "total": 13,
+  "results": [
+    {
+      "step": "first view after sign-in",
+      "ok": true,
+      "ms": 8354,
+      "detail": {
+        "coldStartMs": 8351,
+        "page": "Map",
+        "hash": "#/world/strategic-atlas",
+        "atlasShare": 74,
+        "zoom": 6.711404575256868,
+        "base": 4.611404575256867
+      }
+    },
+    {
+      "step": "continent",
+      "ok": true,
+      "ms": 4157,
+      "detail": {
+        "band": "continent",
+        "atlasShare": 74,
+        "realms": 6,
+        "clusters": 1,
+        "movers": 2,
+        "settlementSymbols": 9,
+        "placeLabels": 8,
+        "terrain": "3d"
+      }
+    },
+    {
+      "step": "local zoom with people",
+      "ok": true,
+      "ms": 6288,
+      "detail": {
+        "here": "Juniperwatercross",
+        "band": "local",
+        "people": 1,
+        "tiles": [],
+        "named": [
+          "You"
+        ],
+        "placeLabels": 4,
+        "settlementSymbols": 4,
+        "pitch": 50,
+        "movers": 4
+      }
+    },
+    {
+      "step": "click a settlement: inspection sheet with actions",
+      "ok": true,
+      "ms": 901,
+      "detail": {
+        "clicked": "Briardalecombe Estate",
+        "title": "Briardalecombe Estate",
+        "actions": [
+          "View Briardalecombe Estate (walk its streets when you are there)",
+          "Travel here…",
+          "Buy a home here (60 gold)",
+          "Buy a farm here (120 gold)",
+          "Buy a shop here (180 gold)",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "travel here: route preview",
+      "ok": true,
+      "ms": 2103,
+      "detail": {
+        "chips": [
+          "5 dayson the road",
+          "5food",
+          "highwaymostly"
+        ],
+        "drawn": 1,
+        "go": "Set out",
+        "enabled": true
+      }
+    },
+    {
+      "step": "click a named person: who, where, and an action",
+      "ok": true,
+      "ms": 868,
+      "detail": {
+        "person": "Lord Delmont",
+        "title": "Lord Delmont",
+        "text": "PERSON\nLord Delmont\n\nGovernor of Castle Delmont · Of your realm\n\nSomewhere in Westmark (exact whereabouts not known to you)\n\nShow Westmark on the map\nPeople of the realm\nClose",
+        "actions": [
+          "Show Westmark on the map",
+          "People of the realm",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "regional view 7-region",
+      "ok": true,
+      "ms": 7884,
+      "detail": {
+        "realm": "Westmark",
+        "band": "region",
+        "pitch": 40,
+        "settlementSymbols": 8,
+        "placeLabels": 6,
+        "terrain": "3d",
+        "people": [
+          "You",
+          "Lord Delmont",
+          "Ser Aldric McCray",
+          "Sir Nat Stevenson the Third"
+        ],
+        "debug": {
+          "landmarks": {
+            "sprites": 16,
+            "settlements": 896,
+            "approval": "iron-oath-dev-mailbox#7 comment 7893372268 (Rowan; contact sheet kit-summer.jpg, manifest 1108f45)"
+          },
+          "requests": {
+            "raster-tile": 41,
+            "raster-dem": 134,
+            "baked/westmark": 28
+          }
+        },
+        "symbols": [
+          {
+            "name": "Fernfieldton",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              403,
+              -12
+            ],
+            "elev": 29097
+          },
+          {
+            "name": "Larkvalecombe",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              119,
+              118
+            ],
+            "elev": 12892
+          },
+          {
+            "name": "Castle Delmont",
+            "type": "fortress",
+            "rank": 1,
+            "sprite": "lm-baked:Westmark:keep:0:summer",
+            "off": "[-126.18039215686274,-218.3111111111111]",
+            "ss": 0.2627840909090909,
+            "has": true,
+            "img": [
+              328,
+              282
+            ],
+            "px": [
+              136,
+              -6
+            ],
+            "elev": 20348
+          },
+          {
+            "name": "Cedarwatergate",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              818,
+              162
+            ],
+            "elev": 3807
+          },
+          {
+            "name": "Cedarhillcombe",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              346,
+              301
+            ],
+            "elev": 11503
+          },
+          {
+            "name": "Goldingstead",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              -1,
+              324
+            ],
+            "elev": 15817
+          }
+        ],
+        "elevCrest": 126000,
+        "elevLow": 18742
+      }
+    },
+    {
+      "step": "regional view 8-westmark",
+      "ok": true,
+      "ms": 7761,
+      "detail": {
+        "realm": "Westmark",
+        "band": "region",
+        "pitch": 45,
+        "settlementSymbols": 9,
+        "placeLabels": 6,
+        "terrain": "3d",
+        "people": [
+          "You",
+          "Lord Delmont",
+          "Ser Aldric McCray",
+          "Sir Nat Stevenson the Third"
+        ],
+        "debug": {
+          "landmarks": {
+            "sprites": 16,
+            "settlements": 896,
+            "approval": "iron-oath-dev-mailbox#7 comment 7893372268 (Rowan; contact sheet kit-summer.jpg, manifest 1108f45)"
+          },
+          "requests": {
+            "raster-tile": 41,
+            "raster-dem": 134,
+            "baked/westmark": 28
+          }
+        },
+        "symbols": [
+          {
+            "name": "Fernfieldton",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              408,
+              29
+            ],
+            "elev": 29097
+          },
+          {
+            "name": "Larkvalecombe",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              128,
+              144
+            ],
+            "elev": 12892
+          },
+          {
+            "name": "Castle Delmont",
+            "type": "fortress",
+            "rank": 1,
+            "sprite": "lm-baked:Westmark:keep:0:summer",
+            "off": "[-126.18039215686274,-218.3111111111111]",
+            "ss": 0.2627840909090909,
+            "has": true,
+            "img": [
+              328,
+              282
+            ],
+            "px": [
+              148,
+              34
+            ],
+            "elev": 20348
+          },
+          {
+            "name": "Cedarwatergate",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              815,
+              184
+            ],
+            "elev": 3807
+          },
+          {
+            "name": "Larkhillhurst",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              597,
+              14
+            ],
+            "elev": 35132
+          },
+          {
+            "name": "Cedarhillcombe",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              347,
+              308
+            ],
+            "elev": 11503
+          }
+        ],
+        "elevCrest": 126000,
+        "elevLow": 18742
+      }
+    },
+    {
+      "step": "Castle Delmont drawn at regional zoom",
+      "ok": true,
+      "detail": {
+        "name": "Castle Delmont",
+        "drawn": true,
+        "sprite": "lm-baked:Westmark:keep:0:summer",
+        "label": false,
+        "x": 844.0000000000002,
+        "y": 483.12619475715326
+      }
+    },
+    {
+      "step": "Castle Delmont keep sprite visible (pixel check)",
+      "ok": true,
+      "detail": {
+        "regional": {
+          "changedPixels": 3173,
+          "share": 0.079
+        },
+        "local": {
+          "changedPixels": 5923,
+          "share": 0.148
+        }
+      }
+    },
+    {
+      "step": "Castle Delmont: sheet, travel, route on the terrain",
+      "ok": false,
+      "ms": 806,
+      "detail": {
+        "title": "Sir Thomas Humphreys",
+        "travel": false,
+        "actions": [
+          "Close"
+        ],
+        "note": "Travel here is offered only inside your own realm (game rule)"
+      }
+    },
+    {
+      "step": "enter the settlement you stand in, from the map",
+      "ok": true,
+      "ms": 4894,
+      "detail": {
+        "place": "Juniperwatercross",
+        "action": "View Juniperwatercross (walk its streets when you are there)",
+        "page": "Daily life",
+        "hash": "#/world/current-settlement"
+      }
+    },
+    {
+      "step": "fps (zoom and pan)",
+      "ok": true,
+      "ms": 12552,
+      "detail": {
+        "fps": 59,
+        "idleFps": 61,
+        "markers": 13,
+        "heapMB": 182
+      }
+    }
+  ],
+  "shots": [
+    "t7-westmark-desktop-1-first.png",
+    "t7-westmark-desktop-2-continent.png",
+    "t7-westmark-desktop-3-local.png",
+    "t7-westmark-desktop-4-inspect.png",
+    "t7-westmark-desktop-5-route.png",
+    "t7-westmark-desktop-6-person.png",
+    "t7-westmark-desktop-7-region.png",
+    "t7-westmark-desktop-8-westmark.png",
+    "t7-westmark-desktop-9-delmont.png",
+    "t7-westmark-desktop-9b-delmont-close-regional.png",
+    "t7-westmark-desktop-9b-delmont-close-regional-without.png",
+    "t7-westmark-desktop-9c-delmont-close-local.png",
+    "t7-westmark-desktop-9c-delmont-close-local-without.png",
+    "t7-westmark-desktop-10-delmont-route.png",
+    "t7-westmark-desktop-11-enter.png"
+  ],
+  "console": []
+}
