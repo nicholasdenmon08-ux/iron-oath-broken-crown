@@ -220,3 +220,22 @@ test('integration: a seeded world ticks with the library for 40 days; integrity 
   assert.ok(Object.values(w.knowledge.manuscripts).every(m=>RELIABILITY[m.reliability]));
   assert.ok(FORMS.memoir&&FORMS.account);
 });
+
+test('HTTP: /library needs a session, serves the library client, refuses unknown places and actions', {timeout: 120000}, async () => {
+  const {startServer} = await import('./support/isolated-server.mjs');
+  const srv = await startServer();
+  try {
+    assert.equal((await srv.call('/library?place=x')).status, 401);
+    assert.equal((await fetch(srv.base + '/library-ui.js')).status, 200);
+    const t = await srv.join('Library Reader', 'region-0');
+    assert.equal((await srv.call('/library?place=nowhere', {token: t})).status, 400);
+    const subj = await srv.call('/library?view=subjects', {token: t});assert.equal(subj.status, 200);assert.ok(Array.isArray(subj.data.subjects));
+    const ex = (await srv.call('/exploration', {token: t})).data;
+    const lib = ex.places.find(p => p.type === 'library');
+    if (lib) { const v = await srv.call('/library?place=' + lib.id, {token: t}); assert.equal(v.status, 200); assert.equal(typeof v.data.grand, 'boolean'); }
+    const bad = await srv.call('/library', {token: t, body: {action: 'command', target: 'rowan'}});assert.equal(bad.status, 400);assert.match(bad.data.error, /Unknown library action/);
+    const k = await srv.call('/knowledge', {token: t});assert.equal(k.status, 200);assert.ok(Array.isArray(k.data.summons));assert.ok(!('record' in k.data.vocabulary.forms));assert.ok(k.data.vocabulary.forms.memoir);
+    const st = await srv.call('/state', {token: t});const day = st.data.day;
+    await srv.call('/library?view=subjects', {token: t});assert.equal((await srv.call('/state', {token: t})).data.day, day, 'reading never moves the clock');
+  } finally { await srv.stop(); }
+});

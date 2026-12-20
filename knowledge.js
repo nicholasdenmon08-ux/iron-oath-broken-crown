@@ -509,7 +509,8 @@ export function knowledgeView(w,viewerId){
     openProjects:Object.values(s.projects).filter(q=>q.status==='active'&&q.kind==='author'&&q.open&&w.actors[q.actor]?.regionId===a.regionId&&q.actor!==viewerId).map(q=>projectSummary(w,viewerId,q)),
     regionLevels,
     library:lib?{id:LIBRARY,name:lib.name,keeper:'rowan',keeperName:w.actors.rowan?.name??null,oath:w.actors.rowan?.enduringOath??'preserve-grand-library',region:lib.region,open:!lib.closed,holdings:Object.values(s.copies).filter(c=>!c.destroyed&&c.holder===LIBRARY).length}:null,
-    vocabulary:{fields:FIELDS,forms:Object.fromEntries(Object.entries(FORMS).map(([k,f])=>[k,f.label])),languages:languages(w),access:ACCESS},costs:COSTS,thresholds:THRESHOLDS};
+    summons:Object.values(s.library.summons??{}).filter(x=>x.to===viewerId&&(x.status==='open'||x.status==='accepted')).map(x=>({id:x.id,day:x.day,expires:x.expires,reason:x.reason,status:x.status,title:x.manuscript?s.manuscripts[x.manuscript]?.title??null:null})),
+    vocabulary:{fields:FIELDS,forms:Object.fromEntries(Object.entries(FORMS).filter(([,f])=>!f.archival).map(([k,f])=>[k,f.label])),languages:languages(w),access:ACCESS},costs:COSTS,thresholds:THRESHOLDS};
 }
 export function libraryView(w,viewerId,venueKey=LIBRARY){
   const s=state(w),v=resolveVenue(w,venueKey);if(!v)throw Error('Unknown library or scriptorium');

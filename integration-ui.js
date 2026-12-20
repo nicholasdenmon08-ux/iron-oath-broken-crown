@@ -206,7 +206,11 @@ function knowledgeControls(ctx, section) {
   if (k.project) { c.note(box, 'Work in progress: a ' + (k.vocabulary?.forms?.[k.project.form] ?? k.project.form) + ' on ' + (k.vocabulary?.fields?.[k.project.field] ?? k.project.field) + ' \u2014 ' + Math.round(100 * (k.project.progress ?? 0) / (k.project.required || 1)) + '%' + (k.project.venue ? ' at ' + k.project.venue : '') + (k.project.stalled ? ' (stalled)' : '')); c.button(box, 'Work on it today', go({action: 'work'})); c.button(box, 'Abandon the work', go({action: 'abandon'})); }
   else if (k.literate && (s.actor.age ?? 0) >= 18) {
     const form = c.select(box, Object.entries(k.vocabulary?.forms ?? {})); const field = c.select(box, Object.entries(k.vocabulary?.fields ?? {}));
-    c.button(box, 'Begin writing (' + (k.costs?.research ?? 2) + ' gold)', () => api('/knowledge', {action: 'research', form: form.value, field: field.value}));
+    // An account concerns one public event (or archival record) chosen from the server's list; memoirs need no field.
+    const subject = c.select(box, [['', 'Choose the event your account concerns']]); subject.hidden = true;
+    form.addEventListener('change', async () => { subject.hidden = form.value !== 'account'; field.hidden = ['account', 'memoir', 'chronicle'].includes(form.value);
+      if (form.value === 'account' && subject.options.length < 2) try { for (const x of (await api('/library?view=subjects')).subjects ?? []) subject.append(new Option(x.label, x.key)); } catch {} });
+    c.button(box, 'Begin writing (' + (k.costs?.research ?? 2) + ' gold)', () => api('/knowledge', {action: 'research', form: form.value, field: field.value, ...(form.value === 'account' ? {subject: subject.value} : {})}));
   }
   for (const p of k.openProjects ?? []) c.button(box, 'Join a scholar\u2019s work on ' + (k.vocabulary?.fields?.[p.field] ?? p.field), go({action: 'join', project: p.id}));
   for (const copy of (k.collection ?? []).slice(0, 8)) {
@@ -217,7 +221,11 @@ function knowledgeControls(ctx, section) {
     c.button(row, 'Copy it (' + (k.costs?.copy ?? 3) + ' gold)', go({action: 'copy', copy: copy.id, destination: 'self'}));
     if (k.library) c.button(row, 'Give it to the ' + k.library.name, go({action: 'donate', copy: copy.id, to: 'grand-library'}));
   }
-  if (k.library) c.note(box, k.library.name + (k.library.keeperName ? ', kept by ' + k.library.keeperName : '') + ': ' + (k.library.holdings ?? 0) + ' manuscripts' + (k.library.open ? '' : ' (closed)') + '. Study there when you visit its region.');
+  for (const x of k.summons ?? []) { // the Keeper's Summons: answer here, present yourself inside the Grand Library
+    c.note(box, 'The Keeper\u2019s Summons (day ' + x.day + ', lapses after day ' + x.expires + '): ' + (k.library?.keeperName ?? 'The Keeper') + ' asks you to come to the Grand Library' + (x.title ? ' with your copy of ' + x.title : '') + '.' + (x.status === 'accepted' ? ' You have accepted; present yourself inside the library.' : ''));
+    if (x.status === 'open') { c.button(box, 'Accept the summons', () => api('/library', {action: 'answer', summons: x.id, answer: 'accept'})); c.button(box, 'Decline politely', () => api('/library', {action: 'answer', summons: x.id, answer: 'decline'})); }
+  }
+  if (k.library) c.note(box, k.library.name + (k.library.keeperName ? ', kept by ' + k.library.keeperName : '') + ': ' + (k.library.holdings ?? 0) + ' manuscripts' + (k.library.open ? '' : ' (closed)') + '. Visit it in person to read its catalogue, commission copies, study under its scholars and compare disputed accounts.');
 }
 function livelihoodControls(ctx, section) {
   const {s, api} = ctx, c = controls(ctx), l = s.livelihood;
@@ -463,7 +471,7 @@ function mountTown(ctx, section, force = false) {
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
   const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=33');
+    townModule ??= await import('./settlement-client.js?v=34');
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
   };
