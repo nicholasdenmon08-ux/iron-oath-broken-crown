@@ -1,0 +1,148 @@
+{
+  "width": 1440,
+  "height": 900,
+  "passed": 9,
+  "total": 9,
+  "results": [
+    {
+      "step": "first view after sign-in",
+      "ok": true,
+      "ms": 9510,
+      "detail": {
+        "page": "Map",
+        "hash": "#/world/strategic-atlas",
+        "atlasShare": 77,
+        "zoom": 6.711404575256868,
+        "base": 4.611404575256867
+      }
+    },
+    {
+      "step": "continent",
+      "ok": true,
+      "ms": 4492,
+      "detail": {
+        "band": "continent",
+        "atlasShare": 77,
+        "realms": 6,
+        "clusters": 1,
+        "movers": 2,
+        "settlementSymbols": 24,
+        "placeLabels": 20,
+        "terrain": "3d"
+      }
+    },
+    {
+      "step": "local zoom with people",
+      "ok": true,
+      "ms": 6303,
+      "detail": {
+        "here": "Redwoodham",
+        "band": "local",
+        "people": 1,
+        "tiles": [],
+        "named": [
+          "You"
+        ],
+        "placeLabels": 18,
+        "settlementSymbols": 8,
+        "pitch": 50,
+        "movers": 4
+      }
+    },
+    {
+      "step": "click a settlement: inspection sheet with actions",
+      "ok": true,
+      "ms": 1023,
+      "detail": {
+        "clicked": "Windmerecross Estate",
+        "title": "Windmerecross Estate",
+        "actions": [
+          "View Windmerecross Estate (walk its streets when you are there)",
+          "Travel here…",
+          "Buy a home here (60 gold)",
+          "Buy a farm here (120 gold)",
+          "Buy a shop here (180 gold)",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "travel here: route preview",
+      "ok": true,
+      "ms": 1821,
+      "detail": {
+        "chips": [
+          "2 dayson the road",
+          "2food",
+          "highwaymostly"
+        ],
+        "drawn": 1,
+        "go": "Set out",
+        "enabled": true
+      }
+    },
+    {
+      "step": "click a named person: who, where, and an action",
+      "ok": true,
+      "ms": 896,
+      "detail": {
+        "person": "Lord Delmont",
+        "title": "Lord Delmont",
+        "text": "PERSON\nLord Delmont\n\nA person of note\n\nSomewhere in Ashford (exact whereabouts not known to you)\n\nShow Ashford on the map\nPeople of the realm\nClose",
+        "actions": [
+          "Show Ashford on the map",
+          "People of the realm",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "regional view 7-region",
+      "ok": true,
+      "ms": 7802,
+      "detail": {
+        "realm": "Ashford",
+        "band": "region",
+        "pitch": 40,
+        "settlementSymbols": 9,
+        "placeLabels": 8,
+        "terrain": "3d"
+      }
+    },
+    {
+      "step": "regional view 8-westmark",
+      "ok": true,
+      "ms": 7766,
+      "detail": {
+        "realm": "Westmark",
+        "band": "region",
+        "pitch": 45,
+        "settlementSymbols": 8,
+        "placeLabels": 7,
+        "terrain": "3d"
+      }
+    },
+    {
+      "step": "fps (zoom and pan)",
+      "ok": true,
+      "ms": 12622,
+      "detail": {
+        "fps": 36,
+        "idleFps": 55,
+        "markers": 69,
+        "heapMB": 179
+      }
+    }
+  ],
+  "shots": [
+    "after-desktop-1-first.png",
+    "after-desktop-2-continent.png",
+    "after-desktop-3-local.png",
+    "after-desktop-4-inspect.png",
+    "after-desktop-5-route.png",
+    "after-desktop-6-person.png",
+    "after-desktop-7-region.png",
+    "after-desktop-8-westmark.png"
+  ],
+  "console": []
+}
