@@ -36,7 +36,7 @@ try {
   await h.advance(1); await h.run(`await refresh();`);
   await tap(); await sleep(400); await tap();
   for (let i = 0; i < 40; i++) { const v = await h.run(`const a=window.__ioMusic?.audio??window.__ioAudios.find(a=>!a.paused);return a&&!a.paused&&a.currentTime>0.3;`); if (v) break; await sleep(250); }
-  const start = await h.run(`const a=window.__ioMusic?.audio??window.__ioAudios.find(a=>!a.paused);window.__ioRef=a;${now}`);
+  const start = await h.run(`window.__ioRef=window.__ioMusic?.audio??window.__ioAudios.find(x=>!x.paused);${now}`);
   check('the first tap starts one soundtrack', start, start.same && !start.paused && start.playing === 1);
   last = start.t ?? 0;
   await holds('game refresh', `await refresh();await refresh();`);
