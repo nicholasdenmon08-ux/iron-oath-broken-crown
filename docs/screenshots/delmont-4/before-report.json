@@ -1,0 +1,163 @@
+{
+ "build": "/private/tmp/claude-501/-Users-nicholasdenmon-Documents-GitHub-iron-oath-broken-crown/31a777f5-bd7a-4148-9e51-0bc2834d4d54/scratchpad/before",
+ "hour": 10,
+ "steps": [
+  {
+   "k": "join",
+   "v": {
+    "region": "Westmark",
+    "day": 0
+   }
+  },
+  {
+   "k": "pick",
+   "v": {
+    "picked": "region-5-p0-c0-f0-fort"
+   }
+  },
+  {
+   "k": "travel",
+   "v": {
+    "sheet": true,
+    "closed": true
+   }
+  },
+  {
+   "k": "arrived",
+   "v": {
+    "location": "region-5-p0-c0-f0-fort"
+   }
+  },
+  {
+   "k": "present",
+   "v": {
+    "picked": "region-5-p0-c0-f0-fort"
+   }
+  },
+  {
+   "k": "census",
+   "v": {
+    "present": 1,
+    "residents": 1,
+    "people": [
+     "Westmark inhabitant 74 | artisan | Armoury | at work at the forge"
+    ]
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/before-desktop-1-exterior.jpg"
+  },
+  {
+   "k": "keep",
+   "v": {
+    "inside": true,
+    "title": "Castle Delmont · Keep",
+    "panel": "Inside KeepMorning. Nobody is here just now.Drill with the garrison: train leadership (5 gold to the treasury)Court and fealtyWalking in and out of buildings takes no time.Step back out into Castle Delmont",
+    "list": [
+     "Leave Keep"
+    ]
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/before-desktop-2-keep.jpg"
+  },
+  {
+   "k": "talk",
+   "v": {
+    "who": "Westmark inhabitant 74",
+    "trustBefore": 0,
+    "trustAfter": 52,
+    "met": null,
+    "said": "Westmark inhabitant 74: Good day. I have not seen you here before.Westmark inhabitant 74: The artisan’s trade has been steady.Westmark inhabitant 74: This rain will not let up.",
+    "dayBefore": 19,
+    "dayAfter": 19,
+    "journal": [
+     {
+      "day": 19,
+      "route": "/tavern-conversation",
+      "label": "tavern conversation",
+      "detail": "",
+      "effects": []
+     },
+     {
+      "day": 19,
+      "route": "/road-encounter",
+      "label": "Road encounter",
+      "detail": "continue",
+      "effects": []
+     }
+    ]
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/before-desktop-3-interaction.jpg"
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/before-desktop-3b-interaction-scene.jpg"
+  },
+  {
+   "k": "stables",
+   "v": {
+    "inside": true,
+    "title": "Castle Delmont · Stables",
+    "panel": "Inside StablesMorning. Nobody is here just now.Mounts and travelWalking in and out of buildings takes no time.Step back out into Castle Delmont",
+    "list": [
+     "Leave Stables"
+    ]
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/before-desktop-4-stables.jpg"
+  },
+  {
+   "k": "away-and-back",
+   "v": {
+    "place": "Castle Delmont",
+    "present": true,
+    "who": "Westmark inhabitant 74",
+    "trust": 52,
+    "met": null,
+    "day": 19
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/before-desktop-5-returned.jpg"
+  },
+  {
+   "k": "phone",
+   "v": {
+    "picked": "region-5-p0-c0-f0-fort"
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/before-phone-1-exterior.jpg"
+  },
+  {
+   "k": "phone-keep",
+   "v": {
+    "inside": true,
+    "title": "Castle Delmont · Keep",
+    "panel": "Inside KeepMorning. Nobody is here just now.Drill with the garrison: train leadership (5 gold to the treasury)Court and fealtyWalking in and out of buildings takes no time.Step back out into Castle Delmont",
+    "list": [
+     "Leave Keep"
+    ]
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/before-phone-2-keep.jpg"
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/before-phone-3-interaction.jpg"
+  }
+ ],
+ "console": []
+}
