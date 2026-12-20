@@ -32,7 +32,8 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
 ## Ready queue (mailbox order)
 
 1. **#10 Castle Delmont map-to-ground 3D pilot** (2–3 h). Starts after #4 and #7 are merged. It goes in a separate worktree and branch, is revertible, and does not touch the canonical map. TripoSR is expected to be blocked on the 8 GB Mac, so the fallback is a procedural Blender baseline.
-2. Next Merlin art batches from `coordination/art-direction-catalogue.json`, in batch order, as #9's capacity frees.
+2. **#11 Cinematic playable siege and battle feedback slice** (P2, 90–120 min). Starts after #7, #5 and #4 merge and #10 runs. It covers tactical presentation, adapters and tests only, with no rule changes.
+3. Next Merlin art batches from `coordination/art-direction-catalogue.json`, in batch order, as #9's capacity frees.
 
 ## Rowan–Claude mailbox
 
@@ -47,7 +48,8 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
   - #4, #5 and #7 (in progress);
   - #8 (deploy status posted);
   - #9 (asset-first, in progress);
-  - #10 (queued).
+  - #10 (queued);
+  - #11 (queued).
 
 ## Completed (not runtime)
 
