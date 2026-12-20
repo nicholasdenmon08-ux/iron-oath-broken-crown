@@ -408,7 +408,7 @@ const SETTLEMENT_KEY = 'io.settlementPlace';
 const TOWN_TYPES = ['city', 'fiefdom', 'fortress', 'village', 'religious'];
 let townModule = null, dir = null; // the realm's settlement directory is public and static: fetched once
 export function openSettlement(ctx, placeId) {
-  try { sessionStorage.setItem(SETTLEMENT_KEY, placeId); } catch {}
+  try { sessionStorage.setItem(SETTLEMENT_KEY, JSON.stringify({id: placeId})); } catch {} // opened from the atlas: kept until you choose otherwise
   ctx.navigate('Daily life');
   const section = sectionOf(ctx.main, 'Daily life'); if (section) mountTown(ctx, section, true);
 }
@@ -431,7 +431,9 @@ function mountTown(ctx, section, force = false) {
       const towns = (ex.places ?? []).filter(p => TOWN_TYPES.includes(p.type));
       const here = ex.places?.find(p => p.id === ex.location);
       const current = TOWN_TYPES.includes(here?.type) ? here : ex.places?.find(p => p.id === here?.parent);
-      let chosen = null; try { chosen = sessionStorage.getItem(SETTLEMENT_KEY); } catch {}
+      // A place picked to view is remembered only while you stay where you were when you picked it: once you
+      // move (march, camp, travel), Current settlement shows where you actually are.
+      let chosen = null; try { const raw = sessionStorage.getItem(SETTLEMENT_KEY); const c = raw?.startsWith('{') ? JSON.parse(raw) : raw ? {id: raw, from: null} : null; chosen = c && (c.from === undefined || c.from === (current?.id ?? null)) ? c.id : c && c.from === null && !current ? c.id : null; if (c && !chosen) sessionStorage.removeItem(SETTLEMENT_KEY); } catch {}
       const placeId = chosen ?? current?.id ?? towns.find(p => p.type === 'city')?.id ?? towns[0]?.id;
       // Every canonical settlement in the realm can be viewed: kingdom, then kind of place, then the place.
       // Being there unlocks people and local actions; the graphics never depend on presence.
@@ -450,7 +452,7 @@ function mountTown(ctx, section, force = false) {
         const fillPlaces = keep => { pick.replaceChildren(); if (current && current.id !== keep) pick.append(opt(current.id, current.name + ' \u2014 you are here'));
           for (const p of all.filter(p => p.kingdom === kSel.value && p.type === cSel.value).sort((a, b) => a.name.localeCompare(b.name))) pick.append(opt(p.id, p.name + (p.port ? ' (port)' : '') + (p.id === current?.id ? ' \u2014 you are here' : ''))); };
         bar.sync = id => { const p = byId.get(id); if (!p) return; kSel.value = p.kingdom; fillCats(); cSel.value = p.type; fillPlaces(id); pick.value = id; };
-        const go = id => { try { sessionStorage.setItem(SETTLEMENT_KEY, id); } catch {} bar.sync(id); render(id); };
+        const go = id => { try { sessionStorage.setItem(SETTLEMENT_KEY, JSON.stringify({id, from: current?.id ?? null})); } catch {} bar.sync(id); render(id); };
         kSel.onchange = () => { fillCats(); const first = all.find(p => p.kingdom === kSel.value && p.type === 'city') ?? all.find(p => p.kingdom === kSel.value); go(first.id); };
         cSel.onchange = () => { const first = all.filter(p => p.kingdom === kSel.value && p.type === cSel.value).sort((a, b) => a.name.localeCompare(b.name))[0]; if (first) go(first.id); };
         pick.onchange = () => go(pick.value);

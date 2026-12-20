@@ -22,7 +22,7 @@ function trust(a,m,delta){a.trust[m.issuerId]=clamp((a.trust[m.issuerId]??0)+del
 function log(w,m,actor,event,details={}){w.journal.push({day:w.day,mission:m.id,actor,event,...details})}
 const penalty={optional:0,request:3,oath:10,royal:15};
 export function decide(w,{missionId,actorId,decision,approach,soldiers=0,secret}){
- const m=w.missions[missionId],a=w.actors[actorId];require(m&&eligible(w,m,a),'ineligible');require(m.status==='available'&&w.day<m.expires&&!m.responses[actorId],'offer unavailable');
+ const m=w.missions[missionId],a=w.actors[actorId];require(m&&eligible(w,m,a),'ineligible');require(m.status==='available'&&w.day<m.expires&&!m.responses[actorId],m.responses?.[actorId]?'You have already answered this dispatch':'This dispatch is no longer on offer: it has expired or been taken up. Refresh to see current dispatches');
  if(decision==='decline'){m.responses[actorId]='declined';trust(a,m,-penalty[m.obligation]);log(w,m,actorId,'declined',{trustChange:-penalty[m.obligation]});return;}
  require(decision==='accept'&&m.approaches.includes(approach),'invalid decision');require(integer(soldiers)&&soldiers<=a.soldiers&&(m.category!=='childhood'||soldiers===0),'invalid troops');require(a.gold>=m.cost.gold&&a.food>=m.cost.food,'insufficient supplies');if(['assault','defend'].includes(approach))require(soldiers>0,'troops required');
  if(secret!==undefined)require(typeof secret==='string'&&secret.length>=16,'invalid variation secret');const context=secret?contextFor(m,a,w.regions[m.regionId],secret,w.day):null;

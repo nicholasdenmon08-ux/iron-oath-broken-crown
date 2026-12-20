@@ -304,6 +304,26 @@
       },
       "test": "npm test 403/403 (rate-limit HTTP 2, soundtrack 6, inspect 8, cinematic 11, society 31 new); desktop 1440x900 full tour 30/31 on rerun (missions dispatch: world offered none, not a code fault); phone tour not yet rerun after these changes; world tick 10k NPCs ~1.4 s/day, 101 MB heap",
       "scope": "PR #3 delegated art approval merged (Rowan/Merlin; Merlin bridge merlin_game.py updated with backup). Per-account rate limits with Retry-After and client retry/dedupe. All native dialogs replaced by themed sheets (ID questions offer names). Atlas convoy (caravan/ship) and monastery inspection. Soundtrack: 33 catalogued recordings deployed from checksum-verified sources; stable household theme resolution; anthems in peace; rotation. Cinematic artwork pipeline (provenance, checksum, delegated batch approval, derivatives, lazy loading, privacy) wired at /cinematic/*; no images approved yet. Phase III society (employment, mentorship, relationships, templated correspondence, materials foundation off by default) wired: /society route, state view, daily tick, person panel actions, Letters and companions panel. Settlement person picker tolerant of finger drift, beats buildings, crowd chooser. Technology audit complete (recommendation: no engine migration; 3D-master-to-2.5D bake pipeline); prototypes at ~/Documents/GitHub/iron-oath-techaudit."
+    },
+    {
+      "files": [
+        "knowledge.js",
+        "world.js",
+        "server.js",
+        "integration-ui.js",
+        "engine.js",
+        "mobile.html",
+        "docs/phase-3-readiness.md",
+        "tests/phase3-http.test.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": "this push",
+        "liveVerified": false
+      },
+      "test": "npm test 415/415; desktop loops settlement+military+wardrobe 32/32; phone full tour: all settlement steps pass (tap townsperson, conversation, 59 fps); wardrobe-figure failure traced to Current settlement showing a previously viewed town after the player moved (fixed, verified 32/32); missions dispatch failure traced to an expired dispatch on a stale page (message clarified; harness skips when none on offer); world tick 10k NPCs ~1.6 s/day, 122 MB heap with society+knowledge",
+      "scope": "Age of Knowledge wired (/knowledge GET views and POST actions, knowledgeTick, Learning and manuscripts panel). Current settlement follows the player after they move. Expired dispatch explains itself. docs/phase-3-readiness.md written (implemented/foundation/prototype/planned, deployed vs live-verified)."
     }
   ],
   "remaining": [
@@ -440,5 +460,5 @@
     "logistics.js shipments and maritime.js fleets still use their own timing, not the road network",
     "armour protection and weight are displayed but do not yet affect combat"
   ],
-  "current": "Phase II completion + Phase III renderer-independent systems; Age of Knowledge agent in progress; rendering architecture decision awaits Nicholas/Rowan review of docs/technology-audit.md"
+  "current": "Phase II acceptance tours complete except live owner re-test; Phase III foundations (society, knowledge, cinematic) deployed; rendering architecture awaits Nicholas/Rowan review of docs/technology-audit.md"
 }
