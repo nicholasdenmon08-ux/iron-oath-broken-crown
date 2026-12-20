@@ -12,7 +12,7 @@ import {sampleShade} from './atlas-relief.js';
 import {initializeGeography} from './geography.js';
 import {visualPosition} from './atlas-cache.js';
 
-export const PAINT_VERSION = 1;
+export const PAINT_VERSION = 2;
 // Open-ocean colour; the map background and the raster's feathered edge use the same value.
 export const DEEP_SEA = [22, 40, 46]; // dark slate (approved dark master, task #7)
 
@@ -159,7 +159,7 @@ export function paintAt(x, y, ps = .2) {
     const keep = hash(P.id[0] * 7 + 3, P.id[1] * 11 - 5) < (farm - .42) * 3;
     if (keep) {
       const col = FIELD[Math.floor(hash(P.id[0], P.id[1] + 77) * FIELD.length)];
-      c = mix(c, col, .2 + .45 * near);
+      c = mix(c, col, .55 * near); // gone below local zoom (no tiling patchwork at the kingdom scale)
       const ang = hash(P.id[0] + 3, P.id[1]) * Math.PI, fu = x * Math.cos(ang) + y * Math.sin(ang);
       if (hash(P.id[1], P.id[0] + 9) > .4 && ps < .12 && Math.sin(fu * 22) > .55) c = mix(c, [98, 84, 52], .22); // furrows when close
       const hw = Math.max(.05, ps * .9);
@@ -203,7 +203,7 @@ export function paintAt(x, y, ps = .2) {
     c = mix(c, mix([92, 86, 76], [122, 116, 104], noise(x * .5, y * .5)), t);
     c = mix(c, lit < .5 ? [34, 40, 50] : [168, 160, 144], (lit < .5 ? Math.min(.8, (.5 - lit) * 1.8) : Math.min(.5, (lit - .5) * 1.3)) * sm);
     const dy = Math.abs(y - (65 + 23 * Math.sin(x / 47) + 7 * Math.sin(x / 11)));
-    if (h > 2150) { const crest = clamp((h - 2150) / 450) * clamp(1 - (dy - 1.5 - noise(x / 2, y / 2) * 2.5) / 2) * clamp(lit * 1.8 - .3); c = mix(c, [226, 228, 230], crest * .9); }
+    // (snow comes from the 3D terrain's height tint on the client, not from this material layer)
   }
   // broad relief everywhere (shared hillshade), steel-blue in the shade, restrained warm light
   const s = sampleShade(x, y), k = Math.min(1, h / 160);

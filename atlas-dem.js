@@ -1,12 +1,12 @@
 // Elevation tiles for MapLibre 3D terrain (task #7). The canonical elevation (atlas-terrain.js) is encoded as
 // Terrarium RGB (height = R*256 + G + B/256 - 32768) in Web-Mercator {z}/{x}/{y} tiles over the atlas projection
 // (lng = (x-150)*.12, lat = (100-y)*.12). The atlas spans ~4,000 km of Mercator ground while its mountains stand
-// ~3 km, so heights are stored multiplied by DEM_SCALE: the relief reads at the map's scale and the client can
+// ~3 km, so heights are stored multiplied by DEM_SCALE (the client exaggerates further): the relief reads at the map's scale and the client can
 // still tune it with setTerrain({exaggeration}). The sea is flat at 0. Pure, cheap (~35 ms a tile), cached.
 import {encodePNG} from './atlas-live.js';
 import {elevation} from './atlas-terrain.js';
 
-export const DEM_MIN = 3, DEM_MAX = 8, DEM_SIZE = 256, DEM_SCALE = 12, DEM_VERSION = 1;
+export const DEM_MIN = 3, DEM_MAX = 8, DEM_SIZE = 256, DEM_SCALE = 10, DEM_VERSION = 2;
 const tileBounds = (z, x, y) => { const n = 2 ** z; return {west: x / n * 360 - 180, east: (x + 1) / n * 360 - 180}; };
 
 export function validDemTile(z, x, y) {

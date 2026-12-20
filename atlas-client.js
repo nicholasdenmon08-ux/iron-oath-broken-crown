@@ -195,6 +195,9 @@ export function landmarkSprite(q, style) {
   if (kind === 'house') { let h = 0; for (const ch of String(q.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; variant = h % k.houses; }
   return 'baked:' + style + ':' + kind + ':' + variant + ':summer';
 }
+// The canonical relief is ~3 km on a ~4,000 km continent: stored x10 (atlas-dem.js) and exaggerated here so the
+// ranges stand up at regional tilt.
+export const TERRAIN_EXAGGERATION = 9;
 export function zoomBand(z, base = 2.3) { return z < base + 1 ? 'continent' : z < base + 3.5 ? 'region' : 'local'; }
 export const ZOOM_BAND_LABEL = {continent: 'Continent', region: 'Kingdoms', local: 'Local'};
 
@@ -378,7 +381,7 @@ function webglAvailable() {
 }
 async function rasterSource(width) {
   // Preferred: server PNG decoded natively by the browser. Fallback: legacy raw RGB endpoint.
-  const url = '/atlas/raster.png?v=4&w=' + width; // v4: cinematic paint (task #7)
+  const url = '/atlas/raster.png?v=5&w=' + width; // v4: cinematic paint (task #7)
   const ok = await new Promise(resolve => { const img = new Image(); img.onload = () => resolve(true); img.onerror = () => resolve(false); img.src = url; });
   if (ok) return url;
   const rr = await fetch('/atlas/raster', {cache: 'no-store'});
@@ -642,7 +645,7 @@ export async function mountAtlas(ctx) {
       const label = document.createElement('button'); label.type = 'button'; label.className = 'ioRealmLabel';
       label.innerHTML = '<svg class="ioRealmArms" viewBox="0 0 32 32" width="18" height="18" aria-hidden="true">' + shieldSvg(realm.arms, realm.color, 6, 1, 20) + '</svg>'; label.append(document.createTextNode(realm.name)); label.title = realm.ownerName ? 'Held by ' + realm.ownerName : realm.name;
       label.onclick = () => { map.flyTo({center: realm.anchor, zoom: Math.max(map.getZoom(), 3.6)}); openPopup(realm.anchor, realm.name, [realm.ownerName ? 'Ruler: ' + realm.ownerName : 'Crown lands', 'Regions: ' + realm.regions.map(regionName).join(', ')], []); };
-      realmLabels.push(new maplibregl.Marker({element: label}).setLngLat(realm.anchor).addTo(map));
+      realmLabels.push(new maplibregl.Marker({element: label, opacityWhenCovered: '1'}).setLngLat(realm.anchor).addTo(map));
     }
     arrangeLabels();
     renderLegend();
@@ -714,7 +717,7 @@ export async function mountAtlas(ctx) {
       if (entry?.cluster) { entry.marker.remove(); markers.delete(item.id); entry = null; }
       if (!entry) {
         const node = document.createElement('button'); node.type = 'button';
-        entry = {node, marker: new maplibregl.Marker({element: node}).setLngLat(at).addTo(map), svg: null};
+        entry = {node, marker: new maplibregl.Marker({element: node, opacityWhenCovered: '1'}).setLngLat(at).addTo(map), svg: null};
         node.onclick = moverClick(entry);
         markers.set(item.id, entry);
       } else if (item.motion) entry.marker.setLngLat(at); else tween(entry.marker, item.position);
@@ -734,7 +737,7 @@ export async function mountAtlas(ctx) {
       let entry = markers.get(c.id);
       if (!entry) {
         const node = document.createElement('button'); node.type = 'button'; node.classList.add('ioCluster');
-        entry = {node, cluster: true, marker: new maplibregl.Marker({element: node}).setLngLat(c.position).addTo(map)};
+        entry = {node, cluster: true, marker: new maplibregl.Marker({element: node, opacityWhenCovered: '1'}).setLngLat(c.position).addTo(map)};
         node.onclick = e => { e.stopPropagation(); map.flyTo({center: entry.item.position, zoom: (baseZoom ?? 2.3) + 2.2, duration: reduced() ? 0 : 800}); };
         markers.set(c.id, entry);
       } else entry.marker.setLngLat(c.position);
@@ -766,7 +769,7 @@ export async function mountAtlas(ctx) {
         const node = document.createElement('button'); node.type = 'button'; node.classList.add('ioPerson', ...(p.own ? ['ioYou'] : [])); node.dataset.id = p.id;
         node.innerHTML = (p.own || (p.tier ?? 2) > 1 ? personPinSvg(p.own) : personCrestSvg(p)) + '<span class="ioPersonName"></span>' + (p.role ? '<span class="ioPersonRole"></span>' : '');
         if (!p.own && (p.tier ?? 2) <= 1) node.classList.add('ioNotable');
-        m = new maplibregl.Marker({element: node, anchor: 'top', offset: [0, -28]}).setLngLat(p.position).addTo(map);
+        m = new maplibregl.Marker({element: node, anchor: 'top', offset: [0, -28], opacityWhenCovered: '1'}).setLngLat(p.position).addTo(map);
         node.onclick = e => { e.stopPropagation(); showPerson(m._ioPerson); };
         peopleMarkers.set(p.id, m);
       } else m.setLngLat(p.position);
@@ -883,19 +886,21 @@ export async function mountAtlas(ctx) {
     // source feeds the hillshade, as MapLibre recommends. Desktop gets geometry and tilt; phones get the hillshade
     // only unless ?terrain=1 (frame time; see the task #7 report). ?terrain=0 is the low-spec fallback.
     const tq = new URLSearchParams(location.search).get('terrain'), useTerrain = tq === '1' || (tq !== '0' && !phone());
-    const dem = {type: 'raster-dem', tiles: ['/atlas/raster-dem/{z}/{x}/{y}.png?v=1'], tileSize: 256, encoding: 'terrarium', minzoom: 3, maxzoom: 8};
+    const dem = {type: 'raster-dem', tiles: ['/atlas/raster-dem/{z}/{x}/{y}.png?v=2'], tileSize: 256, encoding: 'terrarium', minzoom: 3, maxzoom: 8};
     if (tq !== '0') {
       map.addSource('demShade', dem);
+      // snow only on the high peaks, from the real heights (stored x DEM_SCALE 10: 2,300 m = 23,000)
+      try { map.addLayer({id: 'snowline', type: 'color-relief', source: 'demShade', paint: {'color-relief-opacity': .85, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], 0, 'rgba(0,0,0,0)', 21000, 'rgba(0,0,0,0)', 23000, 'rgba(214,220,226,0.55)', 26000, 'rgba(236,240,244,0.95)']}}, 'provinceBorders'); } catch (e) { console.warn('No colour relief', e); }
       map.addLayer({id: 'hillshade', type: 'hillshade', source: 'demShade', paint: {'hillshade-exaggeration': .55, 'hillshade-shadow-color': '#1a2430', 'hillshade-highlight-color': '#e9dcc0', 'hillshade-accent-color': '#2a3238', 'hillshade-illumination-direction': 315}}, 'provinceBorders');
     }
     if (useTerrain) {
       map.addSource('dem', dem);
-      map.setTerrain({source: 'dem', exaggeration: 1.6});
+      map.setTerrain({source: 'dem', exaggeration: TERRAIN_EXAGGERATION});
       map.setMaxPitch(60);
       try { map.setSky({'sky-color': '#24343d', 'horizon-color': '#56666a', 'fog-color': '#3b4b52', 'fog-ground-blend': .55, 'horizon-fog-blend': .7, 'sky-horizon-blend': .6, 'atmosphere-blend': 0}); } catch {}
     }
     host.dataset.terrain = useTerrain ? '3d' : tq === '0' ? 'flat' : 'shade';
-    map.addSource('terrainDetail', {type: 'raster', tiles: ['/atlas/raster-tile/{z}/{x}/{y}.png?v=1'], tileSize: 256, minzoom: 6, maxzoom: 8, bounds: [-18, -12, 18, 12]});
+    map.addSource('terrainDetail', {type: 'raster', tiles: ['/atlas/raster-tile/{z}/{x}/{y}.png?v=2'], tileSize: 256, minzoom: 6, maxzoom: 8, bounds: [-18, -12, 18, 12]});
     map.addLayer({id: 'terrainDetail', type: 'raster', source: 'terrainDetail', minzoom: 5.6, paint: {'raster-fade-duration': 250, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 5.6, 0, 6.2, 1], 'raster-resampling': 'linear'}}, 'provinceBorders');
     map.setLayoutProperty('terrain', 'visibility', 'none');
   }
@@ -977,9 +982,9 @@ export async function mountAtlas(ctx) {
     globalThis.__ioRoutesLoaded = loadActive();
     globalThis.__ioAtlasNetwork = (async () => {
     try {
-      const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=4')]);
+      const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=5')]);
       if (!net) return false; // the map lives on while detached, so add the network even mid-rebuild
-      const ids = mod.addNetworkLayers(map, net, {riversBefore: 'provinceBorders', roadsBefore: 'flows'});
+      const ids = mod.addNetworkLayers(map, net, {riversBefore: 'provinceBorders', roadsBefore: 'flows', base: B});
       for (const id of ['rivers', 'roads']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
       layerMap.roads = ids.roads;
       if (!layerState.roads) for (const id of ids.roads) map.setLayoutProperty(id, 'visibility', 'none');
@@ -1011,7 +1016,7 @@ export async function mountAtlas(ctx) {
       wanted.add(q.id);
       const have = nameLabels.get(q.id); if (have) { have._ioOrder = order; return; }
       const el = document.createElement('div'); el.className = 'ioPlaceLabel ioPlace-' + q.type; el.textContent = q.name; el.style.visibility = 'hidden';
-      const m = new maplibregl.Marker({element: el, anchor: 'center'}).setLngLat(c).addTo(map); m._ioType = q.type; m._ioOrder = order;
+      const m = new maplibregl.Marker({element: el, anchor: 'center', opacityWhenCovered: '1'}).setLngLat(c).addTo(map); m._ioType = q.type; m._ioOrder = order;
       nameLabels.set(q.id, m);
     });
     for (const [id, m] of nameLabels) if (!wanted.has(id)) { m.remove(); nameLabels.delete(id); }
