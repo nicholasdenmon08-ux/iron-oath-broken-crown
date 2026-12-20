@@ -40,7 +40,7 @@ function checkpoint() {
   const estates = Object.values(w.estates?.records ?? {}), holders = {};
   for (const e of estates) holders[e.owner] = (holders[e.owner] ?? 0) + 1;
   return {
-    day: w.day, trackedGold: fin.trackedTotal, untrackedEnterpriseCash: enterpriseCash(), balances: fin.balances,
+    day: w.day, trackedGold: fin.trackedTotal, untrackedEnterpriseCash: enterpriseCash() - (fin.balances.enterpriseCash ?? 0), balances: fin.balances,
     purses: {adults: people.length, total, gini: gini(purses), top1pct: +(top.slice(0, Math.max(1, Math.ceil(top.length / 100))).reduce((a, b) => a + b, 0) / Math.max(1, total)).toFixed(3), max: top[0] ?? 0, median: median(purses)},
     archetypes: Object.fromEntries(ARCHETYPES.map(k => { const x = byArch[k] ?? {n: 0, gold: [], saved: []}; return [k, {n: x.n, medianGold: median(x.gold), meanGold: x.n ? Math.round(x.gold.reduce((a, b) => a + b, 0) / x.n) : 0, medianSaved: median(x.saved), cohort: x.saved.length}]; })),
     prices, marketStock: stocks,

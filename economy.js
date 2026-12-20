@@ -6,7 +6,17 @@ import {agricultureYieldMultiplier} from './knowledge-influence.js';
 const valid=(w,a)=>a?.alive&&a.age>=18&&!w.warLedger?.captives?.[a.id];
 const positive=n=>Number.isSafeInteger(n)&&n>0&&n<=100000;
 export function economy(w){return w.economy??={leases:{},claims:{},votes:{},rivals:{},history:[],serial:0,lastDay:-1};}
-export function marketPrice(r,good,buy=true){const stock=r.market[good],target=({food:1000,wood:500,iron:200})[good]??500;const base=Math.max(2,Math.min(50,Math.ceil(5*target/(stock+target/4))));return buy?base:Math.max(1,base-1);}
+export const MARKET_TARGETS={food:1000,wood:500,iron:200};export const DEFAULT_MARKET_TARGET=500;
+export const unitPrice=(stock,target)=>Math.max(2,Math.min(50,Math.ceil(5*target/(Math.max(0,stock)+target/4))));
+export function marketPrice(r,good,buy=true){const stock=r.market[good]??0,target=MARKET_TARGETS[good]??DEFAULT_MARKET_TARGET;const base=unitPrice(stock,target);return buy?base:Math.max(1,base-1);}
+// The one price list for every market trade (players, NPCs, enterprises, production chains, caravans and routes).
+// A lot is priced unit by unit along the curve: each unit bought is priced at the stock before it leaves, each unit
+// sold at the stock after it arrives, less the spread of 1. Before this, a whole lot was priced at the stock before
+// the trade, so buying a large lot and selling it back (or looping it between two markets) made money every time
+// (docs/economic-audit.md, E1-E4). Now any round trip that returns the markets to where they began loses the spread.
+export function marketQuote(r,good,count,buy=true){const target=MARKET_TARGETS[good]??DEFAULT_MARKET_TARGET;let s=r.market?.[good]??0,total=0;for(let k=0;k<count;k++){if(buy){total+=unitPrice(s,target);s--;}else{s++;total+=Math.max(1,unitPrice(s,target)-1);}}return total;}
+// Largest lot (up to max) whose quote fits within a budget; used by buyers who spend what they can afford.
+export function affordableLot(r,good,max,budget){const target=MARKET_TARGETS[good]??DEFAULT_MARKET_TARGET;let s=r.market?.[good]??0,total=0,n=0;while(n<max){const p=unitPrice(s,target);if(total+p>budget)break;total+=p;s--;n++;}return n;}
 function log(w,event,data){const h=economy(w).history;h.push({day:w.day,event,...data});if(h.length>1000)h.shift();}
 export function economicAction(w,id,b){const s=economy(w),a=w.actors[id],t=w.actors[b.other],r=w.estates?.records[b.property],l=s.leases[b.lease],g=w.advancement?.guilds[b.guild];if(!valid(w,a))throw Error('available adult required');switch(b.action){
 case 'lease':{if(r?.owner!==id||!valid(w,t)||t.id===id||!positive(b.rent)||r.condition||Object.values(s.leases).some(x=>x.property===r.id&&['pending','active'].includes(x.status)))throw Error('lease unavailable');const key=String(++s.serial);s.leases[key]={id:key,property:r.id,landlord:id,tenant:t.id,rent:b.rent,status:'pending',expires:w.day+14,arrears:0};break;}
