@@ -59,6 +59,8 @@ The queue is therefore the records themselves, and it survives restarts.
 
 **Shutdown.** On SIGTERM or SIGINT the server closes every `/events` stream (sending `shutdown`) and exits. Every world change is already saved synchronously.
 
+`server.requestTimeout` (15 s) covers only receiving the request, so it does not cut long-lived streams. This was checked with a stream kept open well past the timeout.
+
 ### Delivery records: sent is not received
 
 Each record has one delivery per channel and device. A delivery's status is one of:
