@@ -271,7 +271,12 @@ async function createInstance(host, ctx) {
   function conversationCard() {
     const who = view.people.find(p => p.id === talk.contact);
     const card = el('div', {className: 'ioTownConversation ioCard', role: 'region', ariaLabel: 'Conversation with ' + talk.name});
-    const face = el('div', {className: 'ioTownPortrait'}); face.innerHTML = portraitSVG(talk.contact, {age: who?.age ?? talk.age ?? 40, name: talk.name, size: 64}) /* same id and age as the roster and person panel: same face; the name comes from the server */;
+    // the speaker's face beside their name: the approved portrait assigned to this person (cinematic person -> portrait
+    // contract, server-gated) when there is one, else the same procedural face the roster draws for this id and age
+    const face = el('div', {className: 'ioTownPortrait ioTalkFace'}); face.style.cssText = 'flex:0 0 96px;width:96px;min-height:96px;border-radius:8px;overflow:hidden;border:1px solid #6b5532';
+    face.innerHTML = portraitSVG(talk.contact, {age: who?.age ?? talk.age ?? 40, name: talk.name, size: 96});
+    talk.face ??= import('/cinematic-ui.js?v=2').then(ui => ui.portraitImage(talk.contact, (() => { try { return sessionStorage.getItem('token') ?? localStorage.getItem('token'); } catch { return null; } })(), {alt: talk.name, className: 'ioTalkPortraitImg'})).catch(() => null);
+    talk.face.then(img => { if (img && face.isConnected) { img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; face.replaceChildren(img); } });
     card.append(el('div', {className: 'ioTownWho'}, face, el('div', {}, el('h4', {textContent: talk.name + (talk.kind ? ' \u2014 ' + talk.kind : '')}), el('p', {className: 'ioNote', textContent: talk.placeName ? 'Stopped you on the road as you arrived at ' + talk.placeName + '.' : 'Stopped you on the road.'}))));
     card.append(el('div', {className: 'ioTownTalk', role: 'log', 'aria-live': 'polite'}, ...talk.lines.map(t => el('p', {textContent: t}))));
     const row = el('div', {className: 'ioRow'});
