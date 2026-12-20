@@ -211,6 +211,12 @@ export const TERRAIN_EXAGGERATION = 7;
 // buffer back from the GPU (gl.readPixels) for every marker on every move, which stalled panning to ~1 fps in
 // the living-atlas tour; ours are placed and hidden by our own label logic instead.
 export function opaqueOnTerrain(marker) { marker._updateOpacity = () => { const el = marker.getElement(); if (el.style.opacity !== '1') el.style.opacity = '1'; }; return marker; }
+// A software WebGL rasteriser (SwiftShader, llvmpipe, Microsoft Basic Render) draws 3D terrain at ~1 fps: such
+// players get the hillshaded flat atlas instead (?terrain=1 forces 3D).
+export const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+export function softwareRenderer(map) {
+  try { const gl = map.painter?.context?.gl, d = gl?.getExtension('WEBGL_debug_renderer_info'); const r = d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER); return SOFTWARE_GL.test(String(r ?? '')); } catch { return false; }
+}
 export function zoomBand(z, base = 2.3) { return z < base + 1 ? 'continent' : z < base + 3.5 ? 'region' : 'local'; }
 export const ZOOM_BAND_LABEL = {continent: 'Continent', region: 'Kingdoms', local: 'Local'};
 
@@ -902,7 +908,7 @@ export async function mountAtlas(ctx) {
     // atlas projection (atlas-dem.js); the painted raster, roads, rivers and borders drape over it. A separate DEM
     // source feeds the hillshade, as MapLibre recommends. Desktop gets geometry and tilt; phones get the hillshade
     // only unless ?terrain=1 (frame time; see the task #7 report). ?terrain=0 is the low-spec fallback.
-    const tq = new URLSearchParams(location.search).get('terrain'), useTerrain = tq !== '0' && tq !== 'shade'; // phones too: measured 56/60 fps with terrain (task #7 t2)
+    const tq = new URLSearchParams(location.search).get('terrain'), useTerrain = tq !== '0' && tq !== 'shade' && (tq === '1' || !softwareRenderer(map)); // phones too: measured 56/60 fps with terrain (task #7 t2); never on a software rasteriser
     const dem = {type: 'raster-dem', tiles: ['/atlas/raster-dem/{z}/{x}/{y}.png?v=3'], tileSize: 256, encoding: 'terrarium', minzoom: 3, maxzoom: 8};
     if (tq !== '0') {
       map.addSource('demShade', dem);

@@ -201,3 +201,12 @@ test('a settlement scene sleeps while its stage is hidden (back on the atlas) an
   doc.hidden = true; syncLoopToStage(game, stage, doc); assert.equal(loop.sleeping, true, 'asleep in a background tab');
   assert.equal(stageVisible({isConnected: false}, {hidden: false}), false, 'detached');
 });
+
+test('3D terrain is skipped on software WebGL renderers', async () => {
+  const {softwareRenderer} = await import('../atlas-client.js');
+  const mapWith = r => ({painter: {context: {gl: {getExtension: () => ({UNMASKED_RENDERER_WEBGL: 1}), getParameter: () => r}}}});
+  assert.equal(softwareRenderer(mapWith('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)')), true);
+  assert.equal(softwareRenderer(mapWith('llvmpipe (LLVM 15.0.7, 256 bits)')), true);
+  assert.equal(softwareRenderer(mapWith('ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)')), false);
+  assert.equal(softwareRenderer({}), false);
+});
