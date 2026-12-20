@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {seedWorld} from '../world.js';
 import {initializeStrategy} from '../strategy.js';
 import {initializeGeography} from '../geography.js';
-import {explorationMap, venueAction} from '../exploration.js';
+import {explorationMap, venueAction, personalTravel} from '../exploration.js';
 import {settlementView, presentAt} from '../settlement-view.js';
 import {tavernConversation} from '../social-memory.js';
 
@@ -47,4 +47,19 @@ test('anyone present can be approached in the street; refusals say why; minors a
   assert.throws(() => tavernConversation(w, me.id, away.id), /not here/);
   const child = Object.values(w.actors).find(a => a.alive && a.age < 18);
   assert.throws(() => tavernConversation(w, me.id, child.id), /minors|not here|unavailable/);
+});
+
+test('conversations and walking about the settlement never advance world time', () => {
+  const {w, me, place} = at('city'), day = w.day, clock = JSON.stringify(w.clock ?? null);
+  const v = settlementView(w, me.id, place.id), others = v.people.filter(p => p.present && p.kind === 'npc').slice(0, 3);
+  assert.ok(others.length, 'someone to talk to');
+  let talked = 0;
+  for (const o of others) { try { tavernConversation(w, me.id, o.id); talked++; } catch {} try { tavernConversation(w, me.id, o.id); } catch {} }
+  assert.ok(talked >= 1, 'at least one conversation took place');
+  const tavern = place.id + '-tavern';
+  for (let i = 0; i < 4; i++) { try { personalTravel(w, me.id, tavern); } catch {} try { personalTravel(w, me.id, place.id); } catch {} }
+  personalTravel(w, me.id, tavern); assert.equal(w.exploration.locations[me.id], tavern, 'the walk really happened');
+  assert.equal(w.day, day, 'no day passed');
+  assert.equal(JSON.stringify(w.clock ?? null), clock, 'the clock state is untouched');
+  assert.equal(w.exploration?.journeys?.[me.id], undefined, 'local steps are not journeys');
 });

@@ -124,3 +124,26 @@ test('an account later flagged as a minor cannot remain in adult employment', ()
   assert.equal(c.status, 'ended');
   assert.equal(code(() => employmentAction(w, 'boss', {action: 'offer', worker: 'player', profession: 'artisan', duty: 'artisan:0', wage: 5, term: 28})), 'minor');
 });
+
+test('competing offers: an NPC weighs both, takes the better one, and the other lapses as accepted elsewhere', async () => {
+  const {fairWage, offerAppeal} = await import('../employment.js');
+  const w = fixture(), before = totalGold(w), fair = fairWage(w, 'r1', 'artisan', 0);
+  const low = offer(w, {wage: Math.min(100, fair + 12)});
+  const high = employmentAction(w, 'master', {action: 'offer', worker: 'smith', profession: 'artisan', duty: 'artisan:0', wage: Math.min(100, fair + 25), term: 28});
+  assert.ok(offerAppeal(w, high) > offerAppeal(w, low));
+  w.day++; employmentTick(w, 's');
+  assert.equal(high.status, 'active');
+  assert.equal(low.status, 'declined'); assert.equal(low.reason, 'accepted elsewhere');
+  assert.equal(totalGold(w), before);
+});
+
+test('accepting one offer closes the worker\'s other pending offers, freeing the employers\' places', () => {
+  const w = fixture();
+  w.actors.player.trust = {boss: 80, master: 80};
+  const a = employmentAction(w, 'boss', {action: 'offer', worker: 'player', profession: 'artisan', duty: 'artisan:0', wage: 10, term: 28});
+  const b = employmentAction(w, 'master', {action: 'offer', worker: 'player', profession: 'artisan', duty: 'artisan:0', wage: 12, term: 28});
+  employmentAction(w, 'player', {action: 'accept', contract: a.id});
+  assert.equal(a.status, 'active');
+  assert.equal(b.status, 'declined'); assert.equal(b.reason, 'accepted elsewhere');
+  assert.equal(code(() => employmentAction(w, 'player', {action: 'accept', contract: b.id})), 'authority');
+});
