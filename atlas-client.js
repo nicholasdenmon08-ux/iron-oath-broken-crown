@@ -131,7 +131,7 @@ export function motionPoint(item, nowMs) {
 }
 
 // Seasonal ground (atlas-season.js codes) as RGBA pixels, with a little grain so it reads as painted.
-export const GROUND_RGBA = Object.freeze({1: [246, 247, 250, 215], 2: [238, 242, 247, 150], 3: [96, 72, 44, 92], 4: [216, 172, 92, 70], 5: [222, 226, 228, 105], 6: [226, 234, 242, 58]});
+export const GROUND_RGBA = Object.freeze({1: [246, 247, 250, 150], 2: [238, 242, 247, 150], 3: [96, 72, 44, 92], 4: [216, 172, 92, 70], 5: [222, 226, 228, 105], 6: [226, 234, 242, 58]});
 export function seasonPixels(codes, cols, rows) {
   const px = new Uint8ClampedArray(cols * rows * 4);
   for (let k = 0; k < cols * rows && k < codes.length; k++) {
@@ -142,7 +142,8 @@ export function seasonPixels(codes, cols, rows) {
   }
   return px;
 }
-export function zoomBand(z) { return z < 3.3 ? 'continent' : z < 6.3 ? 'region' : 'local'; }
+// Bands are relative to the zoom that fits the whole continent on this screen (phones fit lower than desktops).
+export function zoomBand(z, base = 2.3) { return z < base + 1 ? 'continent' : z < base + 3.5 ? 'region' : 'local'; }
 export const ZOOM_BAND_LABEL = {continent: 'Continent', region: 'Kingdoms', local: 'Local'};
 
 // A small heater shield in the bearer's tinctures and division (appearance.js heraldryOf).
@@ -560,8 +561,9 @@ export async function mountAtlas(ctx) {
   // party on the roads) and local (settlement names, today's legs). Names are HTML labels for the few
   // settlements in view, so no glyph server is needed.
   const placeLabels = new Map();
+  let baseZoom = null;
   function applyZoomBand() {
-    const band = zoomBand(map.getZoom());
+    const band = zoomBand(map.getZoom(), baseZoom ?? 2.3);
     if (host.dataset.zoomBand !== band) { host.dataset.zoomBand = band; renderLegend(); }
     const wanted = new Set();
     if (band === 'local') {
@@ -576,6 +578,13 @@ export async function mountAtlas(ctx) {
       }
     }
     for (const [id, m] of placeLabels) if (!wanted.has(id)) { m.remove(); placeLabels.delete(id); }
+    // Larger places win: a label that would overlap a more important one (or a realm name) is hidden.
+    const used = realmLabels.filter(m => m.getElement().style.visibility !== 'hidden').map(m => m.getElement().getBoundingClientRect());
+    for (const id of wanted) {
+      const el = placeLabels.get(id)?.getElement(); if (!el) continue;
+      el.style.visibility = 'visible'; const b = el.getBoundingClientRect();
+      if (used.some(a => a.left < b.right + 3 && a.right > b.left - 3 && a.top < b.bottom + 2 && a.bottom > b.top - 2)) el.style.visibility = 'hidden'; else used.push(b);
+    }
   }
   map.on('moveend', applyZoomBand); applyZoomBand();
   // Moving parties glide along today's leg (once a second; nothing runs while the atlas is hidden).
@@ -587,6 +596,7 @@ export async function mountAtlas(ctx) {
   }, 1000);
   // Show the whole continent; the sea colour matches the raster edge so its rectangle does not show.
   map.fitBounds([[-17, -11], [17, 11]], {padding: 4, duration: 0}); map.setMinZoom(Math.max(0, map.getZoom() - .5));
+  baseZoom = globalThis.__ioAtlasBaseZoom = map.getZoom(); applyZoomBand();
 
   // Live polling: only while the atlas is on screen and the tab is visible; backs off on errors.
   let signature = null, delay = 15000, timer = null, onScreen = true;

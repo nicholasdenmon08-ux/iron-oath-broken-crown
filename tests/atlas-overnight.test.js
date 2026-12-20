@@ -233,7 +233,8 @@ test('atlas client: interpolation, seasonal pixels, zoom bands, heraldry, descri
   assert.deepEqual(c.motionPoint({position: [3, 4]}, 1500), [3, 4], 'no motion: stays put');
   const px = c.seasonPixels(Uint8Array.from([0, GROUND.snowcap, GROUND.mud, GROUND.frost]), 4, 1);
   assert.equal(px[3], 0); assert.ok(px[7] > 150); assert.ok(px[8] < 120); assert.ok(px[15] > 0 && px[15] < 100);
-  assert.deepEqual([1, 3.5, 7].map(c.zoomBand), ['continent', 'region', 'local']);
+  assert.deepEqual([1, 3.5, 7].map(z => c.zoomBand(z)), ['continent', 'region', 'local']);
+  assert.equal(c.zoomBand(4, 3.6), 'continent', 'bands follow the zoom that fits the continent on this screen');
   const svg = c.shieldSvg({field: '#a3272a', other: '#d4a93a', division: 'per-pale'});
   assert.match(svg, /#a3272a/); assert.match(svg, /#d4a93a/); assert.match(svg, /clipPath/);
   const name = id => ({'region-1': 'Ashford'})[id] ?? id;
