@@ -109,6 +109,8 @@ export function employmentAction(w, id, b = {}) {
     if (reasons.length) fail(reasons);
     c.status = 'active'; c.start = w.day; c.ends = w.day + c.term; c.nextPay = w.day + PAY_PERIOD; c.history.push({day: w.day, event: 'accepted'});
     adjustTrust(w, id, emp.contact, 2);
+    // A worker holds one position: the other pending offers lapse, which frees those employers' places.
+    for (const o of Object.values(s.contracts)) if (o !== c && o.worker === id && o.status === 'offered') close(w, o, 'declined', 'accepted elsewhere');
     return c;
   }
   if (b.action === 'withdraw') {
@@ -151,10 +153,28 @@ function npcDecision(w, c, secret) {
   return draw(secret, c.id, t.id, 'employment') < .5 + (trust - 50) / 100 + (c.wage - fair) / 20 ? {accept: true} : {accept: false, reason: 'declined'};
 }
 
+// An NPC with several offers weighs them together: the most attractive (wage above the fair wage, then trust in
+// the employer) is considered first; once one is accepted the others lapse as 'accepted elsewhere'.
+export function offerAppeal(w, c) {
+  const t = w.actors[c.worker], emp = resolveEmployer(w, c.employer);
+  if (!t || !emp) return -Infinity;
+  return (c.wage - fairWage(w, emp.region, c.profession, tier(t, c.profession))) + (socialTrust(t, emp.contact) - 50) / 10;
+}
+function decideOffers(w, offers, secret) {
+  if (offers.length > 1) { const appeal = new Map(offers.map(c => [c, offerAppeal(w, c)])); offers.sort((x, y) => appeal.get(y) - appeal.get(x) || x.id.localeCompare(y.id)); }
+  for (const c of offers) {
+    if (c.status !== 'offered') continue; // lapsed because an earlier one was accepted
+    const d = npcDecision(w, c, secret);
+    if (d.accept) { try { employmentAction(w, c.worker, {action: 'accept', contract: c.id}); } catch (e) { close(w, c, 'declined', e.code ?? 'declined'); } }
+    else close(w, c, 'declined', d.reason);
+  }
+}
+
 export function employmentTick(w, secret = w.seed ?? 'iron-oath') {
   const s = society(w).employment;
   if (s.lastDay === w.day) return;
   s.lastDay = w.day;
+  const pending = {};
   for (const c of Object.values(s.contracts)) {
     if (!live(c)) { if (w.day - (c.closed ?? w.day) > 180) delete s.contracts[c.id]; continue; }
     const emp = resolveEmployer(w, c.employer), t = w.actors[c.worker];
@@ -162,11 +182,7 @@ export function employmentTick(w, secret = w.seed ?? 'iron-oath') {
     if (!emp) { close(w, c, c.status === 'offered' ? 'expired' : 'ended', 'employer dissolved'); continue; }
     if (c.status === 'offered') {
       if (c.expires < w.day) { close(w, c, 'expired'); continue; }
-      if (isAutonomousNpc(t) && w.day > c.offered) {
-        const d = npcDecision(w, c, secret);
-        if (d.accept) { try { employmentAction(w, t.id, {action: 'accept', contract: c.id}); } catch (e) { close(w, c, 'declined', e.code ?? 'declined'); } }
-        else close(w, c, 'declined', d.reason);
-      }
+      if (isAutonomousNpc(t) && w.day > c.offered) (pending[t.id] ??= []).push(c);
       continue;
     }
     if (isCaptive(w, t.id)) continue; // suspended, unpaid, until released
@@ -184,17 +200,20 @@ export function employmentTick(w, secret = w.seed ?? 'iron-oath') {
     }
     if (w.day >= c.ends) close(w, c, 'completed');
   }
+  for (const offers of Object.values(pending)) decideOffers(w, offers, secret);
   if (w.day % 7 === 0 && s.lastHiring !== w.day) { s.lastHiring = w.day; autonomousHiring(w, secret); }
 }
 
 // Weekly: a bounded number of NPC employers per region (at most 25 considered, 3 offers) offer a position to an unemployed local
 // NPC who practises a fitting profession. Rowan and players never act automatically.
-const HIRES_PER_REGION = 3;
+const HIRES_PER_REGION = 3, OFFERS_PER_SEEKER = 2; // two employers may compete for the same worker
 function autonomousHiring(w, secret) {
   const s = society(w).employment;
-  const employed = new Set(Object.values(s.contracts).filter(live).map(c => c.worker));
+  const employed = new Set(Object.values(s.contracts).filter(c => c.status === 'active').map(c => c.worker)), offers = {};
+  for (const c of Object.values(s.contracts)) if (c.status === 'offered') offers[c.worker] = (offers[c.worker] ?? 0) + 1;
+  const open = id => !employed.has(id) && (offers[id] ?? 0) < OFFERS_PER_SEEKER;
   for (const id of Object.keys(w.advancement?.jobs ?? {})) employed.add(id);
-  const seekers = regionIndex(w, a => isAutonomousNpc(a) && a.alive && !isMinor(w, a) && !isCaptive(w, a.id) && !a.retired && !employed.has(a.id) && Object.values(a.professions ?? {}).some(c => c.active));
+  const seekers = regionIndex(w, a => isAutonomousNpc(a) && a.alive && !isMinor(w, a) && !isCaptive(w, a.id) && !a.retired && open(a.id) && Object.values(a.professions ?? {}).some(c => c.active));
   const employers = {};
   for (const i of Object.values(w.institutions?.records ?? {})) if (isAutonomousNpc(w.actors[i.leader]) && i.treasury >= 40) (employers[i.region] ??= []).push({type: 'institution', id: i.id, wants: null});
   for (const e of Object.values(w.enterprises?.records ?? {})) if (e.status === 'active' && isAutonomousNpc(w.actors[e.owner]) && w.actors[e.owner].gold >= 80) (employers[e.region] ??= []).push({type: 'enterprise', id: e.id, wants: ['merchant', 'artisan', 'sailor', 'miner']});
@@ -211,13 +230,13 @@ function autonomousHiring(w, secret) {
       const start = Math.floor(draw(secret, w.day, key(ref), 'seeker') * pool.length);
       for (let k = 0; k < Math.min(pool.length, 12); k++) {
         const t = pool[(start + k) % pool.length];
-        if (employed.has(t.id) || t.id === emp.authority) continue;
+        if (!open(t.id) || t.id === emp.authority) continue;
         const p = Object.keys(t.professions).find(p => t.professions[p].active && (!ref.wants || ref.wants.includes(p)));
         if (!p) continue;
         const tr = tier(t, p), wage = fairWage(w, region, p, tr);
         const terms = {profession: p, duty: p + ':' + tr, wage, term: TERMS[1]};
         if (employmentEligibility(w, ref, t.id, terms).length) continue;
-        try { employmentAction(w, emp.authority, {action: 'offer', employer: ref, worker: t.id, ...terms}); employed.add(t.id); made++; } catch {}
+        try { employmentAction(w, emp.authority, {action: 'offer', employer: ref, worker: t.id, ...terms}); offers[t.id] = (offers[t.id] ?? 0) + 1; made++; } catch {}
         break;
       }
     }
