@@ -187,3 +187,17 @@ test('landmark sprites stand on their footprint centre, not its corner', async (
   assert.deepEqual(footprintCentre(keep, {tileWidth: 64, tileHeight: 32}), [269.5 + 32, 362 + 160]);
   assert.deepEqual(footprintCentre({res: 1, anchor: [10, 10], footprint: [4, 4]}), [10, 74]);
 });
+
+test('a settlement scene sleeps while its stage is hidden (back on the atlas) and wakes when shown', async () => {
+  const {syncLoopToStage, stageVisible} = await import('../game-engine.js');
+  const loop = {sleeping: false, sleep() { this.sleeping = true; }, wake() { this.sleeping = false; }}, game = {loop};
+  const stage = {isConnected: true, clientWidth: 400, clientHeight: 300, rects: 1, getClientRects() { return {length: this.rects}; }};
+  const doc = {hidden: false};
+  assert.equal(syncLoopToStage(game, stage, doc), true); assert.equal(loop.sleeping, false);
+  stage.rects = 0; stage.clientWidth = 0; // section hidden (display:none)
+  assert.equal(syncLoopToStage(game, stage, doc), false); assert.equal(loop.sleeping, true, 'asleep while hidden');
+  stage.rects = 1; stage.clientWidth = 400;
+  syncLoopToStage(game, stage, doc); assert.equal(loop.sleeping, false, 'awake when shown');
+  doc.hidden = true; syncLoopToStage(game, stage, doc); assert.equal(loop.sleeping, true, 'asleep in a background tab');
+  assert.equal(stageVisible({isConnected: false}, {hidden: false}), false, 'detached');
+});
