@@ -340,6 +340,25 @@
       },
       "test": "npm test 415/415; each change proven byte-identical on a 3,000-NPC world (JSON of world after old vs new tick equal) on 28/30/60-day and weekly days; isolated sim 10,000 NPCs x 30 days: 1.35 s/day avg, worst day 3.0 s (before: 3.9 s avg, worst 49-74 s on 28/30-day reviews); 600 NPCs x 365 days: 0.39 s/day, worst 1.06 s, 34 manuscripts, 87 copies, 493 employment contracts, alive 686->688",
       "scope": "Removed quadratic scans that froze the server on 28-day life reviews (lifeTick), 30-day house ambitions (houseLegacyTick), weekly religious commissions (religionTick) and daily NPC mission choice (npcDecisions) by building per-tick indexes. No rule, order or outcome changed."
+    },
+    {
+      "files": [
+        "docs/merlin-runpod-sync.md",
+        "~/Downloads/merlin-bridge/merlin_runpod_sync.py",
+        "~/Downloads/merlin-bridge/merlin_runpod_review.py",
+        "~/Downloads/merlin-bridge/merlin_cinematic.py (vault items in deliver)",
+        "~/Downloads/merlin-bridge/merlin_mcp.py (3 review tools)",
+        "~/Downloads/merlin-bridge/tools/textscan.swift"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false,
+        "blockedOn": "delegated acceptance of review batches by Rowan or Merlin (policy: technical pass is not approval; automatic_deployment false)"
+      },
+      "test": "Read-only rrsync over a dedicated Ed25519 key; pod host key pinned after Rowan confirmed SHA256:HrmfCE6fB4wqAykJ8zytSzx0jLPAZDxKDkVwHzXCb2M. First pull: 2,082 PNG in art/ + 1 (pilot_castle, only in its delivery zip) = 2,083, every sha256 equal to Merlin inventory.json; 23 delivery zips verified member-by-member then removed (pod keeps originals); vault Inbox/RunPod 2.9 GiB, 28 GiB disk free; incremental run 3 s. Review import: 1,933 clean in 42 batches, 155 flagged (98 lettering, 48 no venue, 9 no event type); all proposed tags pass cinematic-assign tagProblems. Rehearsal on a throwaway workspace: 4 batches accepted by a test reviewer -> deliver 192 -> game pull added 192, refused 0, 28 MB derivatives.",
+      "scope": "Priority 1 Merlin artwork delivery: authenticated resumable transfer, checksum verification, quarantine, verified delivery-zip de-duplication, provenance from embedded ComfyUI workflow (flux1-schnell, Apache-2.0), lettering detection, schema-valid tag proposals, review sheets, delegated batch acceptance for Rowan (CLI) and Merlin (MCP)."
     }
   ],
   "remaining": [
@@ -476,5 +495,5 @@
     "logistics.js shipments and maritime.js fleets still use their own timing, not the road network",
     "armour protection and weight are displayed but do not yet affect combat"
   ],
-  "current": "Phase II acceptance tours complete except live owner re-test; Phase III foundations (society, knowledge, cinematic) deployed; rendering architecture awaits Nicholas/Rowan review of docs/technology-audit.md"
+  "current": "Visual Transformation cycle: artwork transferred and verified, awaiting Rowan/Merlin batch acceptance before cinematic deployment; Westmark baked kit and apprenticeship reconciliation in progress in isolated worktrees"
 }
