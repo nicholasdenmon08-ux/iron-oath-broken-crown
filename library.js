@@ -21,10 +21,12 @@ import {canSpendTurn,spendTurn,transferGold} from './integration.js';
 import {moveGold} from './society-common.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {draw} from './variation.js';
+import {careerAction} from './professions.js';
 
 export const LIBRARY='grand-library';
 export const FEES=Object.freeze({tutor:2,scribeWage:2,stipend:1,summonsStipend:5});
-export const LIMITS=Object.freeze({studyPerDay:6,teachPerDay:3,summonsOpen:3,summonsEvery:60,summonsExpires:30,readerDays:90,lendDays:20,rowanReserve:120,treasuryReserve:20,list:60});
+export const ACADEMY=Object.freeze(['scholar','physician','explorer','diplomat']);
+export const LIMITS=Object.freeze({recruitBelow:4,endowBelow:40,endowAmount:60,rowanEndowFloor:1000,studyPerDay:6,teachPerDay:3,summonsOpen:3,summonsEvery:60,summonsExpires:30,readerDays:90,lendDays:20,rowanReserve:120,treasuryReserve:20,list:60});
 const adult=a=>!!a?.alive&&(a.age>=18||a.kind==='authority'&&a.age==null)&&!a.provisionalAge; // canonical authorities (Rowan) carry no age
 const captive=(w,id)=>!!w.warLedger?.captives?.[id];
 const traveling=(w,id)=>!!(w.travel?.[id]||w.exploration?.journeys?.[id]);
@@ -145,6 +147,8 @@ export function rowanMotives(w,L=libraryState(w)){
     memoir:!Number.isFinite(lastMemoir)||w.day-lastMemoir>=365?.55:0,
     chronicle:!Number.isFinite(lastChronicle)||w.day-lastChronicle>=180?.5:0,
     summon:summonsCandidates(w,L).length?.45:0,
+    recruit:residentScholars(w).length<LIMITS.recruitBelow&&recruitCandidates(w).length?.6*oath:0,
+    endow:(i?.treasury??0)<LIMITS.endowBelow&&(r?.gold??0)>=LIMITS.rowanEndowFloor?.55*oath:0,
     _endangered:endangered,_lacking:lacking
   };
 }
@@ -152,9 +156,9 @@ function rowanJournal(w,event,detail){const h=w.rowanHouse;if(!h)return;h.chroni
 function rowanScholarship(w,secret,L){
   const r=w.actors.rowan,i=record(w);
   if(!adult(r)||captive(w,'rowan')||traveling(w,'rowan')||r.regionId!==i.region||i.closed)return;
-  answerLetters(w,L);
+  answerLetters(w,L);keeperAdmissions(w,L);
   const m=rowanMotives(w,L),busy=activeScholarlyProject(w,'rowan');
-  const options=[['preserve',m.preserve],['gather',m.gather],['memoir',busy?0:m.memoir],['chronicle',busy?0:m.chronicle],['summon',m.summon]]
+  const options=[['preserve',m.preserve],['gather',m.gather],['memoir',busy?0:m.memoir],['chronicle',busy?0:m.chronicle],['summon',m.summon],['recruit',m.recruit],['endow',m.endow]]
     .map(([k,v])=>[k,v+roll(secret,'rowan-motive',w.day,k)*.05]).filter(([,v])=>v>.2).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
   let done=null;
   for(const [choice] of options){
@@ -163,6 +167,8 @@ function rowanScholarship(w,secret,L){
       else if(choice==='gather')done=rowanWrite(w,m._lacking);
       else if(choice==='memoir'||choice==='chronicle'){if(!canSpendTurn(w,'rowan')||!(r.gold>=LIMITS.rowanReserve))continue;knowledgeAction(w,'rowan',{action:'research',form:choice,venue:LIBRARY,deposit:true,access:'public'},secret);done={choice};rowanJournal(w,choice==='memoir'?'began memoir':'began chronicle',i.region);}
       else if(choice==='summon')done=issueSummons(w,L);
+      else if(choice==='recruit')done=recruitScholar(w,L);
+      else if(choice==='endow'){moveGold(w,'actor:rowan','institution:'+LIBRARY,LIMITS.endowAmount,'keeper endowment');ledger(L,w,{kind:'endowment',from:'rowan',amount:LIMITS.endowAmount});rowanJournal(w,'endowed the library',i.region);done={choice};}
     }catch{done=null;}
     if(done){L.rowan.choices.push({day:w.day,choice,motives:Object.fromEntries(Object.entries(m).filter(([k])=>!k.startsWith('_')).map(([k,v])=>[k,Math.round(v*100)/100]))});L.rowan.choices=L.rowan.choices.slice(-50);return done;}
   }
@@ -201,6 +207,32 @@ function answerLetters(w,L){
     if(h&&!autonomous(h))outcome='awaiting the holder';
     l.libraryOutcome=outcome;
   }
+}
+
+// ---------- staffing: applicants and recruits (each NPC decides for themselves) ----------
+const academyProfession=a=>ACADEMY.find(p=>a.professions?.[p]?.active)??null;
+function admit(w,L,id,via){const i=record(w);i.members[id]={joined:w.day,via};delete i.applications?.[id];(i.history??=[]).push({day:w.day,event:'admitted',actor:id,by:'rowan'});if(i.history.length>200)i.history.splice(0,i.history.length-200);ledger(L,w,{kind:'admitted',actor:id,via});}
+// The keeper reviews written applications (an NPC's own choice to apply) with the institution's ordinary rules.
+function keeperAdmissions(w,L){
+  const i=record(w);if(!i||i.closed)return;let n=0;
+  for(const id of Object.keys(i.applications??{}).sort()){const a=w.actors[id];if(n>=3)break;if(adult(a)&&a.regionId===i.region&&academyProfession(a)&&!i.members[id]){admit(w,L,id,'application');n++;}}
+}
+function recruitCandidates(w){
+  const i=record(w);if(!i)return [];
+  return Object.values(w.actors).filter(a=>autonomous(a)&&adult(a)&&a.regionId===i.region&&!i.members?.[a.id]&&!captive(w,a.id)&&!traveling(w,a.id)&&!privateActor(a)&&knowledgeOf(w,a.id,'letters')>=20).map(a=>a.id).sort().slice(0,200);
+}
+// Rowan offers a reader's post; the NPC accepts only from their own motives: a love of learning, an existing learned
+// profession, or want (little gold), and only if they can take up scholarship (at most three active careers).
+function recruitScholar(w,L){
+  const cands=recruitCandidates(w).map(id=>w.actors[id]).sort((a,b)=>(b.ambition==='knowledge')-(a.ambition==='knowledge')||(academyProfession(b)?1:0)-(academyProfession(a)?1:0)||knowledgeOf(w,b.id,'letters')-knowledgeOf(w,a.id,'letters')||a.id.localeCompare(b.id));
+  for(const a of cands.slice(0,5)){
+    const willing=a.ambition==='knowledge'||!!academyProfession(a)||(a.gold??0)<80;
+    if(!willing){ledger(L,w,{kind:'declined post',actor:a.id});continue;}
+    if(!academyProfession(a))try{careerAction(w,a.id,{action:'join',profession:'scholar'});}catch{ledger(L,w,{kind:'declined post',actor:a.id});continue;}
+    admit(w,L,a.id,'keeper\'s offer');rowanJournal(w,'appointed a scholar',record(w).region);
+    return {choice:'recruit',actor:a.id};
+  }
+  return null;
 }
 
 // ---------- the Keeper's Summons ----------

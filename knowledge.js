@@ -189,7 +189,7 @@ export function publicSubjects(w,region){
   const seen=new Set();return out.filter(x=>!seen.has(x.key)&&seen.add(x.key)).slice(-200);
 }
 function resolveSubject(w,key,region){if(typeof key!=='string'||key.length>160)return null;if(key.startsWith('record:'))return publicSubjects(w,null).find(x=>x.key===key)??null;return publicSubjects(w,region).find(x=>x.key===key)??null;}
-const ROWAN_RECOLLECTIONS=new Set(['plan opened','plan closed','assessed grievances','funded relief','research','road acquaintance','commissioned a copy','began memoir','began chronicle','wrote to a scholar','issued summons','received a summoned reader']);
+const ROWAN_RECOLLECTIONS=new Set(['plan opened','plan closed','assessed grievances','funded relief','research','road acquaintance','commissioned a copy','began memoir','began chronicle','wrote to a scholar','issued summons','received a summoned reader','appointed a scholar','endowed the library']);
 function compileMemoir(w,id){
   const raw=[];for(const e of w.chronicles?.events??[])if(e.actor===id||e.related?.includes(id))raw.push({...e,region:w.actors?.[e.actor]?.regionId});
   const entries=redactChronicle(w,raw,{consent:[id]}).map(e=>({...e,region:undefined}));
@@ -457,7 +457,9 @@ function npcAutonomy(w,s,secret){
     let b={form:r<.6?'treatise':'primer',field,access:'public'};
     const cursor=s.chronicleCursor[a.regionId]??-Infinity;
     if(knowledgeOf(w,id,'history')>=THRESHOLDS.author&&w.day-cursor>=NPC.chronicleEvery&&r<.35)b={form:'chronicle',access:'public'};
+    else if(r>=.7&&r<.85){const subs=publicSubjects(w,a.regionId).filter(x=>x.type!=='record');if(subs.length)b={form:'account',subject:subs[Math.floor(roll(secret,'subject',w.day,id)*subs.length)].key,access:'public'};} // a partisan account of a public event
     else if(r>=.85){const src=Object.values(s.copies).find(c=>!c.destroyed&&!c.holder.startsWith('actor:')&&s.manuscripts[c.manuscript].field===field&&s.manuscripts[c.manuscript].access==='public'&&s.manuscripts[c.manuscript].form!=='commentary'&&!s.manuscripts[c.manuscript].archival&&physicalAccess(w,id,c));if(src)b={form:'commentary',source:src.id,access:'public'};}
+    if(a.age>=55&&r<.12&&!Number.isFinite(learner(w,id).lastMemoir))b={form:'memoir',access:'public'}; // the old set down their recollections
     if(lib?.open&&presentAt(w,id,lib)&&roll(secret,'venue',w.day,id)<.6)b={...b,venue:LIBRARY,deposit:roll(secret,'deposit',w.day,id)<.5};
     else{const rp=religiousPlaces(w,a.regionId);if(rp.length&&roll(secret,'venue',w.day,id)<.3)b={...b,venue:'place:'+rp[Math.floor(roll(secret,'place',w.day,id)*rp.length)]};}
     try{const v=validateResearch(w,id,b);startResearch(w,id,b,v);}catch{}

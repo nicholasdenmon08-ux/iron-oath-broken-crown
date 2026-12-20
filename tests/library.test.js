@@ -239,3 +239,21 @@ test('HTTP: /library needs a session, serves the library client, refuses unknown
     await srv.call('/library?view=subjects', {token: t});assert.equal((await srv.call('/state', {token: t})).data.day, day, 'reading never moves the clock');
   } finally { await srv.stop(); }
 });
+
+test('the Keeper staffs and funds the library: admits applicants, offers posts that NPCs accept or refuse, endows from Rowan\'s purse',()=>{
+  const w=mini(),i=w.institutions.records['grand-library'];i.members={rowan:{joined:1}};i.treasury=0;
+  Object.assign(w.actors,{keen:{id:'keen',name:'Keen',kind:'npc',alive:true,age:30,regionId:'r1',gold:200,ambition:'knowledge',professions:{merchant:{active:true,xp:0,level:0}},trust:{}},
+    rich:{id:'rich',name:'Rich',kind:'npc',alive:true,age:30,regionId:'r1',gold:500,professions:{merchant:{active:true,xp:0,level:0}},trust:{}},
+    appl:{id:'appl',name:'Applicant',kind:'npc',alive:true,age:30,regionId:'r1',gold:500,professions:{physician:{active:true,xp:10,level:0}},trust:{}}});
+  for(const id of ['scribe1','scribe2','novice','sage','reader','monk','lout'])w.actors[id].regionId='r2';
+  i.applications={appl:{day:1}};
+  const total=gold(w);
+  while(w.day%7!==3)w.day++;libraryTick(w,secret);
+  assert.ok(i.members.appl,'a written application is admitted');
+  const ch=libraryState(w).rowan.choices.at(-1);assert.equal(ch.choice,'recruit');
+  assert.ok(i.members.keen,'a lover of learning accepts a post');assert.equal(w.actors.keen.professions.scholar?.active,true);
+  assert.ok(!i.members.rich,'a comfortable merchant is not pressed into service');
+  for(let k=0;k<3;k++){w.day+=7;libraryTick(w,secret);}
+  assert.ok(libraryState(w).rowan.choices.some(c=>c.choice==='endow'));assert.ok(i.treasury>0);assert.equal(gold(w),total,'endowment moves Rowan\'s gold, never creates it');
+  assert.ok(!libraryState(w).ledger.some(e=>e.kind==='admitted'&&e.actor==='rich'));
+});
