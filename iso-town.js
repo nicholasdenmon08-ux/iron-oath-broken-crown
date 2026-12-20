@@ -36,12 +36,12 @@ function softMask() { if (!SPRITES.has('mask')) { const c = canvas(128, 64), x =
 function breakRepeat(ctx, img, GS, W, H, R) {
   if (typeof DOMMatrix === 'undefined' || !img?.width) return 0;
   const t = canvas(8, 8), tx = t.getContext('2d'), p = tx.createPattern(img, 'repeat'); if (!p?.setTransform) return 0;
-  const shifts = [[173, 61], [-229, 97], [311, -143]], mask = softMask(), n = Math.round(Math.min(420, Math.max(30, W * H / 170000)));
+  const shifts = [[173, 61], [-229, 97], [311, -143]], mask = softMask(), n = Math.round(Math.min(420, Math.max(30, W * H / 170000))), m = new DOMMatrix();
   for (let i = 0; i < n; i++) {
     const r = 140 + R() * 260, x = R() * W, y = R() * H, w = Math.ceil(2 * r * GS), h = Math.ceil(r * GS), [ox, oy] = shifts[i % 3];
     if (t.width < w || t.height < h) { t.width = Math.max(t.width, w); t.height = Math.max(t.height, h); }
     tx.globalCompositeOperation = 'source-over'; tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, w, h);
-    p.setTransform(new DOMMatrix([GS, 0, 0, GS, (ox - (x - r)) * GS, (oy - (y - r / 2)) * GS])); tx.fillStyle = p; tx.fillRect(0, 0, w, h);
+    m.a = GS; m.d = GS; m.e = (ox - (x - r)) * GS; m.f = (oy - (y - r / 2)) * GS; p.setTransform(m); tx.fillStyle = p; tx.fillRect(0, 0, w, h);
     tx.globalCompositeOperation = 'destination-in'; tx.drawImage(mask, 0, 0, w, h);
     ctx.drawImage(t, 0, 0, w, h, x - r, y - r / 2, 2 * r, r);
   }
@@ -84,8 +84,8 @@ export function paintGround(L, GS, {weather = 'clear', casters = [], separateSha
     ctx.restore();
     if (f.hedge) { const arid = st.climate === 'arid'; for (let e = 0; e < 4; e++) { const [a, b] = [pts[e], pts[(e + 1) % 4]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7); for (let j = 0; j <= n; j++) { const x = a[0] + (b[0] - a[0]) * j / n, y = a[1] + (b[1] - a[1]) * j / n; if (arid) { ctx.fillStyle = shade(st.plaster[0], .9); ctx.fillRect(x - 3, y - 4, 6, 4); } else { const g = ctx.createRadialGradient(x - 2, y - 4, 1, x, y - 2, 6); g.addColorStop(0, shade('#5a7a3a', 1.05)); g.addColorStop(1, shade('#2e4424', .9)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - 2, 5 + r() * 2, 0, 7); ctx.fill(); } } } }
   }
-  // ease the green toward olive (grass, woodland and the painted fields alike, so the countryside matches the warm town)
-  if (grassPat) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = .3; ctx.fillStyle = '#8a8470'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+  // (the olive ease for grass, woodland and fields now comes from the camera grade's desaturation: one GPU pass instead
+  // of a full-canvas 'saturation' composite, which pushed the ground canvas off the fast path)
   gm('fields');
   // river or coast along the southern countryside
   let bridgeAt = null;
