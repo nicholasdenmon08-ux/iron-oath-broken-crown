@@ -16,6 +16,7 @@ import {heraldryOf, houseOf} from './appearance.js';
 import {hospitality, profileOf, publicKnowledge, prosperity, travelEstimate, encampmentAt, lastVisit, SETTLEMENT_TYPES} from './settlement-view.js';
 import {armyMovementView} from './army-movement.js';
 import {strengthLabel, hashString} from './atlas-live.js';
+import {atlasSight, armySight, destinationKnown} from './atlas-sight.js';
 import {WARDROBE} from './apparel.js';
 import {itemFame} from './tactical/heirlooms.js';
 
@@ -73,17 +74,20 @@ export function inspectPlace(w, viewerId, placeId) {
 export function inspectArmy(w, viewerId, actorId) {
   const a = w.actors[actorId], viewer = w.actors[viewerId];
   if (!a?.alive || !(a.soldiers > 0) || w.warLedger?.captives?.[a.id]) throw Error('No army there');
-  const own = actorId === viewerId, seen = observedRegions(w, viewerId), march = w.travel?.[actorId];
-  if (!own && !(march ? seen.has(a.regionId) || seen.has(march.destination) : seen.has(a.regionId))) throw Error('Not visible');
+  // The same sight rules as the live atlas (atlas-sight.js): own, allied, or in an observed region now.
+  const own = actorId === viewerId, march = w.travel?.[actorId], sight = atlasSight(w, viewerId), vis = armySight(w, sight, a);
+  if (!vis) throw Error('Not visible');
+  const knownDest = march && destinationKnown(sight, vis.relation, march.destination);
   const hidden = hiddenHeirs(w, viewerId), commander = titled(w, actorId, hidden), regionName = r => w.regions[r]?.name ?? r;
   const camp = w.encampments?.[actorId], place = id => w.geography?.places?.[id]?.name ?? regionName(id);
-  const orders = march ? {kind: 'march', to: regionName(march.destination), toId: march.destination, arrivalDay: march.due, daysRemaining: Math.max(0, march.due - w.day),
+  const orders = march && !knownDest ? {kind: 'march', to: null, toId: null, arrivalDay: null, daysRemaining: null, road: null}
+    : march ? {kind: 'march', to: regionName(march.destination), toId: march.destination, arrivalDay: march.due, daysRemaining: Math.max(0, march.due - w.day),
       road: own && march.route ? {length: march.route.length, legs: march.route.edges?.length ?? 0} : null}
     : camp ? {kind: 'camp', at: place(camp.place), since: camp.since, delegatedTo: own && camp.delegate ? w.actors[camp.delegate.officer]?.name ?? null : undefined}
     : {kind: 'hold', at: regionName(a.regionId)};
   const out = {version: INSPECT_VERSION, kind: 'army', day: w.day, own,
     commander: commander ? person(w, commander, viewerId) : {name: 'A commander whose name is not known to you', arms: null},
-    allegiance: {realm: a.realm ?? null, region: regionName(a.regionId), hostile: !own && atWar(w, viewer.regionId, a.regionId)},
+    allegiance: {realm: a.realm ?? null, region: regionName(a.regionId), hostile: !own && atWar(w, viewer.regionId, a.regionId), allied: vis.relation === 'allied'},
     strength: {label: strengthLabel(a.soldiers)}, orders, location: {region: a.regionId, regionName: regionName(a.regionId)}};
   if (own) {
     const perDay = Math.max(1, Math.ceil(a.soldiers / 3)), worn = Object.entries(a.equipment ?? {}).map(([slot, itemId]) => { const item = a.items?.[itemId], fame = item ? itemFame(item).tier : 'ordinary', base = WARDROBE[item?.type]?.name ?? word(item?.type);
@@ -109,8 +113,9 @@ export function inspectConvoy(w, viewerId, convoyId) {
   const entry = Object.entries(w.routes ?? {}).find(([k]) => 'trade-' + hashString(k).toString(36) === convoyId);
   if (!entry) throw Error('Not visible');
   const [, t] = entry;
-  if (t.status !== 'traveling' || !seen.has(t.from) || !seen.has(t.to)) throw Error('Not visible');
-  const own = t.id === viewerId, sea = t.mode === 'sea', rname = id => w.regions[id]?.name ?? id;
+  const own = t.id === viewerId;
+  if (t.status !== 'traveling' || !(own || (seen.has(t.from) && seen.has(t.to)))) throw Error('Not visible');
+  const sea = t.mode === 'sea', rname = id => w.regions[id]?.name ?? id;
   return {version: INSPECT_VERSION, kind: 'convoy', day: w.day, own, convoy: {id: convoyId, type: sea ? 'ship' : 'caravan', good: t.good,
     from: {id: t.from, name: rname(t.from)}, to: {id: t.to, name: rname(t.to)}, eta: Math.max(0, t.due - w.day), progress: Math.max(0, Math.min(1, 1 - (t.due - w.day) / 3)),
     quantity: own ? t.quantity ?? null : null, value: own ? t.value ?? t.price ?? null : null,
