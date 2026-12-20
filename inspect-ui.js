@@ -40,11 +40,11 @@ function placeBody(v) {
 function armyBody(v) {
   const o = v.orders, s = v.strength;
   const chips = [chip('soldiers', s.soldiers ?? s.label, s.soldiers != null ? 'soldiers' : ''), v.supplies ? chip('food', plural(v.supplies.days, 'day'), 'of food', v.supplies.days < 3 ? 'warn' : null) : null,
-    v.morale ? chip('day', v.morale.label, 'morale') : null, o.kind === 'march' ? chip('road', o.daysRemaining === 0 ? 'arriving' : plural(o.daysRemaining, 'day'), 'to ' + o.to) : chip('road', o.kind === 'camp' ? 'in camp' : 'holding', o.at)];
-  const orders = o.kind === 'march' ? 'Marching to ' + o.to + ', arriving on day ' + o.arrivalDay + (o.road ? ' (' + o.road.length + ' leagues of road)' : '')
+    v.morale ? chip('day', v.morale.label, 'morale') : null, o.kind === 'march' && !o.to ? chip('road', 'marching', 'bound for an unknown place') : o.kind === 'march' ? chip('road', o.daysRemaining === 0 ? 'arriving' : plural(o.daysRemaining, 'day'), 'to ' + o.to) : chip('road', o.kind === 'camp' ? 'in camp' : 'holding', o.at)];
+  const orders = o.kind === 'march' && !o.to ? 'On the march; where it is bound is not known to you' : o.kind === 'march' ? 'Marching to ' + o.to + ', arriving on day ' + o.arrivalDay + (o.road ? ' (' + o.road.length + ' leagues of road)' : '')
     : o.kind === 'camp' ? 'Encamped at ' + o.at + ' since day ' + o.since + (o.delegatedTo ? ', commanded by ' + o.delegatedTo : '') : 'Holding position in ' + o.at;
   return [h('div', {class: 'ioChips'}, ...chips.filter(Boolean)),
-    section('Command', facts([['Commander', who(v.commander)], ['Sworn to', v.commander?.liege], ['Officers', v.officers?.map(x => x.name).join(', ') || (v.own ? 'none appointed' : null)], ['At war with you', v.allegiance.hostile ? 'yes' : null]])),
+    section('Command', facts([['Commander', who(v.commander)], ['Sworn to', v.commander?.liege], ['Officers', v.officers?.map(x => x.name).join(', ') || (v.own ? 'none appointed' : null)], ['At war with you', v.allegiance.hostile ? 'yes' : null], ['Allied with you', v.allegiance.allied ? 'yes' : null]])),
     section('Orders', h('p', {text: orders})),
     v.strength.composition ? section('Composition', h('ul', {class: 'ioInspectList'}, ...v.strength.composition.map(c => h('li', {}, h('b', {text: String(c.count)}), ' ' + c.type)))) : null,
     v.supplies ? section('Supplies', facts([['Food', v.supplies.food + ' (' + v.supplies.perDay + ' a day on the march)'], ['Treasury', v.supplies.gold + ' gold']])) : null,

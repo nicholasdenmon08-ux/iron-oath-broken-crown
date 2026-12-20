@@ -13,7 +13,9 @@ import {elevation, atlasCoordinate, terrainRaster} from './atlas-terrain.js';
 import {visualPosition, roadPath} from './atlas-cache.js';
 export {visualPosition, roadPath};
 import {initializeGeography} from './geography.js';
-import {observedRegions} from './visibility.js';
+import {atlasSight, relationTo, armySight, dayProgress, travelRegion, destinationKnown, nameable, reportedArmies, homeRegion} from './atlas-sight.js';
+import {heraldryOf} from './appearance.js';
+import {DAY_MS} from './world-clock.js';
 
 export const ATLAS_LIVE_VERSION = 1;
 export const TERRITORY_STEP = 2;
@@ -62,7 +64,7 @@ export function territory(g) {
 }
 
 // Joins unit grid edges into polylines, then smooths them (Chaikin) for an illustrated look.
-function chain(segments) {
+export function chain(segments) {
   const adj = new Map(), used = new Uint8Array(segments.length), lines = [];
   const add = (p, e) => { let l = adj.get(p); if (!l) adj.set(p, l = []); l.push(e); };
   segments.forEach(([a, b], e) => { add(a, e); add(b, e); });
@@ -79,7 +81,7 @@ function chain(segments) {
   for (let e = 0; e < segments.length; e++) if (!used[e]) lines.push(walk(segments[e][0]));
   return lines.filter(l => l.length > 1);
 }
-function chaikin(points, rounds = 3) {
+export function chaikin(points, rounds = 3) {
   let p = points;
   // Midpoints turn grid staircases into diagonals; endpoints are kept so borders still meet.
   if (p.length > 3) { const closedLoop = p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1]; const mids = []; for (let i = 0; i < p.length - 1; i++) mids.push([(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2]); p = closedLoop ? [...mids, mids[0]] : [p[0], ...mids, p.at(-1)]; }
@@ -203,56 +205,175 @@ export function regionSeat(w, regionId) {
   const p = w.geography?.places?.[regionId];
   return p ? visualPosition(p) : null;
 }
-export function liveActivity(w, viewerId, {limit = 120} = {}) {
+// The part of a path between two length fractions (a < b), for today's leg of a journey.
+export function subPath(path, a, b) {
+  if (path.length < 2) return path.slice();
+  const lengths = [0];
+  for (let i = 1; i < path.length; i++) lengths.push(lengths[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+  const total = lengths.at(-1) || 1, from = clamp(a, 0, 1) * total, to = clamp(b, 0, 1) * total;
+  const out = [along(path, a).point];
+  for (let i = 1; i < path.length - 1; i++) if (lengths[i] > from && lengths[i] < to) out.push(path[i]);
+  out.push(along(path, b).point);
+  if (out.length <= 24) return out;
+  const step = (out.length - 1) / 23; // keep the payload small: at most 24 points per leg
+  return Array.from({length: 24}, (_, k) => out[Math.round(k * step)]);
+}
+// Positions between whole days: the world advances one day per real hour, so a party's position is
+// interpolated along its real route between today's and tomorrow's progress, by the real time left until
+// the next world day. With the clock stopped, parties stay at today's position.
+function timeline(w, t, defaultDays, clock) {
+  const p0 = dayProgress(w, t, defaultDays), p1 = dayProgress(w, t, defaultDays, w.day + 1);
+  if (!clock || !(p1 > p0)) return {p0, p1, p: p0, t0: null, t1: null};
+  const t1 = clock.nextTickAt, t0 = t1 - DAY_MS, f = clamp((clock.now - t0) / DAY_MS, 0, 1);
+  return {p0, p1, p: p0 + (p1 - p0) * f, t0, t1};
+}
+function placed(path, tl) {
+  const {point, heading} = along(path, tl.p);
+  const out = {progress: round(tl.p), heading, x: round(point[0]), y: round(point[1]), position: toMap(point)};
+  if (tl.t0 != null) out.motion = {t0: tl.t0, t1: tl.t1, segment: subPath(path, tl.p0, tl.p1).map(toMap)};
+  return out;
+}
+function staticAt(point) { return {x: round(point[0]), y: round(point[1]), position: toMap(point)}; }
+function jitter(origin, key, min = 3, spread = 5) {
+  const h = hashString(key), angle = (h % 360) * Math.PI / 180, radius = min + (h % spread);
+  return [clamp(origin[0] + Math.cos(angle) * radius, 0, 300), clamp(origin[1] + Math.sin(angle) * radius, 0, 200)];
+}
+export function armsOf(w, actor) {
+  if (!actor) return null;
+  const h = heraldryOf(w, actor);
+  return {field: h.colours?.field ?? '#6b5a44', other: h.colours?.other ?? '#e8e4d8', division: h.division ?? 'plain', charge: h.charge ?? 'none'};
+}
+export function fleetLabel(n) { return n >= 30 ? 'armada' : n >= 10 ? 'fleet' : n >= 3 ? 'squadron' : 'a few ships'; }
+// A coastal place of a region (nearest coast settlement or site to its seat), for ships and fleets.
+const portCache = new WeakMap();
+export function portOf(w, regionId) {
+  const g = w.geography; if (!g) return null;
+  let ports = portCache.get(g.places);
+  if (!ports) portCache.set(g.places, ports = new Map());
+  if (ports.has(regionId)) return ports.get(regionId);
+  const seat = regionSeat(w, regionId); let best = null, bd = Infinity;
+  if (seat) for (const p of Object.values(g.places)) if (p.region === regionId && p.terrain === 'coast') { const q = visualPosition(p), d = (q[0] - seat[0]) ** 2 + (q[1] - seat[1]) ** 2; if (d < bd) { bd = d; best = q; } }
+  const value = best ?? seat; ports.set(regionId, value);
+  return value;
+}
+function placePoint(w, id) { const p = w.geography?.places?.[id]; return p ? visualPosition(p) : null; }
+// The path a stored journey or march follows: its stored road route, a sea crossing between ports, or
+// for older records the terrain road between the two seats.
+function travelPath(w, t, originRegion) {
+  if (t.route?.edges?.length) { const pts = routePoints(w, t.route); if (pts?.length > 1) return pts; }
+  const destRegion = w.regions[t.destination] ? t.destination : w.geography?.places?.[t.destination]?.region;
+  if (t.mode === 'sea') { const a = portOf(w, originRegion), b = portOf(w, destRegion); return a && b ? [a, b] : null; }
+  const a = regionSeat(w, originRegion), b = w.regions[t.destination] ? regionSeat(w, t.destination) : placePoint(w, t.destination);
+  return a && b ? roadPath(a, b) : null;
+}
+
+export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning = false} = {}) {
   if (!w.geography) initializeGeography(w);
-  const viewer = w.actors[viewerId];
-  if (!viewer) throw Error('unknown viewer');
-  const seen = observedRegions(w, viewerId);
+  const sight = atlasSight(w, viewerId), seen = sight.seen;
+  const clock = clockRunning && Number.isFinite(w.clock?.nextTickAt) ? {now: now ?? Date.now(), nextTickAt: w.clock.nextTickAt} : null;
   const political = politicalAtlas(w);
   const colorOfRegion = new Map();
   for (const realm of political.realms) for (const r of realm.regions) colorOfRegion.set(r, realm.color);
-  const realmHome = new Map(Object.values(w.regions).map(r => [r.realm, r.id]));
-  const items = [], flows = new Map();
+  const colorOf = a => colorOfRegion.get(homeRegion(w, a)) ?? '#6b5a44';
+  const named = a => nameable(sight, a) ? a.name : null;
+  const items = [], flows = new Map(), shownArmies = new Set();
+  // Trade shipments (layers.js openRoute): a fixed three-day passage.
   for (const [key, t] of Object.entries(w.routes ?? {})) {
-    if (t.status !== 'traveling' || !seen.has(t.from) || !seen.has(t.to)) continue;
+    const own = t.id === viewerId;
+    if (t.status !== 'traveling' || !(own || (seen.has(t.from) && seen.has(t.to)))) continue;
     const a = regionSeat(w, t.from), b = regionSeat(w, t.to); if (!a || !b) continue;
-    const f = clamp(1 - (t.due - w.day) / 3, 0, 1), sea = t.mode === 'sea';
-    const path = sea ? [a, b] : roadPath(a, b), {point, heading} = along(path, f), own = t.id === viewerId;
-    items.push({id: 'trade-' + hashString(key).toString(36), kind: sea ? 'ship' : 'caravan', own, from: t.from, to: t.to, good: t.good,
-      quantity: own ? t.quantity : undefined, eta: Math.max(0, t.due - w.day), progress: round(f), heading, x: round(point[0]), y: round(point[1]), position: toMap(point)});
+    const sea = t.mode === 'sea', path = sea ? [portOf(w, t.from), portOf(w, t.to)] : roadPath(a, b);
+    const tl = timeline(w, {due: t.due, departed: t.due - 3}, 3, clock);
+    items.push({id: 'trade-' + hashString(key).toString(36), kind: sea ? 'ship' : 'caravan', own, relation: own ? 'own' : 'observed', from: t.from, to: t.to, good: t.good,
+      quantity: own ? t.quantity : undefined, eta: Math.max(0, t.due - w.day), ...placed(path, tl)});
+    if (!seen.has(t.from) || !seen.has(t.to)) continue;
     const pair = [t.from, t.to].sort().join('|');
     const flow = flows.get(pair) ?? {from: t.from, to: t.to, count: 0, goods: [], sea};
     flow.count++; if (!flow.goods.includes(t.good)) flow.goods.push(t.good);
     flows.set(pair, flow);
   }
+  const journeys = w.exploration?.journeys ?? {};
   for (const a of Object.values(w.actors)) {
-    if (!a?.alive || !(a.soldiers > 0) || w.warLedger?.captives?.[a.id]) continue;
-    const march = w.travel?.[a.id], own = a.id === viewerId;
-    if (!own && !(march ? seen.has(a.regionId) || seen.has(march.destination) : seen.has(a.regionId))) continue;
-    const origin = regionSeat(w, a.regionId); if (!origin) continue;
-    let point = origin, heading = 0, progress = null;
-    const camp = w.encampments?.[a.id], campAt = camp && w.geography.places[camp.place];
-    if (march?.route?.edges?.length) { // the stored road the march actually follows (travel-network.js)
-      progress = routeProgress(w, march) ?? 0;
-      ({point, heading} = along(routePoints(w, march.route), progress));
-    } else if (march && regionSeat(w, march.destination)) { // marches from older saves
-      progress = clamp(1 - (march.due - w.day) / (2 + (march.weatherDelay ?? 0)), 0, 1);
-      ({point, heading} = along(roadPath(origin, regionSeat(w, march.destination)), progress));
-    } else if (campAt) { // an encamped army is where its camp is, whoever is away exploring
-      point = visualPosition(campAt);
-    } else {
-      const h = hashString(a.id), angle = (h % 360) * Math.PI / 180, radius = 3 + (h % 5);
-      point = [clamp(origin[0] + Math.cos(angle) * radius, 0, 300), clamp(origin[1] + Math.sin(angle) * radius, 0, 200)];
+    if (!a?.alive || w.warLedger?.captives?.[a.id]) continue;
+    const march = w.travel?.[a.id];
+    if (a.soldiers > 0) { // armies, stationed, encamped or marching
+      const s = armySight(w, sight, a); if (!s) continue;
+      const origin = regionSeat(w, a.regionId); if (!origin) continue;
+      const camp = w.encampments?.[a.id], campAt = camp && w.geography.places[camp.place];
+      const own = s.relation === 'own', known = march && destinationKnown(sight, s.relation, march.destination);
+      let where = null;
+      const path = march && travelPath(w, march, a.regionId);
+      if (path) where = placed(path, timeline(w, march, march.route ? 3 : 2 + (march.weatherDelay ?? 0), clock));
+      else if (campAt) where = {...staticAt(visualPosition(campAt)), progress: null, heading: 0};
+      else where = {...staticAt(jitter(origin, a.id)), progress: null, heading: 0};
+      const commander = named(a);
+      shownArmies.add(a.id);
+      items.push({id: 'army-' + hashString(a.id).toString(36), kind: 'army', own, relation: s.relation, actorId: a.id, commander, arms: commander ? armsOf(w, a) : null,
+        realm: a.realm ?? null, color: colorOf(a), region: s.region, soldiers: own ? a.soldiers : undefined, strength: strengthLabel(a.soldiers),
+        marching: !!march, sea: march?.mode === 'sea' || undefined, destination: known ? march.destination : null, eta: known ? Math.max(0, march.due - w.day) : null,
+        encamped: !march && !!camp, camp: !march && camp ? {place: campAt?.name ?? null, since: camp.since} : undefined, ...where});
+      continue;
     }
-    items.push({id: 'army-' + hashString(a.id).toString(36), kind: 'army', own, actorId: a.id, commander: a.age >= 18 ? a.name : null,
-      realm: a.realm ?? null, color: colorOfRegion.get(realmHome.get(a.realm)) ?? '#6b5a44', region: a.regionId,
-      soldiers: own ? a.soldiers : undefined, strength: strengthLabel(a.soldiers), marching: !!march, destination: march?.destination ?? null,
-      eta: march ? Math.max(0, march.due - w.day) : null, progress: progress === null ? null : round(progress), heading, x: round(point[0]), y: round(point[1]), position: toMap(point)});
+    const trip = march ?? journeys[a.id];
+    if (!trip) continue;
+    const own = a.id === viewerId, relation = own ? 'own' : relationTo(w, sight, a.id);
+    // Other players' personal journeys are private; adult non-player travellers and merchants are not.
+    if (!own && (a.kind !== 'npc' || !nameable(sight, a))) continue;
+    const merchant = !!march?.commercial, dayLen = merchant ? 2 : 3;
+    const progress = dayProgress(w, trip, dayLen), region = travelRegion(w, trip, a.regionId, progress);
+    if (!relation && !seen.has(region)) continue;
+    const path = travelPath(w, trip, a.regionId); if (!path) continue;
+    const destRegion = w.regions[trip.destination] ? trip.destination : w.geography.places[trip.destination]?.region ?? null;
+    const known = destinationKnown(sight, relation ?? 'observed', destRegion);
+    const destName = !known ? null : w.regions[trip.destination]?.name ?? w.geography.places[trip.destination]?.name ?? null;
+    items.push({id: (merchant ? 'merchant-' : 'traveller-') + hashString(a.id).toString(36), kind: merchant ? 'caravan' : 'traveller', merchant: merchant || undefined, own, relation: relation ?? 'observed',
+      traveller: merchant && !own ? null : named(a), from: a.regionId, region, to: known ? destRegion : null, destinationName: destName,
+      shipper: merchant ? (own ? 'Your caravan' : 'Merchants of ' + (w.regions[homeRegion(w, a)]?.name ?? 'the realm')) : undefined,
+      eta: known ? Math.max(0, trip.due - w.day) : null, ...placed(path, timeline(w, trip, dayLen, clock))});
+  }
+  // Reinforcement columns sent between houses (great-houses.js): a fixed three-day march.
+  for (const [key, c] of Object.entries(w.greatHouses?.convoys ?? {})) {
+    if (!(c?.due > w.day)) continue;
+    const t = {due: c.due, departed: c.due - 3, destination: c.to};
+    const own = c.sender === viewerId || c.receiver === viewerId, relation = own ? 'own' : relationTo(w, sight, c.sender) ?? relationTo(w, sight, c.receiver);
+    const region = travelRegion(w, t, c.from, dayProgress(w, t, 3));
+    if (!relation && !seen.has(region)) continue;
+    const a = regionSeat(w, c.from), b = regionSeat(w, c.to); if (!a || !b) continue;
+    const n = Object.values(c.units ?? {}).reduce((s, v) => s + (Number(v) || 0), 0);
+    const known = destinationKnown(sight, relation ?? 'observed', c.to);
+    items.push({id: 'column-' + hashString(key).toString(36), kind: 'column', own, relation: relation ?? 'observed', from: c.from, region, to: known ? c.to : null,
+      strength: strengthLabel(n), soldiers: own ? n : undefined, sender: named(w.actors[c.sender]), arms: named(w.actors[c.sender]) ? armsOf(w, w.actors[c.sender]) : null,
+      color: colorOf(w.actors[c.sender]), eta: known ? Math.max(0, c.due - w.day) : null, ...placed(roadPath(a, b), timeline(w, t, 3, clock))});
+  }
+  // War fleets (maritime.js): in port, or on a three-day voyage between two coasts.
+  for (const f of Object.values(w.maritime?.fleets ?? {})) {
+    if (!(f?.ships > 0)) continue;
+    const own = [f.owner, f.admiral, f.nominee].includes(viewerId), relation = own ? 'own' : relationTo(w, sight, f.owner);
+    const v = f.voyage, t = v ? {due: v.due, departed: v.due - 3, destination: v.to} : null;
+    const region = v ? travelRegion(w, t, v.from, dayProgress(w, t, 3)) : f.region;
+    if (!relation && !seen.has(region)) continue;
+    let where;
+    if (v) { const a = portOf(w, v.from), b = portOf(w, v.to); if (!a || !b) continue; where = placed([a, b], timeline(w, t, 3, clock)); }
+    else { const p = portOf(w, f.region); if (!p) continue; where = {...staticAt(jitter(p, f.id, 2, 3)), progress: null, heading: 0}; }
+    const owner = w.actors[f.owner], known = v && destinationKnown(sight, relation ?? 'observed', v.to);
+    items.push({id: 'fleet-' + hashString(f.id).toString(36), kind: 'fleet', own, relation: relation ?? 'observed', region, ships: own ? f.ships : undefined, strength: fleetLabel(f.ships),
+      admiral: named(w.actors[f.admiral]), owner: named(owner), arms: named(owner) ? armsOf(w, owner) : null, color: colorOf(owner), sailing: !!v,
+      to: known ? v.to : null, eta: known ? Math.max(0, v.due - w.day) : null, ...where});
+  }
+  // Stale sightings from scouts and agents, for armies not in view now.
+  for (const [actorId, r] of reportedArmies(w, sight)) {
+    if (shownArmies.has(actorId)) continue;
+    const a = w.actors[actorId], seat = regionSeat(w, r.region); if (!a || !seat) continue;
+    const commander = named(a);
+    items.push({id: 'army-' + hashString(actorId).toString(36), kind: 'army', own: false, relation: 'reported', stale: true, source: r.source, reportedDay: r.day, confidence: r.confidence ?? undefined,
+      actorId, commander, arms: commander ? armsOf(w, a) : null, color: colorOf(a), region: r.region,
+      soldiers: r.source === 'scout' ? r.soldiers : undefined, strength: r.band ?? strengthLabel(r.soldiers ?? 0), marching: false, destination: null, eta: null,
+      progress: null, heading: 0, ...staticAt(jitter(seat, actorId + ':' + r.day))});
   }
   for (const [region, s] of Object.entries(w.sieges ?? {})) {
     const p = regionSeat(w, region); if (!p || !seen.has(region)) continue;
     const fort = w.regions[region]?.fortification ?? 50;
-    items.push({id: 'siege-' + region, kind: 'siege', own: s.id === viewerId, region, besieger: w.actors[s.id]?.name ?? null, tactic: s.tactic ?? 'standard',
+    items.push({id: 'siege-' + region, kind: 'siege', own: s.id === viewerId, region, besieger: w.actors[s.id]?.age >= 18 ? w.actors[s.id].name : null, tactic: s.tactic ?? 'standard',
       progress: round(clamp((s.progress ?? 0) / Math.max(1, fort), 0, 1)), x: round(p[0]), y: round(p[1]), position: toMap(p)});
   }
   for (const [key, c] of Object.entries(w.campaigns?.records ?? {})) {
@@ -268,15 +389,16 @@ export function liveActivity(w, viewerId, {limit = 120} = {}) {
     const q = [clamp(p[0] + 6, 0, 300), clamp(p[1] - 7, 0, 200)];
     items.push({id: 'weather-' + r.id, kind: 'weather', condition, region: r.id, x: round(q[0]), y: round(q[1]), position: toMap(q)});
   }
-  const rank = i => (i.own ? 0 : 10) + ({siege: 1, campaign: 2, army: 3, caravan: 4, ship: 4, weather: 5}[i.kind] ?? 6);
+  const rank = i => (i.own ? 0 : i.relation === 'allied' ? 5 : i.stale ? 20 : 10) + ({siege: 1, campaign: 2, army: 3, column: 3, fleet: 3, caravan: 4, ship: 4, traveller: 4, weather: 5}[i.kind] ?? 6);
   items.sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
-  const counts = {};
-  for (const i of items) counts[i.kind] = (counts[i.kind] ?? 0) + 1;
-  const quiet = !Object.values(w.actors).some(a => a?.alive && a.soldiers > 0) && !Object.values(w.routes ?? {}).some(t => t.status === 'traveling');
-  return {version: ATLAS_LIVE_VERSION, day: w.day, signature: political.signature, quiet, items: items.slice(0, limit), truncated: items.length > limit, counts,
+  const shown = items.slice(0, limit), counts = {};
+  for (const i of shown) { const k = i.stale ? 'reported' : i.kind; counts[k] = (counts[k] ?? 0) + 1; }
+  const quiet = !Object.values(w.actors).some(a => a?.alive && (a.soldiers > 0 || w.travel?.[a.id]?.commercial)) && !Object.values(w.routes ?? {}).some(t => t.status === 'traveling') && !Object.values(w.maritime?.fleets ?? {}).some(f => f?.ships > 0);
+  return {version: ATLAS_LIVE_VERSION, day: w.day, serverNow: clock?.now ?? now ?? Date.now(), clock: {running: !!clock, nextDayAt: clock ? clock.nextTickAt : null},
+    signature: political.signature, quiet, items: shown, truncated: items.length > limit, counts,
     flows: [...flows.values()].map(f => {
       const a = regionSeat(w, f.from), b = regionSeat(w, f.to);
-      return {...f, coordinates: (f.sea ? [a, b] : roadPath(a, b)).map(toMap)};
+      return {...f, coordinates: (f.sea ? [portOf(w, f.from), portOf(w, f.to)] : roadPath(a, b)).map(toMap)};
     })};
 }
 
