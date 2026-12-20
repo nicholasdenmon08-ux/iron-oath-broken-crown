@@ -5,8 +5,9 @@
 // still tune it with setTerrain({exaggeration}). The sea is flat at 0. Pure, cheap (~35 ms a tile), cached.
 import {encodePNG} from './atlas-live.js';
 import {elevation} from './atlas-terrain.js';
+import {mountainRelief} from './atlas-paint.js';
 
-export const DEM_MIN = 3, DEM_MAX = 8, DEM_SIZE = 256, DEM_SCALE = 10, DEM_VERSION = 2;
+export const DEM_MIN = 3, DEM_MAX = 8, DEM_SIZE = 256, DEM_SCALE = 7, DEM_VERSION = 3;
 const tileBounds = (z, x, y) => { const n = 2 ** z; return {west: x / n * 360 - 180, east: (x + 1) / n * 360 - 180}; };
 
 export function validDemTile(z, x, y) {
@@ -19,11 +20,17 @@ export function encodeTerrarium(h) {
 }
 export const decodeTerrarium = (r, g, b) => r * 256 + g + b / 256 - 32768;
 // Height (stored units) at canonical (x, y): land only, the sea flat.
-export function demHeight(cx, cy) {
+// Relief for the 3D view, from the canonical elevation: lowlands are compressed (their small undulations would
+// otherwise become exaggerated bumps that bury markers), and the Ironspine gets its ridge system (summits, spurs,
+// valleys, foothills: atlas-paint.js mountainRelief) instead of a flat-topped plateau.
+export function reliefHeight(cx, cy) {
   if (cx < 0 || cx > 300 || cy < 0 || cy > 200) return 0;
-  const h = elevation(cx, cy);
-  return h > 0 ? h * DEM_SCALE : 0;
+  const h = elevation(cx, cy); if (h <= 0) return 0;
+  if (h <= 600) return h * .35;
+  const t = Math.min(1, (h - 600) / 900), m = t * t * (3 - 2 * t), r = mountainRelief(cx, cy);
+  return 210 + (h + (r - h) * m - 600);
 }
+export function demHeight(cx, cy) { return reliefHeight(cx, cy) * DEM_SCALE; }
 export function demTilePixels(z, x, y, size = DEM_SIZE) {
   const n = 2 ** z, px = new Uint8Array(size * size * 3), b = tileBounds(z, x, y);
   for (let j = 0; j < size; j++) {

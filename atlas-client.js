@@ -184,20 +184,22 @@ export const rankVisible = (rank, z, base = 2.3) => z - base >= (RANK_ZOOM[rank]
 // rendered 3D art, not live meshes), approved for atlas landmarks in iron-oath-dev-mailbox#7 comment 7893372268
 // and recorded in the kit manifest's approvedUses. Only realms whose style the kit has; others keep their glyphs.
 export const LANDMARK_USE = 'atlas-landmarks: summer variants';
-export const LANDMARK_KINDS = Object.freeze({Westmark: {seat: 'keep', city: 'hall', fortress: 'keep', religious: 'chapel', fiefdom: 'hall', houses: 8}, Ashford: {seat: 'hall', city: 'hall', fortress: 'hall', religious: 'chapel', fiefdom: 'hall', houses: 3}});
+// By settlement kind: castles get the keep (Ashford's summer kit has none, so its castles keep the castle glyph),
+// towns the hall, estates the hall, abbeys the chapel, villages the houses.
+export const LANDMARK_KINDS = Object.freeze({Westmark: {city: 'hall', fortress: 'keep', religious: 'chapel', fiefdom: 'hall', houses: 8}, Ashford: {city: 'hall', fortress: null, religious: 'chapel', fiefdom: 'hall', houses: 3}});
 // Display width (px at icon-size 1) for each kind; the sprite is scaled to it.
 export const LANDMARK_WIDTH = Object.freeze({keep: 74, hall: 60, chapel: 46, house: 30});
 export function landmarkSprite(q, style) {
   const k = LANDMARK_KINDS[style]; if (!k || !q) return null;
-  let kind = q.type === 'village' ? 'house' : (q.rank ?? 5) <= 2 ? k.seat : k[q.type];
+  let kind = q.type === 'village' ? 'house' : k[q.type];
   if (!kind) return null;
   let variant = 0;
   if (kind === 'house') { let h = 0; for (const ch of String(q.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; variant = h % k.houses; }
   return 'baked:' + style + ':' + kind + ':' + variant + ':summer';
 }
-// The canonical relief is ~3 km on a ~4,000 km continent: stored x10 (atlas-dem.js) and exaggerated here so the
-// ranges stand up at regional tilt.
-export const TERRAIN_EXAGGERATION = 9;
+// The canonical relief is ~3 km on a ~4,000 km continent: stored x7 (atlas-dem.js, lowlands compressed) and
+// exaggerated here so the ranges stand up at regional tilt without lowland bumps burying markers.
+export const TERRAIN_EXAGGERATION = 7;
 export function zoomBand(z, base = 2.3) { return z < base + 1 ? 'continent' : z < base + 3.5 ? 'region' : 'local'; }
 export const ZOOM_BAND_LABEL = {continent: 'Continent', region: 'Kingdoms', local: 'Local'};
 
@@ -885,12 +887,12 @@ export async function mountAtlas(ctx) {
     // atlas projection (atlas-dem.js); the painted raster, roads, rivers and borders drape over it. A separate DEM
     // source feeds the hillshade, as MapLibre recommends. Desktop gets geometry and tilt; phones get the hillshade
     // only unless ?terrain=1 (frame time; see the task #7 report). ?terrain=0 is the low-spec fallback.
-    const tq = new URLSearchParams(location.search).get('terrain'), useTerrain = tq === '1' || (tq !== '0' && !phone());
-    const dem = {type: 'raster-dem', tiles: ['/atlas/raster-dem/{z}/{x}/{y}.png?v=2'], tileSize: 256, encoding: 'terrarium', minzoom: 3, maxzoom: 8};
+    const tq = new URLSearchParams(location.search).get('terrain'), useTerrain = tq !== '0' && tq !== 'shade'; // phones too: measured 56/60 fps with terrain (task #7 t2)
+    const dem = {type: 'raster-dem', tiles: ['/atlas/raster-dem/{z}/{x}/{y}.png?v=3'], tileSize: 256, encoding: 'terrarium', minzoom: 3, maxzoom: 8};
     if (tq !== '0') {
       map.addSource('demShade', dem);
-      // snow only on the high peaks, from the real heights (stored x DEM_SCALE 10: 2,550 m = 25,500)
-      try { map.addLayer({id: 'snowline', type: 'color-relief', source: 'demShade', paint: {'color-relief-opacity': .85, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], 0, 'rgba(0,0,0,0)', 24000, 'rgba(0,0,0,0)', 25500, 'rgba(214,220,226,0.5)', 27000, 'rgba(236,240,244,0.92)']}}, 'provinceBorders'); } catch (e) { console.warn('No colour relief', e); }
+      // snow only on the high summits (relief heights stored x DEM_SCALE 7: ~2,700 m = 19,000; the top 3% of land)
+      try { map.addLayer({id: 'snowline', type: 'color-relief', source: 'demShade', paint: {'color-relief-opacity': .85, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], 0, 'rgba(0,0,0,0)', 17500, 'rgba(0,0,0,0)', 19000, 'rgba(214,220,226,0.5)', 21500, 'rgba(236,240,244,0.92)']}}, 'provinceBorders'); } catch (e) { console.warn('No colour relief', e); }
       map.addLayer({id: 'hillshade', type: 'hillshade', source: 'demShade', paint: {'hillshade-exaggeration': .55, 'hillshade-shadow-color': '#1a2430', 'hillshade-highlight-color': '#e9dcc0', 'hillshade-accent-color': '#2a3238', 'hillshade-illumination-direction': 315}}, 'provinceBorders');
     }
     if (useTerrain) {
@@ -1022,7 +1024,9 @@ export async function mountAtlas(ctx) {
     for (const [id, m] of nameLabels) if (!wanted.has(id)) { m.remove(); nameLabels.delete(id); }
     if (bandChanged && live) renderActivity(live); else { if (live) renderPeople(); arrangeLabels(); }
   }
-  map.on('moveend', () => { applyZoomBand(); map.once('idle', applyZoomBand); }); applyZoomBand();
+  let settleTimer = null;
+  // symbols are placed a frame or two after a move: re-check names against what was actually placed
+  map.on('moveend', () => { applyZoomBand(); clearTimeout(settleTimer); settleTimer = setTimeout(applyZoomBand, 450); }); applyZoomBand();
   // Moving parties glide along today's leg (once a second; nothing runs while the atlas is hidden).
   const animator = setInterval(() => {
     if (!host.isConnected) return; // detached between a page rebuild and attach(): skip, never tear down

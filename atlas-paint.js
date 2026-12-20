@@ -18,7 +18,7 @@ export const DEEP_SEA = [22, 40, 46]; // dark slate (approved dark master, task 
 
 function hash(x, y) { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + 19373; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; }
 function hashF(x, y, s = 0) { return hash(Math.floor(x) + s * 7919, Math.floor(y) - s * 104729); }
-function noise(x, y) { const a = Math.floor(x), b = Math.floor(y); let u = x - a, v = y - b; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (hash(a, b) * (1 - u) + hash(a + 1, b) * u) * (1 - v) + (hash(a, b + 1) * (1 - u) + hash(a + 1, b + 1) * u) * v; }
+export function noise(x, y) { const a = Math.floor(x), b = Math.floor(y); let u = x - a, v = y - b; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (hash(a, b) * (1 - u) + hash(a + 1, b) * u) * (1 - v) + (hash(a, b + 1) * (1 - u) + hash(a + 1, b + 1) * u) * v; }
 const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
@@ -130,6 +130,22 @@ function canopy(x, y, density, spacing) {
 
 // Colour (RGB, 0..255 floats) of the terrain at canonical (x, y); `ps` is the size of one pixel in canonical
 // units, which decides how fine the detail is drawn (hedges stay about a pixel wide, crowns at least ~6 px).
+// The Ironspine as a ridge system (task #7): the canonical elevation plus summits, spurs and foothills along the
+// crest line. Shared by the paint (shading) and the 3D terrain (atlas-dem.js) so they agree.
+export function mountainRelief(u, w) {
+  const dy = w - (65 + 23 * Math.sin(u / 47) + 7 * Math.sin(u / 11)), ad = Math.abs(dy), fall = Math.max(0, 1 - ad / 20);
+  // a chain of separate summits along the crest, at varying heights
+  const summits = Math.max(0, noise(u / 4.2 + 3, 7) - .35) * 900 * Math.max(0, 1 - ad / 9);
+  // a broad massif of peaks across the whole band: isotropic ridged noise, two octaves
+  const peaks = (1 - Math.abs(noise(u / 4.6 + 11, w / 4.6) * 2 - 1)) * 380 + (1 - Math.abs(noise(u / 2 - 7, w / 2 + 4) * 2 - 1)) * 150;
+  // spurs on both flanks, varying in length and leaning down-slope in different directions
+  const lean = (noise(u / 7, w / 7 + 19) - .5) * 1.6, along = u + dy * lean;
+  const spur = (1 - Math.abs(noise(along / 2.8, ad / (6 + 8 * noise(u / 10, 3))) * 2 - 1)) * 260;
+  // rounded foothills at the edge of the range
+  const foot = noise(u / 1.8 + 40, w / 1.8) * 140 * clamp(1 - Math.abs(ad - 15) / 7);
+  return elevation(u, w) + fall * (summits + peaks + spur) + foot + 20 * noise(u * 2.5, w * 2.5);
+}
+
 export function paintAt(x, y, ps = .2) {
   const h = elevation(x, y);
   if (h === 0) {
@@ -185,19 +201,7 @@ export function paintAt(x, y, ps = .2) {
     // A ridge system, not noise: the range follows the canonical crest line (the axis of elevation's ridge term);
     // spurs branch off perpendicular to it with valleys between, lower away from the crest; fine noise is faint.
     const mtn = clamp((h - 650) / 1300), sm = mtn * mtn * (3 - 2 * mtn), dd = Math.max(.25, ps * 1.2);
-    const relief = (u, w) => {
-      const dy = w - (65 + 23 * Math.sin(u / 47) + 7 * Math.sin(u / 11)), ad = Math.abs(dy), fall = Math.max(0, 1 - ad / 20);
-      // a chain of separate summits along the crest, at varying heights
-      const summits = Math.max(0, noise(u / 4.2 + 3, 7) - .35) * 900 * Math.max(0, 1 - ad / 9);
-      // a broad massif of peaks across the whole band: isotropic ridged noise, two octaves
-      const peaks = (1 - Math.abs(noise(u / 4.6 + 11, w / 4.6) * 2 - 1)) * 380 + (1 - Math.abs(noise(u / 2 - 7, w / 2 + 4) * 2 - 1)) * 150;
-      // spurs on both flanks, varying in length and leaning down-slope in different directions
-      const lean = (noise(u / 7, w / 7 + 19) - .5) * 1.6, along = u + dy * lean;
-      const spur = (1 - Math.abs(noise(along / 2.8, ad / (6 + 8 * noise(u / 10, 3))) * 2 - 1)) * 260;
-      // rounded foothills at the edge of the range
-      const foot = noise(u / 1.8 + 40, w / 1.8) * 140 * clamp(1 - Math.abs(ad - 15) / 7);
-      return elevation(u, w) + fall * (summits + peaks + spur) + foot + 20 * noise(u * 2.5, w * 2.5);
-    };
+    const relief = mountainRelief;
     const gx = (relief(x + dd, y) - relief(x - dd, y)) / (2 * dd), gy = (relief(x, y + dd) - relief(x, y - dd)) / (2 * dd);
     const lit = clamp(.5 + (gx + gy) * .0022), t = clamp((h - 1250) / 800); // facing the north-west sun: lit
     c = mix(c, mix([92, 86, 76], [122, 116, 104], noise(x * .5, y * .5)), t);

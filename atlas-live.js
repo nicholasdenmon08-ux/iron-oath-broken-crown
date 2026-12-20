@@ -151,7 +151,8 @@ export function politicalAtlas(w) {
   realms.forEach((realm, k) => {
     const [sx, sy, n] = sums[k]; if (!n) return;
     const mx = sx / n, my = sy / n; let best = -1, bd = Infinity;
-    for (let c = 0; c < grid.length; c++) if (grid[c] === realm.index) { const d = (c % COLS - mx) ** 2 + (Math.floor(c / COLS) - my) ** 2; if (d < bd) { bd = d; best = c; } }
+    // the name sits on the realm's lowland heart, never on a mountain range
+    for (let c = 0; c < grid.length; c++) if (grid[c] === realm.index) { const d = (c % COLS - mx) ** 2 + (Math.floor(c / COLS) - my) ** 2 + (elevation((c % COLS + .5) * TERRITORY_STEP, (Math.floor(c / COLS) + .5) * TERRITORY_STEP) > 1100 ? 1e6 : 0); if (d < bd) { bd = d; best = c; } }
     realm.anchor = toMap([(best % COLS + .5) * TERRITORY_STEP, (Math.floor(best / COLS) + .5) * TERRITORY_STEP]);
   });
   // Border edges between neighbouring land cells.
