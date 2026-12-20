@@ -486,20 +486,21 @@ export function buildIsoTown(s, env) {
     try {
       const cm = cam.filters?.internal?.addColorMatrix?.();
       if (cm?.colorMatrix) {
-        const M = cm.colorMatrix; M.saturate(night ? -.45 : wet ? -.3 : dusk ? -.12 : -.2);
-        M.multiply(night ? [.6, 0, 0, 0, 0, 0, .68, 0, 0, .005, 0, 0, .92, 0, .03, 0, 0, 0, 1, 0]
-          : dusk ? [1.1, 0, 0, 0, .01, 0, .96, 0, 0, 0, 0, 0, .8, 0, .035, 0, 0, 0, 1, 0]
+        const M = cm.colorMatrix; M.saturate(night ? -.35 : wet ? -.3 : dusk ? -.1 : -.2);
+        M.multiply(night ? [.48, 0, 0, 0, 0, 0, .56, 0, 0, 0, 0, 0, .8, 0, .02, 0, 0, 0, 1, 0]
+          : dusk ? [1.07, 0, 0, 0, 0, 0, .96, 0, 0, 0, 0, 0, .84, 0, .03, 0, 0, 0, 1, 0]
           : [1.05, 0, 0, 0, -.012, 0, 1.0, 0, 0, -.004, 0, 0, .9, 0, .03, 0, 0, 0, 1, 0], true);  // warm gain in the highlights, a cool lift in the shadows
-        M.contrast(.07, true); graded = phase; s.events.once('shutdown', () => { try { cam.filters.internal.remove(cm); } catch {} });
+        M.contrast(night ? .12 : dusk ? .1 : .08, true); graded = phase; s.events.once('shutdown', () => { try { cam.filters.internal.remove(cm); } catch {} });
       }
     } catch (e) { graded = null; }
     if (!s.textures.exists('io-sunwash')) { const c = canvas(256, 160), x = c.getContext('2d'), g = x.createRadialGradient(0, 170, 10, 0, 170, 300); g.addColorStop(0, 'rgba(255,186,110,1)'); g.addColorStop(.45, 'rgba(255,186,110,.35)'); g.addColorStop(1, 'rgba(255,186,110,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 160); s.textures.addCanvas('io-sunwash', c); }
-    if (!night && !wet) sunwash = s.add.image(0, 0, 'io-sunwash').setDepth(8.25e6).setOrigin(.5).setBlendMode(PH.BlendModes.SCREEN).setAlpha(dusk ? .42 : .2); // low sun from the south-west (lower left)
+    if (!night && !wet) sunwash = s.add.image(0, 0, 'io-sunwash').setDepth(8.25e6).setOrigin(.5).setBlendMode(PH.BlendModes.SCREEN).setAlpha(dusk ? .28 : .18); // low sun from the south-west (lower left)
     if (dusk || night || cond === 'storm') {
       if (!s.textures.exists('io-glow')) { const c = canvas(64, 64), x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,214,150,1)'); g.addColorStop(.25, 'rgba(255,170,80,.55)'); g.addColorStop(1, 'rgba(255,140,50,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); s.textures.addCanvas('io-glow', c); }
       for (const b of L.buildings) {
         if (b.kind === 'well' || b.kind === 'market' || (b.kind === 'house' && rng('lamp:' + b.id)() < .35)) continue; // not every cottage keeps a light burning
-        const [x, y] = L.toWorld(b.door[0] + .5, b.door[1] - .05, 2.1), g = s.add.image(x, y, 'io-glow').setDepth(7.85e6).setBlendMode(PH.BlendModes.ADD).setScale(b.kind === 'house' ? .9 : 1.4).setAlpha(night ? .85 : .6); lanterns++;
+        const k = (b.kind === 'house' ? 1 : 1.5) * (night ? 1.7 : 1), [x, y] = L.toWorld(b.door[0] + .5, b.door[1] - .05, 2.1), g = s.add.image(x, y, 'io-glow').setDepth(7.85e6).setBlendMode(PH.BlendModes.ADD).setScale(k).setAlpha(night ? .95 : .6); lanterns++;
+        if (night) s.add.image(...L.toWorld(b.door[0] + .5, b.door[1] + .3), 'io-glow').setDepth(7.84e6).setBlendMode(PH.BlendModes.ADD).setScale(k * 1.8, k * .9).setAlpha(.4); // the pool of light it throws on the ground
         if (b.kind === 'tavern' || b.kind === 'smithy') s.tweens.add({targets: g, alpha: g.alpha * .75, duration: 380 + rng('flick:' + b.id)() * 300, yoyo: true, repeat: -1});
       }
     }
