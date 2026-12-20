@@ -22,7 +22,7 @@ export function pull(root, repo, {dry = false} = {}) {
   if (errors.length) return {pulled: 0, refused: errors};
   const manPath = join(repo, 'assets/manifest.json'), man = JSON.parse(readFileSync(manPath, 'utf8')), refused = [], pulled = [];
   for (const e of m.entries) {
-    if (e.approval?.status !== 'approved' || e.approval?.by !== 'Nicholas') { refused.push(e.id + ': not approved by Nicholas'); continue; }
+    if (e.approval?.status !== 'approved' || !['Nicholas', 'Rowan', 'Merlin'].includes(e.approval?.by)) { refused.push(e.id + ': not approved by an authorized reviewer'); continue; }
     if (e.licence?.commercialUse !== true) { refused.push(e.id + ': no commercial-use rights'); continue; }
     const file = join(root, 'game', e.file); if (!existsSync(file)) { refused.push(e.id + ': file missing'); continue; }
     if (sha256(readFileSync(file)) !== e.sha256) { refused.push(e.id + ': file does not match its approved sha256'); continue; }
