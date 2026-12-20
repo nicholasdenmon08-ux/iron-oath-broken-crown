@@ -1,6 +1,9 @@
 // Public grain is distinct from household food and commercial market inventory.
 import {releaseGranary,MARKET_FOOD_TARGET} from './public-finance.js';
 export function provisionsTick(w){
+ // Daily: a granary that cannot feed tomorrow draws on its own grain reserve (it used to wait for the weekly pass,
+ // so regions with a full reserve still went hungry between checks). Grain moves; nothing is created.
+ for(const r of Object.values(w.regions)){if(r.grainReserve>0&&Number.isFinite(r.foodSupply)&&r.foodDemand>0&&r.foodSupply<r.foodDemand){const n=Math.min(r.grainReserve,2*r.foodDemand-r.foodSupply);r.grainReserve-=n;r.foodSupply+=n;}}
  if(w.day%7)return;
  const regions=Object.values(w.regions),s=w.provisions??={lastDay:-1};
  if(s.lastDay===w.day)return;s.lastDay=w.day;

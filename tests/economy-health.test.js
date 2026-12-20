@@ -124,3 +124,11 @@ test('a market that runs low buys spare granary grain from a neighbour, not from
   const war = mk(); war.treaties = {'a:y': 'war'}; provisionsTick(war);
   assert.equal(war.regions.y.market.food, 50, 'no trade with an enemy');
 });
+
+test('a hungry granary draws on its own reserve every day, not only on the weekly pass', () => {
+  const w = {day: 9, regions: {y: {id: 'y', foodDemand: 100, foodSupply: 40, grainReserve: 500, treasury: 0, market: {food: 0}}}};
+  provisionsTick(w);
+  assert.equal(w.regions.y.foodSupply, 200); assert.equal(w.regions.y.grainReserve, 340);
+  const fed = {day: 9, regions: {y: {id: 'y', foodDemand: 100, foodSupply: 150, grainReserve: 500, treasury: 0, market: {food: 0}}}};
+  provisionsTick(fed); assert.equal(fed.regions.y.grainReserve, 500, 'untouched when tomorrow is covered');
+});
