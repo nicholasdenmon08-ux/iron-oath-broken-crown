@@ -1,4 +1,4 @@
-import {marketQuote} from './economy.js';
+import {marketQuote} from './market-price.js';
 import {recordDisplacement} from './succession.js';
 import {civilEnemies} from './rebellion.js';
 import {normalizeArmy,casualties,pledgedLosses} from './army.js';
