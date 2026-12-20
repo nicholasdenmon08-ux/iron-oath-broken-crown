@@ -132,3 +132,18 @@ test('terrain tiles: Terrarium round-trip, flat sea, mountains stand above lowla
   assert.equal(validDemTile(9, 0, 0), false); assert.equal(demTilePNG(2, 0, 0), null);
   assert.ok(demTilePNG(5, 15, 15).length > 100);
 });
+
+test('landmarks: approved summer kit sprites for Westmark and Ashford only, every key exists in the manifest', async () => {
+  const {landmarkSprite, LANDMARK_USE} = await import('../atlas-client.js');
+  const {readFileSync} = await import('node:fs');
+  const man = JSON.parse(readFileSync(new URL('../assets/baked/westmark/manifest.json', import.meta.url), 'utf8'));
+  assert.ok(man.approvedUses.some(u => u.use === LANDMARK_USE && /7893372268/.test(u.ref)), 'scoped approval recorded');
+  assert.equal(man.approval, 'pending Rowan/Merlin review', 'global approval field untouched');
+  const keys = new Set(man.sprites.map(s => s.key));
+  assert.equal(landmarkSprite({id: 'region-5-p0-c0-f0', type: 'city', rank: 0}, 'Westmark'), 'baked:Westmark:keep:0:summer');
+  assert.equal(landmarkSprite({id: 'region-1-x', type: 'religious', rank: 4}, 'Ashford'), 'baked:Ashford:chapel:0:summer');
+  assert.equal(landmarkSprite({id: 'region-0-x', type: 'city', rank: 0}, 'Yamamah'), null, 'no kit for other realms');
+  for (const style of ['Westmark', 'Ashford']) for (const type of ['city', 'fortress', 'religious', 'fiefdom', 'village']) for (let i = 0; i < 40; i++) {
+    const k = landmarkSprite({id: 'region-x-' + type + i, type, rank: i % 6}, style); assert.ok(keys.has(k), k);
+  }
+});

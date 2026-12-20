@@ -180,6 +180,21 @@ export function settlementRanks(settlements = [], kingdoms = []) {
 // Zoom (relative to the continent-fit zoom) at which each rank appears.
 export const RANK_ZOOM = Object.freeze([-9, -9, 1, 1.8, 2.8, 3.4]);
 export const rankVisible = (rank, z, base = 2.3) => z - base >= (RANK_ZOOM[rank] ?? 9);
+// Grounded landmarks (task #7): the Westmark/Ashford architecture kit's SUMMER building sprites (baked sprites of
+// rendered 3D art, not live meshes), approved for atlas landmarks in iron-oath-dev-mailbox#7 comment 7893372268
+// and recorded in the kit manifest's approvedUses. Only realms whose style the kit has; others keep their glyphs.
+export const LANDMARK_USE = 'atlas-landmarks: summer variants';
+export const LANDMARK_KINDS = Object.freeze({Westmark: {seat: 'keep', city: 'hall', fortress: 'keep', religious: 'chapel', fiefdom: 'hall', houses: 8}, Ashford: {seat: 'hall', city: 'hall', fortress: 'hall', religious: 'chapel', fiefdom: 'hall', houses: 3}});
+// Display width (px at icon-size 1) for each kind; the sprite is scaled to it.
+export const LANDMARK_WIDTH = Object.freeze({keep: 74, hall: 60, chapel: 46, house: 30});
+export function landmarkSprite(q, style) {
+  const k = LANDMARK_KINDS[style]; if (!k || !q) return null;
+  let kind = q.type === 'village' ? 'house' : (q.rank ?? 5) <= 2 ? k.seat : k[q.type];
+  if (!kind) return null;
+  let variant = 0;
+  if (kind === 'house') { let h = 0; for (const ch of String(q.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; variant = h % k.houses; }
+  return 'baked:' + style + ':' + kind + ':' + variant + ':summer';
+}
 export function zoomBand(z, base = 2.3) { return z < base + 1 ? 'continent' : z < base + 3.5 ? 'region' : 'local'; }
 export const ZOOM_BAND_LABEL = {continent: 'Continent', region: 'Kingdoms', local: 'Local'};
 
@@ -882,9 +897,43 @@ export async function mountAtlas(ctx) {
   // Visibility is the only lever: capitals and landmarks at the continent, provincial seats and fortresses across
   // a kingdom, villages and estates up close; symbols never overlap (higher rank wins the space).
   map.addLayer({id: 'settlementArt', type: 'symbol', source: 'settlements', filter: ['>=', ['zoom'], ['+', B, ['at', ['get', 'rank'], ['literal', RANK_ZOOM]]]],
-    layout: {'icon-image': ['concat', 'atlas-', ['get', 'type']], 'icon-allow-overlap': false, 'icon-padding': 1,
-    'icon-size': ['interpolate', ['linear'], ['zoom'], 1, ['match', ['get', 'type'], ['city', 'fortress'], .42, .12], 3, ['match', ['get', 'type'], ['city', 'fortress'], .62, ['village'], .22, .38], 5, ['match', ['get', 'type'], ['city', 'fortress'], .9, ['village'], .5, .68], 7, ['match', ['get', 'type'], ['city', 'fortress'], 1.2, .95], 9.5, 1.6],
+    layout: {'icon-image': ['coalesce', ['image', ['get', 'sprite']], ['image', ['concat', 'atlas-', ['get', 'type']]]], 'icon-allow-overlap': false, 'icon-padding': 1,
+    'icon-anchor': ['case', ['has', 'sprite'], 'top-left', 'center'], 'icon-offset': ['case', ['has', 'sprite'], ['get', 'off'], ['literal', [0, 0]]],
+    'icon-size': ['interpolate', ['linear'], ['zoom'], 1, ['*', ['coalesce', ['get', 'ss'], 1], ['match', ['get', 'type'], ['city', 'fortress'], .42, .12]], 3, ['*', ['coalesce', ['get', 'ss'], 1], ['match', ['get', 'type'], ['city', 'fortress'], .62, ['village'], .22, .38]], 5, ['*', ['coalesce', ['get', 'ss'], 1], ['match', ['get', 'type'], ['city', 'fortress'], .9, ['village'], .5, .68]], 7, ['*', ['coalesce', ['get', 'ss'], 1], ['match', ['get', 'type'], ['city', 'fortress'], 1.2, .95]], 9.5, ['*', ['coalesce', ['get', 'ss'], 1], 1.6]],
     'symbol-sort-key': ['get', 'rank']}});
+  // Landmark sprites for the kit's realms: each is the colour sprite over its own ground shadow (or a soft contact
+  // shadow), toned slightly toward the map's grade, then anchored at its footprint so it stands on the relief.
+  (async () => {
+    try {
+      const man = await fetch('/assets/baked/westmark/manifest.json').then(r => r.ok ? r.json() : null);
+      if (!man?.approvedUses?.some(u => u.use === LANDMARK_USE)) return;
+      const styleOf = new Map((mapData.places ?? []).filter(p => p.type === 'kingdom').map(p => [p.id, p.name]));
+      const byKey = new Map(man.sprites.filter(x => x.season === 'summer' && x.category === 'building').map(x => [x.key, x]));
+      const img = async f => createImageBitmap(await (await fetch('/assets/baked/westmark/' + f)).blob());
+      const made = new Map(), props = new Map();
+      for (const q of mapData.settlements ?? []) {
+        const style = styleOf.get(/^region-\d+/.exec(q.id)?.[0]); const key = landmarkSprite(q, style); const sp = key && byKey.get(key); if (!sp) continue;
+        if (!made.has(key)) {
+          made.set(key, (async () => {
+            const res = sp.res ?? 1, col = await img(sp.file), w = sp.size[0] / res, h = sp.size[1] / res, ax = sp.anchor[0] / res, ay = sp.anchor[1] / res;
+            let sh = null, sx = 0, sy = 0; if (sp.shadow) { sh = await img(sp.shadow.file); const sr = sp.shadow.res ?? 1; sx = ax - sp.shadow.anchor[0] / sr; sy = ay - sp.shadow.anchor[1] / sr; sh = {bmp: sh, w: sp.shadow.size[0] / sr, h: sp.shadow.size[1] / sr}; }
+            const x0 = Math.min(0, sx), y0 = Math.min(0, sy), x1 = Math.max(w, sh ? sx + sh.w : w), y1 = Math.max(h, sh ? sy + sh.h : h) + 6;
+            const cv = document.createElement('canvas'); cv.width = Math.ceil(x1 - x0); cv.height = Math.ceil(y1 - y0); const g = cv.getContext('2d');
+            if (sh) { g.globalAlpha = .8; g.drawImage(sh.bmp, sx - x0, sy - y0, sh.w, sh.h); g.globalAlpha = 1; }
+            else { const gr = g.createRadialGradient(ax - x0, ay - y0, 2, ax - x0, ay - y0, w * .45); gr.addColorStop(0, 'rgba(12,16,20,.55)'); gr.addColorStop(1, 'rgba(12,16,20,0)'); g.save(); g.translate(ax - x0, ay - y0); g.scale(1, .45); g.translate(-(ax - x0), -(ay - y0)); g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.height * 2); g.restore(); }
+            g.filter = 'saturate(.82) brightness(.9) contrast(1.04)'; g.drawImage(col, -x0, -y0, w, h); g.filter = 'none';
+            map.addImage('lm-' + key, g.getImageData(0, 0, cv.width, cv.height), {pixelRatio: 1});
+            const ss = LANDMARK_WIDTH[sp.kind] / w; return {ss, off: [-(ax - x0), -(ay - y0)]};
+          })());
+        }
+        props.set(q.id, key);
+      }
+      const done = new Map(); for (const [key, p] of made) done.set(key, await p);
+      for (const f of settlements.features) { const key = props.get(f.properties.id); if (!key) continue; const d = done.get(key); f.properties.sprite = 'lm-' + key; f.properties.ss = d.ss / 1.1; f.properties.off = d.off; }
+      map.getSource('settlements')?.setData(settlements);
+      globalThis.__ioAtlasLandmarks = {sprites: made.size, settlements: props.size, approval: man.approvedUses.find(u => u.use === LANDMARK_USE).ref};
+    } catch (e) { console.warn('Landmark sprites unavailable', e); }
+  })();
   // Generous touch hit area around settlements.
   map.on('click', e => {
     const pad = touch ? 14 : 6;
