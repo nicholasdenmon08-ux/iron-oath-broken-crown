@@ -132,12 +132,14 @@ def main():
         Wpx, Hpx, to_px, left, top = H.framing(sc, co, xs, ys, K.PPM, pad=4)
         stem = (data['kingdom'] + '-ground-' + place + '-' + season).lower()
         f1, fh = stem + '.webp', stem + '@half.webp'
+        if H.ARGS.get('check'):  # build-only dry run (no render): scene, materials, scatter and framing
+            print('CHECK', season, Wpx, 'x', Hpx, 'tufts', n_t, 'pinks', n_p, flush=True); K.clear_kit(objs); continue
         H.save_webp(sc, os.path.join(out_dir, f1), 80)
         H.downscale(os.path.join(out_dir, f1), os.path.join(out_dir, fh), Wpx, Hpx)
         entry[season] = {'file': f1, 'size': [Wpx, Hpx], 'res': 1, 'anchor': to_px((0, 0, 0)), 'mobile': {'file': fh, 'size': [Wpx // 2, Hpx // 2], 'res': .5}}
         print('GROUND', season, Wpx, 'x', Hpx, 'tufts', n_t, 'pinks', n_p, flush=True)
         K.clear_kit(objs)
-    if not H.PREVIEW:
+    if not H.PREVIEW and not H.ARGS.get('check'):
         man['grounds'] = [g for g in man.get('grounds', []) if g['place'] != place] + [entry]
         with open(mpath, 'w') as fh_: json.dump(man, fh_, indent=1)
     print('DONE ground', place, flush=True)
