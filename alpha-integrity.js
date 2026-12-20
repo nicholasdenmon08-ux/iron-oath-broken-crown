@@ -1,5 +1,7 @@
+import {migrateAbsence} from './absence.js';
 export const schemaVersion=1;
-export function migrateWorld(w){if(!w||typeof w!=='object'||!w.actors||!w.regions)throw Error('Invalid world save');if((w.schemaVersion??0)>schemaVersion)throw Error('Save requires a newer engine');w.schemaVersion=schemaVersion;return w;}
+// Additive migrations only (no schema bump): each is idempotent and leaves existing records untouched.
+export function migrateWorld(w){if(!w||typeof w!=='object'||!w.actors||!w.regions)throw Error('Invalid world save');if((w.schemaVersion??0)>schemaVersion)throw Error('Save requires a newer engine');w.schemaVersion=schemaVersion;migrateAbsence(w);return w;}
 export function auditWorld(w){const issues=[];const check=(condition,code,id)=>{if(!condition)issues.push({code,id});};let gold=0;for(const [id,a] of Object.entries(w.actors)){for(const k of ['gold','food','soldiers'])check(Number.isFinite(a[k])&&a[k]>=0,'invalid-'+k,id);gold+=Number.isFinite(a.gold)?a.gold:0;if(a.turnBudget?.day===w.day)check(Number.isInteger(a.turnBudget.used)&&a.turnBudget.used>=0&&a.turnBudget.used<=3,'turn-budget',id);if(a.alive)check(!!w.regions[a.regionId],'missing-region',id);if(a.army&&a.alive)check(Object.values(a.army).every(n=>Number.isFinite(n)&&n>=0),'invalid-army',id);}
 for(const [id,r] of Object.entries(w.regions)){for(const k of ['treasury','population','foodSupply'])check(Number.isFinite(r[k])&&r[k]>=0,'invalid-'+k,id);gold+=Number.isFinite(r.treasury)?r.treasury:0;}
 for(const [id,f] of Object.entries(w.fealty??{})){const seen=new Set([id]);let p=f.lord;while(p){if(seen.has(p)){check(false,'fealty-cycle',id);break;}seen.add(p);p=w.fealty?.[p]?.lord;}}
