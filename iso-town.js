@@ -318,7 +318,7 @@ export function buildIsoTown(s, env) {
         img.setInteractive({hitArea: new PH.Geom.Polygon(hit.flat()), hitAreaCallback: PH.Geom.Polygon.Contains, useHandCursor: true});
         img.footprint = b; s.__objects.set(b.id, img);
         img.on('pointerup', () => { if (rig.dragging || s.__personPress) return; select('building', b); env.goTo?.(b.door); });
-        labels.push(label(L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2, mass.h * .9), b.name));
+        labels.push(label(L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2, mass.h * .9), b.name + (env.enterable?.has(b.kind) && env.me ? '  \u25b8 enter' : ''))); // walk-in buildings say so
       }
     }
     if (b.kind === 'market' && b.interactive) {

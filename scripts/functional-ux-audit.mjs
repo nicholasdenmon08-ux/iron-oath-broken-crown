@@ -49,7 +49,7 @@ async function pageControls(pageName) {
   return h.run(`${NET}const sec=await page(${JSON.stringify(pageName)});window.scrollTo(0,0);await sleep(${['Map', 'Daily life'].includes(pageName) ? 3000 : 500});
     const vis=b=>{const r=b.getBoundingClientRect();return r.width>0&&r.height>0&&!b.closest('[hidden]')};
     const back=[...$a('.ioCrumb button,.ioTop button,.ioBottom button')].some(b=>/back/i.test(b.getAttribute('aria-label')??b.textContent)&&vis(b));
-    const rows=[...sec.querySelectorAll('button')].filter(vis).map(b=>({label:(b.getAttribute('aria-label')||b.textContent||'').replace(/\\s+/g,' ').trim().slice(0,100),disabled:b.disabled,reason:b.title||''}));
+    const rows=[...sec.querySelectorAll('button')].filter(vis).map(b=>({label:(b.getAttribute('aria-label')||b.textContent||'').replace(/\\s+/g,' ').trim().slice(0,100),disabled:b.disabled,reason:b.title||'',bare:b.parentElement===sec||b.parentElement?.tagName==='DETAILS'}));
     return {back,rows};`);
 }
 
@@ -113,15 +113,15 @@ try {
     const shape = l => { const t = l.replace(/^.*?( · | — )/, '$1'), i = t.indexOf(' '); return i < 0 ? t : t.slice(0, i) + t.slice(i).replace(/\b[A-Z][a-z]+(?: [A-Z][a-z]+)*\b/g, 'N').replace(/\d+/g, '#'); };
     for (const c of rows) {
       const nth = counts.get(c.label) ?? 0; counts.set(c.label, nth + 1);
-      if (c.disabled) { report.rows.push({page: pageName, area, label: c.label, cls: c.reason ? 'disabled-reason' : 'disabled-silent', reason: c.reason}); continue; }
+      if (c.disabled) { report.rows.push({page: pageName, area, label: c.label, cls: c.reason ? 'disabled-reason' : 'disabled-silent', reason: c.reason, bare: c.bare}); continue; }
       const sh = shape(c.label); shapes.set(sh, (shapes.get(sh) ?? 0) + 1);
-      if (!c.label || UNSAFE.test(c.label) || /→$/.test(c.label) || pressed >= maxPer || shapes.get(sh) > 2) { report.rows.push({page: pageName, area, label: c.label, cls: 'not-pressed'}); continue; }
+      if (!c.label || UNSAFE.test(c.label) || /→$/.test(c.label) || pressed >= maxPer || shapes.get(sh) > 2) { report.rows.push({page: pageName, area, label: c.label, cls: 'not-pressed', bare: c.bare}); continue; }
       pressed++;
       await sleep(900); // human pacing (the server allows 60 requests a minute)
       const r = await press(pageName, c.label, nth);
       const cls = classify(r);
       if (!cls) { report.rows.push({page: pageName, area, label: c.label, cls: 'not-pressed', note: r.outcome}); continue; }
-      report.rows.push({page: pageName, area, label: c.label, cls, ...r});
+      report.rows.push({page: pageName, area, label: c.label, cls, bare: c.bare, ...r});
       console.log(cls.padEnd(11), pageName.slice(0, 22).padEnd(22), c.label.slice(0, 50).padEnd(50), (r.seen ?? '-'), r.posts ? r.net.join(',') : '', (r.text ?? '').slice(0, 70));
       if (shotsDir && ['outcome-ok', 'outcome-err'].includes(r.seen) && report.shots.length < 40) await shot(width + '-result-' + pageName.replace(/\W+/g, '-').toLowerCase() + '-' + pressed);
     }

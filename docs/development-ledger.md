@@ -123,3 +123,21 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
 - **NPC claims against canonical crowns:** currently switched off pending Nicholas's decision.
 - **McCray repair:** awaiting Nicholas's live acceptance.
 - **Rowan's MCP connector:** needs a refresh to show the new review tools.
+
+## Deploy 2026-12-20 23:32 UTC: 1da1e4a (3D Atlas)
+- **Canonical alpha:** Railway **SUCCESS** at 1da1e4a (boot 23:32:18Z). Day 25 continuous, 0 clock failures. Full suite 701/701; t8 tours 16/16 on desktop and phone. Rollback: 1108f45.
+- **Second Railway project:** reports the identical commit as **CRASHED**. It is separate from the working alpha and has failed on every deploy; see the prior notes. Investigate read-only if needed. Do not delete, redeploy or change it without the owner's authority.
+- **In this deploy:**
+  - #7 cinematic atlas
+  - #5 interaction recovery
+  - Current-settlement fix
+  - minor-safe road encounters
+  - McCray canon
+  - caravan-war canon
+- **Next:**
+  - #4 Castle Delmont, merged as fd836d8 and in verification;
+  - #21 functional UX;
+  - #22 dialogue canon;
+  - #7 map-first shell (#14a).
+
+  The ready queue is #10 then #12. #11 is deferred.
