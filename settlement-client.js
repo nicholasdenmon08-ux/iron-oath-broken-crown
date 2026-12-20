@@ -275,7 +275,10 @@ async function createInstance(host, ctx) {
     card.append(el('div', {className: 'ioTownTalk', role: 'log', 'aria-live': 'polite'}, ...talk.lines.map(t => el('p', {textContent: t}))));
     const row = el('div', {className: 'ioRow'});
     if (who?.present && view.viewer.present) row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Keep talking with ' + talk.name + ' \u2026', onclick: () => { select('person', who); panel.scrollIntoView?.({block: 'nearest'}); }}));
-    else row.append(el('p', {className: 'ioNote', textContent: talk.name + ' goes on their way; you may meet again on the road.'}));
+    else {
+      row.append(el('p', {className: 'ioNote', textContent: talk.name + ' goes on their way; you will know them again when you meet.'}));
+      if (ctx.navigate) row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'People of the realm \u2192', title: 'Opens the People of the realm page', onclick: () => ctx.navigate('People of the realm')}));
+    }
     row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Back to ' + view.place.name, onclick: () => { talk = null; renderHead(); }}));
     card.append(row);
     return card;
