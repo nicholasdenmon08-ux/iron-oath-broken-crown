@@ -4,7 +4,7 @@
 // for towns, gardens, farmland, a river where the canonical terrain has one, and engine-cast shadows.
 // Nothing here invents people or activity; it only describes places and structures.
 import {rng} from './settlement-art.js?v=3';
-import {STYLES, styleFor, pick, PROJECTION} from './regional-styles.js?v=1';
+import {STYLES, styleFor, pick, PROJECTION} from './regional-styles.js?v=2';
 
 export const HW = PROJECTION.tileWidth / 2, HH = PROJECTION.tileHeight / 2, ZU = PROJECTION.pixelsPerMetreVertical;
 export const PAD_TOP = 420; // room above the top corner for tall roofs and towers

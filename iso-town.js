@@ -3,8 +3,8 @@
 // selections and server calls as before (settlement-client.js supplies select/goTo handlers).
 import {rng} from './settlement-art.js?v=3';
 import {canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=3';
-import {HW, HH, ZU} from './iso-layout.js?v=4';
-import {bakedBuilding, bakedStall, bakedWell, bakedTree, bakedProp, bakedMeta, bakedTextureKey, bakedGround, bakedGroundKey, bakedWall, bakedTower} from './baked-kit.js?v=2';
+import {HW, HH, ZU} from './iso-layout.js?v=5';
+import {bakedBuilding, bakedStall, bakedWell, bakedTree, bakedProp, bakedMeta, bakedTextureKey, bakedGround, bakedGroundKey, bakedWall, bakedTower} from './baked-kit.js?v=3';
 
 const SUN = {spring: 42, summer: 56, autumn: 34, winter: 22}; // sun elevation (degrees) by season
 const GRADE = {clear: [null, 0], rain: ['#7a8aa2', .16], storm: ['#4a5670', .26], fog: ['#c8ccd0', .22], snow: ['#dfe8f2', .1], drought: ['#ffcf80', .1]};

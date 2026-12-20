@@ -52,7 +52,7 @@ const webpSize = buf => {
   return chunk === 'VP8X' ? [1 + buf.readUIntLE(24, 3), 1 + buf.readUIntLE(27, 3)] : chunk === 'VP8L' ? [1 + (buf.readUInt32LE(21) & 0x3fff), 1 + ((buf.readUInt32LE(21) >> 14) & 0x3fff)] : [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
 };
 test('baked sprites: every file (2x colour, 1x mobile, shadow layer) is a WebP of the declared size, nothing unlisted, within the 40 MB settlement budget', () => {
-  const m = manifest(), listed = new Set(m.sprites.flatMap(s => [s.file, s.mobile?.file, s.shadow?.file].filter(Boolean)));
+  const m = manifest(), listed = new Set([...m.sprites.flatMap(s => [s.file, s.mobile?.file, s.shadow?.file].filter(Boolean)), ...(m.grounds ?? []).flatMap(g => ['summer', 'winter'].flatMap(se => [g[se].file, g[se].mobile.file]))]);
   let total = 0;
   for (const s of m.sprites) {
     for (const [f, size] of [[s.mobile?.file, s.mobile?.size], [s.shadow?.file, s.shadow?.size]]) if (f) {
@@ -117,7 +117,8 @@ test('flagship Westmark seat: every building kind the kit covers is baked at its
   const ashford = Object.values(world().w.geography.places).find(p => p.region === 'region-1' && p.type === 'village'), AL = world().layout(ashford.id).L;
   assert.equal(AL.style.kingdom, 'Ashford');
   assert.ok(AL.buildings.filter(b => b.kind === 'house').every(b => bakedBuilding(m, 'Ashford', b, AL.season, 'clear')?.style === 'Ashford'), 'Ashford villages use the Ashford variants of the kit');
-  assert.equal(bakedBuilding(m, 'Westmark', {kind: 'library', tw: 8, th: 6, design: {seed: 1}}, 'summer'), null);
+  assert.equal(bakedBuilding(m, 'Westmark', {kind: 'library', tw: 8, th: 6, design: {seed: 1}}, 'summer')?.kind, 'library', 'the library is baked (round 3)');
+  assert.equal(bakedBuilding(m, 'Westmark', {kind: 'barracks', tw: 9, th: 5, design: {seed: 1}}, 'summer'), null, 'kinds the kit lacks fall back to painting');
   assert.equal(bakedBuilding(m, 'Westmark', {kind: 'house', tw: 5, th: 4, design: {seed: 1}}, 'summer'), null, 'never stretched onto another footprint');
   assert.equal(bakedBuilding(null, 'Westmark', L.buildings[0], 'summer'), null);
 });

@@ -81,6 +81,19 @@ function choose(m, style, kind, n, season) {
   const of = all.filter(s => s.variant === v);
   return of.find(s => s.season === season) ?? of.find(s => s.season === 'summer') ?? of.find(s => s.season === 'any') ?? null;
 }
+// Variants that declare traits follow the game's own building design (design.material, design.roofMat): a house the
+// simulation designed as whitewashed granite under slate gets one of the whitewash/slate sprites, chosen by its seed.
+// Tiers: material and roof, then material, then roof; sprites without traits use the plain seed choice.
+function chooseByTraits(m, style, b, season) {
+  const all = (index(m).get(style + ':' + b.kind) ?? []).filter(s => s.traits); if (!all.length || !b.design) return null;
+  const d = b.design, tiers = [t => t.material === d.material && t.roof === d.roofMat, t => t.material === d.material, t => t.roof === d.roofMat];
+  for (const fits of tiers) {
+    const variants = [...new Set(all.filter(s => fits(s.traits)).map(s => s.variant))].sort((a, b) => a - b); if (!variants.length) continue;
+    const n = b.design.seed ?? 0, v = variants[((n % variants.length) + variants.length) % variants.length], of = all.filter(s => s.variant === v);
+    return of.find(s => s.season === season) ?? of.find(s => s.season === 'summer') ?? null;
+  }
+  return null;
+}
 export const bakedEnabled = (m, kingdom) => !!m && BAKED_KINGDOMS.includes(kingdom) && (m.sprites ?? []).some(s => s.style === kingdom);
 
 // Curtain walls: a run sprite matches the run's shape (rel) and gate flag; towers share one sprite.
@@ -95,7 +108,7 @@ export function bakedTower(m, kingdom, season, cond) {
 // A finished building: same kingdom, kind and exact footprint; the variant follows the building's design seed.
 export function bakedBuilding(m, kingdom, b, season, cond) {
   if (!bakedEnabled(m, kingdom)) return null;
-  const s = choose(m, kingdom, b.kind, b.design?.seed ?? 0, bakedSeason(season, cond));
+  const s = chooseByTraits(m, kingdom, b, bakedSeason(season, cond)) ?? choose(m, kingdom, b.kind, b.design?.seed ?? 0, bakedSeason(season, cond));
   return s && s.footprint[0] === b.tw && s.footprint[1] === b.th ? s : null;
 }
 export const bakedStall = (m, kingdom, i, season, cond) => bakedEnabled(m, kingdom) ? choose(m, 'any', 'marketstall', i, bakedSeason(season, cond)) : null;
