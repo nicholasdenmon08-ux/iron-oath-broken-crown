@@ -6,11 +6,16 @@ import {h, sheet, choiceCards, chip, consequence, stateBox, askConfirm, ensureSt
 import {createGame, cameraRig} from './game-engine.js';
 
 const T = 48; // world pixels per battlefield cell
-const GROUND = {plain: 0x8f9a5a, hill: 0xa39a66, woods: 0x4d6b3a, rough: 0x8d8466, river: 0x4d7f99, ford: 0x7fa3ad, marsh: 0x6f7d55, water: 0x3e6f8f};
+const GROUND = {plain: 0x8f9a5a, hill: 0xa39a66, woods: 0x4d6b3a, rough: 0x8d8466, river: 0x4d7f99, ford: 0x7fa3ad, marsh: 0x6f7d55, water: 0x3e6f8f, bridge: 0x4d7f99, wall: 0x8f8a80, tower: 0x7c776e, gate: 0x8f8a80, breach: 0x8d8466};
+const POSTURES = [['auto', 'As the battle goes'], ['hold', 'Hold'], ['defend', 'Defend post'], ['advance', 'Advance'], ['skirmish', 'Skirmish']];
+const TIER = {poor: 'poorly kitted', motley: 'motley kit', standard: 'standard kit', good: 'well kitted', fine: 'finely armoured'};
+// Body colours by kit tier: what the men wear under or over their lord's livery.
+const TIER_BODY = {poor: 0x7a5a3a, motley: 0x8a6d4a, standard: null, good: 0x9aa0a8, fine: 0xc4c8d0};
 const TYPE_LABEL = {levy: 'Levies', infantry: 'Foot', spearmen: 'Spears', archers: 'Archers', cavalry: 'Knights', lightCavalry: 'Light horse', crossbow: 'Crossbows', guard: 'Guard', engineer: 'Engineers'};
 const FORM_LABEL = {line: 'Line', shieldwall: 'Shield wall', wedge: 'Wedge', loose: 'Loose order'};
 const RANK_MARKS = {unproven: 0, distinguished: 1, renowned: 2, heroic: 3, legendary: 4};
 let dollP = null; const doll = () => dollP ??= import('/paperdoll.js?v=2');
+const ropes = new Set();
 const hex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? parseInt(c.slice(1), 16) : null;
 const shade = (c, f) => { const ch = s => Math.max(0, Math.min(255, Math.round(((c >> s) & 255) * (1 + f)))); return (ch(16) << 16) | (ch(8) << 8) | ch(0); };
 const noise = (x, y, k = 0) => { let n = Math.imul(x * 374761393 + y * 668265263 + k * 982451653, 1274126177); n ^= n >>> 13; return ((n >>> 0) % 1000) / 1000; };
@@ -23,10 +28,11 @@ export async function openFieldBattle({api, done} = {}) {
   const notes = ['You command ' + o.soldiers + ' soldiers. A field battle is fought today, on the ground where the armies stand; it takes one of the day\'s activities and does not advance the clock.'];
   if (o.record) notes.push('Your record: ' + o.record.rank + (o.record.honors.length ? ' (' + o.record.honors.join(', ') + ')' : '') + '.');
   const again = () => openFieldBattle({api, done});
-  if (!o.enemies.length) { box.setBody([consequence({notes, why: 'No hostile army stands in this kingdom.'}), prisonerList(o, call, again), recentList(o)]); return; }
+  const extras = [siegeCard(o, call, box, done), standingEditor(o, call, again), prisonerList(o, call, again), recentList(o)];
+  if (!o.enemies.length) { box.setBody([consequence({notes, why: o.siege ? null : 'No hostile army stands in this kingdom.'}), ...extras]); return; }
   const cards = choiceCards(o.enemies.map(e => ({id: e.id, title: e.name, text: e.realm + ' · ' + e.strength + ' soldiers', ok: !e.why, why: e.why, chips: [chip('soldiers', e.strength, 'reported')]})));
   const any = o.enemies.some(e => !e.why);
-  box.setBody([consequence({notes, why: any ? null : o.enemies[0].why}), cards.root, prisonerList(o, call, again), recentList(o)]);
+  box.setBody([consequence({notes, why: any ? null : o.enemies[0].why}), cards.root, ...extras]);
   box.setActions([{label: 'Cancel', close: true}, {label: 'Give battle', primary: true, disabled: !any, run: async () => {
     const id = cards.value(); const e = o.enemies.find(x => x.id === id);
     if (!(await askConfirm('Attack ' + e.name + '? Your army and any sworn allies nearby will be committed until the battle ends.', {title: 'Give battle', confirmLabel: 'Attack'}))) return;
@@ -57,8 +63,29 @@ function prisonerList(o, call, reopen) {
         p.exchangeFor ? h('button', {type: 'button', class: 'ioBtn primary', text: 'Agree the exchange', onclick: async () => { await call('/tactical', {action: 'exchange-accept', prisoners: p.key}); reopen(); }}) : null]))));
 }
 function recentList(o) {
-  if (!o.recent?.length) return null;
-  return h('div', {class: 'tbRecent'}, h('h4', {text: 'Recent battles'}), ...o.recent.map(r => h('p', {}, h('b', {text: r.title + ' (day ' + r.day + '): '}), r.summary)));
+  const service = o.record?.battles ?? [];
+  if (!o.recent?.length && !service.length) return null;
+  return h('div', {class: 'tbRecent'}, h('h4', {text: 'Recent battles'}), ...(o.recent ?? []).map(r => h('p', {}, h('b', {text: r.title + ' (day ' + r.day + '): '}), r.summary)),
+    service.length ? h('p', {class: 'tbSmall', text: 'Your service: ' + service.map(b => b.title + ' (' + b.outcome + (b.fate ? ', ' + b.fate : '') + ')').join(' · ')}) : null);
+}
+// A town the player is besieging can be stormed on the tactical wall (one of the day's activities).
+function siegeCard(o, call, box, done) {
+  const g = o.siege; if (!g) return null;
+  return h('div', {class: 'tbUnit'}, h('div', {class: 'tbUnitHead'}, h('b', {text: 'Siege of ' + g.name}), h('span', {text: 'siege works ' + Math.min(100, Math.round(100 * g.progress / Math.max(1, g.fortification))) + '%'})),
+    h('p', {class: 'tbSmall', text: ['Garrison: ' + g.garrison, 'gate ' + g.gate, g.ladders ? 'your engineers carry ladders' : 'no ladders (bring engineers)', g.assaults ? g.assaults + ' assault(s) beaten off' : null].filter(Boolean).join(' · ')}),
+    h('p', {class: 'tbSmall', text: 'A storm is decided on the wall: rams at the gate, ladders where the wall is thin. Not inside by dusk, it has failed. The longer the siege, the weaker the gate and the hungrier the garrison.'}),
+    h('div', {class: 'tbActs'}, h('button', {type: 'button', class: 'ioBtn primary', disabled: g.why ? true : null, title: g.why ?? null, text: g.why ? g.why : 'Storm the walls', onclick: async () => {
+      if (!(await askConfirm('Storm the walls of ' + g.name + '? Your army will be committed until the assault ends.', {title: 'Storm the walls', confirmLabel: 'Storm'}))) return;
+      await call('/tactical', {action: 'storm'}); box.close(); battlefield({call, done}); }})));
+}
+// The orders your officers follow when you give them none (and that your host fights by if you are attacked).
+function standingEditor(o, call, reopen) {
+  const st = o.standing ?? {posture: 'auto', withdrawAt: null, pursue: true};
+  const set = async patch => { await call('/tactical', {action: 'standing-defaults', standing: {...st, ...patch}}); reopen(); };
+  return h('div', {class: 'tbRecent'}, h('h4', {text: 'Standing orders'}), h('p', {class: 'tbSmall', text: 'Your officers follow these whenever you give a formation no order, and your host fights by them if it is attacked while you are away.'}),
+    h('div', {class: 'tbActs'}, ...POSTURES.map(([k, l]) => h('button', {type: 'button', class: 'ioBtn' + (st.posture === k ? ' tbOn' : ''), text: l, onclick: () => set({posture: k})}))),
+    h('div', {class: 'tbActs'}, ...[[null, 'Never withdraw'], [30, 'Withdraw at 30% lost'], [50, 'at 50%'], [70, 'at 70%']].map(([v, l]) => h('button', {type: 'button', class: 'ioBtn' + (st.withdrawAt === v ? ' tbOn' : ''), text: l, onclick: () => set({withdrawAt: v})})),
+      h('button', {type: 'button', class: 'ioBtn' + (st.pursue ? ' tbOn' : ''), text: st.pursue ? 'Pursue the beaten: yes' : 'Pursue the beaten: no', onclick: () => set({pursue: !st.pursue})})));
 }
 
 async function battlefield({call, done}) {
@@ -67,7 +94,7 @@ async function battlefield({call, done}) {
   root.append(stage, panel); document.body.append(root);
   let view = null, game = null, scene = null, selected = null, mode = null, chargeAt = null, busy = false;
   const orders = new Map(), placements = new Map();
-  const layers = {}, lastPos = new Map(), figures = new Map(); let flashText = '';
+  const layers = {}, lastPos = new Map(), figures = new Map(); let flashText = '', terrainSig = '', lastLogTurn = 0;
   const close = async () => { game?.destroy(true); root.remove(); await done?.(); };
   const refresh = async () => { const o = await call('/tactical'); view = o.battle ?? (o.last && view ? {...o.last.view, result: o.last.result} : null); return o; };
   await refresh();
@@ -89,6 +116,8 @@ async function battlefield({call, done}) {
     scene.input.on('pointerup', p => { if (rig.dragging) return; const wp = rig.cam.getWorldPoint(p.x, p.y); tap(Math.floor(wp.x / T), Math.floor(wp.y / T)); });
     if (['rain', 'snow'].includes(view.weather)) import('./game-engine.js').then(m => m.weather(scene, view.weather));
     if (view.weather === 'fog') scene.add.rectangle(W / 2, H / 2, W * 3, H * 3, 0xd8d8cc, .22).setDepth(9000);
+    scene.events.on('update', time => { for (const r of ropes) { if (!r.active) { ropes.delete(r); continue; } const base = r.getData('base'); r.points.forEach((p, i) => { const f = i / (r.points.length - 1); p.x = base[i].x; p.y = Math.sin(time / 210 + i * .9) * 9 * f; }); r.setDirty(); } });
+    lastLogTurn = view.log?.at(-1)?.turn ?? 0;
     render();
   }
   function drawGround() {
@@ -104,25 +133,63 @@ async function battlefield({call, done}) {
       if (t === 'river' || t === 'water') { g.lineStyle(1.5, 0xbfe0ee, .5); for (let k = 0; k < 3; k++) { const yy = cy + 10 + k * 13; g.beginPath(); g.moveTo(cx + 4, yy); g.lineTo(cx + T / 2, yy - 3); g.lineTo(cx + T - 4, yy); g.strokePath(); } }
       if (t === 'ford') for (let k = 0; k < 6; k++) g.fillStyle(0xd8d0b8, .9).fillCircle(cx + 6 + (k % 3) * 16, cy + 12 + Math.floor(k / 3) * 22, 4);
       if (t === 'marsh') for (let k = 0; k < 6; k++) { const rx = cx + 5 + noise(x, y, k) * (T - 10), ry = cy + 8 + noise(x, y, k + 2) * (T - 14); g.lineStyle(1.5, 0x3f4a26, .9).lineBetween(rx, ry, rx + 1, ry - 8); }
+      // The bridge: a timber deck on piles; the only dry crossing.
+      if (t === 'bridge') { g.fillStyle(0x6b4a2e, 1).fillRect(cx, cy + 6, T, T - 12); for (let k = 0; k < 6; k++) g.lineStyle(1, 0x3e2a18, .8).lineBetween(cx + k * 8 + 2, cy + 6, cx + k * 8 + 2, cy + T - 6); g.fillStyle(0x3e2a18, 1).fillRect(cx, cy + 4, T, 3).fillRect(cx, cy + T - 7, T, 3); }
+      if (t === 'ford') { g.lineStyle(2, 0xf0e2b8, .55).strokeRect(cx + 2, cy + 2, T - 4, T - 4); }
+      // Walls, towers and the gate: dressed stone with a crenellated walk on the town side.
+      if (t === 'wall' || t === 'tower' || t === 'gate') {
+        g.fillStyle(t === 'tower' ? 0x6e695f : 0x857f74, 1).fillRect(cx + 4, cy, T - 8, T);
+        for (let k = 0; k < 6; k++) g.lineStyle(1, 0x55504a, .7).lineBetween(cx + 4, cy + k * 8, cx + T - 4, cy + k * 8);
+        for (let k = 0; k < 4; k++) g.fillStyle(0x5d584f, 1).fillRect(cx + T - 10, cy + k * 12 + 2, 6, 7);
+        if (t === 'tower') { g.fillStyle(0x5d584f, 1).fillCircle(cx + T / 2, cy + T / 2, T / 2 - 3); g.fillStyle(0x857f74, 1).fillCircle(cx + T / 2, cy + T / 2, T / 2 - 8); g.fillStyle(0x3a352e, 1).fillRect(cx + T / 2 - 2, cy + 6, 4, 9); }
+        if (t === 'gate') { g.fillStyle(0x6b4a2e, 1).fillRect(cx + 8, cy + 6, T - 16, T - 12); for (let k = 0; k < 3; k++) g.fillStyle(0x2e2a24, 1).fillRect(cx + 8, cy + 12 + k * 11, T - 16, 2); g.lineStyle(1.5, 0x2e2a24, 1).lineBetween(cx + T / 2, cy + 6, cx + T / 2, cy + T - 6); }
+      }
+      if (t === 'breach') { g.fillStyle(0x857f74, 1).fillRect(cx + 4, cy, T - 8, 8).fillRect(cx + 4, cy + T - 8, T - 8, 8); for (let k = 0; k < 9; k++) g.fillStyle(k % 2 ? 0x6b665d : 0x9a948a, 1).fillCircle(cx + 8 + noise(x, y, k) * (T - 16), cy + 10 + noise(x, y, k + 4) * (T - 20), 2 + noise(x, y, k + 8) * 4); g.fillStyle(0x4a321e, 1).fillRect(cx + 10, cy + T / 2, 14, 3); }
     }
+    terrainSig = view.terrain.join();
     g.lineStyle(1, 0x2b2a1c, .08); for (let x = 0; x <= view.width; x++) g.lineBetween(x * T, 0, x * T, view.height * T); for (let y = 0; y <= view.height; y++) g.lineBetween(0, y * T, view.width * T, y * T);
   }
-  // A formation is a block of small soldiers in ranks; its shape shows the battle formation.
+  // A formation is a block of small soldiers in ranks; its shape shows the battle formation. Each troop kind has
+  // its own silhouette (levy pitchforks, sword-and-shield foot, long spears, bows, crossbows, knights in barding,
+  // light horse, the household guard's halberds, engineers with their ram), worn in the colours of the lord who
+  // brought them and as well kitted as that lord's men are; veterans carry a chevron.
   function drawUnit(u) {
     const c = scene.add.container(u.x * T + T / 2, u.y * T + T / 2), col = colours(u.side), g = scene.add.graphics(); c.add(g);
-    const n = Math.max(3, Math.min(18, Math.ceil(u.count / 6))), mounted = ['cavalry', 'lightCavalry'].includes(u.type), archers = ['archers', 'crossbow'].includes(u.type);
+    const kc = u.kit?.colours, livery = hex(kc?.field) ?? col.field, trim = hex(kc?.other) ?? col.other, tier = u.kit?.tier ?? (u.type === 'levy' ? 'poor' : 'standard');
+    const body = TIER_BODY[tier] ?? livery, n = Math.max(3, Math.min(18, Math.ceil(u.count / 6))), mounted = ['cavalry', 'lightCavalry'].includes(u.type);
     const [fx, fy] = u.facing ?? [1, 0];
     const slots = [];
     if (u.formation === 'wedge') { let r = 0, k = 0; while (k < n) { for (let i = 0; i <= r && k < n; i++, k++) slots.push([-r * 6 + 10, (i - r / 2) * 7]); r++; } }
-    else { const cols = u.formation === 'shieldwall' ? 9 : u.formation === 'loose' ? 4 : 6, gap = u.formation === 'loose' ? 9 : u.formation === 'shieldwall' ? 4.5 : 6.5; for (let k = 0; k < n; k++) slots.push([-(Math.floor(k / cols)) * 8 + 6, ((k % cols) - (cols - 1) / 2) * gap]); }
-    for (const [a, b] of slots) {
-      const px = fx ? a * fx : b, py = fx ? b : a * fy;
-      if (mounted) { g.fillStyle(0x5a3f28, 1).fillEllipse(px, py + 2, 9, 5); }
-      g.fillStyle(col.field, 1).fillRect(px - 2, py - 4, 4, 6); g.fillStyle(0xe0c4a0, 1).fillCircle(px, py - 6, 1.8);
-      if (archers) { g.lineStyle(1, 0x3b2a18, 1).strokeCircle(px + 2, py - 3, 2.5); } else { g.lineStyle(1, 0xd8d8d8, .9).lineBetween(px + 2, py - 2, px + 2 + fx * 4, py - 7 + fy * 4); }
+    else { const cols = u.formation === 'shieldwall' ? 9 : u.formation === 'loose' ? 4 : mounted ? 4 : 6, gap = u.formation === 'loose' ? 9 : u.formation === 'shieldwall' ? 4.5 : mounted ? 8.5 : 6.5; for (let k = 0; k < n; k++) slots.push([-(Math.floor(k / cols)) * (mounted ? 10 : 8) + 6, ((k % cols) - (cols - 1) / 2) * gap]); }
+    for (const [i, [a, b]] of slots.entries()) {
+      const px = fx ? a * fx : b, py = fx ? b : a * fy, dx = fx || 0, dy = fy || 0, hue = tier === 'motley' ? [0x8a6d4a, 0x6b5a3a, livery][i % 3] : body;
+      if (mounted) {
+        const knight = u.type === 'cavalry';
+        g.fillStyle(knight ? 0x4a3524 : 0x7a5a3a, 1).fillEllipse(px, py + 2, knight ? 11 : 9, knight ? 6 : 5);
+        if (knight) { g.fillStyle(livery, 1).fillRect(px - 5, py + 1, 10, 3); g.fillStyle(trim, 1).fillRect(px - 5, py + 4, 10, 1); }
+        g.fillStyle(knight ? 0xc4c8d0 : body, 1).fillRect(px - 2, py - 5, 4, 5); g.fillStyle(knight ? 0x9aa0a8 : 0xe0c4a0, 1).fillCircle(px, py - 6.5, 1.9);
+        if (knight) g.lineStyle(1.2, 0xd8c8a0, 1).lineBetween(px + 2, py - 3, px + 2 + dx * 9 - dy * 2, py - 3 + dy * 9 - 3);
+        else g.lineStyle(1, 0x8a6d4a, 1).lineBetween(px + 2, py - 2, px + 2 + dx * 5, py - 6 + dy * 5);
+        continue;
+      }
+      g.fillStyle(hue, 1).fillRect(px - 2, py - 4, 4, 6);
+      if (tier !== 'poor' && tier !== 'motley') g.fillStyle(livery, 1).fillRect(px - 1, py - 3, 2, 4); // tabard in the lord's colours
+      const helm = tier === 'fine' || tier === 'good' || u.type === 'spearmen' || u.type === 'infantry';
+      g.fillStyle(helm ? 0xa8adb5 : 0xe0c4a0, 1).fillCircle(px, py - 6, 1.9);
+      if (u.type === 'levy') g.lineStyle(1, 0x6b4a2e, 1).lineBetween(px + 2, py, px + 2 + dx * 4, py - 7 + dy * 4);
+      else if (u.type === 'spearmen') { g.lineStyle(1, 0xd8d0b8, 1).lineBetween(px + 2, py + 3, px + 2 + dx * 3, py - 11 + dy * 3); g.fillStyle(trim, 1).fillCircle(px - 2, py - 1, 2); }
+      else if (u.type === 'archers') { g.lineStyle(1, 0x3b2a18, 1).beginPath(); g.arc(px + 2, py - 3, 3, -1.2, 1.2); g.strokePath(); g.fillStyle(0x6b4a2e, 1).fillRect(px - 3, py - 4, 1.5, 4); }
+      else if (u.type === 'crossbow') { g.lineStyle(1.4, 0x3b2a18, 1).lineBetween(px, py - 3, px + 4, py - 3); g.lineStyle(1, 0x3b2a18, 1).lineBetween(px + 4, py - 5, px + 4, py - 1); }
+      else if (u.type === 'guard') { g.lineStyle(1.2, 0xd8d8d8, 1).lineBetween(px + 2, py + 3, px + 2, py - 11); g.fillStyle(0xd8d8d8, 1).fillTriangle(px + 2, py - 11, px + 5, py - 9, px + 2, py - 7); g.fillStyle(0xf1d27a, 1).fillRect(px - 2, py + 1, 4, 1); }
+      else if (u.type === 'engineer') { g.fillStyle(0x6b4a2e, 1).fillRect(px - 1, py - 2, 3, 3); }
+      else { g.fillStyle(trim, 1).fillRect(px - 4, py - 3, 2.5, 5); g.lineStyle(1, 0xd8d8d8, .9).lineBetween(px + 2, py - 2, px + 2 + dx * 4, py - 7 + dy * 4); }
     }
-    if (u.formation === 'shieldwall') { g.fillStyle(col.other, 1); for (const [a, b] of slots.filter(s => s[0] === 6)) { const px = fx ? (a + 3) * fx : b, py = fx ? b : (a + 3) * fy; g.fillRect(px - 2, py - 3, 3, 5); } }
+    if (u.type === 'engineer') { const rx = fx ? 12 * fx : 0, ry = fx ? 0 : 12 * fy; g.fillStyle(0x5a3f28, 1).fillRect(rx - 9, ry - 3, 18, 6); g.fillStyle(0x2e2a24, 1).fillCircle(rx + (fx || 0) * 9, ry + (fy || 0) * 9, 3.5); g.lineStyle(1, 0x8a6d4a, 1).strokeRect(-16, 10, 10, 4); }
+    if (u.formation === 'shieldwall') { g.fillStyle(trim, 1); for (const [a, b] of slots.filter(s => s[0] === 6)) { const px = fx ? (a + 3) * fx : b, py = fx ? b : (a + 3) * fy; g.fillRect(px - 2, py - 3, 3, 5); } }
+    // the formation's own standard: the colours of the lord who brought it (allies are told apart at a glance)
+    if (!u.commander) { g.lineStyle(1.2, 0x3b2a18, 1).lineBetween(16, 16, 16, -10); g.fillStyle(livery, 1).fillRect(16, -10, 8, 6); g.fillStyle(trim, 1).fillRect(16, -7, 8, 1.5); }
     g.lineStyle(2, u.side === view.side ? 0xf0e2b8 : 0x2a1a14, .9).strokeRoundedRect(-T / 2 + 3, -T / 2 + 3, T - 6, T - 6, 6);
+    if (u.veteran) g.lineStyle(2, 0xf1d27a, 1).beginPath().moveTo(-T / 2 + 6, -T / 2 + 10).lineTo(-T / 2 + 10, -T / 2 + 6).lineTo(-T / 2 + 14, -T / 2 + 10).strokePath();
     if (u.routed) c.setAlpha(.45);
     if (u.commander) drawCommander(c, u.commander, col, u.side);
     else if (u.officer) { const p = scene.add.graphics(); p.lineStyle(1.5, 0x3b2a18, 1).lineBetween(-16, 14, -16, -6); p.fillStyle(col.other, 1).fillTriangle(-16, -6, -6, -3, -16, 0); c.add(p); }
@@ -143,6 +210,9 @@ async function battlefield({call, done}) {
         scene.anims.create({key: key + ':idle', frames: seq(mounted ? 'mounted' : 'idle'), frameRate: mounted ? 4 : 6, repeat: -1});
         scene.anims.create({key: key + ':walk', frames: seq(mounted ? 'mounted' : 'walk'), frameRate: 10, repeat: -1});
         figures.set(cmd.id, {key, first: anims[0] + '0', h: sheet.frameHeight, w: sheet.frameWidth});
+        // Their banner: the real arms, painted once and flown on a Phaser Rope so it waves in the wind.
+        const arms = cmd.heraldry ?? cmd.look.heraldry, bkey = 'banner:' + cmd.id;
+        if (arms && !scene.textures.exists(bkey)) { const cv = document.createElement('canvas'); cv.width = 72; cv.height = 52; pd.drawArms(cv.getContext('2d'), arms, 0, 0, 72, 52, 'banner'); scene.textures.addCanvas(bkey, cv); }
       } catch (e) { console.warn('commander figure unavailable', e.message); figures.set(cmd.id, null); }
     }
     render();
@@ -156,10 +226,15 @@ async function battlefield({call, done}) {
     g.fillStyle(col.field, 1).fillRect(-16, 4, 5, 7); g.fillStyle(0xe7c9a4, 1).fillCircle(-13.5, 2, 2.6);
     }
     g.lineStyle(2, 0x3b2a18, 1).lineBetween(-19, 16, -19, -24);
-    g.fillStyle(col.field, 1).fillRect(-18, -24, 18, 13);
-    g.fillStyle(col.other, 1);
-    if (/bend/.test(col.division)) g.fillTriangle(-18, -24, -14, -24, 0, -11); else if (/pale/.test(col.division)) g.fillRect(-9, -24, 9, 13); else if (/fess/.test(col.division)) g.fillRect(-18, -18, 18, 7); else g.fillCircle(-9, -17.5, 3.2);
-    g.lineStyle(1, 0x1a140e, .8).strokeRect(-18, -24, 18, 13);
+    if (scene.textures.exists('banner:' + cmd.id)) {
+      const pts = Array.from({length: 8}, (_, i) => ({x: -36 + i * 72 / 7, y: 0})), rope = scene.add.rope(-9, -17.5, 'banner:' + cmd.id, null, pts);
+      rope.setScale(.25); rope.setData('base', pts.map(p => ({...p}))); c.add(rope); ropes.add(rope);
+    } else {
+      g.fillStyle(col.field, 1).fillRect(-18, -24, 18, 13);
+      g.fillStyle(col.other, 1);
+      if (/bend/.test(col.division)) g.fillTriangle(-18, -24, -14, -24, 0, -11); else if (/pale/.test(col.division)) g.fillRect(-9, -24, 9, 13); else if (/fess/.test(col.division)) g.fillRect(-18, -18, 18, 7); else g.fillCircle(-9, -17.5, 3.2);
+      g.lineStyle(1, 0x1a140e, .8).strokeRect(-18, -24, 18, 13);
+    }
     const marks = RANK_MARKS[cmd.heroicRank] ?? 0;
     for (let i = 0; i < Math.min(3, marks); i++) { const sx = -15 + i * 6; g.fillStyle(0xf1d27a, 1).fillTriangle(sx, -27, sx + 2.5, -32, sx + 5, -27).fillTriangle(sx, -30, sx + 2.5, -25, sx + 5, -30); }
     if (marks >= 4) g.lineStyle(1.5, 0xf1d27a, 1).strokeCircle(-9, -17.5, 10);
@@ -169,8 +244,8 @@ async function battlefield({call, done}) {
     if (!scene) return;
     layers.units.removeAll(true); layers.labels.removeAll(true); layers.zone.clear(); layers.marks.clear(); layers.orders.clear();
     if (view.status === 'deployment' && !view.deployed) {
-      const x0 = view.side === 0 ? 0 : view.width - view.deployDepth;
-      layers.zone.fillStyle(0xf0e2b8, .12).fillRect(x0 * T, 0, view.deployDepth * T, view.height * T).lineStyle(2, 0xf0e2b8, .6).strokeRect(x0 * T + 1, 1, view.deployDepth * T - 2, view.height * T - 2);
+      const [x0, x1] = view.zone ?? (view.side === 0 ? [0, view.deployDepth - 1] : [view.width - view.deployDepth, view.width - 1]), wz = x1 - x0 + 1;
+      layers.zone.fillStyle(0xf0e2b8, .12).fillRect(x0 * T, 0, wz * T, view.height * T).lineStyle(2, 0xf0e2b8, .6).strokeRect(x0 * T + 1, 1, wz * T - 2, view.height * T - 2);
     }
     for (const u of view.units) {
       const p = placements.get(u.id); const at = p && !p.reserve ? {...u, x: p.x, y: p.y, offField: false} : p?.reserve ? {...u, offField: true} : u;
@@ -189,6 +264,7 @@ async function battlefield({call, done}) {
       if (view.status === 'active' && ['attack', 'charge'].includes(mode)) for (const t of view.units.filter(t => (mode === 'attack' ? sel.targets?.includes(t.id) : t.side !== view.side && !t.offField))) layers.marks.lineStyle(3, 0xe0624a, .9).strokeRect(t.x * T + 3, t.y * T + 3, T - 6, T - 6);
       if (chargeAt) layers.marks.fillStyle(0xe0a24a, .4).fillRect(chargeAt.x * T + 2, chargeAt.y * T + 2, T - 4, T - 4);
     }
+    if (view.siege && !view.siege.breached) { const g = view.siege.gate, f = g.hp / g.max; layers.marks.fillStyle(0x1a140e, .8).fillRect(g.x * T + 4, g.y * T - 8, T - 8, 5).fillStyle(f > .5 ? 0x9fe0a8 : f > .25 ? 0xe0c04a : 0xe0624a, 1).fillRect(g.x * T + 5, g.y * T - 7, (T - 10) * f, 3); }
     if (view.status === 'active' && mode === 'commit') for (const [x, y] of view.commitCells) layers.marks.fillStyle(0x9fe0a8, .3).fillRect(x * T + 2, y * T + 2, T - 4, T - 4);
     for (const [id, o] of orders) {
       const u = myUnit(id); if (!u) continue; const from = o.kind === 'commit' ? null : [u.x * T + T / 2, u.y * T + T / 2];
@@ -207,7 +283,7 @@ async function battlefield({call, done}) {
     if (view.status === 'deployment' && !view.deployed) {
       if (here?.side === view.side) { selected = here.id; return render(); }
       const sel = selected && myUnit(selected); if (!sel || sel.arrives) return;
-      const inZone = view.side === 0 ? x < view.deployDepth : x >= view.width - view.deployDepth, ground = view.terrain[y * view.width + x];
+      const [z0, z1] = view.zone ?? (view.side === 0 ? [0, view.deployDepth - 1] : [view.width - view.deployDepth, view.width - 1]), inZone = x >= z0 && x <= z1, ground = view.terrain[y * view.width + x];
       if (!inZone || ['river', 'water'].includes(ground) || here) return flash(inZone ? 'That ground is taken or impassable.' : 'Place formations inside your deployment zone.');
       placements.set(sel.id, {unit: sel.id, x, y}); return render();
     }
@@ -229,9 +305,48 @@ async function battlefield({call, done}) {
   function btn(label, fn, opts = {}) { return h('button', {type: 'button', class: 'ioBtn' + (opts.primary ? ' primary' : '') + (opts.on ? ' tbOn' : ''), disabled: opts.disabled || busy || null, title: opts.why ?? null, onclick: fn, text: label}); }
   async function send(body) {
     busy = true; renderPanel();
-    try { await call('/tactical', body); orders.clear(); placements.clear(); mode = null; chargeAt = null; flashText = ''; await refresh(); if (view?.units.some(u => u.commander?.look && !figures.has(u.commander.id))) prepareFigures(); }
+    try { await call('/tactical', body); orders.clear(); placements.clear(); mode = null; chargeAt = null; flashText = ''; await refresh(); if (view?.units.some(u => u.commander?.look && !figures.has(u.commander.id))) prepareFigures(); effects(); }
     catch (e) { flashText = e.message; }
     busy = false; render();
+  }
+  // Battle feedback with Phaser's own camera effects: the gate giving way, a charge striking home, a storm on the wall.
+  function effects() {
+    if (!scene || !view) return;
+    if (view.terrain.join() !== terrainSig) drawGround();
+    const fresh = (view.log ?? []).filter(l => l.turn > lastLogTurn); lastLogTurn = view.log?.at(-1)?.turn ?? lastLogTurn;
+    const said = fresh.flatMap(l => l.events).join(' ');
+    const cam = scene.cameras.main;
+    if (/gate gave way/.test(said)) { cam.shake(450, .012); cam.flash(260, 255, 236, 200); }
+    else if (/ charged /.test(said)) cam.shake(220, .005);
+    else if (/went up the ladders/.test(said)) cam.shake(160, .003);
+  }
+  // Standing orders for one formation (its officer follows them whenever it has no order). No turn passes.
+  async function standing(u, patch) {
+    busy = true; renderPanel();
+    try { await call('/tactical', {action: 'standing', unit: u.id, ...u.standing, ...patch}); const keep = new Map(orders); await refresh(); for (const [k, o] of keep) orders.set(k, o); }
+    catch (e) { flashText = e.message; }
+    busy = false; render();
+  }
+  function standingCard(u) {
+    const st = u.standing; if (!st || u.side !== view.side) return null;
+    return h('div', {class: 'tbStanding'}, h('p', {class: 'tbSmall', text: 'Standing orders' + (u.officer ? ' (carried out by ' + u.officer.name + ')' : '') + ':'}),
+      h('div', {class: 'tbActs'}, ...POSTURES.map(([k, l]) => btn(l, () => standing(u, {posture: k}), {on: st.posture === k}))),
+      h('div', {class: 'tbActs'}, ...[[null, 'Never withdraw'], [30, '30% lost'], [50, '50%'], [70, '70%']].map(([v, l]) => btn(v ? 'Withdraw at ' + l : l, () => standing(u, {withdrawAt: v}), {on: st.withdrawAt === v})),
+        btn(st.pursue ? 'Pursue: yes' : 'Pursue: no', () => standing(u, {pursue: !st.pursue}))));
+  }
+  // The commander up close: their own figure and arms from appearance.js and the paper doll, their record and
+  // the storied arms they carry, each with what is documented of it.
+  function commanderCard(c) {
+    const fig = h('canvas', {class: 'tbPortrait', width: 96, height: 128, 'aria-label': 'Portrait of ' + c.name});
+    doll().then(pd => { const ctx = fig.getContext('2d'); if (c.look) pd.drawFigure(ctx, c.look, {anim: c.mounted ? 'mounted' : 'idle', t: 0, scale: c.mounted ? .8 : 1, y: c.mounted ? 120 : 116}); if (c.heraldry) pd.drawArms(ctx, c.heraldry, 66, 6, 24, 28); }).catch(() => {});
+    const rec = c.record;
+    return h('div', {class: 'tbCmd tbCmdRow'}, fig, h('div', {},
+      h('b', {text: c.name}),
+      h('p', {class: 'tbSmall', text: [c.heroicRank !== 'unproven' ? c.heroicRank[0].toUpperCase() + c.heroicRank.slice(1) + ' commander' : 'Commander', rec?.commission ? 'commission: ' + rec.commission : null, c.mounted ? 'mounted on ' + (c.mount ?? 'a horse') : 'on foot', c.weapon ? 'bears ' + c.weapon : null, c.armour.length ? 'wears ' + c.armour.join(', ') : null].filter(Boolean).join(' · ')}),
+      rec ? h('p', {class: 'tbSmall', text: 'Record: ' + rec.victories + ' victories, ' + rec.defeats + ' defeats' + (c.heroicDeeds ? ', ' + c.heroicDeeds + ' recorded deeds' : '')}) : null,
+      c.distinctions.length ? h('p', {class: 'tbHonor', text: '★ ' + c.distinctions.join(' · ')}) : null,
+      ...(c.storied ?? []).map(g => h('p', {class: 'tbHonor', text: '✦ ' + g.name + ' (' + g.fame + ')' + (g.epithet ? ': ' + g.epithet : '')})),
+      !c.storied?.length && c.renowned ? h('p', {class: 'tbHonor', text: '✦ carries a storied heirloom'}) : null));
   }
   function unitCard(u) {
     const c = u.commander;
@@ -239,10 +354,10 @@ async function battlefield({call, done}) {
       h('div', {class: 'tbUnitHead'}, h('b', {text: u.name}), h('span', {text: TYPE_LABEL[u.type] ?? u.type})),
       h('div', {class: 'ioChips'}, chip('soldiers', u.count + (u.initial ? '/' + u.initial : ''), 'men'), chip('day', typeof u.morale === 'number' ? u.morale : u.morale, 'morale', typeof u.morale === 'number' && u.morale < 35 ? 'bad' : undefined),
         u.fatigue !== undefined ? chip('road', u.fatigue, 'fatigue', u.fatigue > 60 ? 'warn' : undefined) : null, u.ammo ? chip('distance', u.ammo, 'volleys') : null),
-      h('p', {class: 'tbSmall', text: FORM_LABEL[u.formation] + (u.routed ? ' · routed' : '') + (u.reserve ? ' · in reserve' : '') + (u.arrives ? ' · arriving on turn ' + u.arrives : '')}),
-      c ? h('div', {class: 'tbCmd'}, h('b', {text: c.name}), h('p', {class: 'tbSmall', text: [c.heroicRank !== 'unproven' ? c.heroicRank[0].toUpperCase() + c.heroicRank.slice(1) + ' commander' : 'Commander', c.mounted ? 'mounted on ' + (c.mount ?? 'a horse') : 'on foot', c.weapon ? 'bears ' + c.weapon : null, c.armour.length ? 'wears ' + c.armour.join(', ') : null].filter(Boolean).join(' · ')}),
-        c.distinctions.length ? h('p', {class: 'tbHonor', text: '★ ' + c.distinctions.join(' · ')}) : null, c.renowned ? h('p', {class: 'tbHonor', text: '✦ carries a storied heirloom'}) : null) : null,
-      u.officer ? h('p', {class: 'tbSmall', text: 'Led by ' + u.officer.name}) : null);
+      h('p', {class: 'tbSmall', text: [FORM_LABEL[u.formation], u.kit ? TIER[u.kit.tier] : null, u.kit?.owner ? 'men of ' + u.kit.owner : null, u.veteran ? 'veterans' : null, u.routed ? 'routed' : null, u.reserve ? 'in reserve' : null, u.arrives ? 'arriving on turn ' + u.arrives : null,
+        u.mixed ? 'mixed: ' + Object.entries(u.mixed).map(([k, n]) => n + ' ' + k).join(', ') : null].filter(Boolean).join(' · ')}),
+      c ? commanderCard(c) : null,
+      u.officer ? h('p', {class: 'tbSmall', text: 'Led by ' + u.officer.name + (u.officer.heroicRank && u.officer.heroicRank !== 'unproven' ? ' (' + u.officer.heroicRank + ')' : '')}) : null);
   }
   function renderPanel() {
     if (!view) return;
@@ -250,6 +365,11 @@ async function battlefield({call, done}) {
       h('h3', {text: view.status === 'deployment' ? 'Deploy your host' : view.status === 'active' ? 'Turn ' + view.turn + ' of ' + view.maxTurns : 'The battle is over'}),
       btn('Leave field view', close));
     const parts = [head];
+    const status = [];
+    if (view.siege) { const g = view.siege.gate; status.push(h('div', {class: 'tbGate'}, h('span', {text: view.siege.breached ? 'The gate is breached' : 'Gate ' + g.hp + '/' + g.max}), h('i', {style: 'width:' + Math.round(100 * g.hp / g.max) + '%'}))); status.push(h('p', {class: 'tbSmall', text: view.siege.attacker ? 'Ram the gate with foot beside it; ' + (view.siege.ladders ? 'ladders can take an unmanned stretch of wall (at a cost). ' : 'without engineers you have no ladders. ') + 'Not inside by dusk, the storm fails.' : 'Hold the wall until dusk and the storm has failed.'})); }
+    if (view.river && view.status === 'active') status.push(h('p', {class: 'tbSmall', text: 'Two fords and a bridge cross the river. Men in a ford fight badly. If no one contests a crossing for three turns after turn ' + view.river.deadline + ', the day ends there.'}));
+    if (view.supply !== undefined && view.supply < 60) status.push(h('p', {class: 'tbSmall', text: view.supply < 20 ? 'Your host is starving: it loses heart every turn.' : 'Your host is short of food: it began the day tired.'}));
+    parts.push(...status);
     if (flashText) parts.push(consequence({why: flashText}));
     const sel = selected && myUnit(selected);
     if (view.status === 'deployment' && !view.deployed) {
@@ -269,11 +389,13 @@ async function battlefield({call, done}) {
             btn('Attack', () => { mode = 'attack'; render(); }, {on: mode === 'attack', disabled: !sel.targets?.length, why: sel.targets?.length ? null : 'No enemy in reach'}),
             mounted ? btn('Charge', () => { mode = 'charge'; chargeAt = null; render(); }, {on: mode === 'charge'}) : btn('Brace', () => setOrder({unit: sel.id, kind: 'brace'}), {disabled: ['archers', 'crossbow'].includes(sel.type)}),
             btn('Rest', () => setOrder({unit: sel.id, kind: 'rest'})),
+            sel.assault ? btn('Ram the gate', () => setOrder({unit: sel.id, kind: 'assault'}), {primary: true}) : null,
             sel.rally?.length ? btn('Rally', () => { mode = 'rally'; render(); }, {on: mode === 'rally'}) : null,
             (view.side === 0 ? sel.x <= 1 : sel.x >= view.width - 2) ? btn('Withdraw', () => setOrder({unit: sel.id, kind: 'withdraw'})) : null),
             h('div', {class: 'tbActs'}, ...(sel.forms ?? []).map(f => btn(FORM_LABEL[f], () => setOrder({unit: sel.id, kind: 'form', formation: f}), {on: sel.formation === f}))),
             h('div', {class: 'tbActs'}, ...[['↑', [0, -1]], ['↓', [0, 1]], ['←', [-1, 0]], ['→', [1, 0]]].map(([l, f]) => btn('Face ' + l, () => setOrder({unit: sel.id, kind: 'reform', facing: f})))));
         }
+        if (!sel.routed) parts.push(standingCard(sel));
         const o = orders.get(sel.id); if (o) parts.push(h('p', {class: 'tbSmall', text: 'Order: ' + o.kind + (o.target ? ' → ' + (view.units.find(t => t.id === o.target)?.name ?? '') : '')}), btn('Cancel order', () => { orders.delete(sel.id); render(); }));
       } else parts.push(consequence({notes: ['Tap a formation to command it. Untouched formations hold their ground. ' + (view.hiddenEnemy ? view.hiddenEnemy + ' enemy formation(s) are out of sight.' : '')]}));
       const reserves = view.units.filter(u => u.side === view.side && u.offField && u.count > 0);
@@ -311,6 +433,9 @@ function styles() {
 .tbUnit{background:#1c1a17;border:1px solid #4f4535;border-radius:8px;padding:8px 10px;margin:6px 0}.tbUnitHead{display:flex;justify-content:space-between;gap:8px}.tbUnitHead span{color:#bfae8c}
 .tbSmall{color:#bfae8c;font-size:.86rem;margin:4px 0}.tbHonor{color:#f1d27a;font-size:.86rem;margin:3px 0}.tbCmd{border-top:1px solid #3d362a;margin-top:6px;padding-top:6px}
 .tbLog p,.tbRecent p{font-size:.84rem;color:#cdbd9c;margin:4px 0}.tbRecent h4{margin:10px 0 4px;color:#c9aa71}
+.tbCmdRow{display:flex;gap:10px;align-items:flex-start}.tbPortrait{width:72px;height:96px;flex:none;background:radial-gradient(#3a3328,#1c1a17);border:1px solid #6f6046;border-radius:6px}
+.tbGate{position:relative;height:18px;background:#1c1a17;border:1px solid #6f6046;border-radius:4px;margin:4px 0;overflow:hidden}.tbGate i{position:absolute;inset:0 auto 0 0;background:#7a5a3a}.tbGate span{position:relative;z-index:1;font-size:.78rem;padding:0 6px;color:#f3e7cc}
+.tbStanding{border-top:1px dashed #4f4535;margin-top:6px}
 .tbReport{width:100%;border-collapse:collapse;font-size:.9rem;margin:6px 0}.tbReport td,.tbReport th{border-bottom:1px solid #3d362a;padding:4px;text-align:right}.tbReport td:first-child{text-align:left}
 @media (max-width:899px){.tbRoot{grid-template-columns:1fr;grid-template-rows:56vh 1fr}.tbPanel{border-left:0;border-top:1px solid #6f6046;padding-bottom:calc(18px + env(safe-area-inset-bottom))}}
 `}));
