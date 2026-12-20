@@ -193,3 +193,9 @@ test('raw JSON records are said in words', async () => {
   assert.equal(readableRecord('not json'), null);
   assert.equal(readableRecord('42'), null);
 });
+
+test('a person already beside you is never offered "travel here"; proposals show the courtship precondition', () => {
+  const src = read('settlement-client.js');
+  assert.match(src, /\} else if \(kind !== 'patron'\) panel\.append\(el\('p', \{className: 'ioNote', textContent: !p\.present \? p\.name \+ ' is away from home right now\.' : 'You are not in '/);
+  assert.match(src, /romance\?\.courtshipEnabled !== true\) \{ pb\.disabled = true;/);
+});

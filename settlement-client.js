@@ -422,8 +422,12 @@ async function createInstance(host, ctx) {
       }
       if (kind !== 'patron' && v.present && p.present) {
         actionButton(panel, 'Invite ' + p.name + ' to dinner at your table (costs gold and food)', () => api('/hospitality', {action: 'host', kind: 'dinner', guests: [p.id], honored: p.id}));
-        if (partners.has(p.id)) actionButton(panel, 'Propose marriage to ' + p.name, () => api('/dynastic', {action: 'propose', other: p.id, gold: 0}), {confirmText: 'They accept once their trust in you reaches 60 (now ' + (p.trust ?? 0) + '). Propose now?'});
-      } else panel.append(el('p', {className: 'ioNote', textContent: !p.present ? p.name + ' is away from home right now.' : 'Travel here to meet ' + p.name + ' in person.'}));
+        if (partners.has(p.id)) {
+          const pb = actionButton(panel, 'Propose marriage to ' + p.name, () => api('/dynastic', {action: 'propose', other: p.id, gold: 0}), {confirmText: 'They accept once their trust in you reaches 60 (now ' + (p.trust ?? 0) + '). Propose now?'});
+          // #21 precondition shown up front (dynastic.js): courtship must be allowed by you (players start with it off)
+          if (window.__ioLastState?.actor?.romance?.courtshipEnabled !== true) { pb.disabled = true; pb.title = 'Courtship is off for you: allow it under Character › Courtship & marriage first.'; panel.append(el('p', {className: 'ioNote ioWhy', textContent: pb.title})); }
+        }
+      } else if (kind !== 'patron') panel.append(el('p', {className: 'ioNote', textContent: !p.present ? p.name + ' is away from home right now.' : 'You are not in ' + view.place.name + '. Travel here to meet ' + p.name + ' in person.'})); // #21: never "travel here" to someone already beside you
     } else {
       const b = ref, note = el('p', {className: 'ioNote'});
       panel.append(el('h4', {textContent: b.name}), note);
