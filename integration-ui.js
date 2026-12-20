@@ -584,10 +584,10 @@ function mountTown(ctx, section, force = false) {
       // Viewing somewhere else is browsing, never travel: offer a way back to where you actually are.
       const returnControl = id => {
         host.querySelector('.ioTownReturn')?.remove();
-        const bar = host.querySelector('.ioTownPicker'); if (!bar || !current || id === current.id) return;
-        const back = Object.assign(document.createElement('button'), {type: 'button', className: 'ioTownReturn', textContent: 'Return to my location \u2014 ' + current.name});
+        const bar = host.querySelector('.ioTownPicker'); if (!bar || !current || id === current.id) return; const anchor = bar.closest('details') ?? bar;
+        const back = Object.assign(document.createElement('button'), {type: 'button', className: 'ioTownReturn', textContent: ex.journey ? 'Back to ' + current.name + ' (where you set out)' : 'Return to my location \u2014 ' + current.name});
         back.onclick = () => { try { sessionStorage.removeItem(SETTLEMENT_KEY); } catch {} back.remove(); bar.sync(current.id); render(current.id); };
-        bar.after(back);
+        anchor.after(back);
       };
       let bar = host.querySelector('.ioTownPicker');
       if (!bar) {
@@ -597,14 +597,18 @@ function mountTown(ctx, section, force = false) {
         const opt = (value, text) => Object.assign(document.createElement('option'), {value, textContent: text});
         for (const k of dir) kSel.append(opt(k.kingdom, k.kingdom));
         const fillCats = () => { const have = new Set(all.filter(p => p.kingdom === kSel.value).map(p => p.type)); cSel.replaceChildren(...CATEGORY_ORDER.filter(([t]) => have.has(t)).map(([t, l]) => opt(t, l))); };
-        const fillPlaces = keep => { pick.replaceChildren(); if (current && current.id !== keep) pick.append(opt(current.id, current.name + ' \u2014 you are here'));
-          for (const p of all.filter(p => p.kingdom === kSel.value && p.type === cSel.value).sort((a, b) => a.name.localeCompare(b.name))) pick.append(opt(p.id, p.name + (p.port ? ' (port)' : '') + (p.id === current?.id ? ' \u2014 you are here' : ''))); };
+        const hereNote = ex.journey ? ' \u2014 where you set out' : ' \u2014 you are here'; // #21: never "you are here" while on the road
+        const fillPlaces = keep => { pick.replaceChildren(); if (current && current.id !== keep) pick.append(opt(current.id, current.name + hereNote));
+          for (const p of all.filter(p => p.kingdom === kSel.value && p.type === cSel.value).sort((a, b) => a.name.localeCompare(b.name))) pick.append(opt(p.id, p.name + (p.port ? ' (port)' : '') + (p.id === current?.id ? hereNote : ''))); };
         bar.sync = id => { const p = byId.get(id); if (!p) return; kSel.value = p.kingdom; fillCats(); cSel.value = p.type; fillPlaces(id); pick.value = id; };
         const go = id => { try { sessionStorage.setItem(SETTLEMENT_KEY, JSON.stringify({id, from: current?.id ?? null})); } catch {} bar.sync(id); returnControl(id); render(id); };
         kSel.onchange = () => { fillCats(); const first = all.find(p => p.kingdom === kSel.value && p.type === 'city') ?? all.find(p => p.kingdom === kSel.value); go(first.id); };
         cSel.onchange = () => { const first = all.filter(p => p.kingdom === kSel.value && p.type === cSel.value).sort((a, b) => a.name.localeCompare(b.name))[0]; if (first) go(first.id); };
         pick.onchange = () => go(pick.value);
-        host.querySelector('h3').after(bar);
+        // #21: the three choosers fold into one 'browse' line; your own place is the default view
+        const browse = document.createElement('details'); browse.className = 'ioTownBrowse';
+        browse.append(Object.assign(document.createElement('summary'), {textContent: 'Browse other settlements (kingdom, kind, place)'}), bar);
+        host.querySelector('h3').after(browse);
       }
       bar.sync(target);
       returnControl(target);
@@ -869,9 +873,16 @@ function commerceControls(ctx, section) {
   }
 }
 
+// #21 settlement states: travelling shows the journey, not a town; from afar the scene is shown only on request.
+const UX21_CSS = `.ioTownTravelling .ioTownStage,.ioTownTravelling .ioTownPanel,.ioTownTravelling .ioTownList,.ioTownAbsent:not(.ioTownPeek) .ioTownStage{display:none!important}
+.ioTownTravel h4{margin:0 0 4px}.ioTownTrip{height:10px;border-radius:5px;background:#2c3036;border:1px solid #6b5532;overflow:hidden;margin:8px 0}.ioTownTrip span{display:block;height:100%;background:linear-gradient(90deg,#8e7954,#e6c47a)}
+.ioTownBrowse>summary{cursor:pointer;padding:6px 0;color:#d8c6a0}.ioTownBrowse select{max-width:100%}
+.ioFamilyLink{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ioFamilyLink button{margin:0}
+.ioWarChest .ioWhy:empty{display:none}`;
 export function enhance(ctx) {
   const {main, s, el, navigate} = ctx;
   if (!s?.actor) return;
+  if (!document.getElementById('ioUx21Css')) { const st = document.createElement('style'); st.id = 'ioUx21Css'; st.textContent = UX21_CSS; document.head.append(st); }
   const wrapped = {...ctx, rawApi: ctx.api};
   // Guide on the Overview page.
   const overview = sectionOf(main, 'Overview');

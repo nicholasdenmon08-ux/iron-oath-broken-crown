@@ -199,3 +199,20 @@ test('a person already beside you is never offered "travel here"; proposals show
   assert.match(src, /\} else if \(kind !== 'patron'\) panel\.append\(el\('p', \{className: 'ioNote', textContent: !p\.present \? p\.name \+ ' is away from home right now\.' : 'You are not in '/);
   assert.match(src, /romance\?\.courtshipEnabled !== true\) \{ pb\.disabled = true;/);
 });
+
+test('travelling is one explicit state in the settlement view; counts distinguish notable people from population', () => {
+  const src = read('settlement-client.js'), ui = read('integration-ui.js');
+  assert.match(src, /if \(!travelling\) head\.append\(el\('p', \{className: 'ioTownStatus/, 'no "Visited today" while on the road');
+  assert.match(src, /'Day ' \+ done \+ ' of ' \+ total \+ ' on the road · arrives on day ' \+ j\.due/);
+  assert.match(src, /'Travelling to ' \+ to/);
+  assert.doesNotMatch(src, /'Turn back and stay here'/);
+  assert.match(src, /'notable person', 'notable people'\) \+ ' here now'/);
+  assert.match(src, /'about ' \+ Number\(r\.population\)\.toLocaleString\(\) \+ ' people in ' \+ r\.name/);
+  assert.doesNotMatch(src, /' named ' \+ \(view\.presentCount === 1/);
+  assert.match(ui, /ex\.journey \? ' \\u2014 where you set out' : ' \\u2014 you are here'/);
+  assert.match(ui, /\.ioTownTravelling \.ioTownStage/);
+  // the fields used exist on the server's journey record and settlement view
+  assert.match(read('exploration.js'), /journeys\[id\]=\{destination,origin:a\.regionId,due:w\.day\+route\.days,departed:w\.day,food:route\.food,route:storedRoute\(route\)\}/);
+  assert.match(read('travel-network.js'), /storedRoute = r => r && \(\{model: r\.model, mode: r\.mode, from: r\.from, to: r\.to, days: r\.days/);
+  assert.match(read('settlement-view.js'), /population: region\.population \?\? null/);
+});
