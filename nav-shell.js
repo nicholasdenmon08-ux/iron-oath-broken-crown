@@ -98,6 +98,7 @@ const ICONS = {
   military: '<path d="M5 4l9 9M4 3h3l9.5 9.5-3 3L4 6V3Zm15 0h-3l-4.5 4.5M17.5 13.5l3 3-2 2-3-3M6.5 16.5l-3 3 2 2 3-3M9 15l-2.5-2.5"/>',
   journal: '<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6V3Zm0 0a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2M9 8h7M9 12h7M9 16h4"/>',
   back: '<path d="M15 5l-7 7 7 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', search: '<path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-4-4"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', resume: '<path d="M9 6l6 6-6 6"/>',
   bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Zm4 4h4"/>',
 };
 const icon = (k, cls = 'ioIcon') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
@@ -169,7 +170,35 @@ body.ioShell #main{padding-top:112px!important}
 @keyframes ioUp{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
 .ioPendingList{display:flex;flex-direction:column;gap:8px}
 .ioPendingList button{display:flex;justify-content:space-between;align-items:center;text-align:left}
-@media (prefers-reduced-motion:reduce){.ioSheet .ioPanel{animation:none}}
+@media (prefers-reduced-motion:reduce){.ioSheet .ioPanel{animation:none}body.ioMapFirst .ioRail{transition:none}}
+/* Map-first shell (#14a): on the atlas the map fills the view under the status bar. The rail folds to an icon
+   column that opens as an overlay; the Back/breadcrumb bar floats over the map as a compact pill. */
+body.ioShell.ioMapFirst #main>section.ioAtlasPage{top:58px;left:64px;right:0;bottom:0}
+.ioRailToggle{display:none}
+body.ioMapFirst .ioRail{width:64px;padding:10px 8px;overflow:hidden;transition:width .16s ease-out}
+body.ioMapFirst .ioRail .ioDest{justify-content:center;padding:10px 0}
+body.ioMapFirst .ioRail .ioDest>span:not(.ioBadge),body.ioMapFirst .ioRail .ioSections,body.ioMapFirst .ioRail .ioFind,body.ioMapFirst .ioRail .ioFindResults{display:none}
+body.ioMapFirst .ioRail .ioDest .ioBadge{position:absolute;margin:0;transform:translate(12px,-10px)}
+body.ioMapFirst .ioRailToggle{display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;margin:0 0 8px;background:none;border:1px solid var(--io-line);border-radius:7px;color:var(--io-parch);cursor:pointer}
+body.ioMapFirst.ioRailOpen .ioRail{width:248px;padding:12px 10px 20px;overflow-y:auto;box-shadow:8px 0 30px #000b}
+body.ioMapFirst.ioRailOpen .ioRail .ioDest{justify-content:flex-start;padding:10px 12px}
+body.ioMapFirst.ioRailOpen .ioRail .ioDest>span:not(.ioBadge),body.ioMapFirst.ioRailOpen .ioRail .ioSections,body.ioMapFirst.ioRailOpen .ioRail .ioFind{display:revert}
+body.ioMapFirst.ioRailOpen .ioRail .ioFind{display:flex}body.ioMapFirst.ioRailOpen .ioRail .ioFindResults{display:block}
+body.ioMapFirst.ioRailOpen .ioRail .ioDest .ioBadge{position:static;transform:none;margin-left:auto}
+body.ioMapFirst .ioCrumb{top:68px;left:76px;right:auto;height:36px;max-width:calc(100vw - 600px);padding:0 12px 0 4px;border:1px solid var(--io-line);border-radius:18px;background:#17140fe6;box-shadow:0 4px 14px #0008}
+body.ioMapFirst .ioCrumb .ioWhere{display:none}
+body.ioMapFirst .ioCrumb .ioIconBtn{border:0;min-height:28px}
+.ioResume{position:fixed;z-index:46;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:min(80vw,420px);padding:8px 8px 8px 16px;border:1px solid #8d7142;border-radius:20px;background:#1b1711f2;color:var(--io-parch);font:14px system-ui;box-shadow:0 6px 20px #000a}
+.ioResume[hidden]{display:none}
+.ioResume .ioResumeGo{display:flex;align-items:center;gap:4px;background:none;border:0;color:var(--io-gold);font:600 14px system-ui;cursor:pointer;padding:4px 6px;margin:0;min-width:0;box-shadow:none;text-transform:none;letter-spacing:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ioResume .ioResumeX{background:none;border:0;color:var(--io-mute);cursor:pointer;min-width:32px;min-height:32px;margin:0;padding:0;display:grid;place-items:center;box-shadow:none}
+.ioResume .ioIcon{width:18px;height:18px}
+.ioResume button:focus-visible,.ioRailToggle:focus-visible{outline:2px solid var(--io-gold);outline-offset:2px}
+@media (max-width:899px){
+  body.ioShell.ioMapFirst #main>section.ioAtlasPage{top:52px;left:0;bottom:64px}
+  body.ioMapFirst .ioCrumb{top:58px;left:8px;right:8px;max-width:none;height:44px;padding:0 6px;border-radius:12px}
+  .ioResume{bottom:76px}
+}
 @media (max-width:899px){
   body.ioShell #main{padding:106px 10px 84px}
   body.ioShell #main>section{padding:14px 14px;border-radius:6px}
@@ -226,8 +255,10 @@ function build() {
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (nav.sheet.classList.contains('open')) return closeSheet();
+    if (document.body.classList.contains('ioRailOpen')) return setRailOpen(false);
     const d = document.querySelector('#accountMenu details[open]'); if (d) { d.open = false; d.querySelector('summary')?.focus(); }
   });
+  document.addEventListener('click', e => { if (document.body.classList.contains('ioRailOpen') && !e.composedPath().includes(nav.rail)) setRailOpen(false); });
   document.addEventListener('click', e => { const d = document.querySelector('#accountMenu details[open]'); if (d && !d.contains(e.target)) d.open = false; });
   nav.ready = true;
 }
@@ -331,6 +362,10 @@ function searchBox(parent, onPick) {
 function renderRail() {
   const have = available(), cur = routeForPage(nav.current ?? 'Overview');
   nav.rail.replaceChildren();
+  const open = document.body.classList.contains('ioRailOpen');
+  const tog = h('button', 'ioRailToggle', nav.rail, icon(open ? 'close' : 'menu')); tog.type = 'button';
+  tog.setAttribute('aria-expanded', String(open)); tog.setAttribute('aria-label', open ? 'Close the menu' : 'Open the menu');
+  tog.onclick = () => setRailOpen(!document.body.classList.contains('ioRailOpen'));
   searchBox(nav.rail);
   for (const d of DESTINATIONS) {
     const b = h('button', 'ioDest', nav.rail, icon(d.id) + `<span>${d.label}</span>`); b.type = 'button'; b.title = d.hint;
@@ -413,6 +448,34 @@ function ensurePendingSection() {
   const hero = h('div', 'pageHero', sec); h('span', null, hero).textContent = 'Journal'; h('h2', null, hero).textContent = 'Pending decisions';
 }
 
+// Map-first shell (#14a): on the atlas the rail is an icon column that opens over the map.
+function setRailOpen(on) {
+  document.body.classList.toggle('ioRailOpen', !!on); renderRail();
+  if (on) nav.rail.querySelector('.ioFind input')?.focus(); else nav.rail.querySelector('.ioRailToggle')?.focus();
+}
+function setMapFirst(on) {
+  document.body.classList.toggle('ioMapFirst', on);
+  if (!on) document.body.classList.remove('ioRailOpen');
+}
+
+// "Continue: <last page>" (#14a): the game still opens on the atlas, and offers one tap back to the page you
+// last used away from it in your previous visit. Pure, tested in Node.
+export function resumePage({previous = null, landed = null, have = new Set()} = {}) {
+  return previous && previous !== 'Map' && previous !== landed && have.has(previous) ? previous : null;
+}
+function renderResume() {
+  nav.resumeEl ??= h('div', 'ioResume', document.body);
+  const el = nav.resumeEl, page = nav.resume, show = !!page && nav.current === 'Map';
+  el.hidden = !show; if (!show) return;
+  el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Continue where you left off');
+  el.replaceChildren();
+  const r = routeForPage(page);
+  const go_ = h('button', 'ioResumeGo', el); go_.type = 'button'; go_.append('Continue: ' + r.label); go_.insertAdjacentHTML('beforeend', icon('resume'));
+  go_.onclick = () => { nav.resume = null; renderResume(); go(page); };
+  const x = h('button', 'ioResumeX', el, icon('close')); x.type = 'button'; x.setAttribute('aria-label', 'Dismiss');
+  x.onclick = () => { nav.resume = null; renderResume(); };
+}
+
 // Where the game opens after sign-in or choosing a character (task #7: the atlas is the game's front door).
 // A deep link always wins; otherwise the strategic atlas. (The Rite of Becoming is offered to every new adult
 // with no deadline and does not block play, so it does not hold the player on the profile; it stays one tap
@@ -429,7 +492,9 @@ export function show(page, {fromHistory = false} = {}) {
   const have = available();
   if (nav.initial) { // first render: a deep link, else the atlas (landingPage)
     nav.initial = false;
+    const previous = store.get('io.nav.away') ?? store.get('io.nav.last');
     page = landingPage({deep: routeForHash(location.hash)?.page, requested: page, have});
+    nav.resume = resumePage({previous, landed: page, have});
     fromHistory = true;
   }
   const exact = have.has(page);
@@ -441,12 +506,14 @@ export function show(page, {fromHistory = false} = {}) {
   nav.current = page; window.setActivePage?.(page);
   const r = routeForPage(page);
   nav.lastByDest[r.dest] = page; store.set('io.nav.' + r.dest, page); store.set('io.nav.last', page);
+  if (page !== 'Map') { store.set('io.nav.away', page); if (prev && prev !== page) nav.resume = null; } // once you move on, the offer has served
+  setMapFirst(page === 'Map'); if (prev !== page) document.body.classList.remove('ioRailOpen');
   const hash = '#/' + r.id;
   if (location.hash !== hash) {
     if (fromHistory || !prev) history.replaceState(null, '', hash);
     else { history.pushState(null, '', hash); nav.depth++; }
   }
-  renderRail();
+  renderRail(); renderResume();
   document.title = r.label + ' · Iron Oath';
   const y = prev === page ? (nav.refreshY ?? window.scrollY) : (nav.scroll[page] ?? 0);
   nav.refreshY = null;
