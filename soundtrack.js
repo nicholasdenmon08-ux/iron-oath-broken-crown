@@ -29,7 +29,7 @@ export const ceremonialTracks=Object.freeze([{id:'the-cradle-of-tomorrow',title:
 export function ceremonyTrack(event,available=[],options={}){return selectRecording([...originalCatalog,...ceremonialTracks].filter(t=>t.mood===event&&available.includes(t.id)),options);}
 
 // Which house theme a character hears (2026-12-20 soundtrack audit). Resolved from stable character ids and
-// lineage, not display names: canon spellings differ ("Ser Aldric Mcray", "Halvar Skold", "Nat Stevenson the
+// lineage, not display names: canon spellings differ ("Ser Aldric McCray", formerly "Mcray"; "Halvar Skold", "Nat Stevenson the
 // Third"), so surname matching misassigned themes. Elswyth and Lyanne have personal themes; the rest of the
 // Delmont family hears the Delmont theme.
 const PERSONAL_THEME = Object.freeze({'delmont-eliza': 'elswyth', 'delmont-sloane': 'lyanne'});

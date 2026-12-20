@@ -67,3 +67,10 @@ All routes share the architecture below, so work can start now and art can be sw
 4. Interiors, profiles, equipment, markets, estates; then the atlas (organic roads and rivers, varied
    woodland, distinct settlement markers, from canonical geography).
 5. Desktop and real-device mobile benchmarks per milestone.
+
+## Character art canon (owner-set)
+Family and character appearance canon set by Nicholas lives in `coordination/character-art-canon.json` and is part of
+art QA for portraits, rigged masters, atlas figures and tactical and settlement representations. The first rule,
+2026-12-20, is that **House Stevenson is a Black family**. Nathaniel Stevenson and his heirs wear locs in adulthood,
+and each has a distinct face with a family resemblance. IDs, genealogy, names, stats and histories are unchanged,
+and appearance never implies gameplay traits.

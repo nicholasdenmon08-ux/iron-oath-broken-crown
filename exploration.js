@@ -3,6 +3,8 @@ import {rememberMeeting,renderConversation,socialTrust} from './social-memory.js
 import {initializeGeography} from './geography.js';
 import {transferGold,canSpendTurn,spendTurn} from './integration.js';
 import {draw} from './variation.js';
+import {isMinor} from './society-common.js';
+import {hiddenHeirs} from './heir-privacy.js';
 import {planRoute,storedRoute,nodeFor} from './travel-network.js';
 const innAdjectives=['Silver','Golden','Black','White','Red','Green','Grey','Copper','Iron','Ivory','Amber','Blue','Old','Royal','Wandering','Sleeping','Laughing','Dancing','Broken','Crooked','Quiet','Bold','Rusty','Lucky','Gentle','Wild','Humble','Gilded','Painted','Hollow','Hidden','Faithful'];
 const innSubjects=['Stag','Fox','Lion','Crown','Lantern','Harp','Oak','Raven','Hound','Swan','Pilgrim','Knight','Plough','Anchor','Falcon','Boar','Bear','Hare','Wolf','Ram','Bell','Shield','Spear','Rose','Thistle','Wren','Horse','Goose','Heron','Pike','Grail','Horseshoe','Sickle','Badger','Miller','Shepherd','Sailor','Archer','Abbott','Dragon','Wheel','Chalice','Cockerel','Owl','Hawk','Fisher','Merchant','Smith','Trout','Salmon','Apple','Pear','Acorn','Willow','Tower','Gate','Bridge','Barrel','Kettle','Anvil','Quill','Candle','Moon','Sun'];
@@ -105,7 +107,7 @@ export function explorationTick(w,secret){
   a.regionId=p.region;e.locations[id]=p.id;
   const options=['traveling merchant','wandering scholar','roadside pilgrim','local storyteller'];
   const roll=draw(secret,id,w.day,'road-encounter');
-  const locals=Object.values(w.actors).filter(x=>x.id!==id&&x.alive&&x.kind==='npc'&&!x.accountId&&x.age>=18&&x.regionId===p.region&&!w.travel?.[x.id]&&!e.journeys[x.id]&&!w.warLedger?.captives?.[x.id]).sort((a,b)=>a.id.localeCompare(b.id));
+  const hidden=hiddenHeirs(w,id);const locals=Object.values(w.actors).filter(x=>x.id!==id&&x.alive&&x.kind==='npc'&&!x.accountId&&x.age>=18&&!isMinor(w,x)&&!hidden.has(x.id)&&x.regionId===p.region&&!w.travel?.[x.id]&&!e.journeys[x.id]&&!w.warLedger?.captives?.[x.id]).sort((a,b)=>a.id.localeCompare(b.id));
   if(roll<.65&&locals.length){const contact=locals[Math.floor(draw(secret,id,w.day,'road-contact')*locals.length)%locals.length];e.encounters[id]={day:w.day,place:p.id,contact:contact.id,name:contact.name,kind:options[Math.floor(roll/.65*options.length)]};}
  }
 }

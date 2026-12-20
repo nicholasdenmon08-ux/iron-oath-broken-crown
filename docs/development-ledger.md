@@ -43,9 +43,10 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
 6. **#16 Household knights** (Nicholas): befriended adult NPC knights swear paid service and answer lawful summons with real travel; oath-breaking consequences; promotions up to landed vassals; roster and summon controls. Values proposed for approval first. Extended with hometown relationships: scheduled local knights and aspirants; friendship through sparring, hunting, missions, gifts and talk; recruitment by chance, never guaranteed; rival households compete.
    **#17 Travelling companions and party movement** (Nicholas): visible persistent party; speed from terrain, weather, slowest member, size, baggage and mount stamina; solo > party > army; elite horse 2× base, no stacking; split without teleport.
    **Before coding #12b, #12c, #16 or #17:** one combined design note with all numbers, for a single approval.
-7. **#15 Player avatar on the atlas** (Nicholas): the distant marker is an identity portrait or crest, done now. The close-zoom animated figure uses approved per-identity masters and is integrated as they land; Aldric and Rowan first.
-8. **#11 Cinematic siege and battle feedback slice** (P2, 90–120 min). Deferred, not cancelled. Covers presentation only, with no rule changes.
-9. Next Merlin art batches from `coordination/art-direction-catalogue.json`, in batch order, as capacity frees.
+7. **#18 House Stevenson appearance canon** (Nicholas): canon recorded in `coordination/character-art-canon.json`. To apply it: canon-driven identity in appearance.js (house heritage and adult locs instead of the hashed default) with a test; re-pick Stevenson portraits from the approved collection (distinct faces, family resemblance); locs hair for masters; atlas, tactical and settlement figures follow. IDs and histories unchanged.
+8. **#15 Player avatar on the atlas** (Nicholas): the distant marker is an identity portrait or crest, done now. The close-zoom animated figure uses approved per-identity masters and is integrated as they land; Aldric and Rowan first.
+9. **#11 Cinematic siege and battle feedback slice** (P2, 90–120 min). Deferred, not cancelled. Covers presentation only, with no rule changes.
+10. Next Merlin art batches from `coordination/art-direction-catalogue.json`, in batch order, as capacity frees.
 
 ## Rowan–Claude mailbox
 
