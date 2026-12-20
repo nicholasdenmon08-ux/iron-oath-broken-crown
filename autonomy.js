@@ -12,7 +12,8 @@ export const noble=a=>(a?.rank??0)>=3;
 const kin=(a,b)=>a.parentIds?.includes(b.id)||b.parentIds?.includes(a.id)||!!a.parentIds?.some(p=>b.parentIds?.includes(p));
 export function chooseSpouse(w,secret,a,adults){
  const open=adults.filter(b=>b!==a&&!b.spouse&&b.alive&&b.realm===a.realm&&Math.abs((b.age??30)-(a.age??30))<=15&&!kin(a,b));
- const groups=noble(a)?[b=>b.regionId===a.regionId&&noble(b),b=>noble(b),b=>b.regionId===a.regionId]:[b=>b.regionId===a.regionId&&!noble(b),b=>b.regionId===a.regionId];
+ // A commoner whose current aim is family standing (ambition.js) looks first for a local partner of higher rank.
+ const groups=noble(a)?[b=>b.regionId===a.regionId&&noble(b),b=>noble(b),b=>b.regionId===a.regionId]:a.intentions?.aim?.goal==='standing'?[b=>b.regionId===a.regionId&&(b.rank??0)>(a.rank??0),b=>b.regionId===a.regionId&&!noble(b),b=>b.regionId===a.regionId]:[b=>b.regionId===a.regionId&&!noble(b),b=>b.regionId===a.regionId];
  for(const f of groups){const g=open.filter(f);if(g.length)return g[Math.floor(draw(secret,a.id,w.day,'spouse')*g.length)];}
  return open.length?open[Math.floor(draw(secret,a.id,w.day,'spouse')*open.length)]:null;
 }

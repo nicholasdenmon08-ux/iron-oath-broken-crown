@@ -12,7 +12,8 @@ export function inheritanceAmbitionTick(w){for(const r of Object.values(w.family
 //   office   (influence)                  hold an office: joins their profession's guild (guild votes favour the able),
 //                                          a court office, or leadership of an institution or guild
 //   mastery  (knowledge)                  advance their profession by 60 experience (weekly intention "study")
-//   standing (family)                     marry well: a noble spouse or one of higher rank
+//   standing (family)                     marry well: a noble spouse or one of higher rank (autonomy.chooseSpouse looks
+//                                          first for a local partner of higher rank while this aim is held)
 //   renown   (military_glory)             earn 5 renown
 // Achieved aims add influence and are recorded; an aim unmet after two years is "thwarted" and adds a grievance.
 // A noble (rank 3+) whose office, land, standing or renown aim is thwarted, and who has a bloodline basis
