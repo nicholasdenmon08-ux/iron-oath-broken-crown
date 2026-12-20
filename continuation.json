@@ -657,6 +657,30 @@
       },
       "test": "npm 544 pass. Stacking probe at learned level 100: food production ratio 1.0389 (cap 1.04), gold conserved. 10k x 30 days +0.6 to +4.7% ms/day.",
       "scope": "Knowledge influences wired (agriculture market production, governance unrest relief, diplomacy trust, commander morale), two-year NPC aims, NPC-founded claims (parent added guard: never against canonical authority rulers until Nicholas decides), NPC wills; death now honours a player's own will among their children."
+    },
+    {
+      "files": [
+        "agent-access.js",
+        "server.js (7 hook lines)",
+        "rowan.js",
+        "society-common.js",
+        "scripts/rowan-agent.mjs",
+        "scripts/rowan-qa.mjs",
+        "scripts/rowan-report-issue.mjs",
+        "tests/rowan-agent.test.js",
+        "tests/rowan-agent-http.test.js",
+        "tests/rowan-qa.test.js",
+        "docs/rowan-agent-api.md",
+        "docs/rowan-agent-setup.md"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "npm test 560/560 via heavy.sh (Node 26). Isolated Playwright QA run (desktop 1440x900 + phone 390x844): 21/22 steps passed; 10 distinct defect drafts (dry run, nothing posted). Fresh world: Keeper verified (keeper, leader and member rowan; both titles).",
+      "scope": "Rowan Autonomous Player and QA Bridge: agent-controlled rowan account (stays kind authority), idempotent migration with Keeper repair, operator-minted sha256-stored scoped tokens with route allowlist, server-enforced gold/action limits, four-way emergency pause, bounded memory and journal, /agent/context under fog of war, scheduled runner with decider hook, isolated QA worker and redacting, de-duplicating issue reporter."
     }
   ],
   "remaining": [
@@ -791,7 +815,10 @@
     "settlement stage canvas is wider than its column on desktop (pre-existing, seen in tours before Phase II)",
     "other characters in settlements still use the older generated figures; profiles and conversations show portraits only",
     "logistics.js shipments and maritime.js fleets still use their own timing, not the road network",
-    "armour protection and weight are displayed but do not yet affect combat"
+    "armour protection and weight are displayed but do not yet affect combat",
+    "atlas: maplibre rejects net-bank/net-road-edge line-width and net-reeds/net-ruts/net-shine line-offset expressions (nested zoom step/interpolate), logged on both viewports by Rowan QA",
+    "settlement: on desktop, 'Approach and speak' produced no reply lines within 20 s in one isolated QA run (phone passed)",
+    "settlement: a resource answers 401 while entering the tavern (console error, both viewports)"
   ],
   "current": "Visual Transformation cycle: artwork transferred and verified, awaiting Rowan/Merlin batch acceptance before cinematic deployment; Westmark baked kit and apprenticeship reconciliation in progress in isolated worktrees",
   "overnight": {
