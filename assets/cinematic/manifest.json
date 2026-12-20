@@ -932,6 +932,56 @@
    ],
    "placeholder": "#918970",
    "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:dialogue-background:a53fca8e62859f84",
+   "category": "dialogue-background",
+   "title": "Photorealistic cinematic medieval world, smithy, western Atlantic coast with granite architecture, rainy overcast, wide ",
+   "sha256": "a53fca8e62859f84cb9192f8e2be789cf0f5cfbb9f3e4aa41260c5a67f8c8ba2",
+   "format": "png",
+   "dimensions": {
+    "width": 1344,
+    "height": 768
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "venue": "forge"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/mass/environment_variant/0743_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photorealistic cinematic medieval world, smithy, western Atlantic coast with granite architecture, rainy overcast, wide establishing shot, coherent architecture, grounded geography, natural atmosphere. Unmarked clean image, no letters, no typography, no logos, no borders.",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/a53fca8e62859f84cb9192f8e2be789cf0f5cfbb9f3e4aa41260c5a67f8c8ba2-320.jpg",
+     "width": 320,
+     "height": 183,
+     "sha256": "3e3cfa7e7683f00f0d9781595bca0f6cc8c0320369541787715d7f7d7078ec68",
+     "bytes": 21320
+    },
+    {
+     "file": "derived/a53fca8e62859f84cb9192f8e2be789cf0f5cfbb9f3e4aa41260c5a67f8c8ba2-768.jpg",
+     "width": 768,
+     "height": 439,
+     "sha256": "f3efa679f7218256c033fcdcb9c5df889f2e6aa63f492e8cd47b49c32eb8709c",
+     "bytes": 105615
+    }
+   ],
+   "placeholder": "#6e7678",
+   "syncedAt": "2026-12-20"
   }
  ],
  "assignments": {
@@ -948,7 +998,8 @@
   },
   "venues": {
    "region-5-p0-c0-f0-fort:council": "cine:dialogue-background:c04b376a4028c25d",
-   "region-5-p0-c0-f0-fort:camp": "cine:dialogue-background:845c61bb4853bfa8"
+   "region-5-p0-c0-f0-fort:camp": "cine:dialogue-background:845c61bb4853bfa8",
+   "region-5-p0-c0-f0-fort:forge": "cine:dialogue-background:a53fca8e62859f84"
   },
   "landscapes": {},
   "events": {}
