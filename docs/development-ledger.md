@@ -25,13 +25,34 @@ Live world: there have been no resets. Day 17 began at about 15:47Z on 2026-12-2
 | Authentication: password login, operator-assisted recovery, character selection | P0 | iron-oath-wt-auth / auth-login | No email provider exists, so reset is by signed-in change, recovery key or an operator one-time link |
 | Westmark round 4: lighting, haze, ground, density, materials, against the Merlin references | P1 | iron-oath-wt-westmark / westmark-round4 | Blender renders on RunPod |
 | Atlas round 2: phone labels, sea-lane fleets, mover verification, hillshade, seasons | P1 | iron-oath-wt-atlas / atlas-round2 | |
-| TECH-ACQ-013: technology acquisition review | — | iron-oath-wt-research / tech-acq-013 | Research only |
 | Right of Absence and Law of the Displaced Crown | P1 | iron-oath-wt-library / phase3-absence | |
 | Economic audit, catalogue and economies of scale | P1 | iron-oath-wt-economy / phase3-economy | |
 
+## Completed (not runtime)
+
+- **TECH-ACQ-013** (bd19336, merged 8d12845): `docs/technology-acquisition-review.md` covers 44 candidates and its own top ten. It found no case for an engine migration.
+
+## Technology adoption decisions (from TECH-ACQ-013)
+
+| Candidate | Decision | Why |
+|---|---|---|
+| MapLibre built-ins: symbol collision, clustering, feature-state, hillshade, sky, line-gradient | **Adopt now** (atlas round 2) | Already a dependency; free; fixes the phone label overlap |
+| Phaser 4 built-ins: Filters/post-FX, Lights, render textures, Curves/Path | **Adopt now** (Westmark round 4) | Already a dependency; the cheapest route to the Merlin-style lighting |
+| Server-Sent Events (`EventSource`) | **Adopt** in the notifications workstream | Built into the browser and Node; polling stays as the fallback |
+| Web Push | **Adopt.** Prefer VAPID plus aes128gcm on built-in `node:crypto`. The `web-push` npm package (MPL-2.0) is acceptable if the hand-rolled version proves fragile | No cost; iOS delivers only to Home Screen web apps |
+| Email through an HTTPS API (e.g. the Resend free tier) | **Needs Nicholas** (sign-up and DNS) | Railway blocks outbound SMTP on Hobby plans, so an SMTP reset would fail silently |
+| Playwright MCP / Chrome DevTools MCP for Rowan's browser testing | **Adopt** for local, isolated QA only; never exposed remotely without Nicholas | Apache-2.0 / BSD-3 |
+| Tracery (chronicles, rumours, letters) | **Adopt** when chronicles are next touched | Apache-2.0; server-side only, so the free-text lock is unaffected |
+| Armoria (heraldry) | **Adapt.** MIT code, CC0 charges only; WappenWiki charges blocked (non-commercial) | Saves 8–15 days |
+| MPFB2 plus the Quaternius animation library; building_tools; ez-tree | **Longer term**, baked on RunPod | CC0/MIT outputs; the GPL tools never ship in the game |
+| Merlin model set | **Already safe.** Approval takes a model's licence only from an allowlist of exact checkpoint names; unknown models are blocked. All 10 live images are FLUX.1-schnell (Apache-2.0) | FLUX dev-family and RMBG-2.0 are non-commercial |
+| TRELLIS, Hunyuan3D, LPC sprites, Colyseus/Yjs, Yarn Spinner | **Rejected** | Licence restrictions or a poor fit for our authoritative server |
+
 ## Queue (in order; started as capacity frees up)
 
-1. **Real-world notifications:** Web Push/VAPID, a delivery queue, preferences, quiet hours and delivery records. Waits for the authentication merge. Email needs an authorised provider: none was found, so Nicholas decides. SMS needs a cost approval.
+1. **Real-world notifications:** SSE `/events`, Web Push/VAPID, a delivery queue, preferences, quiet hours and delivery records. Waits for the authentication merge.
+   - Email has no authorised provider in the code or environment, so Nicholas decides (TECH-ACQ-013 §1.7).
+   - SMS needs a cost approval.
 2. **Rowan as a living inhabitant:** travel, visits, correspondence, finances, commissions and memoirs.
    - Verify Keeper of History and repair it with an idempotent migration if needed.
    - Must follow ordinary rules: no free wealth and no privileged knowledge.
