@@ -413,3 +413,92 @@ Changes since iteration 3:
 4. **Scale cues.** People and carts are tiny or absent at this zoom, so the town feels unpopulated next to the Manor Lords bar.
 5. **Phone.** It is legible and the bake is used, but the headless phone reports `coarse: false`, so it loaded the 2x sprites. Heap was 99 MB against 52 MB in iteration 3, and is worth watching on a real phone.
 6. **Exact-layout floor:** it is kept, but it is a bonus only. The live world will use the tiles.
+
+### Round 4: premium pass (iteration 5, `compare-05.jpg`, captures in `iter5/`)
+
+All Blender work ran on the RunPod RTX 4090 (OptiX) through signed jobs; nothing was rendered on the Mac. Results
+came back through the read-only `renders` sync, and every job's `SHA256SUMS` was verified before merging:
+
+| Job | Content | Files | Checksums |
+|---|---|---|---|
+| `westmark-20261220T145449Z-26ecde26` | ground tiles, first pass (superseded, not merged) | 9 | verified |
+| `westmark-20261220T145453Z-26ecde26` | 8 houses, tavern, hall, mill, keep (summer + winter), bush, shrub, haystack: 27 sprites in 90 s | 82 | verified, merged |
+| `westmark-20261220T145946Z-a85aaf5c` | ground tiles: olive grass, flagged plaza | 9 | verified, merged |
+| `westmark-20261220T145950Z-a85aaf5c` | haystack with the hay material | 4 | verified, merged |
+| `westmark-20261220T154739Z-d1e939f6` | limewash aged to warm grey with weather stains: houses, tavern, hall, mill (22 sprites) | 67 | verified, merged |
+
+The pod runner only accepts `hd.py` and `ground.py`, so the tile bake runs as `ground.py --tiles` (the same signed
+flow; `submit-job.sh --script ground -- --tiles --seasons summer,winter`). The runner itself is unchanged.
+
+**What changed (Blender, `hd.py` / `ground.py`):**
+- **Limewash:** flaking is driven by convex-edge ambient occlusion (arrises, reveals), the plinth zone and eave tucks,
+  with fine flake noise. The large noise islands that read as camouflage are gone; rising damp is a soft band.
+- **Keep roof:** weathered lead (warm grey, carbonate patina, water stains, rough), an oak hatch on a stone kerb. It
+  read as a bright blue slab with a cardboard box.
+- **Shrubs:** a dense dome of leaf cards over an opaque core (was a sparse scatter round a twig).
+- **Haystack:** a hay material with vertical strands and a greyed cap; loose straw lies on the surface (no halo).
+- **Grass:** olive and straw values; dry crowns blend with soft edges (a hard threshold had made camouflage patches).
+- **Plaza:** the square is paved in large hand-laid granite flags (`ground_mat(flags=True)`), so it reads as a place
+  apart from the sett lanes.
+
+**What changed (engine, `iso-town.js` v16):**
+- **Tile repetition:** phase-shifted copies of the seamless grass tile are blended through soft iso masks, and warm
+  macro tones (straw, damp olive, earth) replace the regional spring greens. A light saturation ease pulls the green
+  toward olive.
+- **Edges:** trodden aprons at doors; worn mud-and-straw verges along lanes; granite kerbs with joints, a gutter
+  shadow and a muddy verge round the flagged square.
+- **Grounding:** a contact shadow under every building footprint, in the shared shadow layer (no double darkening).
+- **Atmosphere (HD towns only):** aerial-perspective haze toward the far side of the view, stronger when zoomed out,
+  and up to four slow cloud shadows under a clear sky (two on phones). These are five textured quads at most. Rain and
+  snow particles still come from the server's weather.
+- **People:** named people start at the door of the building their own `p.schedule` names, stay selectable and keep
+  the existing schedule beat. Decorative townsfolk are scaled to the real resident count and the hour (fewer at dawn
+  and evening, few at night), capped at 26 on desktop and 12 on phones. They are adults with no name, portrait or
+  schedule, are never interactive, and are never in `s.__objects`, so the picker and selection only ever see named
+  people. Figure life stages now follow `appearance.js` (child under 13, youth under 18, elder from 55).
+- **Tests:** `tests/westmark-people.test.js` covers life stages against `appearance.js`, named people at their
+  scheduled door, and decorative figures that are never selectable.
+
+**Reference pass** (measured against the approved Merlin references in `assets/cinematic/derived/`: river market
+town, coastal harbour, mountain fortress):
+- **Light of the hour:** one colour-matrix pass on the camera (slight desaturation, warm gain in highlights, cool lift
+  in shadows). It is golden at dawn and evening, dark and blue at night, and muted in wet weather. A low-sun wash comes
+  from the south-west. From evening to dawn there is additive lantern glow at doors, flickering at the tavern and
+  smithy, and at night a pool of light on the ground.
+- **Limewash** aged from `#cfcabe` to a warm grey `#b8b1a1`, with long weather stains and more lichen, so it no
+  longer reads toy-white.
+- **Density:** barrels, log piles, buckets and carts against house fronts and east walls (inside the footprint, never
+  on the walk graph). Decorative townsfolk scale with the households the plan draws (households × 0.6, capped at 30
+  on desktop and 14 on phones, fewer at dawn and evening and few at night).
+- **Captures** are taken at a fixed QA hour (`--hour`, default 11). An extra evening shot at hour 19,
+  `westmark-desktop-dusk.jpg`, shows the lanterns.
+
+**`compare-05.jpg`.** Top row: iteration 5 at midday, the same view in the evening, and the phone view. Bottom row:
+iteration 4 at the same spot (before), then two approved Merlin references (river market town, coastal harbour), shown
+only as thumbnails inside the sheet.
+
+**Measured** (`scripts/westmark-shots.mjs --gpu 1`, local isolated server, headless Chrome with Metal, through `heavy.sh`):
+
+| | Desktop 1440×900 | Desktop evening | Phone 390×844 DPR 2 (emulated) |
+|---|---|---|---|
+| FPS (Phaser `actualFps`) | 60 (50 while still loading from afar) | 61 | 60 |
+| Heap | 109 MB | 104 MB | 85 MB |
+| Baked sprites / painted buildings / shadows | 436 / 0 / 357 | 436 / 0 / 357 | 436 / 0 / 357 |
+| Decorative townsfolk / lanterns | 17 / 0 | 9 / 27 | 13 / 0 |
+
+The 436 baked sprites include the new clutter props. Heap is above iteration 4's 71 MB desktop figure. That capture was
+taken on the round-3 branch before the overnight merges at `e154ea1`, so the baseline measurement at `e154ea1` (see
+the final report) is the fair comparison.
+
+**Remaining gaps against the references, worst first:**
+1. **Drama of light.** The grade, sun wash and lanterns move toward the references, but they are post effects over
+   sprites baked in neutral midday light. The real step is baking an evening/overcast light rig (long shadows, warm
+   rim, lit windows as emissive) as a second sprite set on the pod.
+2. **No sky or water.** The references depend on sky, mist over water and reflections. The town floor has no
+   horizon and the capital's layout has no river or harbour in view; water is still the painted canvas.
+3. **Density is still sparse.** The clutter and passers-by help, but the lawns between plots remain wide. Closing
+   them needs a layout change (yards, lean-tos, fences, market sprawl), which touches the walk graph and its tests.
+4. **Figures are the painted canvas people.** At close zoom they are tiny and simple beside the baked architecture.
+   The next step is a baked figure set.
+5. **Night was not captured** (only the evening shot); the night grade and the light pools are untested visually.
+6. **The plaza tile shows a faint double joint** where the seamless cross-fade overlaps flags.
