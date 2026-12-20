@@ -416,7 +416,7 @@ async function createInstance(host, ctx) {
     const me = ctx.state?.actor, v = view.viewer, coarse = isCoarse();
     const gl = game?.renderer?.gl, maxTex = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 4096;
     const L = isoLayout(view, map), groundScale = Math.min(coarse ? .42 : .6, (maxTex - 8) / L.width, (maxTex - 8) / L.height);
-    const env = {PH, L, map, view, me: v.present && me ? me : null, present: view.people.filter(p => p.present && p.id !== me?.id && !p.schedule?.indoors), // indoors people are inside their buildings encounter: v.present ? ex?.encounter : null,
+    const env = {PH, L, map, view, me: v.present && me ? me : null, present: view.people.filter(p => p.present && p.id !== me?.id && !p.schedule?.indoors), /* indoors people are inside their buildings */ encounter: v.present ? ex?.encounter : null,
       stage, select, cameraRig, weather, chimneySmoke, hearthFire, walkPath, res: coarse ? 1 : 1.5, groundScale, memory: camMemory, cache: isoCache, overrides, baked,
       condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear'), // live weather elsewhere is intelligence
       onEncounterTap: () => { head.querySelector('.ioTownEncounter')?.scrollIntoView({block: 'nearest'}); head.querySelector('.ioTownEncounter button')?.focus(); }};
