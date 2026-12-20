@@ -47,7 +47,7 @@ function homeTable(w) {
 
 // Seats (mailbox task #4): a settlement's lord or governor lives at it, and its commander keeps their post
 // there, instead of wherever the residence hash would put them. Read from canonical geography (owner, governor,
-// commander), so Lord Delmont lives in Castle Delmont and Ser Aldric Mcray commands from it. Computed, never
+// commander), so Lord Delmont lives in Castle Delmont and Ser Aldric McCray commands from it. Computed, never
 // stored; rebuilt each game day or when the geography object changes.
 const SEAT_RANK = {fortress: 0, fiefdom: 1, city: 2, religious: 3, village: 4};
 const seats = new WeakMap();

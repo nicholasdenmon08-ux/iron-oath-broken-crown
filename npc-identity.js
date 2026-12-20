@@ -3,7 +3,7 @@
 // Where the generic names come from: world.js seedWorld() creates each kingdom's first hundred people as
 // `${realm} inhabitant ${n}` and scale.js seedPopulation() the rest as `${kingdom} citizen ${n}`. Those are
 // registry labels, not names: the simulation has no given or family name for them anywhere. Canonical and
-// player characters (Lord Delmont, Ser Aldric Mcray, the Westmark court, everyone who chose a name) keep the
+// player characters (Lord Delmont, Ser Aldric McCray, the Westmark court, everyone who chose a name) keep the
 // name they have.
 //
 // For a registry label this module derives a name from the person's id and kingdom: deterministic, computed
@@ -20,7 +20,7 @@ const hash = s => createHash('sha1').update(String(s)).digest().readUInt32BE(0) 
 const pick = (list, key) => list[Math.floor(hash(key) * list.length)];
 
 // Name pools by kingdom, in keeping with each kingdom's canon (docs/art-bible.md motifs; the canonical
-// characters' own names: Westmark's Delmont, Mcray, Stevenson and Humphreys, Northreach's Halvar Skold).
+// characters' own names: Westmark's Delmont, McCray, Stevenson and Humphreys, Northreach's Halvar Skold).
 const POOLS = {
   Westmark: {m: ['Aldous', 'Bertram', 'Cedric', 'Edmund', 'Gareth', 'Godfrey', 'Hugh', 'Jasper', 'Lambert', 'Martin', 'Osric', 'Piers', 'Ralf', 'Roger', 'Simon', 'Tobias', 'Walter', 'Wystan', 'Anselm', 'Geoffrey'],
     f: ['Agnes', 'Alys', 'Avelina', 'Beatrix', 'Cecily', 'Edith', 'Emma', 'Isolde', 'Joan', 'Juliana', 'Mabel', 'Margery', 'Maud', 'Rohese', 'Sabine', 'Tamsin', 'Wenna', 'Elinor', 'Hawise', 'Petronel'],

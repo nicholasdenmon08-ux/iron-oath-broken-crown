@@ -106,9 +106,9 @@ test('speaking with someone in the keep is remembered, shown on their card and w
   const {w, me} = world(); working(w);
   const before = JSON.parse(JSON.stringify({actors: {[me.id]: w.actors[me.id]}}));
   const r = tavernConversation(w, me.id, 'mccray');
-  assert.equal(r.name, 'Ser Aldric Mcray');
+  assert.equal(r.name, 'Ser Aldric McCray');
   const entry = recordAction(w, me.id, '/tavern-conversation', {other: 'mccray'}, before);
-  assert.equal(entry.label, 'Conversation'); assert.equal(entry.detail, 'with Ser Aldric Mcray');
+  assert.equal(entry.label, 'Conversation'); assert.equal(entry.detail, 'with Ser Aldric McCray');
   const p = settlementView(w, me.id, CASTLE, {hour: 10}).people.find(x => x.id === 'mccray');
   assert.equal(p.acquaintance.meetings, 1); assert.equal(p.acquaintance.talkedToday, true);
   assert.throws(() => tavernConversation(w, me.id, 'mccray'), /already caught up/);

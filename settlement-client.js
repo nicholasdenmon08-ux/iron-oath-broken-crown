@@ -52,7 +52,7 @@ if (typeof document !== 'undefined' && !document.getElementById('ioTownPeopleCss
 // once loaded; a 404 (no portrait, or not visible to you) keeps the unique procedural portrait. One request per
 // person per page; the image keeps its own capability URL.
 const faces = new Map();
-// "Ser Aldric Mcray" -> "Ser Aldric"; "Anselm Vosper" -> "Anselm". Buttons stay short without cutting a title off.
+// "Ser Aldric McCray" -> "Ser Aldric"; "Anselm Vosper" -> "Anselm". Buttons stay short without cutting a title off.
 const TITLES = /^(Ser|Sir|Lord|Lady|Dame|Brother|Sister|Father|Mother|Master|Mistress|King|Queen|Prince|Princess)$/;
 const shortName = n => { const w = String(n ?? '').split(' '); return TITLES.test(w[0]) && w[1] ? w[0] + ' ' + w[1] : w[0]; };
 // Why speaking is not possible now, from the same rule the server applies (social-memory.js), or null.
