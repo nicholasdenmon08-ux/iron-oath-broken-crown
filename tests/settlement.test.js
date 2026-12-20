@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {seedWorld} from '../world.js';
 import {explorationMap, personalTravel} from '../exploration.js';
 import {settlementView, residenceOf, SETTLEMENT_TYPES} from '../settlement-view.js';
+import {displayName} from '../npc-identity.js';
 import {portraitParams, portraitKey, portraitSVG, layoutSettlement, peoplePaths} from '../settlement-art.js';
 import {settlementMap, walkPath, interiorMap, frameFor, PEOPLE_FRAMES, COLS, ROWS} from '../settlement-map.js';
 import {gearView} from '../gear-view.js';
@@ -41,7 +42,7 @@ test('settlement view lists only adults, hides concealed heirs and invents nobod
     const a = w.actors[p.id];
     assert.ok(a?.alive && a.age >= 18, 'an existing living adult');
     assert.equal(a.regionId, city.region);
-    assert.equal(p.name, a.name);
+    assert.equal(p.name, displayName(w, a)); // registry labels are shown as the person's derived name (npc-identity.js)
     for (const k of ['secret', 'intentions', 'ambition', 'gold', 'romance']) assert.equal(p[k], undefined, k + ' stays private');
   }
   const victim = view.people[0].id;

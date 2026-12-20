@@ -1,0 +1,130 @@
+{
+ "status": "assigned",
+ "approvalRecord": "coordination/imported-collection-approval.json (Nicholas (director), relayed by Rowan (delegated art reviewer), 2026-12-20, 2083 items)",
+ "generated": "scripts/portrait-proposals.mjs",
+ "note": "Claude approves nothing. Each image is inside the director-approved imported collection; assignment follows the cinematic contract (cinematic-assign.js explicit actor assignments, one portrait per named character). Anyone without an assignment keeps their unique procedural portrait (settlement-art.js portraitSVG).",
+ "catalogue": "Merlin_Studios/iron-oath/cinematic/runpod-review.json (read-only)",
+ "counts": {
+  "collection": 2083,
+  "approvedInCollection": 2083,
+  "portraitsInGameBefore": 0,
+  "candidates": 1031,
+  "eligibleAfterExclusions": 1028,
+  "excluded": 3,
+  "people": 6,
+  "matched": 6,
+  "missing": 0,
+  "duplicates": 0
+ },
+ "exclusions": "generated lettering flags; prompts suggesting a child or a real person; near-duplicate faces (dhash distance < 8) of a face already proposed",
+ "proposals": [
+  {
+   "actorId": "npc-5-73",
+   "displayName": "Anselm Vosper",
+   "nameSource": "derived from registry id (npc-identity.js), stored label unchanged",
+   "role": "Townsperson",
+   "ageGroup": "middle_aged",
+   "presentAt": "Home",
+   "candidate": {
+    "sha256": "712226f76b4f05e15391a7f33637abf73d2c268f88363c720389ab7e9f8eea9f",
+    "path": "Inbox/RunPod/art/people/middle_aged/0547_00001_.png",
+    "ageGroup": "middle_aged",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, artisan from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "licence": "Apache-2.0",
+    "rightsRecord": "FLUX.1 [schnell] by Black Forest Labs is released under the Apache License 2.0 (model card and LICENSE at huggingface.co/black-forest-labs/FLUX.1-schnell), which permits commercial use.",
+    "score": 175,
+    "proposedEntryId": "cine:portrait:712226f76b4f05e1"
+   }
+  },
+  {
+   "actorId": "delmont",
+   "displayName": "Lord Delmont",
+   "nameSource": "world data",
+   "role": "Lord of Castle Delmont",
+   "ageGroup": "middle_aged",
+   "presentAt": "Keep",
+   "candidate": {
+    "sha256": "286e307ff8098125005fceec22ac48eaaf5371d1e1c62fc2e11e297c53dc1d4b",
+    "path": "Inbox/RunPod/art/people/middle_aged/0583_00001_.png",
+    "ageGroup": "middle_aged",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, noble from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "licence": "Apache-2.0",
+    "rightsRecord": "FLUX.1 [schnell] by Black Forest Labs is released under the Apache License 2.0 (model card and LICENSE at huggingface.co/black-forest-labs/FLUX.1-schnell), which permits commercial use.",
+    "score": 175,
+    "proposedEntryId": "cine:portrait:286e307ff8098125"
+   }
+  },
+  {
+   "actorId": "mccray",
+   "displayName": "Ser Aldric Mcray",
+   "nameSource": "world data",
+   "role": "Protector of Delmont’s Realm",
+   "ageGroup": "middle_aged",
+   "presentAt": "Keep",
+   "candidate": {
+    "sha256": "1e0be15db1e726ac47e0255735d442cae0341dc56846d3c83ffce2d9d71ea339",
+    "path": "Inbox/RunPod/art/people/middle_aged/0535_00001_.png",
+    "ageGroup": "middle_aged",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, knight from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "licence": "Apache-2.0",
+    "rightsRecord": "FLUX.1 [schnell] by Black Forest Labs is released under the Apache License 2.0 (model card and LICENSE at huggingface.co/black-forest-labs/FLUX.1-schnell), which permits commercial use.",
+    "score": 175,
+    "proposedEntryId": "cine:portrait:1e0be15db1e726ac"
+   }
+  },
+  {
+   "actorId": "npc-5-4",
+   "displayName": "Lady Eve the Seducer",
+   "nameSource": "world data",
+   "role": "Courtier of Lord Delmont",
+   "ageGroup": "young_adult",
+   "presentAt": "Keep",
+   "candidate": {
+    "sha256": "18eabbb16fd34f58906fefef9013326b6624953c342787564c2c4df34e6e5efa",
+    "path": "Inbox/RunPod/art/people/young_adult/0577_00001_.png",
+    "ageGroup": "young_adult",
+    "prompt": "Photoreal cinematic medieval character portrait, young adult woman, noble from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "licence": "Apache-2.0",
+    "rightsRecord": "FLUX.1 [schnell] by Black Forest Labs is released under the Apache License 2.0 (model card and LICENSE at huggingface.co/black-forest-labs/FLUX.1-schnell), which permits commercial use.",
+    "score": 175,
+    "proposedEntryId": "cine:portrait:18eabbb16fd34f58"
+   }
+  },
+  {
+   "actorId": "npc-5-3",
+   "displayName": "Sir Adam the Running",
+   "nameSource": "world data",
+   "role": "Courtier of Lord Delmont",
+   "ageGroup": "middle_aged",
+   "presentAt": "Keep",
+   "candidate": {
+    "sha256": "7eb8e90f3aee066982defa7d654eae161a9261e0b87ee0fabd2969ed8fad3684",
+    "path": "Inbox/RunPod/art/people/middle_aged/0582_00001_.png",
+    "ageGroup": "middle_aged",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, noble from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "licence": "Apache-2.0",
+    "rightsRecord": "FLUX.1 [schnell] by Black Forest Labs is released under the Apache License 2.0 (model card and LICENSE at huggingface.co/black-forest-labs/FLUX.1-schnell), which permits commercial use.",
+    "score": 175,
+    "proposedEntryId": "cine:portrait:7eb8e90f3aee0669"
+   }
+  },
+  {
+   "actorId": "npc-5-2",
+   "displayName": "Sir Russel the Womanizer",
+   "nameSource": "world data",
+   "role": "Courtier of Lord Delmont",
+   "ageGroup": "middle_aged",
+   "presentAt": "Keep",
+   "candidate": {
+    "sha256": "282f8f013fdb4b934723a8a03396eefe7a0ce85c2879d4d66602f93487807cac",
+    "path": "Inbox/RunPod/art/people/middle_aged/0463_00001_.png",
+    "ageGroup": "middle_aged",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, noble from alpine highlands, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "licence": "Apache-2.0",
+    "rightsRecord": "FLUX.1 [schnell] by Black Forest Labs is released under the Apache License 2.0 (model card and LICENSE at huggingface.co/black-forest-labs/FLUX.1-schnell), which permits commercial use.",
+    "score": 155,
+    "proposedEntryId": "cine:portrait:282f8f013fdb4b93"
+   }
+  }
+ ]
+}

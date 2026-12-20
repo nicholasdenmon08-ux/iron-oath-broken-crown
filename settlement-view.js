@@ -13,7 +13,15 @@ import {settlementProfile} from './settlement-profile.js';
 import {houseOf} from './appearance.js';
 import {publicEmployment} from './employment.js';
 import {publicRelationships} from './relationships.js';
-import {townSchedules} from './npc-schedule.js';
+import {townSchedules, townBuildings, hourOf, phaseOf} from './npc-schedule.js';
+import {currentEmployment} from './employment.js';
+// westmark.js `courtiers` (not imported: westmark.js pulls in engine.js and would close an import cycle via catalog.js)
+const WESTMARK_COURTIERS = ['npc-5-2', 'npc-5-3', 'npc-5-4'];
+import {displayName, occupationOf, humanize} from './npc-identity.js';
+// Trust someone must hold in you before they will talk (tavernConversation in social-memory.js applies it). The
+// trust reading mirrors social-memory's socialTrust; it lives here so this module stays free of an import cycle.
+export const TALK_TRUST = 25;
+const socialTrust = (a, id) => { const v = [a?.relationships?.[id]?.trust, a?.trust?.[id], a?.travelContacts?.[id]?.trust].filter(Number.isFinite); return v.length ? Math.max(0, Math.min(100, v.reduce((s, n) => s + n, 0) / v.length)) : 50; };
 
 export const SETTLEMENT_VIEW_VERSION = 1;
 const HOME_WEIGHT = {city: 20, fiefdom: 3, fortress: 2, village: 1, religious: 1};
@@ -37,8 +45,30 @@ function homeTable(w) {
   return t;
 }
 
+// Seats (mailbox task #4): a settlement's lord or governor lives at it, and its commander keeps their post
+// there, instead of wherever the residence hash would put them. Read from canonical geography (owner, governor,
+// commander), so Lord Delmont lives in Castle Delmont and Ser Aldric Mcray commands from it. Computed, never
+// stored; rebuilt each game day or when the geography object changes.
+const SEAT_RANK = {fortress: 0, fiefdom: 1, city: 2, religious: 3, village: 4};
+const seats = new WeakMap();
+export function seatIndex(w) {
+  const g = w.geography; let t = seats.get(g);
+  if (t && t.day === w.day) return t.map;
+  const map = new Map(), better = (id, p, rank) => { const o = map.get(id); if (!o || rank < o.rank || (rank === o.rank && p.id < o.place)) map.set(id, {place: p.id, region: p.region, rank}); };
+  for (const p of Object.values(g?.places ?? {})) {
+    if (!HOME_WEIGHT[p.type]) continue;
+    for (const id of new Set([p.owner, p.governor].filter(Boolean))) better(id, p, SEAT_RANK[p.type]);
+    if (p.commander) better(p.commander, p, 10 + SEAT_RANK[p.type]); // a command is a post, a lordship a home
+  }
+  seats.set(g, {day: w.day, map});
+  return map;
+}
+const seatOf = (w, actor) => { const s = seatIndex(w).get(actor?.id); return s && s.region === actor.regionId ? s.place : null; };
+
 // Stable home settlement for an actor in their current region (changes only if they move region).
 export function residenceOf(w, actor) {
+  const seat = seatOf(w, actor);
+  if (seat) return seat;
   const list = homeTable(w).get(actor?.regionId);
   if (!list) return null;
   const x = hash(actor.id + ':' + actor.regionId) * list.total;
@@ -80,6 +110,47 @@ export function hospitality(w, viewerId, place) {
 }
 const professionsOf = a => Object.entries(a.professions ?? {}).filter(([, v]) => v?.active).map(([k]) => k);
 
+// Duty (mailbox task #4): where someone's real obligations take them during working hours, when that is not
+// where they live. Only from simulation records: a household employment contract (employment.js) serves at the
+// employer's home, an office of state (governance.js appointments, geography offices) at the appointing lord's
+// seat, and the Westmark courtiers (westmark.js) attend their lord's court in the afternoons. Nobody is invented
+// or moved: this says which building of which town their working hours are spent in.
+const WORK_PHASES = ['morning', 'midday', 'afternoon'];
+const OFFICE_TITLE = {steward: 'Steward', marshal: 'Marshal', chancellor: 'Chancellor', spymaster: 'Councillor', castellan: 'Castellan', regent: 'Regent'};
+export function dutyOf(w, a) {
+  if (!a?.alive) return null;
+  const hall = town => { const p = w.geography?.places?.[town], B = p ? townBuildings(w, p) : {}; return B.keep ? 'keep' : B.hall ? 'hall' : null; };
+  const at = (lordId, fields) => { const lord = w.actors[lordId]; if (!lord?.alive || lord.regionId !== a.regionId) return null; const town = residenceOf(w, lord), kind = town && hall(town); return kind ? {town, at: kind, lord: lordId, lordName: lord.name, ...fields(kind, lord)} : null; };
+  // a lord at their own seat governs from its keep or hall in working hours
+  const seat = seatOf(w, a), seatPlace = seat && w.geography.places[seat];
+  if (seatPlace && (seatPlace.owner === a.id || seatPlace.governor === a.id) && (a.rank ?? 0) >= 2) { const kind = hall(seat); if (kind) return {town: seat, at: kind, lord: a.id, lordName: a.name, role: 'Lord of ' + seatPlace.name, activity: 'holding court in the ' + kind, calling: 'diplomat', phases: ['morning', 'afternoon']}; }
+  // an office of state, at the seat of the lord who granted it (spymasters keep their cover: they are 'councillors')
+  for (const x of Object.values(w.governance?.appointments ?? {})) if (x?.advisor === a.id && x.status === 'active') {
+    const d = at(x.ruler, (kind) => ({role: (OFFICE_TITLE[x.office] ?? 'Officer') + ' of ' + (w.regions[x.region]?.name ?? 'the realm'), activity: x.office === 'steward' ? 'keeping the accounts and the household in the ' + kind : 'at council in the ' + kind, calling: 'household', phases: WORK_PHASES}));
+    if (d) return d;
+  }
+  for (const o of Object.values(w.geography?.offices ?? {})) if (o?.holder === a.id && o.appointingLord && o.appointingLord !== a.id) {
+    const d = at(o.appointingLord, kind => ({role: o.title, activity: 'attending ' + w.actors[o.appointingLord].name + ' in the ' + kind, calling: 'diplomat', phases: WORK_PHASES}));
+    if (d) return d;
+  }
+  const job = currentEmployment(w, a.id);
+  if (job?.employer?.type === 'household' && job.employer.id !== a.id) {
+    const martial = job.profession === 'soldier' || job.profession === 'swordsman';
+    const d = at(job.employer.id, (kind, lord) => {
+      const B = townBuildings(w, w.geography.places[residenceOf(w, lord)]), post = martial ? (B.barracks ? 'barracks' : kind) : kind;
+      return {at: post, role: (martial ? 'Man-at-arms of ' : 'In service to ') + lord.name, activity: martial ? (post === 'barracks' ? 'on duty with ' + lord.name + '\u2019s guard at the barracks' : 'standing guard in the ' + post) : 'serving ' + lord.name + '\u2019s household in the ' + post, calling: martial ? job.profession : 'household', phases: WORK_PHASES};
+    });
+    if (d) return d;
+  }
+  if (WESTMARK_COURTIERS.includes(a.id) && w.westmarkCourt) {
+    const lord = Object.values(w.geography?.offices ?? {}).find(o => o?.region === a.regionId && o.appointingLord)?.appointingLord;
+    const d = lord && lord !== a.id && at(lord, kind => ({role: 'Courtier of ' + w.actors[lord].name, activity: 'at court in the ' + kind, calling: 'diplomat', phases: ['afternoon'], court: true}));
+    if (d) return d;
+  }
+  return null;
+}
+const WHEN = phases => phases.length === 1 ? 'in the ' + phases[0] : 'from morning until the end of the afternoon';
+
 export function settlementView(w, viewerId, placeId, {hour} = {}) {
   const viewer = w.actors[viewerId];
   if (!viewer?.alive) throw Error('Living traveler required');
@@ -94,18 +165,27 @@ export function settlementView(w, viewerId, placeId, {hour} = {}) {
   const present = here?.id === place.id && viewer.regionId === place.region && !w.travel?.[viewerId] && !e.journeys?.[viewerId];
   const ownerName = id => id ? (w.actors[id]?.name ?? null) : null;
   const establishments = Object.values(w.geography.places).filter(p => p.parent === place.id && !SETTLEMENT_TYPES.includes(p.type) && p.type !== 'kingdom').map(p => ({id: p.id, name: p.name, type: p.type}));
-  const people = [];
+  const people = [], hourNow = hour ?? hourOf(w), phaseNow = phaseOf(hourNow), holyDay = (w.day ?? 0) % 7 === 0;
   for (const a of Object.values(w.actors)) {
     if (!a?.alive || a.age < 18 || a.provisionalAge || a.id === viewerId || hidden.has(a.id) || !['npc', 'player'].includes(a.kind) || a.regionId !== place.region) continue;
     const at = settlementOf(w, e.locations?.[a.id]);
-    const resident = residenceOf(w, a) === place.id;
-    const isHere = at ? at.id === place.id : resident;
-    if (!resident && !isHere) continue;
+    const home = residenceOf(w, a), resident = home === place.id;
+    // duty elsewhere (or here) during working hours: only for people the simulation is running (not players)
+    const duty = a.kind === 'npc' && !at ? dutyOf(w, a) : null, onDuty = !!duty && duty.phases.includes(phaseNow) && !(duty.court && holyDay) && (a.health ?? 100) >= 35 && a.injured !== true;
+    const comesHere = !!duty && duty.town === place.id && duty.town !== home;
+    const isHere = at ? at.id === place.id : onDuty && duty.town !== home ? duty.town === place.id : resident;
+    if (!resident && !isHere && !comesHere) continue;
     const away = !!(w.travel?.[a.id] || e.journeys?.[a.id] || w.warLedger?.captives?.[a.id]);
-    people.push({id: a.id, name: a.name, age: a.age, kind: a.kind === 'player' ? 'player' : 'npc', resident, present: isHere && !away,
+    const name = displayName(w, a), dutyView = duty ? {town: duty.town, townName: w.geography.places[duty.town]?.name ?? null, at: duty.at, role: duty.role, activity: duty.activity, calling: duty.calling, when: WHEN(duty.phases), phases: duty.phases, onDuty} : null;
+    const met = viewer.travelContacts?.[a.id];
+    people.push({id: a.id, name, age: a.age, kind: a.kind === 'player' ? 'player' : 'npc', resident, present: isHere && !away, duty: dutyView, commuter: comesHere,
+      occupation: occupationOf(w, a, {role: dutyView?.role ?? (place.owner === a.id || place.governor === a.id ? (a.rank ?? 0) >= 3 ? 'Lord of ' + place.name : 'Holder of ' + place.name : w.geography.places[place.id]?.commander === a.id ? 'Commander of ' + place.name : null), professions: professionsOf(a)}),
+      acquaintance: met ? {meetings: met.meetings ?? 0, lastDay: met.lastDay ?? null, talkedToday: met.conversationDay === w.day} : null,
       venue: e.locations?.[a.id] && e.locations[a.id] !== place.id ? e.locations[a.id] : null,
-      professions: professionsOf(a), house: (h => h ? 'House ' + h.replace(/^./, c => c.toUpperCase()) : null)(houseOf(a, w)), requiresConsent: a.kind === 'player' || !!a.accountId || a.id === 'rowan', rank: a.rank ?? 0, employment: (() => { try { return publicEmployment(w, a.id); } catch { return null; } })(), friends: (() => { try { return publicRelationships(w, viewerId, a.id)?.friends ?? []; } catch { return []; } })(), renown: a.renown ?? 0, faith: a.faith ?? null,
-      married: !!a.spouse, trust: typeof a.trust === 'object' ? a.trust?.[viewerId] ?? 0 : 0});
+      professions: professionsOf(a), house: (h => h ? 'House ' + h.replace(/^./, c => c.toUpperCase()) : null)(houseOf(a, w)), requiresConsent: a.kind === 'player' || !!a.accountId || a.id === 'rowan', rank: a.rank ?? 0, employment: (() => { try { const j = publicEmployment(w, a.id); return j && typeof j.employer === 'string' ? {...j, employer: humanize(w, j.employer)} : j; } catch { return null; } })(), friends: (() => { try { return (publicRelationships(w, viewerId, a.id)?.friends ?? []).map(f => f && typeof f === 'object' && w.actors[f.id] ? {...f, name: displayName(w, w.actors[f.id])} : f); } catch { return []; } })(), renown: a.renown ?? 0, faith: a.faith ?? null,
+      married: !!a.spouse, trust: typeof a.trust === 'object' ? a.trust?.[viewerId] ?? 0 : 0,
+      // whether speaking is possible now, and why not (the same rule tavernConversation applies)
+      talk: a.id === viewerId ? null : (t => ({trust: t, needed: TALK_TRUST, today: met?.conversationDay === w.day, minor: (a.age ?? 0) < 18 || (viewer.age ?? 18) < 18}))(Math.round(socialTrust(a, viewerId)))});
   }
   people.sort((x, y) => Number(y.present) - Number(x.present) || y.renown - x.renown || x.name.localeCompare(y.name));
   // Daily life (npc-schedule.js): what each listed person is doing at this hour, from their own simulation.
@@ -134,12 +214,12 @@ export function publicKnowledge(w, viewerId, place) {
   const region = w.regions[place.region], hidden = hiddenHeirs(w, viewerId);
   const landmarks = Object.values(w.geography.places).filter(p => p.parent === place.id && !SETTLEMENT_TYPES.includes(p.type) && p.type !== 'kingdom').map(p => ({id: p.id, name: p.name, type: p.type}));
   const specialisations = [...new Set(ancestors(w, place).flatMap(p => p.resources ?? []))];
-  const figure = (id, role) => { const a = w.actors[id]; return a?.alive && !hidden.has(id) && !(a.age < 18) ? {id, name: a.name, role} : null; };
+  const figure = (id, role) => { const a = w.actors[id]; return a?.alive && !hidden.has(id) && !(a.age < 18) ? {id, name: displayName(w, a), role} : null; };
   const figures = [figure(region.owner, 'ruler of ' + region.name), place.owner && place.owner !== region.owner ? figure(place.owner, 'lord of ' + place.name) : null].filter(Boolean);
   for (const a of Object.values(w.actors)) { // notable public figures: nobles and the renowned who call this place home
     if (figures.length >= 6) break;
     if (!a?.alive || a.age < 18 || a.provisionalAge || hidden.has(a.id) || a.id === viewerId || figures.some(f => f.id === a.id) || a.regionId !== place.region) continue;
-    if (((a.rank ?? 0) >= 3 || (a.renown ?? 0) >= 50) && residenceOf(w, a) === place.id) figures.push({id: a.id, name: a.name, role: (a.rank ?? 0) >= 3 ? 'noble household' : 'renowned resident'});
+    if (((a.rank ?? 0) >= 3 || (a.renown ?? 0) >= 50) && residenceOf(w, a) === place.id) figures.push({id: a.id, name: displayName(w, a), role: (a.rank ?? 0) >= 3 ? 'noble household' : 'renowned resident'});
   }
   const history = (w.reports ?? []).filter(r => typeof r?.text === 'string' && (r.text.includes(place.name) || r.text.startsWith(region.name + ' '))).slice(-4).map(r => ({day: r.day, text: r.text}));
   return {kingdom: region.name, culture: region.culture ?? region.name, climate: region.climate ?? null, terrain: place.terrain ?? null, ruler: w.actors[region.owner]?.name ?? null, landmarks, figures, specialisations, history};
