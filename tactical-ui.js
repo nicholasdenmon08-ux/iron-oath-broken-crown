@@ -31,6 +31,20 @@ export async function openFieldBattle({api, done} = {}) {
     await call('/tactical/engage', {defender: id}); box.close(); battlefield({call, done});
   }}]);
 }
+// The house's storied arms: what is recorded of each (verified), and apart from it, what is only said.
+export async function openHeirlooms({api} = {}) {
+  const call = api ?? window.api; ensureStyles(); styles();
+  const box = sheet({title: 'Heirlooms and storied arms', kicker: 'House', body: stateBox('loading', 'Opening the chest…'), actions: [{label: 'Close', close: true}], wide: true});
+  let house, roll; try { [house, roll] = await Promise.all([call('/heirlooms?view=house'), call('/heirlooms?view=roll')]); } catch (e) { box.setBody(stateBox('error', e.message)); return; }
+  const ev = e => [e.day !== null ? 'Day ' + e.day : null, e.event, e.owner ? '(' + e.owner + ')' : null, e.outcome, e.deed, e.opponent ? 'against ' + e.opponent : null].filter(Boolean).join(' ');
+  const card = i => h('div', {class: 'tbUnit'}, h('div', {class: 'tbUnitHead'}, h('b', {text: '\u2726 ' + i.name}), h('span', {text: i.fame.tier})),
+    h('p', {class: 'tbSmall', text: ['Held by ' + i.holder, i.creator ? 'made by ' + i.creator : null, i.battles.length + ' battle(s)', i.confirmedPersonalKills ? i.confirmedPersonalKills + ' confirmed in single combat' : null, i.repairs ? i.repairs + ' repair(s)' : null, 'condition ' + i.durability].filter(Boolean).join(' · ')}),
+    h('p', {class: 'tbSmall', text: 'Recorded: ' + i.verified.slice(-6).map(ev).join('; ')}),
+    i.said.length ? h('p', {class: 'tbHonor', text: 'Said of it (unverified): ' + i.said.map(l => l.claim).join(' ')}) : null);
+  box.setBody([consequence({notes: ['Fame comes only from what is recorded: inheritance, battles, deeds and single combat. It cannot be bought.']}),
+    ...(house.house.length ? house.house.map(card) : [h('p', {class: 'tbSmall', text: 'Your family holds no storied arms yet.'})]),
+    roll.roll.length ? h('div', {class: 'tbRecent'}, h('h4', {text: 'The Grand Library\'s armoury roll'}), ...roll.roll.slice(0, 12).map(r => h('p', {text: r.name + ' \u2014 ' + r.holder + ' (' + r.fame.tier + ', ' + r.battles + ' battles)'}))) : null]);
+}
 function recentList(o) {
   if (!o.recent?.length) return null;
   return h('div', {class: 'tbRecent'}, h('h4', {text: 'Recent battles'}), ...o.recent.map(r => h('p', {}, h('b', {text: r.title + ' (day ' + r.day + '): '}), r.summary)));
