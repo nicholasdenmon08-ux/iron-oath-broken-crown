@@ -16,7 +16,7 @@ import {once} from 'node:events';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const root = new URL('..', import.meta.url).pathname;
 const out = join(root, arg('out', 'docs/screenshots/westmark'));
-const FLAG = arg('place', 'region-5-p0-c0-f0-city');
+const FLAG = arg('place', 'region-5-p0-c0-f0-city'), PREFIX = arg('prefix', 'westmark'), FOCUS = arg('focus', 'tavern'); // round 5: --prefix westmark-harbour --focus harbour for a port
 const chromePath = arg('chrome', process.env.CHROME_PATH ?? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync));
 if (!chromePath) { console.error('No Chrome found; pass --chrome PATH'); process.exit(2); }
 mkdirSync(out, {recursive: true});
@@ -88,7 +88,7 @@ try {
   const pick = `const sec=await page('Daily life');for(let i=0;i<80&&!$q('select.ioTownPick');i++)await sleep(250);const k=$q('select.ioTownKingdom'),c=$q('select.ioTownCategory'),p=$q('select.ioTownPick');if(k.value!=='Westmark'){k.value='Westmark';k.dispatchEvent(new Event('change'));await sleep(2500);}c.value='city';c.dispatchEvent(new Event('change'));await sleep(2500);p.value=${JSON.stringify(FLAG)};p.dispatchEvent(new Event('change'));await sceneReady();sec.querySelector('.ioTownHost')?.scrollIntoView();return {picked:p.value,options:p.options.length};`;
   note('pick', await run(pick));
   note('afar', await run(`return bakedReport();`));
-  await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(800);`); await shot('westmark-afar-desktop');
+  await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(800);`); await shot(PREFIX + '-afar-desktop');
   note('travel', await run(`const btn=[...document.querySelectorAll('.ioTownHead button')].find(b=>b.textContent.startsWith('Travel to'));if(!btn)return {already:true};btn.click();return await sheetGo();`));
   for (let i = 0; i < 16; i++) { const ex = await run(`return (await api('/exploration')).journey??null`); if (!ex && i >= 1) break; await advance(1); }
   note('arrived', await run(`const ex=await api('/exploration');return {location:ex.location};`));
@@ -101,16 +101,16 @@ try {
     note('heap', await heapReport('desktop'));
     if (arg('stop-after', '') === 'desktop') throw Object.assign(Error('stop'), {stop: true});
   }
-  await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(800);`); await shot('westmark-desktop');
+  await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(800);`); await shot(PREFIX + '-desktop');
   // a closer look at the town centre (the camera the player can zoom to)
-  await run(`const sc=globalThis.__ioIsoScene,cam=sc.cameras.main,t=[...sc.__objects.values()].find(o=>o.footprint?.kind==='tavern')??[...sc.__objects.values()][0];cam.setZoom(Math.min(1.1,cam.zoom*2.4));if(t)cam.centerOn(t.x,t.y-40);await sleep(1800);`); await shot('westmark-desktop-close');
+  await run(`const sc=globalThis.__ioIsoScene,cam=sc.cameras.main,t=[...sc.__objects.values()].find(o=>o.footprint?.kind===${JSON.stringify(FOCUS)})??[...sc.__objects.values()][0];cam.setZoom(Math.min(1.1,cam.zoom*2.4));if(t)cam.centerOn(t.x,t.y-40);await sleep(1800);`); await shot(PREFIX + '-desktop-close');
   // evening light (QA worlds only: ?hour= on /settlement), the hour lanterns are lit
-  note('dusk', await run(`window.__qaHour=19;await (await import('/settlement-client.js?v=40')).refreshSettlement();await sleep(1500);await sceneReady();const sc=globalThis.__ioIsoScene,cam=sc.cameras.main,t=[...sc.__objects.values()].find(o=>o.footprint?.kind==='tavern');cam.setZoom(Math.min(.9,cam.zoom*1.8));if(t)cam.centerOn(t.x,t.y-40);await sleep(2500);return bakedReport();`));
-  await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(600);`); await shot('westmark-desktop-dusk');
+  note('dusk', await run(`window.__qaHour=19;await (await import('/settlement-client.js?v=40')).refreshSettlement();await sleep(1500);await sceneReady();const sc=globalThis.__ioIsoScene,cam=sc.cameras.main,t=[...sc.__objects.values()].find(o=>o.footprint?.kind===${JSON.stringify(FOCUS)});cam.setZoom(Math.min(.9,cam.zoom*1.8));if(t)cam.centerOn(t.x,t.y-40);await sleep(2500);return bakedReport();`));
+  await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(600);`); await shot(PREFIX + '-desktop-dusk');
   if (arg('heap', null)) note('heap-dusk', await heapReport('dusk'));
   // round 5: night (the baked night set, lit windows, lantern pools) at the same spot
-  note('night', await run(`window.__qaHour=23;await (await import('/settlement-client.js?v=40')).refreshSettlement();await sleep(1500);await sceneReady();const sc=globalThis.__ioIsoScene,cam=sc.cameras.main,t=[...sc.__objects.values()].find(o=>o.footprint?.kind==='tavern');cam.setZoom(Math.min(.9,cam.zoom*1.8));if(t)cam.centerOn(t.x,t.y-40);await sleep(2500);return bakedReport();`));
-  await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(600);`); await shot('westmark-desktop-night');
+  note('night', await run(`window.__qaHour=23;await (await import('/settlement-client.js?v=40')).refreshSettlement();await sleep(1500);await sceneReady();const sc=globalThis.__ioIsoScene,cam=sc.cameras.main,t=[...sc.__objects.values()].find(o=>o.footprint?.kind===${JSON.stringify(FOCUS)});cam.setZoom(Math.min(.9,cam.zoom*1.8));if(t)cam.centerOn(t.x,t.y-40);await sleep(2500);return bakedReport();`));
+  await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(600);`); await shot(PREFIX + '-desktop-night');
   if (arg('heap', null)) note('heap-night', await heapReport('night'));
   await run(`window.__qaHour=${JSON.stringify(Number(arg('hour', 11)))};`);
   // phone
@@ -120,10 +120,10 @@ try {
   await sleep(5000);
   note('phone-metrics', await run(`await sleep(1000);return bakedReport();`));
   if (arg('heap', null)) note('heap-phone', await heapReport('phone'));
-  await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-60);await sleep(800);`); await shot('westmark-phone', 75);
+  await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-60);await sleep(800);`); await shot(PREFIX + '-phone', 75);
 } catch (e) { if (!e.stop) note('error', String(e.message ?? e)); }
 finally {
   report.console = log.slice(0, 40);
-  writeFileSync(join(out, 'capture-report.json'), JSON.stringify(report, null, 1));
+  writeFileSync(join(out, PREFIX === 'westmark' ? 'capture-report.json' : PREFIX + '-report.json'), JSON.stringify(report, null, 1));
   ws.close(); chrome.kill(); server.kill();
 }
