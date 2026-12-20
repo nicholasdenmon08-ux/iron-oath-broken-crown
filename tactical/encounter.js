@@ -7,7 +7,7 @@
 // day's activity turns at the server route), and a battle left unfinished is settled by standing orders when
 // the natural day turns.
 import {createBattle, deploy, aiDeployment, resolveTurn, aiOrders, tacticalView, report} from './engine.js';
-import {appendItemEvent, recordBattleEquipment, notable, itemFame} from './heirlooms.js';
+import {appendItemEvent, recordBattleEquipment, notable, itemFame, addLegend} from './heirlooms.js';
 import {detach, restore, normalizeArmy, pledgedLosses} from '../army.js';
 import {warLedger} from '../warplus.js';
 import {civilEnemies} from '../rebellion.js';
@@ -164,7 +164,9 @@ function takeItem(w, fromId, toId, itemId, rec, why) {
   const a = w.actors[fromId], b = w.actors[toId], item = a?.items?.[itemId]; if (!item || !b?.alive) return null;
   delete a.items[itemId]; for (const k of Object.keys(a.equipment ?? {})) if (a.equipment[k] === itemId) delete a.equipment[k];
   b.items ??= {}; b.items[itemId] = item;
-  appendItemEvent(item, {id: rec.id + ':captured:' + itemId, itemId, event: 'captured', day: w.day, owner: toId, from: fromId, battleId: rec.id, how: why});
+  // Taken back by someone who once owned it is a recovery, not a capture.
+  const back = (item.history ?? []).some(e => e.owner === toId && e.event !== 'captured');
+  appendItemEvent(item, {id: rec.id + ':' + (back ? 'recovered' : 'captured') + ':' + itemId, itemId, event: back ? 'recovered' : 'captured', day: w.day, owner: toId, from: fromId, battleId: rec.id, how: why});
   return item;
 }
 function deed(w, id, rec, text, k) {
@@ -205,8 +207,21 @@ export function settle(w, rec, secret) {
     else if (captured) restore(a, Object.fromEntries(Object.entries(o.captured).filter(([, n]) => n > 0))); // no victor to hold them: they find their way back
     people.push({id: owner, name: a.name, side: rec.escrow[owner].side, initial: o.initial, survivors: survivors + (captor ? 0 : captured), dead: fallen ? Math.ceil(fallen * .4) : 0, wounded: fallen - (fallen ? Math.ceil(fallen * .4) : 0), captured: captor ? captured : 0});
   }
+  const rand = (...p) => draw(secret, 'tactical-fate', rec.id, ...p);
+  // Equipment carried into the field: participation in its chronicle, and wear or damage from the fighting.
+  for (const {person, u} of s.units.flatMap(u => [u.commander && {person: u.commander, u}, u.officer && {person: u.officer, u}].filter(Boolean))) {
+    const a = w.actors[person.id]; if (!a) continue;
+    const outcome = s.winner === null ? 'undecided' : s.winner === u.side ? 'victory' : 'defeat';
+    for (const g of person.gear ?? []) {
+      const item = a.items?.[g.id]; if (!item) continue;
+      recordBattleEquipment(item, rec, person.id, {day: w.day, outcome, place: rec.place});
+      if (g.slot === 'mount') continue;
+      const hit = Math.floor(rand('wear', person.id, g.id) * (u.fallen > u.initial * .3 ? 18 : 8));
+      if (hit > 0) { item.durability = Math.max(0, (item.durability ?? 100) - hit); appendItemEvent(item, {id: rec.id + ':damage:' + person.id + ':' + g.id, itemId: item.id, event: item.durability === 0 ? 'broken' : 'battle-damage', battleId: rec.id, wielder: person.id, day: w.day, amount: hit}); }
+    }
+  }
   // Named people: personal combat first (the only source of personal kills), then the fate of each leader's formation.
-  const fates = [], seen = new Set(), rand = (...p) => draw(secret, 'tactical-fate', rec.id, ...p);
+  const fates = [], seen = new Set();
   const named = s.units.flatMap(u => [u.commander && {person: u.commander, u, role: 'commander'}, u.officer && {person: u.officer, u, role: 'officer'}].filter(Boolean));
   const findPerson = pid => named.find(n => n.person.id === pid);
   for (const turn of s.log) for (const act of turn.actions ?? []) {
@@ -234,18 +249,10 @@ export function settle(w, rec, secret) {
     if (role === 'officer' && u.count === 0 && u.fallen > 0 && killable(w, person.id) && rand('fell', person.id) < .3) { death(w, person.id); fates.push({id: person.id, name: a.name, fate: 'fell with their formation'}); continue; }
     if (u.fallen >= u.initial * .5 && rand('hurt', person.id) < .6) { const sev = 10 + Math.floor(rand('sev', person.id) * 30); injure(w, person.id, 'battle', sev); fates.push({id: person.id, name: a.name, fate: 'wounded', severity: sev}); }
   }
-  // Equipment carried into the field: participation in its chronicle, and wear or damage from the fighting.
-  for (const {person, u} of named) {
-    const a = w.actors[person.id]; if (!a) continue;
-    const outcome = s.winner === null ? 'undecided' : s.winner === u.side ? 'victory' : 'defeat';
-    for (const g of person.gear ?? []) {
-      const item = a.items?.[g.id]; if (!item) continue;
-      recordBattleEquipment(item, rec, person.id, {day: w.day, outcome, place: rec.place});
-      if (g.slot === 'mount') continue;
-      const hit = Math.floor(rand('wear', person.id, g.id) * (u.fallen > u.initial * .3 ? 18 : 8));
-      if (hit > 0) { item.durability = Math.max(0, (item.durability ?? 100) - hit); appendItemEvent(item, {id: rec.id + ':damage:' + person.id + ':' + g.id, itemId: item.id, event: item.durability === 0 ? 'broken' : 'battle-damage', battleId: rec.id, wielder: person.id, day: w.day, amount: hit}); }
-    }
-  }
+  // What the soldiers say afterwards: a tale about the victor's notable blade, kept as unverified legend only.
+  if (s.winner !== null) { const v = w.actors[winnerId], blade = v?.items?.[v?.equipment?.main];
+    if (blade && notable(blade)) { const tales = ['that it never once broke in the hand that bore it', 'that it was quenched in a river at night by the first smith of the house', 'that the enemy line wavered at the sight of it', 'that it has drunk the blood of a hundred men'];
+      addLegend(blade, {id: rec.id + ':tale', claim: 'Soldiers of ' + v.name + ' say of ' + (blade.name ?? WARDROBE[blade.type]?.name ?? 'the blade') + ' ' + tales[Math.floor(rand('tale') * tales.length)] + '.', source: 'social-memory', day: w.day, teller: winnerId}); } }
   // Reputation and the commanders' records.
   const commanders = [rec.attacker, rec.defender];
   const initial = report(s).map(r => r.initial);

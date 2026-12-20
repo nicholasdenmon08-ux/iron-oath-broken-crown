@@ -83,7 +83,7 @@ async function createInstance(host, ctx) {
   async function load() {
     self.loadedAt = performance.now();
     view = await api('/settlement?place=' + encodeURIComponent(self.placeId)); ex = view.exploration ?? {}; // one request: the route includes your journey, encounter and company
-    if (view.viewer.present && !myLook) try { const [ap, pd] = await Promise.all([api('/appearance'), import('/paperdoll.js?v=1')]); myLook = {ap, pd}; } catch (e) { console.warn('appearance unavailable', e); } // once per visit; the wardrobe announces changes
+    if (view.viewer.present && !myLook) try { const [ap, pd] = await Promise.all([api('/appearance'), import('/paperdoll.js?v=2')]); myLook = {ap, pd}; } catch (e) { console.warn('appearance unavailable', e); } // once per visit; the wardrobe announces changes
     venue = view.establishments.find(e => e.id === view.viewer.venue && VENUES.includes(e.type)) ?? null;
     map = settlementMap(view);
     if (view.place.type === 'religious') for (const b of map.buildings) if (b.kind === 'stable' || b.kind === 'library') b.interactive = true; // the guest house and scriptorium serve visitors

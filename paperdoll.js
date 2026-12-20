@@ -157,9 +157,16 @@ export function drawFigure(ctx, ap, {anim = 'idle', t = 0, x = FRAME.w / 2, y = 
   const [efx, efy] = limb(ctx, ...shoulderFront, 15 * k, p.shR, 6 * k, armCol), [hfx, hfy] = limb(ctx, efx, efy, 14 * k, p.shR + p.elR, 5 * k, armCol);
   if (worn.main) {
     if (p.weaponOut) weaponShape(ctx, worn.main.part, worn.main.mat, hfx, hfy, p.shR + p.elR + (weapon === 'spear' ? 90 : 0), k);
+    if (worn.main.storied) glint(ctx, hfx + 3 * k, hfy - 9 * k, k, t); // an heirloom or storied weapon, earned through recorded history
   }
   ctx.fillStyle = mat('hands') ?? skin; ctx.beginPath(); ctx.arc(hfx, hfy, 2.6 * k, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
+}
+
+// A small four-pointed glint that marks a storied item. Visual only: fame gives no purchasable power.
+function glint(ctx, x, y, k, t = 0) {
+  const r = (2.6 + Math.sin(t * 4) * .6) * k; ctx.save(); ctx.fillStyle = 'rgba(255,243,196,.95)'; ctx.beginPath();
+  ctx.moveTo(x, y - r * 1.8); ctx.lineTo(x + r * .35, y - r * .35); ctx.lineTo(x + r * 1.8, y); ctx.lineTo(x + r * .35, y + r * .35); ctx.lineTo(x, y + r * 1.8); ctx.lineTo(x - r * .35, y + r * .35); ctx.lineTo(x - r * 1.8, y); ctx.lineTo(x - r * .35, y - r * .35); ctx.closePath(); ctx.fill(); ctx.restore();
 }
 
 // Bake a sprite sheet: one row per animation, ANIMS[anim] frames each. Returns {canvas, frames: {anim: [x,y,w,h][]}}.
