@@ -146,7 +146,7 @@ try {
   // same-scale regional views (oblique where terrain is on): the player's realm and Westmark
   for (const [label, rid] of [['7-region', null], ['8-westmark', 'region-5']]) {
     await step('regional view ' + label, `const m=M();const s=await api('/state');const id=${JSON.stringify(rid)}??s.region.id;const k=(globalThis.__ioAtlasData.places??[]).find(p=>p.id===id);m.jumpTo({center:pt({x:k.x,y:k.y+12}),zoom:(globalThis.__ioAtlasBaseZoom??2.3)+1.6,pitch:$q('.ioAtlas').dataset.terrain==='3d'?45:0,bearing:0});await settle();await sleep(1500);
-      return {realm:k.name,band:$q('.ioAtlas').dataset.zoomBand,pitch:Math.round(m.getPitch()),settlementSymbols:m.queryRenderedFeatures({layers:['settlementArt']}).length,placeLabels:$a('.ioPlaceLabel').filter(e=>e.style.visibility!=='hidden').length,terrain:$q('.ioAtlas').dataset.terrain};`);
+      return {realm:k.name,band:$q('.ioAtlas').dataset.zoomBand,pitch:Math.round(m.getPitch()),settlementSymbols:m.queryRenderedFeatures({layers:['settlementArt']}).length,placeLabels:$a('.ioPlaceLabel').filter(e=>e.style.visibility!=='hidden').length,terrain:$q('.ioAtlas').dataset.terrain,people:$a('.ioPerson').filter(e=>e.style.visibility!=='hidden').map(e=>e.querySelector('.ioPersonName')?.textContent),debug:(({landmarks,requests})=>({landmarks,requests}))(globalThis.__ioAtlasDebug?.()??{})};`);
     await shot(label);
   }
   // fps while zooming and panning: the browser tour's motion, from the kingdoms zoom

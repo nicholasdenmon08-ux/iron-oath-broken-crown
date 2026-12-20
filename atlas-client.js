@@ -333,6 +333,25 @@ export function clusterMovers(items, band) {
   return {singles, clusters};
 }
 // A person pin: a small figure under a pennant, in the viewer's gold for yourself.
+// A crest for a notable person (no portrait yet): a shield with their monogram, tinctured by relation.
+export const RELATION_TINCTURE = Object.freeze({allied: '#3f5f3a', realm: '#8a6a24', foreign: '#6b2a22'});
+export function monogram(name = '') {
+  const w = String(name).replace(/^(Lord|Lady|Ser|Sir|King|Queen|Duke|Duchess|Count|Countess|Baron|Baroness)\s+/i, '').split(/\s+/).filter(Boolean);
+  return ((w[0]?.[0] ?? '?') + (w.length > 1 ? w.at(-1)[0] : '')).toUpperCase();
+}
+export function personCrestSvg(p) {
+  const fill = RELATION_TINCTURE[p.relation] ?? RELATION_TINCTURE.foreign, esc = monogram(p.name).replace(/[<>&"]/g, '');
+  return `<svg class="ioPersonCrest" viewBox="0 0 26 30" aria-hidden="true"><path d="M2 2h22v11c0 8-6 13-11 15C8 26 2 21 2 13Z" fill="${fill}" stroke="#d9bd78" stroke-width="1.6"/>` +
+    (p.tier === 0 ? '<path d="M7 1.5 9 -1l2 2.5 2-3 2 3 2-2.5 2 2.5" fill="none" stroke="#d9bd78" stroke-width="1.2"/>' : '') +
+    `<text x="13" y="17.5" text-anchor="middle" font-family="Georgia,serif" font-size="10" font-weight="700" fill="#f1e4c2">${esc}</text></svg>`;
+}
+// Which people a zoom band shows: yourself always; public leaders at the continent; leaders and office-holders
+// across a kingdom; everyone known (up to the cap) close in. Pure, tested in Node.
+export function peopleForBand(list = [], band = 'continent', cap = 30) {
+  const maxTier = band === 'continent' ? 0 : band === 'region' ? 1 : 2, limit = band === 'continent' ? 6 : band === 'region' ? Math.min(cap, 16) : cap;
+  const others = list.filter(p => !p.own && (p.tier ?? 2) <= maxTier).sort((a, b) => (a.tier ?? 2) - (b.tier ?? 2)).slice(0, limit);
+  return [...list.filter(p => p.own), ...others];
+}
 export function personPinSvg(own = false) {
   const cloak = own ? '#c8962f' : '#6d2f22', flag = own ? '#a3271a' : '#2f4f6d';
   return `<svg class="ioPersonPin" viewBox="0 0 22 28" aria-hidden="true"><path d="M11 27c-1-4-8-9-8-15a8 8 0 0 1 16 0c0 6-7 11-8 15Z" fill="#f4e8c8" stroke="#24170c" stroke-width="1.4"/>` +
@@ -452,7 +471,7 @@ const ATLAS_CSS = `
 .ioLayersPanel .ioKey{display:grid;grid-template-columns:24px 1fr;gap:3px 8px;align-items:center;margin:4px 2px 8px;font-size:12px;color:#d9c8a2}
 .ioLayersPanel .ioKey svg,.ioLayersPanel .ioKey img{width:24px;height:24px}
 .ioPerson{display:flex;flex-direction:column;align-items:center;gap:1px;background:none!important;border:0!important;padding:0!important;margin:0!important;cursor:pointer;min-width:0!important;min-height:0!important;box-shadow:none!important}
-.ioPersonPin{width:22px;height:28px;display:block}
+.ioPersonPin{width:22px;height:28px;display:block}.ioPersonCrest{width:26px;height:30px;display:block;overflow:visible;filter:drop-shadow(0 2px 2px #000a)}.ioNotable .ioPersonName{font-weight:700}
 .ioPersonName{font:600 11.5px/1.1 Georgia,serif;color:#fbf2dc;-webkit-text-stroke:3px #1d130ae0;paint-order:stroke fill;white-space:nowrap;letter-spacing:.02em}
 .ioPersonRole{font:italic 10px/1.1 Georgia,serif;color:#f0dfb4;-webkit-text-stroke:2.5px #1d130ad0;paint-order:stroke fill;white-space:nowrap}
 .ioPerson.ioYou .ioPersonPin{width:30px;height:38px}
@@ -739,14 +758,14 @@ export async function mountAtlas(ctx) {
     const list = live?.people ?? [], band = host.dataset.zoomBand, b = map.getBounds(), keepP = new Set();
     const inView = p => p.position[0] > b.getWest() && p.position[0] < b.getEast() && p.position[1] > b.getSouth() && p.position[1] < b.getNorth();
     let shown = 0;
-    for (const p of list) {
-      if (!p.own && (!layerState.people || band !== 'local' || !inView(p) || shown >= (phone() ? 14 : 30))) continue;
+    for (const p of peopleForBand(list.filter(p => p.own || (layerState.people && inView(p))), band, phone() ? 14 : 30)) {
       if (!p.own) shown++;
       keepP.add(p.id);
       let m = peopleMarkers.get(p.id);
       if (!m) {
         const node = document.createElement('button'); node.type = 'button'; node.classList.add('ioPerson', ...(p.own ? ['ioYou'] : [])); node.dataset.id = p.id;
-        node.innerHTML = personPinSvg(p.own) + '<span class="ioPersonName"></span>' + (p.role ? '<span class="ioPersonRole"></span>' : '');
+        node.innerHTML = (p.own || (p.tier ?? 2) > 1 ? personPinSvg(p.own) : personCrestSvg(p)) + '<span class="ioPersonName"></span>' + (p.role ? '<span class="ioPersonRole"></span>' : '');
+        if (!p.own && (p.tier ?? 2) <= 1) node.classList.add('ioNotable');
         m = new maplibregl.Marker({element: node, anchor: 'top', offset: [0, -28]}).setLngLat(p.position).addTo(map);
         node.onclick = e => { e.stopPropagation(); showPerson(m._ioPerson); };
         peopleMarkers.set(p.id, m);
@@ -764,7 +783,8 @@ export async function mountAtlas(ctx) {
     if (!p) return;
     select(p.position);
     const place = p.place ? placeInfo(p.place) : null;
-    const lines = [p.own ? 'This is you: ' + p.name + '.' : p.role ?? 'A person of note', place ? 'At ' + place.name + ' in ' + place.regionName : p.regionName ? 'Somewhere in ' + p.regionName + (p.approximate ? ' (exact whereabouts not known to you)' : '') : null];
+    const rel = {allied: 'Allied to you', realm: 'Of your realm', foreign: 'Of a foreign realm'}[p.relation];
+    const lines = [p.own ? 'This is you: ' + p.name + '.' : (p.role ?? 'A person of note') + (rel ? ' · ' + rel : ''), place ? 'At ' + place.name + ' in ' + place.regionName : p.regionName ? 'Somewhere in ' + p.regionName + (p.approximate ? ' (exact whereabouts not known to you)' : '') : null];
     const acts = personActions(p, place, state);
     if (!place && p.region) { const seat = (mapData.places ?? []).find(q => q.id === p.region); if (seat) acts.push({label: 'Show ' + seat.name + ' on the map', run: () => flyTo(seat)}); }
     if (!p.own && p.region === (state?.actor?.regionId ?? state?.region?.id)) acts.push({label: 'People of the realm', open: 'page', page: 'People of the realm'});
@@ -870,7 +890,7 @@ export async function mountAtlas(ctx) {
     }
     if (useTerrain) {
       map.addSource('dem', dem);
-      map.setTerrain({source: 'dem', exaggeration: 1});
+      map.setTerrain({source: 'dem', exaggeration: 1.6});
       map.setMaxPitch(60);
       try { map.setSky({'sky-color': '#24343d', 'horizon-color': '#56666a', 'fog-color': '#3b4b52', 'fog-ground-blend': .55, 'horizon-fog-blend': .7, 'sky-horizon-blend': .6, 'atmosphere-blend': 0}); } catch {}
     }
@@ -979,8 +999,10 @@ export async function mountAtlas(ctx) {
     const bandChanged = host.dataset.zoomBand !== band;
     if (bandChanged) { host.dataset.zoomBand = band; renderLegend(); if (host.dataset.terrain === '3d' && !map.isMoving()) map.easeTo({pitch: band === 'continent' ? 0 : band === 'region' ? 40 : 50, duration: reduced() ? 0 : 700}); }
     const wanted = new Set(), b = map.getBounds(), inView = [];
+    // a name only where its symbol was actually placed (collision may hide a lesser place's symbol)
+    let placed = null; try { if (map.getLayer('settlementArt')) placed = new Set(map.queryRenderedFeatures({layers: ['settlementArt']}).map(f => f.properties.id)); } catch {}
     for (const q of mapData.settlements ?? []) {
-      if (!rankVisible(q.rank ?? 5, z - (phone() ? .4 : 0), baseZoom ?? 2.3)) continue;
+      if (!rankVisible(q.rank ?? 5, z - (phone() ? .4 : 0), baseZoom ?? 2.3) || (placed && placed.size && !placed.has(q.id))) continue;
       const c = coord(q.mapX ?? q.x, q.mapY ?? q.y);
       if (c[0] > b.getWest() && c[0] < b.getEast() && c[1] > b.getSouth() && c[1] < b.getNorth()) inView.push([q.rank ?? 9, q, c]);
     }
@@ -995,7 +1017,7 @@ export async function mountAtlas(ctx) {
     for (const [id, m] of nameLabels) if (!wanted.has(id)) { m.remove(); nameLabels.delete(id); }
     if (bandChanged && live) renderActivity(live); else { if (live) renderPeople(); arrangeLabels(); }
   }
-  map.on('moveend', applyZoomBand); applyZoomBand();
+  map.on('moveend', () => { applyZoomBand(); map.once('idle', applyZoomBand); }); applyZoomBand();
   // Moving parties glide along today's leg (once a second; nothing runs while the atlas is hidden).
   const animator = setInterval(() => {
     if (!host.isConnected) return; // detached between a page rebuild and attach(): skip, never tear down
@@ -1038,6 +1060,8 @@ export async function mountAtlas(ctx) {
       movers: [...markers].map(([id, e]) => ({id, kind: e.item?.kind ?? 'cluster', lngLat: e.marker.getLngLat().toArray(), hit: hit(e.node)})),
       people: [...peopleMarkers].map(([id, m]) => ({id, name: m._ioPerson?.name, lngLat: m.getLngLat().toArray(), approximate: m._ioPerson?.approximate, hit: hit(m.getElement())})),
       labels: [...nameLabels].map(([id, m]) => ({id, lngLat: m.getLngLat().toArray(), shown: m.getElement().style.visibility !== 'hidden'})),
+      landmarks: globalThis.__ioAtlasLandmarks ?? null, terrain: host.dataset.terrain, pitch: map.getPitch(),
+      requests: Object.fromEntries(['raster-tile', 'raster-dem', 'baked/westmark'].map(k => [k, performance.getEntriesByType('resource').filter(e => e.name.includes(k)).length])),
       routePreview: map.getSource('io-route-preview')?._data ?? null, activeRoutes: globalThis.__ioActiveRoutes ?? 0};
   };
 

@@ -298,24 +298,31 @@ export function peopleInSight(w, viewerId, sight = atlasSight(w, viewerId), {lim
   };
   const me = w.actors[viewerId];
   if (me?.alive && !w.travel?.[viewerId] && !journeys[viewerId] && !w.warLedger?.captives?.[viewerId]) {
-    const at = where(me); if (at) people.push({id: 'person-' + hashString(viewerId).toString(36), own: true, name: me.name, region: me.regionId, regionName: w.regions[me.regionId]?.name ?? null, ...at});
+    const at = where(me); if (at) people.push({id: 'person-' + hashString(viewerId).toString(36), own: true, tier: 0, relation: 'own', name: me.name, region: me.regionId, regionName: w.regions[me.regionId]?.name ?? null, ...at});
   }
   const rulers = new Map(Object.values(w.regions).map(r => [r.owner, r]));
-  const cands = [];
+  const cands = [], office = new Map();
+  for (const p of Object.values(places)) {
+    if (p.governor && !office.has(p.governor)) office.set(p.governor, 'Governor of ' + p.name);
+    if (p.commander && !office.has(p.commander)) office.set(p.commander, 'Commander of ' + p.name);
+  }
   for (const a of Object.values(w.actors)) {
     if (!a?.alive || a.id === viewerId || a.kind !== 'npc' || a.accountId || a.id === 'rowan') continue;
     if (!sight.seen.has(a.regionId) || w.travel?.[a.id] || journeys[a.id] || w.warLedger?.captives?.[a.id] || a.soldiers > 0) continue;
     if (!nameable(sight, a)) continue;
     if (GENERIC_NAME.test(a.name ?? '')) { crowd.set(a.regionId, (crowd.get(a.regionId) ?? 0) + 1); continue; }
-    const ruled = rulers.get(a.id);
-    cands.push({a, rank: (ruled ? 0 : 1) * 1e6 - (a.renown ?? 0) * 100 - (a.influence ?? 0), role: ruled ? 'Ruler of ' + ruled.name : null});
+    // Notability from real state only: rulers; lords who hold a fief, governors and garrison commanders; then by renown.
+    const ruled = rulers.get(a.id), holds = office.get(a.id) ?? (a.fiefdom && places[a.fiefdom] ? 'Lord of ' + places[a.fiefdom].name : null);
+    const tier = ruled ? 0 : holds ? 1 : 2;
+    cands.push({a, tier, rank: tier * 1e6 - (a.renown ?? 0) * 100 - (a.influence ?? 0), role: ruled ? 'Ruler of ' + ruled.name : holds});
   }
   cands.sort((x, y) => x.rank - y.rank || (x.a.id < y.a.id ? -1 : 1));
-  for (const {a, role} of cands) {
+  for (const {a, role, tier} of cands) {
     if (people.length >= limit) break;
     const at = where(a); if (!at) continue;
     const key = at.place ?? a.regionId, n = perAt.get(key) ?? 0; if (n >= perPlace) continue; perAt.set(key, n + 1);
-    people.push({id: 'person-' + hashString(a.id).toString(36), actorId: a.id, own: false, name: a.name, role, region: a.regionId, regionName: w.regions[a.regionId]?.name ?? null, ...at});
+    const rel = relationTo(w, sight, a.id) ?? (a.regionId === me?.regionId ? 'realm' : 'foreign');
+    people.push({id: 'person-' + hashString(a.id).toString(36), actorId: a.id, own: false, name: a.name, role, tier, relation: rel, region: a.regionId, regionName: w.regions[a.regionId]?.name ?? null, ...at});
   }
   const townsfolk = [...crowd].map(([region, count]) => { const seat = regionSeat(w, region); return seat && {region, regionName: w.regions[region]?.name ?? null, count, ...staticAt(seat)}; }).filter(Boolean);
   return {people, townsfolk};

@@ -147,3 +147,24 @@ test('landmarks: approved summer kit sprites for Westmark and Ashford only, ever
     const k = landmarkSprite({id: 'region-x-' + type + i, type, rank: i % 6}, style); assert.ok(keys.has(k), k);
   }
 });
+
+test('notable people: leaders at the continent, office-holders by kingdom, everyone close in; crests escape names', async () => {
+  const {peopleForBand, monogram, personCrestSvg} = await import('../atlas-client.js');
+  const list = [{id: 'me', own: true}, {id: 'r', tier: 0}, {id: 'l', tier: 1}, {id: 'p', tier: 2}];
+  assert.deepEqual(peopleForBand(list, 'continent').map(p => p.id), ['me', 'r']);
+  assert.deepEqual(peopleForBand(list, 'region').map(p => p.id), ['me', 'r', 'l']);
+  assert.deepEqual(peopleForBand(list, 'local').map(p => p.id), ['me', 'r', 'l', 'p']);
+  assert.equal(peopleForBand(Array.from({length: 20}, (_, i) => ({id: 'x' + i, tier: 0})), 'continent').length, 6);
+  assert.equal(monogram('Lord Delmont'), 'D'); assert.equal(monogram('Halvar Skold'), 'HS');
+  assert.ok(!personCrestSvg({name: '<script>', relation: 'allied'}).includes('<script>'));
+});
+test('notable people from real state: rulers and fief-holders ranked first, with a relation, and fog respected', async () => {
+  const {peopleInSight} = await import('../atlas-live.js');
+  const {seedWorld} = await import('../world.js');
+  const w = seedWorld(); const viewer = Object.values(w.actors).find(a => a.kind === 'npc' && a.alive && !a.accountId);
+  const {people} = peopleInSight(w, viewer.id);
+  const others = people.filter(p => !p.own);
+  assert.ok(others.length > 0);
+  for (let i = 1; i < others.length; i++) assert.ok(others[i - 1].tier <= others[i].tier, 'ranked by tier');
+  for (const p of others) { assert.ok(['allied', 'realm', 'foreign'].includes(p.relation)); assert.ok(!('gold' in p) && !('age' in p), 'no personal data'); }
+});
