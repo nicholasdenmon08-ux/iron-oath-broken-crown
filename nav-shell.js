@@ -151,7 +151,13 @@ body.ioShell .pageHero h2{font-size:1.55rem;margin:0;color:var(--io-parch)}
 .ioFind{display:flex;align-items:center;gap:6px;margin:0 0 10px;padding:0 10px;border:1px solid var(--io-line);border-radius:7px;background:#120f0c;color:var(--io-mute)}
 .ioFind input{flex:1;background:none;border:0;color:var(--io-parch);padding:9px 0;font:14px system-ui;outline:none;min-width:0}
 .ioFindResults{margin:-4px 0 10px}
-.ioCrumb{display:none}
+.ioCrumb{display:flex;position:fixed;top:58px;left:248px;right:0;z-index:45;height:40px;align-items:center;gap:10px;padding:0 20px;box-sizing:border-box;background:#17140fef;border-bottom:1px solid #3a3022;color:var(--io-mute);font:13px system-ui}
+.ioCrumb .ioIconBtn{background:none;border:1px solid var(--io-line);border-radius:7px;color:var(--io-parch);min-height:30px;min-width:34px;padding:0 6px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.ioCrumb .ioIconBtn:disabled{cursor:default}
+.ioCrumb .ioPick{display:none}.ioCrumb .ioDutyM{display:none}
+.ioTrail{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ioTrail b{color:var(--io-parch);font-weight:600}
+.ioWhere{margin-left:auto;color:var(--io-gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%}
+body.ioShell #main{padding-top:112px!important}
 .ioBottom{display:none}
 .ioSheet{position:fixed;inset:0;z-index:90;display:none}
 .ioSheet.open{display:block}
@@ -174,10 +180,12 @@ body.ioShell .pageHero h2{font-size:1.55rem;margin:0;color:var(--io-parch)}
   .ioAccountMenu summary{padding:3px;border-radius:50%}.ioAccountMenu summary .ioWho{display:none}
   .ioAccountList{position:fixed;left:8px;right:8px;top:58px;width:auto}
   .ioBell{padding:6px 8px}
+  .ioTrail,.ioWhere{display:none}
+  body.ioShell #main{padding-top:106px!important}
   .ioCrumb{display:flex;position:fixed;top:52px;left:0;right:0;z-index:55;height:46px;align-items:center;gap:8px;padding:0 8px;box-sizing:border-box;background:#17140fef;border-bottom:1px solid #3a3022;backdrop-filter:blur(6px)}
-  .ioCrumb .ioPick{flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:none;border:1px solid var(--io-line);border-radius:7px;color:var(--io-parch);padding:0 10px;min-height:36px;font:600 14px system-ui;cursor:pointer;text-align:left}
+  .ioCrumb .ioPick{display:flex;flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:none;border:1px solid var(--io-line);border-radius:7px;color:var(--io-parch);padding:0 10px;min-height:36px;font:600 14px system-ui;cursor:pointer;text-align:left}
   .ioCrumb .ioPick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ioCrumb .ioPick small{color:var(--io-bronze);font-weight:600}
-  .ioCrumb .ioDutyM{color:var(--io-gold);font-size:12px;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ioCrumb .ioDutyM{display:inline;color:var(--io-gold);font-size:12px;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ioBottom{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;height:64px;padding-bottom:env(safe-area-inset-bottom);background:linear-gradient(0deg,#120f0c,#1b1712);border-top:1px solid var(--io-line)}
   .ioBottom button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;color:var(--io-mute);font:600 11px system-ui;position:relative;cursor:pointer}
   .ioBottom button[aria-current=true]{color:var(--io-gold)}
@@ -254,7 +262,7 @@ function renderAccount() {
       b.disabled = true;
       try { await nav.ctx.api('/character/select', {id: c.id}); d.open = false; await nav.ctx.refresh(); } catch (e) { import('/ui-kit.js').then(k => k.askConfirm(e.message, {title: 'Could not switch character', confirmLabel: 'OK'})); b.disabled = false; }
     });
-    b.disabled = here || !c.alive;
+    b.disabled = here || !c.alive; if (b.disabled) b.title = here ? 'You are playing this character now' : c.name + ' has died; a deceased character cannot be played';
   }
   // Characters on the other accounts of the same password sign-in (account-ui.js / login.js), loaded on first open.
   const linked = h('div', null, list); let linkedLoaded = false;
@@ -345,7 +353,12 @@ function renderRail() {
   nav.crumb.replaceChildren();
   const back = h('button', 'ioIconBtn', nav.crumb, icon('back')); back.type = 'button'; back.setAttribute('aria-label', 'Back');
   back.disabled = !canGoBack(); back.style.opacity = back.disabled ? .35 : 1; back.onclick = goBack;
+  back.title = back.disabled ? 'You are at the start of ' + (DESTINATIONS.find(d => d.id === cur.dest)?.label ?? 'this section') : 'Back to the previous page';
   const dest = DESTINATIONS.find(d => d.id === cur.dest);
+  // desktop: where you are in the game, and where your character is in the world
+  const trail = h('span', 'ioTrail', nav.crumb); trail.append((dest?.label ?? 'Account') + ' › ' + cur.group + ' › '); h('b', null, trail).textContent = cur.label;
+  const st = statusLine(nav.s), where = h('span', 'ioWhere', nav.crumb); const at = window.__ioWhere?.region === nav.s?.region?.id ? window.__ioWhere.name : null; // the settlement, read by integration-ui from /exploration
+  where.textContent = st.duty ?? (at ? 'Your character is at ' + at + ', ' + st.place : st.place ? 'Your character is in ' + st.place : '');
   const pick = h('button', 'ioPick', nav.crumb); pick.type = 'button';
   pick.innerHTML = `<small></small><span></span><span aria-hidden="true">▾</span>`;
   pick.querySelector('small').textContent = (dest?.label ?? 'Account') + ' ›'; pick.querySelector('span').textContent = cur.label;

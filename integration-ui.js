@@ -302,9 +302,20 @@ function propertyControls(ctx, section) {
     try { for (const q of (await localPlaces(api, s)).filter(q => ['village', 'fiefdom'].includes(q.type) && !q.owner && (q.soldKinds?.length ?? 0) < Object.keys(PRICES).length)) { const o = document.createElement('option'); o.value = q.id; o.dataset.sold = (q.soldKinds ?? []).join(' '); const free = Object.keys(PRICES).filter(k => !q.soldKinds?.includes(k)); o.textContent = q.name + ' — ' + q.type + (q.soldKinds?.length ? ' (for sale: ' + free.map(PRETTY).join(', ').toLowerCase() + ')' : ''); place.append(o); } }
     catch (e) { c.note(box, e.message); }
   };
-  const kind = c.select(box, Object.entries(PRICES).map(([k, v]) => [k, PRETTY(k) + ' — ' + v + ' gold']));
-  place.addEventListener('change', () => { const sold = (place.selectedOptions[0]?.dataset.sold ?? '').split(' '); for (const o of kind.options) o.disabled = sold.includes(o.value); if (kind.selectedOptions[0]?.disabled) kind.value = [...kind.options].find(o => !o.disabled)?.value ?? ''; });
-  c.button(box, 'Buy selected property', () => { if (!place.value) throw Error('Choose a place first.'); return api('/property', {action: 'buy', place: place.value, kind: kind.value}); });
+  // what you cannot afford is shown as unavailable, with the shortfall, instead of failing after the press
+  const gold = s.actor.gold ?? 0, short = k => Math.max(0, PRICES[k] - gold);
+  const kind = c.select(box, Object.entries(PRICES).map(([k, v]) => [k, PRETTY(k) + ' — ' + v + ' gold' + (short(k) ? ' (you need ' + short(k) + ' more)' : '')]));
+  const why = c.note(box, ''); why.classList.add('ioWhy');
+  const buy = c.button(box, 'Buy selected property', () => { if (!place.value) throw Error('Choose a place first.'); return api('/property', {action: 'buy', place: place.value, kind: kind.value}); });
+  const sync = () => {
+    const sold = (place.selectedOptions[0]?.dataset.sold ?? '').split(' ');
+    for (const o of kind.options) o.disabled = sold.includes(o.value) || short(o.value) > 0;
+    if (kind.selectedOptions[0]?.disabled) kind.value = [...kind.options].find(o => !o.disabled)?.value ?? kind.value;
+    const reason = !place.value ? 'Choose a place first: open the list to see what is for sale.' : sold.includes(kind.value) ? 'That kind of property is already sold here.' : short(kind.value) ? 'You have ' + gold + ' gold; a ' + kind.value + ' costs ' + PRICES[kind.value] + '. Earn gold at the Market or through Professions and missions.' : '';
+    if (buy) { buy.disabled = !!reason; buy.title = reason; }
+    why.textContent = reason; why.hidden = !reason;
+  };
+  place.addEventListener('change', sync); kind.addEventListener('change', sync); sync();
 }
 // Older controls ask players to type internal ids. Offer a picker that fills the same input.
 function idPickers(ctx, main) {
@@ -323,6 +334,18 @@ function idPickers(ctx, main) {
     pick.onchange = () => { input.value = pick.value; };
     input.hidden = true;
     input.after(pick);
+    // the actions that use this choice say so before anything is sent, instead of the server's bare refusal
+    const what = ph.replace(/\s*ID\b/, '').toLowerCase() || 'someone';
+    input.parentElement?.addEventListener('click', e => {
+      const b = e.target.closest?.('button');
+      // only actions that act on the chosen person ("the chosen ruler", "them", Appoint officer) wait for a choice
+      if (!b || input.value || !/\bchosen (?:ruler|patron|person|character|heir)\b|\bthem\b|^Appoint officer$/i.test((b.dataset.ioRaw ?? '') + ' ' + b.textContent)) return;
+      let uses = false; // only the controls between this choice and the next heading use it
+      for (let n = input.nextElementSibling; n && !/^H[1-4]$/.test(n.tagName) && !(n.tagName === 'INPUT' && n.placeholder); n = n.nextElementSibling) if (n === b || n.contains(b)) { uses = true; break; }
+      if (!uses) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      window.ioToast?.('Choose ' + (/^[aeiou]/.test(what) ? 'an ' : 'a ') + what + ' from the list first.', {error: true}); pick.focus();
+    }, true);
   }
 }
 // Very long runs of plain paragraphs (hundreds of places or inhabitants) become one summary.
@@ -473,7 +496,7 @@ function mountTown(ctx, section, force = false) {
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
   const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=40');
+    townModule ??= await import('./settlement-client.js?v=41');
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
   };
@@ -551,6 +574,36 @@ function clarifyChoices(main) {
     n.textContent = 'Your answer permanently shapes one of your traits. There is no wrong answer; the rite has four questions.';
     rite.nextElementSibling?.after(n);
   }
+}
+// The breadcrumb names the settlement the character stands in (not only the region): read once per day/region/journey.
+let whereKey = null;
+function whereAmI(ctx, s) {
+  const key = [s.day, s.region?.id, s.actor?.id, JSON.stringify(s.travel ?? null)].join('|');
+  if (whereKey === key) return; whereKey = key;
+  ctx.api('/exploration').then(ex => {
+    const here = ex.places?.find(p => p.id === ex.location), town = here?.parent ? ex.places.find(p => p.id === here.parent) : null;
+    window.__ioWhere = {region: s.region?.id, name: here ? (town && here.type === 'tavern' ? here.name + ' in ' + town.name : here.name) : null};
+    const w = document.querySelector('.ioCrumb .ioWhere');
+    if (w && here && !/^(Marching|Travelling|Army)/.test(w.textContent)) w.textContent = 'Your character is at ' + window.__ioWhere.name + ', ' + (s.region?.name ?? '');
+  }).catch(() => {});
+}
+// Actions whose server rule is known and plainly unmet are shown as unavailable, with the reason and how to
+// unlock them, instead of failing after the press. The server still decides; this only mirrors its rule.
+export function gate(button, reason) {
+  if (!button || !reason) return;
+  button.disabled = true; button.title = reason; button.setAttribute('aria-disabled', 'true');
+  const why = document.createElement('p'); why.className = 'ioNote ioWhy'; why.textContent = reason;
+  why.id = 'ioWhy' + Math.random().toString(36).slice(2, 8); button.setAttribute('aria-describedby', why.id);
+  button.after(why);
+}
+function gateKnownRules(main, s) {
+  const ruler = (s.regions ?? []).some(r => r.owner === s.actor?.id);
+  const court = sectionOf(main, 'Court');
+  const appoint = court && [...court.querySelectorAll('button')].find(b => (b.dataset.ioRaw ?? b.textContent).trim() === 'Appoint officer');
+  // intrigue.js: appointing needs a realm of your own, and the officer must be your sworn vassal in it
+  if (appoint && !ruler) gate(appoint, 'Only a ruler can appoint court officers, and only from their own sworn vassals. Hold a realm first (Realm affairs → Fealty and Succession).');
+  // intrigue.js: peace and alliance are offered ruler to ruler
+  if (court && !ruler) for (const b of court.querySelectorAll('button')) if (/^(peace|alliance)$/.test((b.dataset.ioRaw ?? '').trim())) gate(b, 'Peace and alliances are offered between rulers. You will be able to propose them once you hold a realm.');
 }
 // Generic refusals become reasons and next steps. Records the last action request so the reason can use it.
 let lastAction = null;
@@ -690,6 +743,7 @@ export function enhance(ctx) {
   const estatesPage = sectionOf(main, 'Campaigns') ?? sectionOf(main, 'Estates'); if (estatesPage) propertyControls(wrapped, estatesPage);
   journeys(wrapped, main, s);
   clarifyChoices(main);
+  gateKnownRules(main, s);
   installRefusalHelp();
   idPickers(wrapped, main);
   collapseLongLists(main);
@@ -698,6 +752,7 @@ export function enhance(ctx) {
     const p = el('p', HINTS[section.dataset.page] ?? 'Nothing to show here yet. This part of your story opens as your character gains family, holdings, offices or a calling.', section);
     p.className = 'ioEmpty';
   }
+  whereAmI(ctx, s);
   mountDefaultAtlas(wrapped, sectionOf(main, 'Map'));
   mountWardrobePage(wrapped, sectionOf(main, 'Health & gear'));
   setTimeout(() => { const d = sectionOf(main, 'Daily life'); if (d?.isConnected) mountTown(wrapped, d); }, 0);
