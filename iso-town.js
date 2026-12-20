@@ -4,7 +4,7 @@
 import {rng} from './settlement-art.js?v=3';
 import {canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=4';
 import {HW, HH, ZU} from './iso-layout.js?v=5';
-import {bakedBuilding, bakedStall, bakedWell, bakedTree, bakedProp, bakedMeta, bakedTextureKey, bakedGround, bakedGroundKey, bakedWall, bakedTower, bakedTiles, bakedTileKey, TILE_KINDS} from './baked-kit.js?v=3';
+import {bakedBuilding, bakedStall, bakedWell, bakedTree, bakedProp, bakedMeta, bakedTextureKey, bakedGround, bakedGroundKey, bakedWall, bakedTower, bakedTiles, bakedTileKey, TILE_KINDS} from './baked-kit.js?v=4';
 
 const SUN = {spring: 42, summer: 56, autumn: 34, winter: 22}; // sun elevation (degrees) by season
 const GRADE = {clear: [null, 0], rain: ['#7a8aa2', .16], storm: ['#4a5670', .26], fog: ['#c8ccd0', .22], snow: ['#dfe8f2', .1], drought: ['#ffcf80', .1]};
@@ -469,9 +469,29 @@ export function buildIsoTown(s, env) {
   // view, i.e. the far side of the town, stronger when zoomed out) and, under a clear sky, a few slow cloud shadows
   // drifting over roofs and lanes. Five textured quads at most: cheap on phones.
   let haze = null; const clouds = [];
+  // Round 5: sky and horizon at the far (top) edge of the world, coloured by the active light set (the server's hour
+  // and weather): a gradient sky, a distant ridge of hills (or the sea's horizon for ports) and, at night, a few stars.
+  // Three textured quads; trees on the edge of the countryside stand against it.
+  const LIT = BK?.lightSet ?? (view.life?.phase === 'night' ? 'night' : 'day');
   if (bakedStats.sprites > 0) {
-    if (!s.textures.exists('io-haze')) { const c = canvas(4, 256), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, 'rgba(228,214,186,.9)'); g.addColorStop(.25, 'rgba(228,214,186,.45)'); g.addColorStop(.6, 'rgba(228,214,186,0)'); g.addColorStop(1, 'rgba(228,214,186,0)'); x.fillStyle = g; x.fillRect(0, 0, 4, 256); s.textures.addCanvas('io-haze', c); }
-    haze = s.add.image(0, 0, 'io-haze').setDepth(7.95e6).setOrigin(.5);
+    const SKY = {day: ['#93aec4', '#d9ddd4', '#76847e'], evening: ['#3e4c6c', '#efb47a', '#54464c'], night: ['#060c18', '#1c2840', '#0e1420'], overcast: ['#858d93', '#c2c6c4', '#737a7a']}[LIT] ?? ['#93aec4', '#d9ddd4', '#76847e'];
+    const skyKey = 'io-sky:' + LIT, ridgeKey = 'io-ridge:' + LIT + ':' + (L.river?.kind === 'coast'), Hs = Math.max(260, Math.min(760, L.oy + 120));
+    if (!s.textures.exists(skyKey)) { const c = canvas(4, 256), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, SKY[0]); g.addColorStop(.62, SKY[1]); g.addColorStop(.8, shade(SKY[1], 1, .55)); g.addColorStop(1, shade(SKY[1], 1, 0)); x.fillStyle = g; x.fillRect(0, 0, 4, 256); s.textures.addCanvas(skyKey, c); }
+    if (!s.textures.exists(ridgeKey)) {
+      const c = canvas(512, 96), x = c.getContext('2d'), r = rng(ridgeKey), sea = L.river?.kind === 'coast';
+      if (sea) { x.fillStyle = shade(SKY[2], 1.1, .9); x.fillRect(0, 60, 512, 36); x.fillStyle = shade(SKY[1], 1.1, .35); x.fillRect(0, 60, 512, 2); } // the sea's horizon
+      for (const [base, amp, tone, a] of [[50, 26, 1.12, .55], [66, 18, 1, .85]]) { x.fillStyle = shade(SKY[2], tone, a); x.beginPath(); x.moveTo(0, 96); const p1 = r() * 6, p2 = r() * 6; for (let i = 0; i <= 512; i += 8) x.lineTo(i, base - amp * (.5 + .3 * Math.sin(i / 512 * Math.PI * 2 * 2 + p1) + .2 * Math.sin(i / 512 * Math.PI * 2 * 5 + p2)) * (sea ? .35 : 1)); x.lineTo(512, 96); x.closePath(); x.fill(); } // two seamless ridges (whole periods across the tile)
+      s.textures.addCanvas(ridgeKey, c);
+    }
+    s.add.image(0, 0, skyKey).setOrigin(0).setDisplaySize(L.width, Hs).setDepth(-4.2e5);
+    s.add.tileSprite(0, Hs * .5, L.width, 96, ridgeKey).setOrigin(0).setTileScale(2.4, 1).setDisplaySize(L.width, Hs * .2).setDepth(-4.1e5).setAlpha(LIT === 'night' ? .9 : .7);
+    if (LIT === 'night') { if (!s.textures.exists('io-stars')) { const c = canvas(512, 128), x = c.getContext('2d'), r = rng('stars'); for (let i = 0; i < 70; i++) { x.fillStyle = 'rgba(230,236,255,' + (.3 + r() * .6).toFixed(2) + ')'; x.fillRect(r() * 512, r() * 128, r() < .15 ? 2 : 1, r() < .15 ? 2 : 1); } s.textures.addCanvas('io-stars', c); } s.add.tileSprite(0, 0, L.width, 128, 'io-stars').setOrigin(0).setDisplaySize(L.width, Hs * .45).setDepth(-4.15e5); }
+    bakedStats.sky = LIT;
+  }
+  if (bakedStats.sprites > 0) {
+    const HZ = {day: '228,214,186', evening: '236,190,140', night: '40,52,80', overcast: '196,200,200'}[LIT] ?? '228,214,186';
+    if (!s.textures.exists('io-haze:' + LIT)) { const c = canvas(4, 256), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, 'rgba(' + HZ + ',.9)'); g.addColorStop(.25, 'rgba(' + HZ + ',.45)'); g.addColorStop(.6, 'rgba(' + HZ + ',0)'); g.addColorStop(1, 'rgba(' + HZ + ',0)'); x.fillStyle = g; x.fillRect(0, 0, 4, 256); s.textures.addCanvas('io-haze:' + LIT, c); }
+    haze = s.add.image(0, 0, 'io-haze:' + LIT).setDepth(7.95e6).setOrigin(.5);
     if (cond === 'clear' || cond === 'drought') {
       if (!s.textures.exists('io-cloud')) { const c = canvas(256, 128), x = c.getContext('2d'), r = rng('cloud'); x.scale(1, .5); for (let i = 0; i < 9; i++) { const cx = 60 + r() * 136, cy = 70 + r() * 116, rad = 34 + r() * 40, g = x.createRadialGradient(cx, cy, 0, cx, cy, rad); g.addColorStop(0, 'rgba(24,20,12,.5)'); g.addColorStop(1, 'rgba(24,20,12,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); } s.textures.addCanvas('io-cloud', c); }
       for (let i = 0; i < (MOBILE ? 2 : 4); i++) { const r = rng('cloud:' + view.place.id + ':' + i), img = s.add.image(r() * L.width, L.height * (.15 + r() * .7), 'io-cloud').setDepth(7.9e6).setAlpha(.55).setScale(6 + r() * 5); clouds.push(img); s.tweens.add({targets: img, x: img.x + L.width * (.35 + r() * .3), y: img.y - L.height * .1, duration: 140000 + r() * 90000, yoyo: true, repeat: -1, ease: 'Sine.inOut'}); }
@@ -483,18 +503,20 @@ export function buildIsoTown(s, env) {
   let graded = null, lanterns = 0, sunwash = null;
   if (bakedStats.sprites > 0) {
     const phase = view.life?.phase ?? 'midday', dusk = phase === 'dawn' || phase === 'evening', night = phase === 'night', wet = ['rain', 'storm', 'fog', 'snow'].includes(cond);
+    const litSet = BK?.lightSet ?? 'day'; bakedStats.lightSet = litSet;
     try {
       const cm = cam.filters?.internal?.addColorMatrix?.();
       if (cm?.colorMatrix) {
-        const M = cm.colorMatrix; M.saturate(night ? -.35 : wet ? -.3 : dusk ? -.1 : -.2);
-        M.multiply(night ? [.48, 0, 0, 0, 0, 0, .56, 0, 0, 0, 0, 0, .8, 0, .02, 0, 0, 0, 1, 0]
-          : dusk ? [1.07, 0, 0, 0, 0, 0, .96, 0, 0, 0, 0, 0, .84, 0, .03, 0, 0, 0, 1, 0]
+        // round 5: when the sprites themselves were baked under this light (BK.lightSet), the grade only finishes it
+        const M = cm.colorMatrix; M.saturate(night ? (litSet === 'night' ? -.15 : -.35) : wet ? (litSet === 'overcast' ? -.12 : -.3) : dusk ? -.1 : -.2);
+        M.multiply(night ? (litSet === 'night' ? [.8, 0, 0, 0, 0, 0, .84, 0, 0, 0, 0, 0, .96, 0, .01, 0, 0, 0, 1, 0] : [.48, 0, 0, 0, 0, 0, .56, 0, 0, 0, 0, 0, .8, 0, .02, 0, 0, 0, 1, 0])
+          : dusk ? (litSet === 'evening' ? [1.02, 0, 0, 0, 0, 0, .98, 0, 0, 0, 0, 0, .94, 0, .02, 0, 0, 0, 1, 0] : [1.07, 0, 0, 0, 0, 0, .96, 0, 0, 0, 0, 0, .84, 0, .03, 0, 0, 0, 1, 0])
           : [1.05, 0, 0, 0, -.012, 0, 1.0, 0, 0, -.004, 0, 0, .9, 0, .03, 0, 0, 0, 1, 0], true);  // warm gain in the highlights, a cool lift in the shadows
         M.contrast(night ? .12 : dusk ? .1 : .08, true); graded = phase; s.events.once('shutdown', () => { try { cam.filters.internal.remove(cm); } catch {} });
       }
     } catch (e) { graded = null; }
     if (!s.textures.exists('io-sunwash')) { const c = canvas(256, 160), x = c.getContext('2d'), g = x.createRadialGradient(0, 170, 10, 0, 170, 300); g.addColorStop(0, 'rgba(255,186,110,1)'); g.addColorStop(.45, 'rgba(255,186,110,.35)'); g.addColorStop(1, 'rgba(255,186,110,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 160); s.textures.addCanvas('io-sunwash', c); }
-    if (!night && !wet) sunwash = s.add.image(0, 0, 'io-sunwash').setDepth(8.25e6).setOrigin(.5).setBlendMode(PH.BlendModes.SCREEN).setAlpha(dusk ? .28 : .18); // low sun from the south-west (lower left)
+    if (!night && !wet) sunwash = s.add.image(0, 0, 'io-sunwash').setDepth(8.25e6).setOrigin(.5).setBlendMode(PH.BlendModes.SCREEN).setAlpha(dusk ? (litSet === 'evening' ? .14 : .28) : .18); // low sun from the south-west (lower left)
     if (dusk || night || cond === 'storm') {
       if (!s.textures.exists('io-glow')) { const c = canvas(64, 64), x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,214,150,1)'); g.addColorStop(.25, 'rgba(255,170,80,.55)'); g.addColorStop(1, 'rgba(255,140,50,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); s.textures.addCanvas('io-glow', c); }
       for (const b of L.buildings) {

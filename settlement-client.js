@@ -8,8 +8,8 @@ import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, ch
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=4';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=16';
-import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS} from './baked-kit.js?v=3';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=17';
+import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
 import {styleFor} from './regional-styles.js?v=2';
 
 let instance = null, PH = null, refreshing = null;
@@ -548,6 +548,8 @@ async function createInstance(host, ctx) {
   if (ctx.isCurrent && !ctx.isCurrent()) { destroyed = true; root.remove(); return self; }
   // Paint the town's art in time slices before the scene starts (controls stay responsive; nearest first).
   baked = await loadBaked(view.region?.name); // lazy: only settlements of a kit kingdom fetch it
+  // round 5: the server's hour and weather pick one baked light set (day, evening, night, overcast); only that set loads
+  if (baked) baked = bakedLightView(baked, bakedLightSet(view.life?.phase, view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear')));
   if (!venue) { try { const t = performance.now(); loadingCard('Drawing ' + view.place.name + '\u2026'); await prepaintTown(townEnvBase(), loadingProgress); globalThis.__ioSettlementPrepaintMs = Math.round(performance.now() - t); } catch (e) { console.warn('prepaint', e); } }
   tr('prepainted');
   if (destroyed || (ctx.isCurrent && !ctx.isCurrent())) { destroyed = true; root.remove(); return self; }

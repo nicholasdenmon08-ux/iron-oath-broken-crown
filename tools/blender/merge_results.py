@@ -37,13 +37,25 @@ def main(src, dry):
     for k, t in newt.items():
         if t.get('approval') != APPROVAL: sys.exit('refusing tiles ' + k)
         for season in ('summer', 'winter'): files += list((t.get(season) or {}).values())
+    # round 5: baked light sets (hd.py --light): merged per sprite and set, only onto a local day sprite of the same size
+    newl = []
+    for s in job.get('sprites', []):
+        for ls, l in (s.get('lights') or {}).items():
+            if not os.path.exists(os.path.join(src, l['file'])): continue
+            base = have.get(s['key'])
+            if not base or base.get('size') != l.get('size'): print('skip light', s['key'], ls, '(no local day sprite of that size)'); continue
+            if json.dumps(((base.get('lights') or {}).get(ls) or {}).get('generator'), sort_keys=True) == json.dumps(l.get('generator'), sort_keys=True): continue
+            if s.get('approval') != APPROVAL: sys.exit('refusing ' + s['key'] + ': approval must stay pending')
+            newl.append((s['key'], ls, l)); files += [l['file']] + [x['file'] for x in (l.get('mobile'), l.get('shadow')) if x]
     for f in files:
         if not NAME.match(f): sys.exit('refusing file name ' + f)
         if not os.path.exists(os.path.join(src, f)): sys.exit('missing ' + f)
-    print(len(new), 'sprites,', len(newg), 'grounds,', len(newt), 'tile sets,', len(files), 'files to merge')
+    print(len(new), 'sprites,', len(newl), 'light-set entries,', len(newg), 'grounds,', len(newt), 'tile sets,', len(files), 'files to merge')
     if dry: return
     for f in files: shutil.copy2(os.path.join(src, f), os.path.join(DST, f))
     have.update({s['key']: s for s in new}); grounds.update({g['place']: g for g in newg})
+    for key, ls, l in newl: have[key].setdefault('lights', {})[ls] = l
+    if newl: local['lightSets'] = sorted(set(local.get('lightSets') or ['day']) | {ls for _, ls, _ in newl} | {'day'})
     local['sprites'] = sorted(have.values(), key=lambda s: s['key'])
     if grounds: local['grounds'] = list(grounds.values())
     if newt: local.setdefault('tiles', {}).update(newt)
