@@ -17,7 +17,30 @@ export const FORMS=Object.freeze({
   compendium:{label:'Compendium',days:60,minRead:2},
   commentary:{label:'Commentary',days:15,source:true},
   translation:{label:'Translation',days:20,source:true},
-  chronicle:{label:'Chronicle',days:25,field:'history'}
+  chronicle:{label:'Chronicle',days:25,field:'history'},
+  memoir:{label:'Memoir',days:20,field:'history'},
+  account:{label:'Account',days:10,field:'history',subject:true},
+  record:{label:'Archival record',days:0,field:'history',archival:true}
+});
+// Reliability classes. Set once when a work is written or deposited and never changed afterwards: documented
+// events (chronicles compiled from the public record, verified archival records), personal recollections
+// (memoirs, recollections deposited by a named witness), disputed accounts (partisan accounts, rumours and
+// legends) and works of learning. Copies, commentaries and translations keep the class of their root work.
+// The classes are never merged: catalogues and the disputes view keep them in separate columns, and nothing
+// (agreement between accounts, later verification, copying, restoration) upgrades one class into another.
+export const RELIABILITY=Object.freeze({documented:'Documented record',recollection:'Personal recollection',disputed:'Disputed account',scholarly:'Work of learning'});
+const FORM_RELIABILITY={chronicle:'documented',memoir:'recollection',account:'disputed'};
+export const MEMOIR_INTERVAL=180,DEPOSIT_DAILY_LIMIT=20,RECORD_LIMIT=2000;
+// Closed vocabulary for what an account claims about a public event (no free text).
+export const CLAIMS=Object.freeze({
+  death:['a natural passing','a death hastened by neglect','a death under suspicious circumstances'],
+  marriage:['a match of affection','a match of policy','a match forced by circumstance'],
+  'coming-of-age':['a worthy heir come of age','an untested youth come of age'],
+  'sovereignty-changed':['a rightful succession','a usurpation','a conquest won by arms'],
+  'food-shortage':['an act of heaven','the failure of the lords','the hoarding of merchants'],
+  'food-recovery':['the wisdom of the lords','the labour of the common folk','good fortune alone'],
+  'institution-threatened':['a just reckoning','a persecution of learning','the folly of its keepers'],
+  record:['as the record states','embellished in the telling','a fabrication by rivals']
 });
 export const ACCESS=Object.freeze(['public','restricted','secret']);
 // Small, documented costs paid to the regional treasury (materials: vellum, ink, binding).
@@ -33,7 +56,7 @@ const DECAY={actor:.02,unattended:.05,library:.005,institution:.006,place:.008,s
 const NPC={startsPerWeek:3,copiesPerWeek:2,maxProjects:40,candidates:500,reindexDays:28,chronicleEvery:90,stallLimit:60};
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 const round1=x=>Math.round(x*10)/10;
-const adult=a=>!!a?.alive&&a.age>=18&&!a.provisionalAge;
+const adult=a=>!!a?.alive&&(a.age>=18||a.kind==='authority'&&a.age==null)&&!a.provisionalAge; // canonical authorities (Rowan) carry no age and are adults
 const traveling=(w,id)=>!!(w.travel?.[id]||w.exploration?.journeys?.[id]);
 const captive=(w,id)=>!!w.warLedger?.captives?.[id];
 const mastery=c=>clamp(Math.floor((c?.xp??0)/2),0,100);
@@ -50,11 +73,15 @@ export function migrateKnowledge(w){
   s.library.recoveredSeen??=w.institutions?.records?.[LIBRARY]?.recoveredManuscripts??0;
   s.npc??={};s.npc.candidates??=[];s.npc.indexedDay??=-1;
   s.lastDay??=-1;s.lastDecay??=w.day??0;s.dirty??=true;
+  s.library.readers??={};s.recordKeys??={};s.recordDays??={};
   for(const m of Object.values(s.manuscripts)){m.authors??=[];m.copies??=[];m.provenance??=[];m.derivedFrom??=[];m.grants??=[];m.access??='public';m.status??='extant';m.anonymous??=false;}
+  for(const m of Object.values(s.manuscripts))m.reliability??=legacyReliability(s,m);
   for(const c of Object.values(s.copies)){c.condition??=100;c.fidelity??=100;c.provenance??=[];}
   return s;
 }
 const state=migrateKnowledge;
+function legacyReliability(s,m){let x=m,guard=0;while(x&&(x.form==='commentary'||x.form==='translation')&&x.derivedFrom?.[0]&&guard++<20){const up=s.manuscripts[x.derivedFrom[0]];if(!up)break;if(up.reliability)return up.reliability;x=up;}return FORM_RELIABILITY[x?.form]??'scholarly';}
+export function reliabilityFor(form,src){if((form==='commentary'||form==='translation')&&src)return src.reliability??'scholarly';return FORM_RELIABILITY[form]??'scholarly';}
 function learner(w,id){const s=state(w);const l=s.learning[id]??={fields:{},read:{},reputation:0,authored:[]};l.fields??={};l.read??={};l.reputation??=0;l.authored??=[];return l;}
 function log(w,type,detail){const s=state(w),e={day:w.day,type,...detail};s.events.push(e);if(s.events.length>500)s.events.shift();return e;}
 
@@ -64,6 +91,7 @@ export function baseKnowledge(a,field){
   for(const [p,c] of Object.entries(a.professions??{})){if(!PROFESSION_FIELDS[p]?.includes(field))continue;const v=15+Math.floor(mastery(c)/2)+(c.level??0)*6;best=Math.max(best,c.active?v:Math.floor(v/2));}
   if(field==='letters'&&Object.entries(a.professions??{}).some(([p,c])=>c?.active&&LITERATE.has(p)))best=Math.max(best,25);
   if(a.ambition==='knowledge'&&a.age>=16){const v=18+Math.min(12,Math.floor(Math.max(0,a.age-18)/3));if(field==='letters')best=Math.max(best,25,v);else if(field==='history'||field==='natural-philosophy')best=Math.max(best,v);}
+  if(a.enduringOath==='preserve-grand-library')best=Math.max(best,{letters:60,history:50,languages:40,law:30}[field]??0); // the Keeper of the Grand Library
   return clamp(best,0,100);
 }
 export function knowledgeOf(w,id,field){const a=w.actors?.[id];if(!a)return 0;return clamp(Math.max(w.knowledge?.learning?.[id]?.fields?.[field]??0,baseKnowledge(a,field)),0,100);}
@@ -92,7 +120,7 @@ function physicalAccess(w,id,c){if(c.holder==='actor:'+id)return true;const v=re
 // ---------- access ----------
 const isAuthor=(m,id)=>m.authors.includes(id);
 function affiliated(w,instId,id){const i=w.institutions?.records?.[instId];if(!i)return false;return !!(i.members?.[id]||i.politics?.alumni?.[id]||i.politics?.patrons?.[id]||i.keeper===id||i.leader===id);}
-function holderAffiliated(w,holder,id){if(holder==='actor:'+id)return true;if(holder===LIBRARY)return affiliated(w,LIBRARY,id);if(holder.startsWith('institution:'))return affiliated(w,holder.slice(12),id);if(holder.startsWith('place:')){const a=w.actors[id],p=w.geography?.places?.[holder.slice(6)];return !!(a?.professions?.clergy?.active&&p&&a.regionId===p.region);}return false;}
+function holderAffiliated(w,holder,id){if(holder==='actor:'+id)return true;if(holder===LIBRARY)return affiliated(w,LIBRARY,id)||(w.knowledge?.library?.readers?.[id]??-1)>=w.day;if(holder.startsWith('institution:'))return affiliated(w,holder.slice(12),id);if(holder.startsWith('place:')){const a=w.actors[id],p=w.geography?.places?.[holder.slice(6)];return !!(a?.professions?.clergy?.active&&p&&a.regionId===p.region);}return false;}
 const liveCopies=(w,m)=>m.copies.map(c=>w.knowledge.copies[c]).filter(c=>c&&!c.destroyed);
 export function canKnowExists(w,viewer,m){if(m.access!=='secret')return true;if(!viewer)return false;return isAuthor(m,viewer)||m.grants.includes(viewer)||liveCopies(w,m).some(c=>c.holder==='actor:'+viewer);}
 export function canRead(w,viewer,m,copy){
@@ -105,18 +133,18 @@ export function canRead(w,viewer,m,copy){
 }
 
 // ---------- chronicle privacy ----------
-function subjectPublic(w,id,hidden){
+function subjectPublic(w,id,hidden,consent){
   const a=w.actors?.[id];if(!a||hidden.has(id))return false;
   if(a.concealed||a.hidden||a.incognito||a.disguised||a.secretIdentity)return false;
   if(!(a.age>=18)||a.provisionalAge)return false; // minors' details are never chronicled
-  if(a.kind==='player'&&a.shareLifeNews!==true)return false; // players opt in to life news
+  if(a.kind==='player'&&a.shareLifeNews!==true&&!consent?.has(id))return false; // players opt in to life news (a memoirist consents for themselves only)
   return a.kind==='npc'||a.kind==='player';
 }
 // Redacts a list of raw events into public chronicle entries. viewerId is accepted for API symmetry but
 // chronicles are public documents: they are always redacted as for an anonymous reader (viewer null),
 // so a guardian never leaks a protected heir by writing or reading a chronicle.
-export function redactChronicle(w,events){
-  const hidden=hiddenHeirs(w,null),out=[];
+export function redactChronicle(w,events,{consent}={}){
+  const hidden=hiddenHeirs(w,null),out=[];consent=consent?new Set(consent):null;
   for(const e of events??[]){
     if(!e||!PUBLIC_TYPES.has(e.type)||!Number.isFinite(e.day))continue;
     const entry={day:e.day,type:e.type};
@@ -127,10 +155,10 @@ export function redactChronicle(w,events){
       if(e.type==='manuscript-authored'&&!m.anonymous){const names=m.authors.filter(x=>subjectPublic(w,x,hidden));if(names.length===m.authors.length)entry.authors=names.map(x=>({id:x,name:w.actors[x].name}));}
       out.push(entry);continue;
     }
-    if(e.actor!=null){if(!subjectPublic(w,e.actor,hidden))continue;entry.actor=e.actor;entry.name=w.actors[e.actor].name;}
+    if(e.actor!=null){if(!subjectPublic(w,e.actor,hidden,consent))continue;entry.actor=e.actor;entry.name=w.actors[e.actor].name;}
     const related=(e.related??[]).filter(x=>typeof x==='string');
-    if(e.type==='marriage'&&related.some(x=>!subjectPublic(w,x,hidden)))continue; // never half-reveal a private union
-    if(e.actor!=null||related.length)entry.related=related.filter(x=>subjectPublic(w,x,hidden)).map(x=>({id:x,name:w.actors[x].name}));
+    if(e.type==='marriage'&&related.some(x=>!subjectPublic(w,x,hidden,consent)))continue; // never half-reveal a private union
+    if(e.actor!=null||related.length)entry.related=related.filter(x=>subjectPublic(w,x,hidden,consent)).map(x=>({id:x,name:w.actors[x].name}));
     out.push(entry);
   }
   return out;
@@ -146,6 +174,38 @@ function compileChronicle(w,region,from,to){
   return {entries:entries.slice(0,200),truncated:Math.max(0,entries.length-200)};
 }
 
+// ---------- historical subjects, memoirs and accounts ----------
+const SUBJECT_LABEL={death:'the Death of',marriage:'the Marriage of','coming-of-age':'the Coming of Age of','sovereignty-changed':'the Change of Sovereignty in','food-shortage':'the Shortage in','food-recovery':'the Recovery of Harvests in','institution-threatened':'the Threat to Learning in'};
+export const subjectKey=e=>`${e.type}:${e.day}:${e.region??''}:${e.actor??''}`;
+// Public events an author in this region could write an account of: the redacted public record of the past year,
+// plus non-secret deposited archival records (heirlooms, battles, deeds). Nothing private ever becomes a subject.
+export function publicSubjects(w,region){
+  const out=[];
+  if(region){
+    const {entries}=compileChronicle(w,region,Math.max(0,(w.day??0)-365),w.day??0);
+    for(const e of entries){if(!CLAIMS[e.type])continue;const name=e.name??w.regions?.[e.region??region]?.name??'the Realm';out.push({key:subjectKey(e),type:e.type,day:e.day,region:e.region??region,actor:e.actor??null,label:`${SUBJECT_LABEL[e.type]} ${name}${e.actor?'':', Day '+e.day}`});}
+  }
+  for(const m of Object.values(w.knowledge?.manuscripts??{}))if(m.archival&&m.status==='extant'&&m.access==='public'&&m.subject)out.push({key:'record:'+m.id,type:'record',day:m.eventDay??m.day,region:m.region??null,actor:null,label:m.subject.name,record:m.id});
+  const seen=new Set();return out.filter(x=>!seen.has(x.key)&&seen.add(x.key)).slice(-200);
+}
+function resolveSubject(w,key,region){if(typeof key!=='string'||key.length>160)return null;if(key.startsWith('record:'))return publicSubjects(w,null).find(x=>x.key===key)??null;return publicSubjects(w,region).find(x=>x.key===key)??null;}
+const ROWAN_RECOLLECTIONS=new Set(['plan opened','plan closed','assessed grievances','funded relief','research','road acquaintance','commissioned a copy','began memoir','began chronicle','wrote to a scholar','issued summons','received a summoned reader']);
+function compileMemoir(w,id){
+  const raw=[];for(const e of w.chronicles?.events??[])if(e.actor===id||e.related?.includes(id))raw.push({...e,region:w.actors?.[e.actor]?.regionId});
+  const entries=redactChronicle(w,raw,{consent:[id]}).map(e=>({...e,region:undefined}));
+  for(const mid of w.knowledge?.learning?.[id]?.authored??[]){const m=w.knowledge.manuscripts[mid];if(m&&m.access!=='secret'&&!m.anonymous&&m.form!=='memoir')entries.push({day:m.day,type:'manuscript-authored',manuscript:m.id,title:m.title});}
+  // The Keeper's own journal: civic deeds only, at least 30 days old (never where the keeper is now), no sums.
+  if(id==='rowan')for(const e of w.rowanHouse?.chronicle??[])if(ROWAN_RECOLLECTIONS.has(e.event)&&(w.day-e.day)>=30)entries.push({day:e.day,type:'recollection',event:e.event,...(w.regions?.[e.detail]?{region:e.detail}:{})});
+  entries.sort((a,b)=>a.day-b.day||String(a.type).localeCompare(String(b.type)));
+  return {entries:entries.slice(-200),truncated:Math.max(0,entries.length-200)};
+}
+function chooseClaim(w,id,subject,secret){
+  const list=CLAIMS[subject.type]??CLAIMS.record,a=w.actors[id],home=w.regions?.[a?.regionId],there=w.regions?.[subject.region];
+  const loyal=!!(home?.owner&&there?.owner&&home.owner===there.owner),r=roll(secret,'claim',id,subject.key);
+  const idx=subject.type==='record'?Math.floor(r*list.length):loyal?(r<.7?0:1):(r<.5?1:Math.min(2,list.length-1));
+  return {claim:list[Math.min(idx,list.length-1)],standpoint:home?.name??null};
+}
+
 // ---------- titles (canonical vocabulary only) ----------
 const ROMAN=['','',' II',' III',' IV',' V',' VI',' VII',' VIII',' IX',' X'];
 function rootTitle(w,m){let x=m,guard=0;while(x&&(x.form==='commentary'||x.form==='translation')&&x.derivedFrom[0]&&guard++<20)x=w.knowledge.manuscripts[x.derivedFrom[0]];return x?.title??m.title;}
@@ -157,6 +217,8 @@ function composeTitle(w,p,src){
   else if(p.form==='compendium')t=`The ${place} Compendium of ${f}`;
   else if(p.form==='commentary')t=`Commentary upon ${rootTitle(w,src)}`;
   else if(p.form==='translation')t=`${rootTitle(w,src)}, rendered in the ${p.language} tongue`;
+  else if(p.form==='memoir'){const a=w.actors[p.actor];t=p.anonymous||!a||a.concealed||a.hidden||a.incognito||a.disguised||a.secretIdentity?'The Recollections of an Unnamed Hand':`The Recollections of ${a.name}`;}
+  else if(p.form==='account')t=`An Account of ${p.subjectLabel??'Events Past'}`;
   else t=`Chronicle of ${place}, Days ${p.chronicleFrom} to ${w.day}`;
   t=t.slice(0,140);
   const n=Object.values(w.knowledge.manuscripts).filter(m=>m.baseTitle===t).length+1;
@@ -174,25 +236,29 @@ function validateResearch(w,id,b){
   const a=requireAvailable(w,id);requireAdult(a);
   if(!isLiterate(w,id))throw Error('Authorship requires literacy');
   if(activeProject(w,id))throw Error('Already engaged in a scholarly project');
-  const form=FORMS[b.form];if(!form)throw Error('Unknown manuscript form');
+  const form=FORMS[b.form];if(!form||form.archival)throw Error('Unknown manuscript form');
   const field=form.field??b.field;
   let src=null,srcCopy=null,language=languageOf(w,a.regionId);
-  if(form.source){srcCopy=getCopy(w,b.source);src=state(w).manuscripts[srcCopy.manuscript];if(!physicalAccess(w,id,srcCopy))throw Error('You must be with the source manuscript');if(!canRead(w,id,src,srcCopy))throw Error('The source manuscript is restricted');}
+  if(form.source){srcCopy=getCopy(w,b.source);src=state(w).manuscripts[srcCopy.manuscript];if(src.archival)throw Error('Archival records are consulted, not glossed or translated');if(!physicalAccess(w,id,srcCopy))throw Error('You must be with the source manuscript');if(!canRead(w,id,src,srcCopy))throw Error('The source manuscript is restricted');}
   const f=form.source?src.field:field;
   if(!Object.hasOwn(FIELDS,f))throw Error('Unknown field of knowledge');
   if(b.form==='translation'){if(!languages(w).includes(b.language)||b.language===src.language)throw Error('Choose a different canonical language');if(knowledgeOf(w,id,'languages')<THRESHOLDS.translate)throw Error('Translation requires greater command of languages');language=b.language;}
-  else if(knowledgeOf(w,id,f)<THRESHOLDS.author)throw Error(`Authorship requires greater knowledge of ${FIELDS[f]}`);
+  else if(b.form!=='memoir'&&b.form!=='account'&&knowledgeOf(w,id,f)<THRESHOLDS.author)throw Error(`Authorship requires greater knowledge of ${FIELDS[f]}`);
+  if(b.form==='memoir'){const last=learner(w,id).lastMemoir;if(Number.isFinite(last)&&w.day-last<MEMOIR_INTERVAL)throw Error(`A new memoir needs more life lived: ${MEMOIR_INTERVAL} days between memoirs`);}
+  let subject=null;
+  if(b.form==='account'){subject=resolveSubject(w,b.subject,a.regionId);if(!subject)throw Error('Choose a public event recorded in your region within the year, or an archival record');if(Object.values(state(w).manuscripts).some(m=>m.form==='account'&&m.subject?.key===subject.key&&m.authors.includes(id))||Object.values(state(w).projects).some(p=>p.status==='active'&&p.subject===subject.key&&p.actor===id))throw Error('You have already given your account of this');}
   if(form.minRead){const read=Object.keys(learner(w,id).read).filter(m=>state(w).manuscripts[m]?.field===f).length;if(read<form.minRead)throw Error(`A compendium requires study of ${form.minRead} works in the field`);}
   let venue=null;if(b.venue&&b.venue!=='self'){venue=resolveVenue(w,b.venue);if(!venue)throw Error('Unknown library or scriptorium');if(!venue.open)throw Error(`${venue.label} is closed`);if(!presentAt(w,id,venue))throw Error(`You must be present at ${venue.label}`);}
   const access=b.access??'public';if(!ACCESS.includes(access))throw Error('Invalid access level');
   if(b.deposit&&(!venue||access==='secret'))throw Error('Only non-secret works written at a library may be deposited');
   if(!(a.gold>=COSTS.research))throw Error(`Requires ${COSTS.research} gold for writing materials`);
-  return {a,form,field:f,src,srcCopy,language,venue,access};
+  return {a,form,field:f,src,srcCopy,language,venue,access,subject};
 }
 function startResearch(w,id,b,v){
   const s=state(w);payMaterials(w,id,COSTS.research,'writing materials');
   const key='proj-'+(++s.projectSerial);
-  s.projects[key]={id:key,kind:'author',status:'active',actor:id,coauthors:[],field:v.field,form:b.form,source:v.srcCopy?.id??null,sourceManuscript:v.src?.id??null,language:v.language,venue:v.venue?.key??null,region:v.a.regionId,started:w.day,progress:0,required:v.form.days,stalled:0,access:v.access,anonymous:b.anonymous===true,open:b.open===true,deposit:b.deposit===true,chronicleFrom:b.form==='chronicle'?Math.max(0,(s.chronicleCursor[v.a.regionId]??w.day-365)+1,w.day-365):null,worked:{}};
+  s.projects[key]={id:key,kind:'author',status:'active',actor:id,coauthors:[],field:v.field,form:b.form,source:v.srcCopy?.id??null,sourceManuscript:v.src?.id??null,language:v.language,venue:v.venue?.key??null,region:v.a.regionId,started:w.day,progress:0,required:v.form.days,stalled:0,access:v.access,anonymous:b.anonymous===true,open:b.open===true,deposit:b.deposit===true,chronicleFrom:b.form==='chronicle'?Math.max(0,(s.chronicleCursor[v.a.regionId]??w.day-365)+1,w.day-365):null,worked:{},...(v.subject?{subject:v.subject.key,subjectType:v.subject.type,subjectLabel:v.subject.label,subjectRegion:v.subject.region,subjectRecord:v.subject.record??null}:{})};
+  if(b.form==='memoir')learner(w,id).lastMemoir=w.day;
   return s.projects[key];
 }
 function startCopy(w,id,b,{charge=true,payer=null,courier=false}={}){
@@ -235,7 +301,9 @@ function completeAuthor(w,p,secret){
   const quality=clamp(Math.round(q),1,100);
   const {title,baseTitle}=composeTitle(w,p,src);
   const id='ms-'+(++s.serial);
-  const m=s.manuscripts[id]={id,title,baseTitle,field:p.field,form:p.form,authors:[p.actor,...p.coauthors],anonymous:p.anonymous,day:w.day,started:p.started,language:p.language,quality,access:p.access,status:'extant',copies:[],derivedFrom:src?[src.id]:[],provenance:[{day:w.day,event:'authored',actor:p.actor,venue:p.venue}],grants:[],region:p.region,venue:p.venue};
+  const m=s.manuscripts[id]={id,title,baseTitle,field:p.field,form:p.form,authors:[p.actor,...p.coauthors],anonymous:p.anonymous,day:w.day,started:p.started,language:p.language,quality,access:p.access,status:'extant',copies:[],derivedFrom:src?[src.id]:[],provenance:[{day:w.day,event:'authored',actor:p.actor,venue:p.venue}],grants:[],region:p.region,venue:p.venue,reliability:reliabilityFor(p.form,src)};
+  if(p.form==='memoir'){const c=compileMemoir(w,p.actor);m.memoirOf=p.actor;m.entries=c.entries;m.truncated=c.truncated;}
+  if(p.form==='account'){const subject={key:p.subject,type:p.subjectType,label:p.subjectLabel,region:p.subjectRegion,record:p.subjectRecord};const c=chooseClaim(w,p.actor,subject,secret);m.subject={key:p.subject,type:p.subjectType,label:p.subjectLabel,region:p.subjectRegion??null,record:p.subjectRecord??null};m.claim=c.claim;m.standpoint=c.standpoint;}
   if(p.form==='chronicle'){const c=compileChronicle(w,p.region,p.chronicleFrom,w.day);m.entries=c.entries;m.truncated=c.truncated;m.covers={from:p.chronicleFrom,to:w.day,region:p.region};s.chronicleCursor[p.region]=w.day;}
   const holder=p.deposit&&v&&v.open&&p.access!=='secret'?v.key:'actor:'+p.actor;
   newCopy(w,m,holder,p.actor,{autograph:true});
@@ -288,7 +356,7 @@ export function studyManuscript(w,id,copyId,{turn=false}={}){
   const v=resolveVenue(w,c.holder),sessions=l.read[m.id]??0,current=knowledgeOf(w,id,m.field);
   const foreign=m.language!==languageOf(w,a.regionId)?(knowledgeOf(w,id,'languages')>=THRESHOLDS.translate?.8:.3):1;
   const ceiling=m.quality*c.fidelity/100;
-  let gain=ceiling>current?Math.max(.2,(ceiling-current)*.08)*(v?.studyMult??1)*foreign/(1+sessions*.25):0;
+  let gain=m.archival?0:ceiling>current?Math.max(.2,(ceiling-current)*.08)*(v?.studyMult??1)*foreign/(1+sessions*.25):0;
   gain=learn(w,id,m.field,Math.min(5,gain));
   if(m.form==='primer'&&knowledgeOf(w,id,'letters')<30)learn(w,id,'letters',1);
   l.read[m.id]=sessions+1;l.lastStudy=w.day;
@@ -357,7 +425,7 @@ function markDestroyed(w,s){
 }
 function recomputeLevels(w,s){
   const reg={},inst={};
-  for(const c of Object.values(s.copies)){if(c.destroyed)continue;const m=s.manuscripts[c.manuscript];if(m.access==='secret')continue;const v=Math.round(m.quality*c.fidelity/100),r=copyRegion(w,c);
+  for(const c of Object.values(s.copies)){if(c.destroyed)continue;const m=s.manuscripts[c.manuscript];if(m.access==='secret'||m.archival)continue;const v=Math.round(m.quality*c.fidelity/100),r=copyRegion(w,c);
     if(r){(reg[r]??={});reg[r][m.field]=Math.max(reg[r][m.field]??0,v);}
     if(!c.holder.startsWith('actor:')){(inst[c.holder]??={});inst[c.holder][m.field]=Math.max(inst[c.holder][m.field]??0,v);}}
   for(const [r,fs] of Object.entries(reg))for(const [f,v] of Object.entries(fs))if(v>(s.regionLevels[r]?.[f]??0))log(w,'field-advanced',{region:r,field:f,level:v});
@@ -389,13 +457,13 @@ function npcAutonomy(w,s,secret){
     let b={form:r<.6?'treatise':'primer',field,access:'public'};
     const cursor=s.chronicleCursor[a.regionId]??-Infinity;
     if(knowledgeOf(w,id,'history')>=THRESHOLDS.author&&w.day-cursor>=NPC.chronicleEvery&&r<.35)b={form:'chronicle',access:'public'};
-    else if(r>=.85){const src=Object.values(s.copies).find(c=>!c.destroyed&&!c.holder.startsWith('actor:')&&s.manuscripts[c.manuscript].field===field&&s.manuscripts[c.manuscript].access==='public'&&s.manuscripts[c.manuscript].form!=='commentary'&&physicalAccess(w,id,c));if(src)b={form:'commentary',source:src.id,access:'public'};}
+    else if(r>=.85){const src=Object.values(s.copies).find(c=>!c.destroyed&&!c.holder.startsWith('actor:')&&s.manuscripts[c.manuscript].field===field&&s.manuscripts[c.manuscript].access==='public'&&s.manuscripts[c.manuscript].form!=='commentary'&&!s.manuscripts[c.manuscript].archival&&physicalAccess(w,id,c));if(src)b={form:'commentary',source:src.id,access:'public'};}
     if(lib?.open&&presentAt(w,id,lib)&&roll(secret,'venue',w.day,id)<.6)b={...b,venue:LIBRARY,deposit:roll(secret,'deposit',w.day,id)<.5};
     else{const rp=religiousPlaces(w,a.regionId);if(rp.length&&roll(secret,'venue',w.day,id)<.3)b={...b,venue:'place:'+rp[Math.floor(roll(secret,'place',w.day,id)*rp.length)]};}
     try{const v=validateResearch(w,id,b);startResearch(w,id,b,v);}catch{}
   }
   // copying: endangered public works first; the Grand Library (Rowan's oath) prefers works it lacks
-  const endangered=Object.values(s.manuscripts).filter(m=>m.status==='extant'&&m.access==='public').map(m=>{const cs=liveCopies(w,m);return {m,cs,n:cs.length,min:Math.min(...cs.map(c=>c.condition)),lib:cs.some(c=>c.holder===LIBRARY)};}).map(x=>({...x,need:x.n<3||x.min<40})).filter(x=>x.need||!x.lib).sort((x,y)=>x.n-y.n||x.min-y.min||x.m.id.localeCompare(y.m.id));
+  const endangered=Object.values(s.manuscripts).filter(m=>m.status==='extant'&&m.access==='public'&&!m.archival).map(m=>{const cs=liveCopies(w,m);return {m,cs,n:cs.length,min:Math.min(...cs.map(c=>c.condition)),lib:cs.some(c=>c.holder===LIBRARY)};}).map(x=>({...x,need:x.n<3||x.min<40})).filter(x=>x.need||!x.lib).sort((x,y)=>x.n-y.n||x.min-y.min||x.m.id.localeCompare(y.m.id));
   let made=0;
   for(const e of endangered){
     if(made>=NPC.copiesPerWeek)break;
@@ -423,7 +491,7 @@ const conditionBand=c=>c>=80?'fine':c>=50?'worn':c>=20?'fragile':'crumbling';
 const STANDING=[[100,'Illustrious'],[50,'Eminent'],[20,'Respected'],[5,'Noted'],[0,'Unknown']];
 const standing=r=>STANDING.find(([t])=>r>=t)[1];
 function authorList(w,viewer,m){if(m.anonymous&&!isAuthor(m,viewer))return [];const hidden=hiddenHeirs(w,viewer);return m.authors.map(x=>{const a=w.actors[x];const visible=a&&!hidden.has(x)&&!(a.concealed||a.hidden||a.incognito||a.disguised||a.secretIdentity)&&!a.provisionalAge;return visible?{id:x,name:a.name}:{id:null,name:'An unnamed hand'};});}
-export function manuscriptSummary(w,viewer,m){const read=canRead(w,viewer,m);return {id:m.id,title:m.title,field:m.field,fieldLabel:FIELDS[m.field],form:m.form,language:m.language,day:m.day,access:m.access,status:m.status,anonymous:m.anonymous,authors:authorList(w,viewer,m),surviving:liveCopies(w,m).length,quality:read?m.quality:null,readable:read};}
+export function manuscriptSummary(w,viewer,m){const read=canRead(w,viewer,m);return {id:m.id,title:m.title,field:m.field,fieldLabel:FIELDS[m.field],form:m.form,formLabel:FORMS[m.form]?.label??m.form,reliability:m.reliability??'scholarly',reliabilityLabel:RELIABILITY[m.reliability??'scholarly'],language:m.language,day:m.day,access:m.access,status:m.status,anonymous:m.anonymous,authors:authorList(w,viewer,m),surviving:liveCopies(w,m).length,quality:read?m.quality:null,readable:read};}
 function holderLabel(w,viewer,holder){if(holder.startsWith('actor:'))return holder==='actor:'+viewer?'your collection':'a private collection';return resolveVenue(w,holder)?.label??'an unknown archive';}
 function copySummary(w,viewer,c){const r=copyRegion(w,c),m=state(w).manuscripts[c.manuscript];return {id:c.id,manuscript:m.id,holder:holderLabel(w,viewer,c.holder),region:c.holder.startsWith('actor:')&&c.holder!=='actor:'+viewer?null:r,regionName:c.holder.startsWith('actor:')&&c.holder!=='actor:'+viewer?null:w.regions?.[r]?.name??null,condition:conditionBand(c.condition),autograph:c.autograph,canStudy:canStudy(w,viewer,c,m),title:canRead(w,viewer,m,c)?m.title??null:null};}
 function canStudy(w,viewer,c,m){const a=w.actors?.[viewer];if(!a?.alive||captive(w,viewer)||traveling(w,viewer))return false;return physicalAccess(w,viewer,c)&&canRead(w,viewer,m,c)&&(m.form==='primer'||isLiterate(w,viewer))&&learner(w,viewer).lastStudy!==w.day;}
@@ -462,8 +530,116 @@ export function manuscriptView(w,viewerId,msId){
     const showActor=x=>x&&(x===viewerId||(!m.anonymous&&isAuthor(m,x)&&authorList(w,viewerId,m).some(a=>a.id===x)));
     out.provenance=m.provenance.map(e=>({day:e.day,event:e.event,actor:showActor(e.actor)?e.actor:undefined,holder:e.holder?holderLabel(w,viewerId,e.holder):undefined}));
     if(m.form==='chronicle'){out.covers=m.covers;out.entries=redactChronicle(w,m.entries);}
+    if(m.form==='memoir')out.entries=memoirEntries(w,m);
+    if(m.form==='account'){out.subject={key:m.subject.key,label:m.subject.label,type:m.subject.type};out.claim=m.claim;out.standpoint=m.standpoint;}
+    if(m.archival)Object.assign(out,recordFacts(w,m));
   }
   return out;
 }
+// Memoir entries are re-checked at view time: anyone who has since become concealed, a protected heir or otherwise
+// private disappears from the memoir (the memoirist's own consent covers only the memoirist).
+function memoirEntries(w,m){
+  const hidden=hiddenHeirs(w,null),consent=new Set([m.memoirOf]),out=[];
+  for(const e of m.entries??[]){
+    if(e.type==='manuscript-authored'){const x=w.knowledge.manuscripts[e.manuscript];if(x&&x.access!=='secret'&&!x.anonymous)out.push({day:e.day,type:e.type,manuscript:x.id,title:x.title});continue;}
+    if(e.type==='recollection'){out.push({day:e.day,type:e.type,event:e.event,...(e.region&&w.regions?.[e.region]?{region:e.region,regionName:w.regions[e.region].name}:{})});continue;}
+    if(e.actor!=null&&!subjectPublic(w,e.actor,hidden,consent))continue;
+    const related=(e.related??[]).map(x=>typeof x==='string'?x:x?.id).filter(Boolean);
+    if(e.type==='marriage'&&related.some(x=>!subjectPublic(w,x,hidden,consent)))continue;
+    out.push({day:e.day,type:e.type,...(e.actor!=null?{actor:e.actor,name:w.actors[e.actor].name}:{}),related:related.filter(x=>subjectPublic(w,x,hidden,consent)).map(x=>({id:x,name:w.actors[x].name}))});
+  }
+  return out;
+}
+function recordFacts(w,m){
+  const hidden=hiddenHeirs(w,null);
+  return {subject:{type:m.subject.type,id:m.subject.id,name:m.subject.name,kind:m.subject.kind},basis:m.basis,eventDay:m.eventDay,regionName:w.regions?.[m.region]?.name??null,facts:{...(m.facts??{})},
+    people:(m.actors??[]).filter(x=>subjectPublic(w,x,hidden)).map(x=>({id:x,name:w.actors[x].name}))};
+}
+
+// ---------- archival deposits (public API for other systems: heirlooms, battles, deeds) ----------
+// depositRecord(w,{key,kind,subject:{type,id,name},verified,source,day?,region?,actors?,facts?,author?})
+//  key      unique idempotency key chosen by the caller (e.g. 'heirloom:item-7:forged'); a repeated key returns
+//           the existing record and changes nothing.
+//  kind     'heirloom'|'battle'|'deed'|'lineage'|'possession'|'event'
+//  verified true only for facts the simulation itself witnessed; with source 'witnessed'|'record'|'chronicle'
+//           it is filed as a documented record. source 'memoir' with a living adult author is a personal
+//           recollection. Everything else ('rumour'|'legend'|'claim', or unverified) is a disputed account.
+//           A later verified deposit about the same subject creates a separate documented record; it never
+//           upgrades or replaces the earlier rumour (both remain, side by side).
+//  actors   actor ids involved; minors, protected heirs, concealed characters and players who have not opted in to
+//           life news are dropped at deposit and again at every view.
+//  facts    up to 8 entries {camelCaseKey: finite number | short plain string}; no free text from players.
+// Records are public archival manuscripts held by the Grand Library (one autograph copy, which ages like any other),
+// are consulted rather than studied (no field knowledge), and never count toward field levels.
+const RECORD_KINDS=new Set(['heirloom','battle','deed','lineage','possession','event']);
+const DOCUMENTED_SOURCES=new Set(['witnessed','record','chronicle']),DISPUTED_SOURCES=new Set(['rumour','legend','claim']);
+const plainText=(x,max)=>typeof x==='string'&&x.length>0&&x.length<=max&&/^[\p{L}\p{N}' ,.()-]+$/u.test(x);
+export function depositRecord(w,rec={}){
+  const s=state(w),lib=w.institutions?.records?.[LIBRARY];
+  if(!lib)throw Error('The Grand Library is unavailable');
+  if(typeof rec.key!=='string'||!/^[\w:.\-]{1,120}$/.test(rec.key))throw Error('A record needs a stable key');
+  if(s.recordKeys[rec.key]){const m=s.manuscripts[s.recordKeys[rec.key]];return {manuscript:m.id,reliability:m.reliability,duplicate:true};}
+  if(!RECORD_KINDS.has(rec.kind))throw Error('Unknown record kind');
+  const sub=rec.subject??{};if(!plainText(sub.type,24)||!plainText(String(sub.id??''),80)||!plainText(sub.name,80))throw Error('A record needs a subject with a type, id and plain name');
+  const source=rec.source;if(!DOCUMENTED_SOURCES.has(source)&&!DISPUTED_SOURCES.has(source)&&source!=='memoir')throw Error('Unknown record source');
+  if(rec.verified===true&&!DOCUMENTED_SOURCES.has(source))throw Error('Only witnessed, recorded or chronicled facts can be verified');
+  const hidden=hiddenHeirs(w,null),author=rec.author&&w.actors?.[rec.author];
+  let reliability='disputed';
+  if(rec.verified===true)reliability='documented';
+  else if(source==='memoir'){if(!adult(author))throw Error('A recollection needs a living adult witness');reliability='recollection';}
+  const day=Number.isInteger(rec.day)&&rec.day>=0&&rec.day<=w.day?rec.day:w.day;
+  if((s.recordDays[w.day]??0)>=DEPOSIT_DAILY_LIMIT)throw Error('The archive accepts no more records today');
+  if(Object.keys(s.recordKeys).length>=RECORD_LIMIT)throw Error('The archive is full');
+  const facts={};for(const [k,v] of Object.entries(rec.facts??{}).slice(0,8)){if(!/^[a-z][a-zA-Z]{0,23}$/.test(k))continue;if(Number.isFinite(v))facts[k]=v;else if(plainText(v,60))facts[k]=v;}
+  const actors=[...new Set((Array.isArray(rec.actors)?rec.actors:[]).filter(x=>typeof x==='string'&&subjectPublic(w,x,hidden)))].slice(0,12);
+  const named=reliability==='recollection'&&subjectPublic(w,author.id,hidden,new Set([author.id]));
+  const lead=reliability==='documented'?'Record of':reliability==='recollection'?'Recollection of':source==='legend'?'Legend of':source==='rumour'?'Rumour of':'Claim concerning';
+  const baseTitle=`${lead} ${sub.name}`.slice(0,140),n=Object.values(s.manuscripts).filter(m=>m.baseTitle===baseTitle).length+1;
+  const id='ms-'+(++s.serial),region=w.regions?.[rec.region]?rec.region:null;
+  const m=s.manuscripts[id]={id,title:baseTitle+(ROMAN[n]??` (${n})`),baseTitle,field:'history',form:'record',authors:named?[author.id]:[],anonymous:!named,day:w.day,started:w.day,language:languageOf(w,region??lib.region),quality:30,access:'public',status:'extant',copies:[],derivedFrom:[],provenance:[{day:w.day,event:'deposited',holder:LIBRARY}],grants:[],region,venue:LIBRARY,
+    reliability,archival:true,basis:source,eventDay:day,subject:{kind:rec.kind,type:sub.type,id:String(sub.id),name:sub.name},facts,actors};
+  s.recordKeys[rec.key]=id;s.recordDays={[w.day]:(s.recordDays[w.day]??0)+1};
+  newCopy(w,m,LIBRARY,null,{autograph:true});
+  return {manuscript:id,reliability};
+}
+// Every archival record about one subject, grouped by reliability class (never merged).
+export function recordsAbout(w,viewer,type,subjectId){
+  const s=state(w),out={documented:[],recollection:[],disputed:[]};
+  for(const m of Object.values(s.manuscripts))if(m.archival&&m.subject?.type===type&&m.subject.id===String(subjectId)&&canKnowExists(w,viewer,m))out[m.reliability]?.push({...manuscriptSummary(w,viewer,m),...recordFacts(w,m)});
+  return out;
+}
+// Disputes view: everything the archive holds about one public subject, side by side and strictly separated.
+export function disputesView(w,viewer,key){
+  const s=state(w);if(!w.actors?.[viewer])throw Error('Character unavailable');
+  const out={key,label:null,documented:[],recollection:[],disputed:[]};
+  for(const m of Object.values(s.manuscripts)){
+    if(m.status!=='extant'||!canKnowExists(w,viewer,m)||m.access==='secret')continue;
+    if(m.form==='account'&&groupKey(s,m)===key){out.label??=m.subject.label;out.disputed.push({...manuscriptSummary(w,viewer,m),claim:canRead(w,viewer,m)?m.claim:null,standpoint:m.standpoint});}
+    else if(m.archival&&groupKey(s,m)===key){out.label??=m.subject.name;out[m.reliability].push({...manuscriptSummary(w,viewer,m),...recordFacts(w,m)});}
+    else if(m.form==='chronicle'&&canRead(w,viewer,m)){const e=redactChronicle(w,m.entries).find(e=>subjectKey(e)===key);if(e)out.documented.push({...manuscriptSummary(w,viewer,m),entry:e});}
+    else if(m.form==='memoir'&&canRead(w,viewer,m)){const e=memoirEntries(w,m).find(e=>subjectKey({...e,region:keyRegion(key)})===key);if(e)out.recollection.push({...manuscriptSummary(w,viewer,m),entry:e});}
+  }
+  return out;
+}
+const keyRegion=key=>key.split(':')[2]||undefined;
+// Works about one archival subject (an heirloom, a battle) share the group key '<type>#<id>'; accounts of a
+// public event share the event key. An account written about a record joins that record's subject group.
+function groupKey(s,m){if(m.archival)return m.subject?`${m.subject.type}#${m.subject.id}`:null;if(m.form!=='account')return null;const r=m.subject?.record&&s.manuscripts[m.subject.record];return r?.subject?`${r.subject.type}#${r.subject.id}`:m.subject?.key??null;}
+// Subjects with more than one surviving work about them (the archive's disputed questions), newest first.
+export function disputedSubjects(w,viewer,limit=12){
+  const s=state(w),by=new Map();
+  for(const m of Object.values(s.manuscripts)){if(m.status!=='extant'||m.access==='secret'||!canKnowExists(w,viewer,m))continue;const key=groupKey(s,m);if(!key)continue;const e=by.get(key)??{key,label:m.archival?m.subject.name:m.subject.label,works:0,classes:new Set(),day:0};e.works++;e.classes.add(m.reliability);e.day=Math.max(e.day,m.day);by.set(key,e);}
+  return [...by.values()].filter(e=>e.works>1||e.classes.size>1).sort((a,b)=>b.day-a.day||a.key.localeCompare(b.key)).slice(0,limit).map(e=>({...e,classes:[...e.classes].sort()}));
+}
+// A copy commissioned from a scribe (used by the Grand Library's scriptorium; see library.js). The payer funds the
+// writing materials (paid to the scribe's regional treasury, as for any copy); the scribe must be with the work.
+export function commissionCopy(w,scribeId,copyId,{destination='self',payer,recipient}={}){
+  const p=startCopy(w,scribeId,{copy:copyId,destination:destination===LIBRARY?LIBRARY:'self',commission:payer??null},{charge:true,payer:payer??null,courier:destination===LIBRARY});
+  if(recipient&&destination!==LIBRARY)p.destination='actor:'+recipient;
+  return p;
+}
+export const activeScholarlyProject=(w,id)=>activeProject(w,id)??null;
+export {isScribe,conditionBand};
+
 // Integrity check: every catalogued holding is a real copy of a real manuscript record.
 export function libraryIntegrity(w){const s=state(w),issues=[];for(const c of Object.values(s.copies)){const m=s.manuscripts[c.manuscript];if(!m)issues.push(`copy ${c.id} has no manuscript`);else if(!m.copies.includes(c.id))issues.push(`copy ${c.id} not listed on ${m.id}`);}for(const a of s.library.acquisitions)if(!s.copies[a.copy]||!s.manuscripts[a.manuscript])issues.push(`acquisition of ${a.copy} is not a real copy`);for(const m of Object.values(s.manuscripts))for(const c of m.copies)if(!s.copies[c])issues.push(`${m.id} lists missing copy ${c}`);return issues;}
