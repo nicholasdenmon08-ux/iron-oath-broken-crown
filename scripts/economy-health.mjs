@@ -14,6 +14,12 @@ const days = Number(args[0] ?? 120), npcs = Number(args[1] ?? 3000), seed = args
 const secret = createHash('sha256').update(seed).digest('hex');
 // The live server runs initializeStrategy on every /state request (it sets region neighbours); match it unless --bare.
 const bare = args.includes('--bare'); if (bare) args.splice(args.indexOf('--bare'), 1);
+// --learned: adversarial stacking check. Every region holds level-100 agriculture and law works and every adult has
+// level 100 in law, languages and military science, re-imposed at every checkpoint so knowledgeTick cannot lower it.
+const learnedMode = args.includes('--learned'); if (learnedMode) args.splice(args.indexOf('--learned'), 1);
+const saturate = w => { const k = w.knowledge ??= {}; k.regionLevels ??= {}; k.learning ??= {};
+  for (const r of Object.values(w.regions)) k.regionLevels[r.id] = {...(k.regionLevels[r.id] ?? {}), agriculture: 100, law: 100};
+  for (const a of Object.values(w.actors)) if (a.alive && (a.age ?? 0) >= 18) { const l = k.learning[a.id] ??= {}; l.fields = {...(l.fields ?? {}), law: 100, languages: 100, 'military-science': 100}; } };
 const w = bare ? seedWorld(Number(args[1] ?? 3000)) : initializeStrategy(seedWorld(Number(args[1] ?? 3000))), regions = () => Object.values(w.regions);
 const actorFood = () => { let n = 0; for (const a of Object.values(w.actors)) n += Number.isFinite(a.food) ? a.food : 0; return n; };
 const snap = () => {
@@ -28,6 +34,7 @@ const initial = snap();
 for (let i = 0; i < days; i++) {
   let last = snap(); const t0 = performance.now();
   tick(w, secret, name => {
+    if (learnedMode && (name === 'start' || name === 'knowledgeTick(w,secret)')) saturate(w);
     const now = snap();
     add(name, 'gold', now.gold - last.gold); add(name, 'actorFood', now.actorFood - last.actorFood);
     for (const r of regions()) for (const k of ['food', 'market', 'reserve', 'treasury', 'unrest']) add(name, k, now[r.id][k] - last[r.id][k]);
