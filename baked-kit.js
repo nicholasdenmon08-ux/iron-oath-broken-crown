@@ -71,8 +71,24 @@ export function validateBakedManifest(m, {footprintOf = () => null} = {}) {
     }
     if (g?.licence !== BAKED_LICENCE || g?.approval !== BAKED_APPROVAL) bad('licence and pending approval required');
   }
+  for (const [kingdom, t] of Object.entries(m.tiles ?? {})) { // seamless ground material tiles: layout-free
+    const bad = msg => errs.push('tiles ' + kingdom + ': ' + msg);
+    if (!BAKED_KINGDOMS.includes(kingdom)) bad('unknown kingdom');
+    if (!(Number.isInteger(t?.period) && t.period > 0 && t.size?.[0] === 64 * t.period && t.size?.[1] === 32 * t.period)) bad('size must be the 64N x 32N lattice rectangle of period N');
+    for (const season of ['summer', 'winter']) for (const kind of TILE_KINDS) if (!/^[a-z0-9-]+\.webp$/.test(t?.[season]?.[kind] ?? '')) bad(season + ' ' + kind + ' file missing');
+    if (t?.licence !== BAKED_LICENCE || t?.approval !== BAKED_APPROVAL) bad('licence and pending approval required');
+  }
   return errs;
 }
+export const TILE_KINDS = Object.freeze(['grass', 'lane', 'plaza', 'garden']);
+// Ground material tiles for a kingdom (summer set, or winter under snow); null when not baked.
+export function bakedTiles(m, kingdom, season, cond) {
+  if (!bakedEnabled(m, kingdom)) return null; const t = m.tiles?.[kingdom]; if (!t) return null;
+  const se = bakedSeason(season, cond) === 'winter' ? 'winter' : 'summer', files = t[se] ?? t.summer; if (!files) return null;
+  return {kingdom, season: se, period: t.period, size: t.size, files, sha: t.generator?.sha256_16 ?? '1'};
+}
+export const bakedTileKey = (t, kind) => 'bkt:' + t.kingdom + ':' + t.season + ':' + kind;
+export const bakedTileUrl = (t, kind) => BAKED_BASE + t.files[kind] + '?v=' + t.sha;
 
 const index = m => m.__index ??= (() => { const by = new Map(); for (const s of m.sprites ?? []) { const k = s.style + ':' + s.kind; if (!by.has(k)) by.set(k, []); by.get(k).push(s); } return by; })();
 function choose(m, style, kind, n, season) {

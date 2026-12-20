@@ -4,7 +4,7 @@
 import {rng} from './settlement-art.js?v=3';
 import {canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=3';
 import {HW, HH, ZU} from './iso-layout.js?v=5';
-import {bakedBuilding, bakedStall, bakedWell, bakedTree, bakedProp, bakedMeta, bakedTextureKey, bakedGround, bakedGroundKey, bakedWall, bakedTower} from './baked-kit.js?v=3';
+import {bakedBuilding, bakedStall, bakedWell, bakedTree, bakedProp, bakedMeta, bakedTextureKey, bakedGround, bakedGroundKey, bakedWall, bakedTower, bakedTiles, bakedTileKey, TILE_KINDS} from './baked-kit.js?v=3';
 
 const SUN = {spring: 42, summer: 56, autumn: 34, winter: 22}; // sun elevation (degrees) by season
 const GRADE = {clear: [null, 0], rain: ['#7a8aa2', .16], storm: ['#4a5670', .26], fog: ['#c8ccd0', .22], snow: ['#dfe8f2', .1], drought: ['#ffcf80', .1]};
@@ -29,19 +29,22 @@ function cropColour(crop, season) {
 const SPRITES = new Map();
 function softSprite() { return (hex, tone = 1) => { const key = hex + '@' + tone; if (!SPRITES.has(key)) { const c = canvas(128, 128), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, shade(hex, tone)); g.addColorStop(1, shade(hex, tone, 0)); x.fillStyle = g; x.fillRect(0, 0, 128, 128); SPRITES.set(key, c); } return SPRITES.get(key); }; }
 function treeBlob() { if (!SPRITES.has('tree')) { const c = canvas(64, 64), x = c.getContext('2d'), g = x.createRadialGradient(64 * .35, 64 * .3, 2, 32, 32, 32); g.addColorStop(0, shade('#5a7a44', 1.05)); g.addColorStop(1, shade('#2a3e26', .9)); x.fillStyle = g; x.beginPath(); x.arc(32, 32, 31, 0, 7); x.fill(); SPRITES.set('tree', c); } return SPRITES.get('tree'); }
-export function paintGround(L, GS, {weather = 'clear', casters = [], separateShadows = false} = {}) {
+export function paintGround(L, GS, {weather = 'clear', casters = [], separateShadows = false, tiles = null} = {}) {
   const st = L.style, pal = (st.ground[L.season] ?? st.ground.summer).map(h => h), R = rng('ground:' + L.season + ':' + st.kingdom);
   const G = {t0: performance.now()}, gm = k => { ctx.getImageData(0, 0, 1, 1); /* flushing each stage measured faster than one deferred raster at upload */ G[k] = Math.round(performance.now() - G.t0); }; globalThis.__ioGroundBreakdown = G;
   const c = canvas(L.width * GS, L.height * GS), ctx = c.getContext('2d'); ctx.scale(GS, GS); gm('alloc');
   const W = L.width, H = L.height, P = (cc, rr) => L.toWorld(cc, rr);
   ctx.fillStyle = shade(pal[0], 1); ctx.fillRect(0, 0, W, H);
+  // baked seamless ground tiles (tools/blender/ground_tiles.py), when loaded: repeating patterns in world space
+  const pat = k => tiles?.[k] ? ctx.createPattern(tiles[k], 'repeat') : null, grassPat = pat('grass'), lanePat = pat('lane'), plazaPat = pat('plaza'), gardenPat = pat('garden');
+  if (grassPat) { ctx.fillStyle = grassPat; ctx.fillRect(0, 0, W, H); }
   // Tonal patches: stamped from pre-rendered soft sprites (same look as per-patch gradients, a fraction of the cost)
   const blob = softSprite(), stamp = (x, y, rx, ry, hex, alpha, tone = 1) => { ctx.globalAlpha = alpha; ctx.drawImage(blob(hex, tone), x - rx, y - ry, rx * 2, ry * 2); };
-  for (let i = 0; i < 1800; i++) { const x = R() * W, y = R() * H, rad = 50 + R() * 200, col = pal[1 + (i % 2)]; stamp(x, y, rad, rad * .5, col, .32, [.95, .975, 1, 1.025, 1.05][Math.floor(R() * 5)]); }
+  for (let i = 0; i < 1800; i++) { const x = R() * W, y = R() * H, rad = 50 + R() * 200, col = pal[1 + (i % 2)]; stamp(x, y, rad, rad * .5, col, grassPat ? .16 : .32, [.95, .975, 1, 1.025, 1.05][Math.floor(R() * 5)]); }
   ctx.globalAlpha = 1;
   gm('patches');
   // Grass strokes, batched into one path per colour and width (thousands of stroke calls become a few dozen)
-  const strokes = Math.min(60000, W * H / 260), paths = new Map();
+  const strokes = grassPat ? 0 : Math.min(60000, W * H / 260), paths = new Map(); // the baked grass tile has its own tufts
   for (let i = 0; i < strokes; i++) { const x = R() * W, y = R() * H, tone = Math.floor(R() * 6), wide = R() < .5 ? 1 : 2, k = (i % 3) + ':' + tone + ':' + wide; let p = paths.get(k); if (!p) paths.set(k, p = {col: shade(pal[i % 3], .8 + tone / 5 * .45, .55), w: wide === 1 ? 1.25 : 1.75, path: new Path2D()}); p.path.moveTo(x, y); p.path.lineTo(x + (R() - .5) * 3, y - 3 - R() * 4); }
   for (const p of paths.values()) { ctx.strokeStyle = p.col; ctx.lineWidth = p.w; ctx.stroke(p.path); }
   gm('strokes');
@@ -83,20 +86,20 @@ export function paintGround(L, GS, {weather = 'clear', casters = [], separateSha
     for (const [gx, gy, axis] of L.walls.gates) lanes.push(axis === 'x' ? road([gx + .5, gy], [gx + .5 + (gx % 3) - 1, L.rows + k], 'gs') : road([gx, gy + .5], [L.cols + k, gy + .5 + (gy % 3) - 1], 'ge'));
     if (L.river) { const g = L.walls.gates.find(g => g[2] === 'x'); if (g) bridgeAt = [g[0] + .5, L.river.band + 1.6 * Math.sin((g[0] + .5) / 7 + 1.3) + .7 * Math.sin((g[0] + .5) / 3.1)]; }
   }
-  for (const pts of lanes) { for (const [w, col, a] of [[44, st.road[1], .9], [32, st.road[0], 1]]) { ctx.strokeStyle = shade(col, 1, a); ctx.lineWidth = w; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); } }
+  for (const pts of lanes) { for (const [w, col, a] of [[44, st.road[1], lanePat ? .45 : .9], [32, st.road[0], 1]]) { ctx.strokeStyle = lanePat && w === 32 ? lanePat : shade(col, 1, a); ctx.lineWidth = w; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); } }
   const cells = []; for (let rr = 0; rr < L.rows; rr++) for (let cc = 0; cc < L.cols; cc++) if (L.roadAt(cc, rr)) cells.push([cc, rr]);
   const laneSet = new Set(cells.map(([cc, rr]) => cc + ',' + rr)), wob = (cc, rr) => { const r = rng('lane:' + cc + ':' + rr); return P(cc + .5 + (r() - .5) * .18, rr + .5 + (r() - .5) * .18); };
-  for (const [w, col, a] of [[40, st.road[1], .7], [30, st.road[0], 1]]) { ctx.strokeStyle = shade(col, 1, a); ctx.lineWidth = w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath();
+  for (const [w, col, a] of [[40, st.road[1], lanePat ? .4 : .7], [30, st.road[0], 1]]) { ctx.strokeStyle = lanePat && w === 30 ? lanePat : shade(col, 1, a); ctx.lineWidth = w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath();
     for (const [cc, rr] of cells) { const p0 = wob(cc, rr); let joined = false; for (const [dc, dr] of [[1, 0], [0, 1]]) if (laneSet.has((cc + dc) + ',' + (rr + dr))) { ctx.moveTo(...p0); ctx.lineTo(...wob(cc + dc, rr + dr)); joined = true; } if (!joined) { ctx.moveTo(...p0); ctx.lineTo(p0[0] + .1, p0[1]); } }
     ctx.stroke(); }
-  for (const [cc, rr] of cells) { const r = rng('rut:' + cc + ':' + rr), [x, y] = P(cc + .5, rr + .5); for (let j = 0; j < 5; j++) { ctx.fillStyle = shade(st.road[1], .8 + r() * .3, .5); ctx.fillRect(x - 20 + r() * 40, y - 8 + r() * 16, 2 + r() * 3, 1.4); } }
-  for (let rr = 0; rr < L.rows; rr++) for (let cc = 0; cc < L.cols; cc++) if (L.plazaAt(cc, rr)) { const r = rng('cob:' + cc + ':' + rr), [x, y] = P(cc + .5, rr + .5); ctx.fillStyle = shade(st.cobble[0], .95); ctx.beginPath(); ctx.moveTo(x, y - HH - 1); ctx.lineTo(x + HW + 1, y); ctx.lineTo(x, y + HH + 1); ctx.lineTo(x - HW - 1, y); ctx.fill(); for (let j = 0; j < 22; j++) { ctx.fillStyle = shade(st.cobble[j % 2], .82 + r() * .32); ctx.beginPath(); ctx.ellipse(x - 26 + r() * 52, y - 12 + r() * 24, 3 + r() * 2, 1.8 + r(), 0, 0, 7); ctx.fill(); } }
+  if (!lanePat) for (const [cc, rr] of cells) { const r = rng('rut:' + cc + ':' + rr), [x, y] = P(cc + .5, rr + .5); for (let j = 0; j < 5; j++) { ctx.fillStyle = shade(st.road[1], .8 + r() * .3, .5); ctx.fillRect(x - 20 + r() * 40, y - 8 + r() * 16, 2 + r() * 3, 1.4); } }
+  for (let rr = 0; rr < L.rows; rr++) for (let cc = 0; cc < L.cols; cc++) if (L.plazaAt(cc, rr)) { const r = rng('cob:' + cc + ':' + rr), [x, y] = P(cc + .5, rr + .5); ctx.fillStyle = plazaPat ?? shade(st.cobble[0], .95); ctx.beginPath(); ctx.moveTo(x, y - HH - 1); ctx.lineTo(x + HW + 1, y); ctx.lineTo(x, y + HH + 1); ctx.lineTo(x - HW - 1, y); ctx.fill(); if (!plazaPat) for (let j = 0; j < 22; j++) { ctx.fillStyle = shade(st.cobble[j % 2], .82 + r() * .32); ctx.beginPath(); ctx.ellipse(x - 26 + r() * 52, y - 12 + r() * 24, 3 + r() * 2, 1.8 + r(), 0, 0, 7); ctx.fill(); } }
   if (bridgeAt) { const [x, y] = P(...bridgeAt); ctx.fillStyle = shade(st.stone[0], .8); ctx.fillRect(x - 26, y - 46, 52, 92); ctx.fillStyle = shade(st.road[0], 1); ctx.fillRect(x - 18, y - 46, 36, 92); ctx.fillStyle = shade(st.stone[0], 1.1); ctx.fillRect(x - 26, y - 46, 6, 92); ctx.fillStyle = shade(st.stone[0], .7); ctx.fillRect(x + 20, y - 46, 6, 92); }
   gm('roads');
   // gardens
   for (const g of L.gardens) {
     const r = rng('gd:' + g.c + ':' + g.r), pts = [P(g.c, g.r), P(g.c + g.w, g.r), P(g.c + g.w, g.r + g.h), P(g.c, g.r + g.h)];
-    ctx.fillStyle = shade('#5a4632', L.season === 'winter' ? 1.2 : 1); fillPoly(ctx, pts);
+    ctx.fillStyle = gardenPat ?? shade('#5a4632', L.season === 'winter' ? 1.2 : 1); fillPoly(ctx, pts);
     for (let y = .3; y < g.h; y += .45) for (let x = .25; x < g.w; x += .35) { const [px, py] = P(g.c + x, g.r + y); ctx.fillStyle = L.season === 'winter' ? 'rgba(230,232,228,.5)' : g.kind === 'flowers' ? ['#d85a6a', '#e8c84a', '#f2f0e6', '#9a6ad0'][Math.floor(r() * 4)] : shade(g.kind === 'herbs' ? '#6a8a5a' : '#4e7a34', .9 + r() * .3); ctx.beginPath(); ctx.arc(px, py - 2, g.kind === 'flowers' ? 2 : 3, 0, 7); ctx.fill(); }
     ctx.strokeStyle = shade(st.timber[0], 1.1); ctx.lineWidth = 1.4; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y - 4) : ctx.moveTo(x, y - 4)); ctx.closePath(); ctx.stroke();
   }
@@ -243,7 +246,9 @@ export function buildIsoTown(s, env) {
   // Baked town floor (flagship only, exact layout fingerprint): drawn over the painted countryside, under every shadow.
   const floor = bakedGround(BK, L, view.place.id, L.season, cond), floorMob = floor && (s.textures.exists(bakedGroundKey(floor, MOBILE)) ? MOBILE : !MOBILE), floorKey = floor && bakedGroundKey(floor, floorMob), hasFloor = !!(floor && s.textures.exists(floorKey) && !approved(['ground:' + view.place.id]));
   if (hasFloor) { const lay = floor.layer, f = floorMob ? lay.mobile : lay, k2 = f.res / lay.res; track(s.add.image(...L.toWorld(floor.rect[0], floor.rect[1]), floorKey).setOrigin(lay.anchor[0] / lay.size[0], lay.anchor[1] / lay.size[1]).setScale(1 / f.res).setDepth(-9e5)); bakedStats.floor = floor.place + ':' + floor.season + (k2 < 1 ? '@half' : ''); }
-  const gkey = 'iso-ground:' + placeKey + ':' + cond + (hasFloor ? ':floor' : '');
+  const tl = !approved(['ground:' + view.place.id]) && bakedTiles(BK, KD, L.season, cond), tiles = tl && TILE_KINDS.every(k => s.textures.exists(bakedTileKey(tl, k))) ? Object.fromEntries(TILE_KINDS.map(k => [k, s.textures.get(bakedTileKey(tl, k)).getSourceImage()])) : null;
+  if (tiles) bakedStats.tiles = tl.kingdom + ':' + tl.season;
+  const gkey = 'iso-ground:' + placeKey + ':' + cond + (hasFloor ? ':floor' : '') + (tiles ? ':tiles' : '');
   for (const k of [...cache.keys()]) if (k.startsWith('iso-ground:' + view.place.id + ':') && k !== gkey) { cache.delete(k); owners.delete(k); if (s.textures.exists(k)) s.textures.remove(k); if (s.textures.exists(k + ':shadow')) s.textures.remove(k + ':shadow'); owners.delete(k + ':shadow'); } // same place, older weather
   mark('trees');
   // Progressive terrain: a regional base colour shows at once; the painted terrain (with baked shadows) replaces
@@ -254,7 +259,7 @@ export function buildIsoTown(s, env) {
   if (cache.has(gkey)) showGround();
   else {
     const base = s.add.rectangle(0, 0, L.width, L.height, parseInt(((L.style.ground[L.season] ?? L.style.ground.summer)[0]).slice(1), 16)).setOrigin(0).setDepth(-1e6);
-    s.time.delayedCall(30, () => { if (!alive) return; const t = performance.now(); cache.set(gkey, {canvas: paintGround(L, groundScale, {weather: cond, casters, separateShadows: hasFloor})}); showGround(); base.destroy(); T.groundAsync = Math.round(performance.now() - t); });
+    s.time.delayedCall(30, () => { if (!alive) return; const t = performance.now(); cache.set(gkey, {canvas: paintGround(L, groundScale, {weather: cond, casters, separateShadows: hasFloor, tiles})}); showGround(); base.destroy(); T.groundAsync = Math.round(performance.now() - t); });
   }
   mark('ground');
   for (const [x, y] of smokes) chimneySmoke(s, x, y).setDepth?.(5e6);
