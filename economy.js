@@ -19,6 +19,17 @@ case 'rival':{if(!valid(w,t)||t.id===id||t.regionId!==a.regionId||!a.professions
 default:throw Error('unknown economic action');}log(w,b.action,{actor:id});}
 export function economicTick(w){const s=economy(w);if(s.lastDay===w.day)return;s.lastDay=w.day;for(const l of Object.values(s.leases)){const r=w.estates?.records[l.property],a=w.actors[l.tenant],owner=w.actors[r?.owner];if(l.status==='pending'&&(l.expires<w.day||r?.owner!==l.landlord))l.status='expired';if(l.status!=='active')continue;if(!a?.alive||!owner?.alive){l.status='ended';continue;}l.landlord=owner.id;if(w.day>=l.next){const due=l.rent+l.arrears,paid=Math.min(a.gold,due);a.gold-=paid;owner.gold+=paid;l.arrears=due-paid;l.next=w.day+7;log(w,'rent',{lease:l.id,paid});}}
 for(const r of Object.values(w.regions)){if(!r.market)continue;for(const good of Object.keys(r.market)){const production=good==='food'?Math.floor(demographicCapacity(r).workers/.60*.018*(r.weather?.harvest??100)/100*ecology(r).fertility/100):good==='wood'?harvestTimber(r,5):good==='iron'?backgroundIron(r,2):0;const demand=good==='food'?Math.ceil(r.population/90):good==='wood'?4:good==='iron'?2:0;r.market[good]=Math.max(0,Math.min(100000,r.market[good]+production-demand));}}
-if(w.day%30===0){for(const [key,g] of Object.entries(w.advancement?.guilds??{})){const votes=s.votes[key+':'+(Math.floor(w.day/30)-1)]??{},counts={};for(const [v,t] of Object.entries(votes))if(g.members[v]&&g.members[t]&&valid(w,w.actors[v])&&valid(w,w.actors[t]))counts[t]=(counts[t]??0)+1;const winner=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b))[0];if(winner)g.leader=winner;else if(!valid(w,w.actors[g.leader]))g.leader=null;}}
+if(w.day%30===0){for(const [key,g] of Object.entries(w.advancement?.guilds??{})){const votes=npcGuildVotes(w,g,s.votes[key+':'+(Math.floor(w.day/30)-1)]??={}),counts={};for(const [v,t] of Object.entries(votes))if(g.members[v]&&g.members[t]&&valid(w,w.actors[v])&&valid(w,w.actors[t]))counts[t]=(counts[t]??0)+1;const winner=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b))[0];if(winner)g.leader=winner;else if(!valid(w,w.actors[g.leader]))g.leader=null;delete s.votes[key+':'+(Math.floor(w.day/30)-1)];}}
 if(w.day%7===0)for(const r of Object.values(s.rivals)){for(const id of r.actors)r.score[id]=w.actors[id]?.professions?.[r.profession]?.xp??0;}}
 export function economicView(w,id){const s=economy(w);return {leases:Object.values(s.leases).filter(l=>l.landlord===id||l.tenant===id),claims:Object.values(s.claims).filter(c=>c.claimant===id||w.regions[w.geography?.places[w.estates?.records[c.property]?.place]?.region]?.owner===id),rivals:Object.values(s.rivals).filter(r=>r.actors.includes(id)),guilds:Object.entries(w.advancement?.guilds??{}).filter(([,g])=>g.members[id]).map(([key,g])=>({key,...g}))};}
+
+// Guild leadership used to be chosen by player votes only, so every NPC guild stayed leaderless. Autonomous NPC
+// members who did not vote that month now vote for the most experienced practising member other than themselves
+// (ties by id). Player votes count the same and are never overridden.
+export function npcGuildVotes(w,g,votes){
+ const xp=id=>w.actors[id]?.professions?.[g.profession]?.xp??0;
+ const eligible=Object.keys(g.members).filter(id=>valid(w,w.actors[id])&&w.actors[id].professions?.[g.profession]?.active).sort((a,b)=>xp(b)-xp(a)||a.localeCompare(b));
+ if(eligible.length<2)return votes;
+ for(const id of eligible){const a=w.actors[id];if(Object.hasOwn(votes,id)||a.kind!=='npc'||a.id==='rowan'||a.accountId)continue;votes[id]=eligible[0]===id?eligible[1]:eligible[0];}
+ return votes;
+}
