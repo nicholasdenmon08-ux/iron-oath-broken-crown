@@ -187,7 +187,7 @@ export function employmentTick(w, secret = w.seed ?? 'iron-oath') {
   if (w.day % 7 === 0 && s.lastHiring !== w.day) { s.lastHiring = w.day; autonomousHiring(w, secret); }
 }
 
-// Weekly: a bounded number of NPC employers per region offer a position to an unemployed local
+// Weekly: a bounded number of NPC employers per region (at most 25 considered, 3 offers) offer a position to an unemployed local
 // NPC who practises a fitting profession. Rowan and players never act automatically.
 const HIRES_PER_REGION = 3;
 function autonomousHiring(w, secret) {
@@ -202,10 +202,11 @@ function autonomousHiring(w, secret) {
   for (const [region, list] of Object.entries(employers)) {
     const pool = seekers[region] ?? [];
     if (!pool.length) continue;
-    list.sort((x, y) => draw(secret, w.day, key(x), 'hire-order') - draw(secret, w.day, key(y), 'hire-order'));
-    let made = 0;
+    const order = new Map(list.map(x => [x, draw(secret, w.day, key(x), 'hire-order')]));
+    list.sort((x, y) => order.get(x) - order.get(y));
+    let made = 0, tried = 0;
     for (const ref of list) {
-      if (made >= HIRES_PER_REGION) break;
+      if (made >= HIRES_PER_REGION || ++tried > 25) break;
       const emp = resolveEmployer(w, ref); if (!emp) continue;
       const start = Math.floor(draw(secret, w.day, key(ref), 'seeker') * pool.length);
       for (let k = 0; k < Math.min(pool.length, 12); k++) {

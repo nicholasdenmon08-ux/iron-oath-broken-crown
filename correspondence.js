@@ -45,7 +45,15 @@ export function renderLetter(t, choices, fromName, toName, placeName) {
 }
 
 // seatOf would create geography on a world without it, so only consult it when geography exists.
-const locationOf = (w, a) => w.exploration?.locations?.[a.id] ?? (w.geography?.places ? seatOf(w, a.regionId) : a.regionId);
+// Seats are cached with the day's routes (seatOf scans every place).
+function locationOf(w, a) {
+  const here = w.exploration?.locations?.[a.id];
+  if (here) return here;
+  if (!w.geography?.places) return a.regionId;
+  const c = dayCache(w);
+  if (!c.seats.has(a.regionId)) c.seats.set(a.regionId, seatOf(w, a.regionId));
+  return c.seats.get(a.regionId);
+}
 function hops(w, from, to) {
   if (from === to) return 0;
   const seen = new Set([from]); let frontier = [from], n = 0;
@@ -54,9 +62,9 @@ function hops(w, from, to) {
 }
 // Route cache keyed by world object and day: planRoute is deterministic for a given day's weather.
 const cache = new WeakMap();
+function dayCache(w) { let c = cache.get(w); if (!c || c.day !== w.day) cache.set(w, c = {day: w.day, routes: new Map(), seats: new Map()}); return c; }
 export function courierRoute(w, a, b) {
-  const from = locationOf(w, a), to = locationOf(w, b);
-  let c = cache.get(w); if (!c || c.day !== w.day) cache.set(w, c = {day: w.day, routes: new Map()});
+  const from = locationOf(w, a), to = locationOf(w, b), c = dayCache(w);
   const k = from + '>' + to;
   if (!c.routes.has(k)) {
     let route = null;
@@ -151,17 +159,28 @@ function npcReply(w, npc, l, secret) {
   try { sendLetter(w, npc.id, {to: l.from, template: 'reply', replyTo: l.id, choices: {answer}}); } catch {}
 }
 
-// Weekly, bounded: a few NPCs write to a spouse, parent or child living in another region.
+// Weekly, bounded (at most 60 letters): NPCs write news to a spouse or parent, or a friend, living in
+// another region; NPC nobles (rank >= 3) keep up formal courtly greetings with a noble of another realm.
 function autonomousLetters(w, secret) {
   let n = 0;
+  const nobles = {};
+  for (const a of Object.values(w.actors)) if (isAutonomousNpc(a) && a.alive && !isMinor(w, a) && (a.rank ?? 0) >= 3) (nobles[a.regionId] ??= []).push(a);
+  const regions = Object.keys(nobles).sort();
   for (const a of Object.values(w.actors)) {
     if (n >= 60) break;
     if (!isAutonomousNpc(a) || !a.alive || isMinor(w, a) || (a.gold ?? 0) < 20) continue;
-    if (draw(secret, a.id, w.day, 'write-home') >= .02) continue;
-    const family = [a.spouse, ...(a.parentIds ?? [])].map(x => w.actors[x]).filter(b => b?.alive && b.regionId !== a.regionId);
-    const b = family[0]; if (!b) continue;
-    const topic = TEMPLATES.news.choices.topic[Math.floor(draw(secret, a.id, w.day, 'topic') * 6)];
-    try { sendLetter(w, a.id, {to: b.id, template: 'news', choices: {tone: 'warm', topic}}); n++; } catch {}
+    if (draw(secret, a.id, w.day, 'write-home') >= .01) continue;
+    const friends = Object.entries(a.relationships ?? {}).filter(([, r]) => r.bond === 'friend').map(([id]) => id);
+    const family = [a.spouse, ...(a.parentIds ?? []), ...friends].map(x => w.actors[x]).filter(b => b?.alive && b.regionId !== a.regionId);
+    let b = family[0], letter;
+    if (b) { const topic = TEMPLATES.news.choices.topic[Math.floor(draw(secret, a.id, w.day, 'topic') * 6)]; letter = {to: b.id, template: 'news', choices: {tone: 'warm', topic}}; }
+    else if ((a.rank ?? 0) >= 3 && regions.length > 1) {
+      const others = regions.filter(r => r !== a.regionId), r = others[Math.floor(draw(secret, a.id, w.day, 'court-region') * others.length)];
+      b = nobles[r][Math.floor(draw(secret, a.id, w.day, 'court-peer') * nobles[r].length)];
+      letter = {to: b.id, template: 'greeting', choices: {tone: 'formal'}};
+    }
+    if (!letter) continue;
+    try { sendLetter(w, a.id, letter); n++; } catch {}
   }
 }
 

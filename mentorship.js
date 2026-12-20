@@ -111,8 +111,9 @@ export function mentorshipTick(w, secret = w.seed ?? 'iron-oath') {
   if (w.day % 7 === 0) autonomousMentoring(w, secret);
 }
 
-// Weekly, bounded: an NPC novice (mastery < 20) asks a seasoned NPC (mastery >= 40) of the same
-// profession in their region. At most 4 new requests per region per week.
+// Weekly, bounded: an NPC still learning (mastery < 20) asks a more experienced NPC of the same
+// profession in their region (mastery >= 20 and at least MIN_GAP ahead). At most 4 new requests per
+// region per week; about 5% of eligible novices look for a mentor in a given week.
 function autonomousMentoring(w, secret) {
   const masters = {}, novices = {};
   for (const a of Object.values(w.actors)) {
@@ -120,15 +121,15 @@ function autonomousMentoring(w, secret) {
     for (const [p, c] of Object.entries(a.professions ?? {})) {
       if (!c.active) continue;
       const m = mastery(a, p);
-      if (m >= 40) (masters[a.regionId + ':' + p] ??= []).push(a);
-      else if (m < 20 && draw(secret, a.id, w.day, 'seek-mentor') < .05) (novices[a.regionId] ??= []).push([a, p]);
+      if (m >= 20) (masters[a.regionId + ':' + p] ??= []).push(a);
+      if (m < 20 && draw(secret, a.id, w.day, 'seek-mentor') < .05) (novices[a.regionId] ??= []).push([a, p]);
     }
   }
   for (const [region, list] of Object.entries(novices)) {
     let made = 0;
     for (const [a, p] of list) {
       if (made >= 4) break;
-      const options = masters[region + ':' + p] ?? [];
+      const options = (masters[region + ':' + p] ?? []).filter(m => mastery(m, p) >= mastery(a, p) + MIN_GAP);
       const m = options[Math.floor(draw(secret, a.id, w.day, 'mentor-choice') * options.length)];
       if (!m || mentorshipEligibility(w, m.id, a.id, p).length) continue;
       try { mentorshipAction(w, a.id, {action: 'request', other: m.id, profession: p}); made++; } catch {}
