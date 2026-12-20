@@ -338,7 +338,8 @@ function idPickers(ctx, main) {
     const what = ph.replace(/\s*ID\b/, '').toLowerCase() || 'someone';
     input.parentElement?.addEventListener('click', e => {
       const b = e.target.closest?.('button');
-      if (!b || input.value) return;
+      // only actions that act on the chosen person ("the chosen ruler", "them", Appoint officer) wait for a choice
+      if (!b || input.value || !/\bchosen (?:ruler|patron|person|character|heir)\b|\bthem\b|^Appoint officer$/i.test((b.dataset.ioRaw ?? '') + ' ' + b.textContent)) return;
       let uses = false; // only the controls between this choice and the next heading use it
       for (let n = input.nextElementSibling; n && !/^H[1-4]$/.test(n.tagName) && !(n.tagName === 'INPUT' && n.placeholder); n = n.nextElementSibling) if (n === b || n.contains(b)) { uses = true; break; }
       if (!uses) return;

@@ -164,7 +164,7 @@ async function createInstance(host, ctx) {
         try {
           const r = await api('/road-encounter', {choice: 'listen'}), x = r?.result ?? {};
           // the encounter belongs to the place you arrived at (the server's record), not to whichever settlement is on screen
-          talk = {placeId: x.place ?? enc.place ?? view.place.id, placeName: x.placeName ?? (view.place.id === (x.place ?? enc.place) ? view.place.name : null), contact: x.contact ?? enc.contact, name: x.name ?? enc.name, kind: x.kind ?? enc.kind, lines: x.dialogue?.length ? x.dialogue : ['You stop and listen to ' + (x.name ?? enc.name) + '.']};
+          talk = {placeId: x.place ?? enc.place ?? view.place.id, placeName: x.placeName ?? (view.place.id === (x.place ?? enc.place) ? view.place.name : null), contact: x.contact ?? enc.contact, age: x.age ?? null, name: x.name ?? enc.name, kind: x.kind ?? enc.kind, lines: x.dialogue?.length ? x.dialogue : ['You stop and listen to ' + (x.name ?? enc.name) + '.']};
           lastSig = null; await load(); ctx.onChanged?.();
         } catch (e) { flash(e.message, true); listen.disabled = moveOn.disabled = false; listen.removeAttribute('aria-busy'); }
       };
@@ -271,7 +271,7 @@ async function createInstance(host, ctx) {
   function conversationCard() {
     const who = view.people.find(p => p.id === talk.contact);
     const card = el('div', {className: 'ioTownConversation ioCard', role: 'region', ariaLabel: 'Conversation with ' + talk.name});
-    const face = el('div', {className: 'ioTownPortrait'}); face.innerHTML = portraitSVG(talk.contact, {age: who?.age ?? 40, name: talk.name, size: 64});
+    const face = el('div', {className: 'ioTownPortrait'}); face.innerHTML = portraitSVG(talk.contact, {age: who?.age ?? talk.age ?? 40, name: talk.name, size: 64}) /* same id and age as the roster and person panel: same face; the name comes from the server */;
     card.append(el('div', {className: 'ioTownWho'}, face, el('div', {}, el('h4', {textContent: talk.name + (talk.kind ? ' \u2014 ' + talk.kind : '')}), el('p', {className: 'ioNote', textContent: talk.placeName ? 'Stopped you on the road as you arrived at ' + talk.placeName + '.' : 'Stopped you on the road.'}))));
     card.append(el('div', {className: 'ioTownTalk', role: 'log', 'aria-live': 'polite'}, ...talk.lines.map(t => el('p', {textContent: t}))));
     const row = el('div', {className: 'ioRow'});
