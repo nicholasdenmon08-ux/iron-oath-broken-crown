@@ -3,7 +3,9 @@
 // a character from Westmark who travels to the kingdom's seat, then desktop (1440x900) and phone (390x844)
 // screenshots of the baked-kit settlement with fps and baked-sprite counts. No network services, no billing.
 //
-//   nice -n 10 node scripts/westmark-shots.mjs [--out docs/screenshots/westmark] [--gpu 1] [--chrome PATH]
+//   nice -n 10 node scripts/westmark-shots.mjs [--out docs/screenshots/westmark] [--gpu 1] [--chrome PATH] [--hour 11]
+// The QA server answers /settlement?hour= so the main shots are taken at a fixed hour (default 11, midday); an extra
+// evening shot (hour 19) shows the lantern light.
 import {spawn} from 'node:child_process';
 import {mkdtempSync, mkdirSync, writeFileSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -51,6 +53,7 @@ const evaluate = async (expr, ms = 90000) => {
   return r.result.value;
 };
 const PRELUDE = `const $q=s=>document.querySelector(s),$a=s=>[...document.querySelectorAll(s)],sleep=ms=>new Promise(r=>setTimeout(r,ms));
+if(!window.__qaFetch){window.__qaFetch=true;window.__qaHour??=${JSON.stringify(Number(arg('hour', 11)))};const f1=window.fetch;window.fetch=(u,o)=>{if(typeof u==='string'&&window.__qaHour!=null&&u.startsWith('/settlement?'))u+='&hour='+window.__qaHour;return f1(u,o);};}
 async function page(name){if(window.IronNav){if(!window.IronNav.go(name))throw Error('page not reachable: '+name);await sleep(250);return $a('main > section').find(s=>!s.hidden);}const b=$a('nav button').find(b=>b.textContent===name);if(!b)throw Error('page not reachable: '+name);b.click();await sleep(200);return $a('main > section').find(s=>!s.hidden);}
 async function sheetGo(){for(let i=0;i<60&&!document.querySelector('.ioKitSheet .ioBtn.primary');i++)await sleep(150);const sh=document.querySelector('.ioKitSheet');if(!sh)return {sheet:false};const go=sh.querySelector('.ioBtn.primary');if(!go||go.disabled){sh.querySelector('.ioSheetX')?.click();return {sheet:true,refused:sh.querySelector('.ioWhy')?.textContent??''};}go.click();for(let i=0;i<60&&document.querySelector('.ioKitSheet');i++)await sleep(150);await sleep(600);return {sheet:true,closed:!document.querySelector('.ioKitSheet')};}
 async function sceneReady(){for(let i=0;i<160&&(document.querySelector('.ioTownLoading')||!globalThis.__ioIsoScene?.sys?.isActive());i++)await sleep(250);await sleep(2500);}
@@ -81,6 +84,9 @@ try {
   await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(800);`); await shot('westmark-desktop');
   // a closer look at the town centre (the camera the player can zoom to)
   await run(`const sc=globalThis.__ioIsoScene,cam=sc.cameras.main,t=[...sc.__objects.values()].find(o=>o.footprint?.kind==='tavern')??[...sc.__objects.values()][0];cam.setZoom(Math.min(1.1,cam.zoom*2.4));if(t)cam.centerOn(t.x,t.y-40);await sleep(1800);`); await shot('westmark-desktop-close');
+  // evening light (QA worlds only: ?hour= on /settlement), the hour lanterns are lit
+  note('dusk', await run(`window.__qaHour=19;await (await import('/settlement-client.js?v=38')).refreshSettlement();await sleep(1500);await sceneReady();const sc=globalThis.__ioIsoScene,cam=sc.cameras.main,t=[...sc.__objects.values()].find(o=>o.footprint?.kind==='tavern');cam.setZoom(Math.min(.9,cam.zoom*1.8));if(t)cam.centerOn(t.x,t.y-40);await sleep(2500);return bakedReport();`));
+  await run(`document.querySelector('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-120);await sleep(600);`); await shot('westmark-desktop-dusk');
   // phone
   await viewport(390, 844, 2);
   await send('Page.reload'); await sleep(3000);

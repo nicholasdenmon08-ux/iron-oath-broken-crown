@@ -49,7 +49,7 @@ def mask_image(data, ppc=6):
     yard = np.repeat(m[..., 3:4], 3, axis=2)
     return (image('ground-mask', m[..., :3]), image('ground-yard', yard)), m
 
-def ground_mat(img, winter):
+def ground_mat(img, winter, flags=False):
     def b(t):
         tc = t.N.new('ShaderNodeTexCoord'); obj = tc.outputs['Object']
         warp = t.n('ShaderNodeTexNoise', Vector=obj, Scale=.55, Detail=3.0); warp2 = t.n('ShaderNodeTexNoise', Vector=obj, Scale=2.2, Detail=2.0)
@@ -65,8 +65,9 @@ def ground_mat(img, winter):
         verge = t.math('MULTIPLY', edge(ch.outputs[0], .12, .4), t.math('SUBTRACT', 1.0, lane))
         n1 = t.noise(obj, .35, 4); n2 = t.noise(obj, 3.0, 6, .6); fine = t.noise(obj, 40, 2, .7)
         # grass: tonal patches, clover, dry tussocks
-        grass = t.ramp(n1, [(.3, shade('#4a6430', 1.0)), (.5, shade('#5a7436', 1.0)), (.7, shade('#6e7c3c', 1.0))])
-        grass = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', n2, .62), .6), grass, shade('#8a8a4c', 1.0))
+        # round 4: olive and straw values (the spring green read over-saturated against the granite and the references)
+        grass = t.ramp(n1, [(.3, shade('#525c36', 1.0)), (.5, shade('#636a3c', 1.0)), (.7, shade('#767446', 1.0))])
+        grass = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', n2, .6), .65), grass, shade('#968a58', 1.0))   # dry straw tussocks
         grass = t.mix(.55, grass, t.ramp(fine, [(.3, (.7, .7, .7, 1)), (.7, (1.15, 1.15, 1.15, 1))]), 'MULTIPLY')
         # lanes: packed earth, darker ruts, pale pebbles, wet hollows
         earth = t.ramp(n2, [(.3, shade('#625848', 1.0)), (.6, shade('#746856', 1.0)), (.8, shade('#857a66', 1.0))])  # granite grit, not ochre
@@ -84,6 +85,23 @@ def ground_mat(img, winter):
         joint = t.n('ShaderNodeMapRange', Value=cv.outputs['Distance'], **{'From Min': .02, 'From Max': .09}).outputs[0]
         cob = t.mix(joint, shade('#4a4438', 1.0), sett)
         cob = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', n2, .66), .5), cob, shade('#5a5a3a', 1.0))   # moss in the joints at the edges
+        setts_col = cob
+        if flags:  # round 4: the market square is paved in large granite flags, so it reads as a place apart from the sett lanes
+            fw = t.n('ShaderNodeVectorMath', _operation='SUBTRACT'); t.link(t.n('ShaderNodeTexNoise', Vector=obj, Scale=.9, Detail=2.0).outputs['Color'], fw.inputs[0]); fw.inputs[1].default_value = (.5, .5, .5)
+            fs = t.n('ShaderNodeVectorMath', _operation='SCALE'); t.link(fw.outputs[0], fs.inputs[0]); fs.inputs['Scale'].default_value = .22   # hand-laid, not ruled
+            fv = t.n('ShaderNodeVectorMath', _operation='ADD'); t.link(obj, fv.inputs[0]); t.link(fs.outputs[0], fv.inputs[1]); fv = fv.outputs[0]
+            br = t.n('ShaderNodeTexBrick', Vector=fv, Scale=1.0, **{'Mortar Size': .035, 'Mortar Smooth': .3, 'Brick Width': 1.35, 'Row Height': .9, 'Bias': 0})
+            br.offset = .37; br.offset_frequency = 2; br.squash = .7; br.squash_frequency = 3
+            br.inputs['Color1'].default_value = (0, 0, 0, 1); br.inputs['Color2'].default_value = (1, 1, 1, 1); br.inputs['Mortar'].default_value = (0, 0, 0, 1)
+            per = t.n('ShaderNodeSeparateColor', Color=br.outputs['Color']).outputs[0]
+            flag = t.ramp(per, [(0, shade('#77716a', 1.0)), (.35, shade('#8e877a', 1.0)), (.7, shade('#9e9482', 1.0)), (1, shade('#838280', 1.0))])
+            flag = t.mix(.45, flag, t.ramp(t.noise(obj, 6, 5, .6), [(.3, (.82, .82, .8, 1)), (.7, (1.1, 1.09, 1.06, 1))]), 'MULTIPLY')
+            worn_f = t.math('MULTIPLY', t.math('GREATER_THAN', t.noise(obj, .7, 3), .55), .3)       # polished, paler paths of wear
+            flag = t.mix(worn_f, flag, shade('#a49c8a', 1.0))
+            fj = br.outputs['Fac']
+            cob = t.mix(fj, flag, shade('#3e3a30', 1.0))
+            cob = t.mix(t.math('MULTIPLY', fj, t.math('GREATER_THAN', n2, .55)), cob, shade('#4e5432', 1.0))   # moss and grit in the joints
+            joint = t.math('SUBTRACT', 1.0, fj)
         # gardens: tilled rows with greens; yards: trodden earth and straw
         rows = t.n('ShaderNodeTexWave', Vector=obj, Scale=1.6, Distortion=1.0); rows.bands_direction = 'X'
         soil = t.mix(rows.outputs['Fac'], shade('#4a3a2a', 1.0), shade('#5e4a34', 1.0))
@@ -92,13 +110,14 @@ def ground_mat(img, winter):
         col = t.mix(verge, grass, t.mix(.5, shade('#6a6040', 1.0), grass))
         # worn sett paving down the crown of the lanes, in patches where the earth has broken through
         setts = t.math('MULTIPLY', edge(ch.outputs[0], .72, .95), t.math('GREATER_THAN', t.noise(obj, .45, 3), .44))
-        col = t.mix(lane, col, earth); col = t.mix(setts, col, cob); col = t.mix(garden, col, soil); col = t.mix(yard, col, yardc); col = t.mix(plaza, col, cob)
+        col = t.mix(lane, col, earth); col = t.mix(setts, col, setts_col); col = t.mix(garden, col, soil); col = t.mix(yard, col, yardc); col = t.mix(plaza, col, cob)
         h = t.math('ADD', t.math('MULTIPLY', fine, .3), t.math('MULTIPLY', t.math('MAXIMUM', plaza, setts), t.math('MULTIPLY', joint, .9)))
         h = t.math('ADD', h, t.math('MULTIPLY', lane, t.math('MULTIPLY', pebble, .4)))
         # elevation cues: broad undulations in the open grass (shading only; the walk graph is flat by design)
         swell = t.math('MULTIPLY', t.noise(obj, .12, 2), t.math('SUBTRACT', 1.0, t.math('ADD', lane, t.math('ADD', plaza, yard))))
         h = t.math('ADD', h, t.math('MULTIPLY', swell, 6.0))
-        col = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', swell, .55), .25), col, shade('#7e8a4c', 1.0))   # sunlit crowns dry out
+        crown = t.n('ShaderNodeMapRange', Value=swell, **{'From Min': .42, 'From Max': .72}); crown.interpolation_type = 'SMOOTHSTEP'
+        col = t.mix(t.math('MULTIPLY', crown.outputs[0], .3), col, shade('#8e8654', 1.0))   # sunlit crowns dry to straw (soft edges, no camouflage)
         rough = t.math('SUBTRACT', .92, t.math('MULTIPLY', t.math('MULTIPLY', hollow, lane), .55))
         if winter:
             cover = t.math('SUBTRACT', 1.0, t.math('MULTIPLY', t.math('ADD', lane, plaza), .7))
@@ -106,7 +125,7 @@ def ground_mat(img, winter):
             col = t.mix(t.math('MULTIPLY', snowy, .95), col, t.ramp(fine, [(.3, shade('#dfe6ee', 1.0)), (.7, shade('#f4f7fa', 1.0))]))
             col = t.mix(t.math('MULTIPLY', lane, .35), col, shade('#5a5246', 1.0))  # slush
         t.finish(col, h, rough=rough, bump=.6, dist=.03, bevel=0)
-    return H.material('ground-' + ('winter' if winter else 'summer'), b)
+    return H.material('ground-' + ('winter' if winter else 'summer') + ('-flags' if flags else ''), b)
 
 def scatter(k, data, m, winter, st=None):
     """Grass tufts, sea pinks, granite field stones and dry-stone garden walls (never on lanes, plaza or footprints)."""
@@ -168,4 +187,6 @@ def main():
         with open(mpath, 'w') as fh_: json.dump(man, fh_, indent=1)
     print('DONE ground', place, flush=True)
 
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    if '--tiles' in a: import ground_tiles  # layout-free seamless tiles (ground_tiles.py runs on import); the same signed job flow
+    else: main()

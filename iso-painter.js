@@ -342,10 +342,14 @@ export function paintTree(species, variant, season, {res = 1, snow = false} = {}
   return {canvas: c, anchor: [bx, by], res, height: hpx / ZU};
 }
 
-// ---------- people (only real, present characters are ever drawn) ----------
+// ---------- people (named figures are real, present characters; iso-town adds unselectable decorative townsfolk, scaled to the real resident count, in HD towns) ----------
 const ROLE = p => { const prof = (p.professions ?? []).map(x => String(x?.id ?? x)).join(' '); return /sword|soldier|archer|guard|knight|spear|cavalry/.test(prof) ? 'guard' : /merchant|trader|banker/.test(prof) ? 'merchant' : /scholar|witch|sorcer|priest|cleric|monk|druid|bard/.test(prof) ? 'robe' : /farm|labour|miner|smith|artisan|carpenter|fisher|hunter/.test(prof) ? 'worker' : (p.rank ?? 0) >= 3 ? 'noble' : 'common'; };
+// Life stage from age, the same thresholds as appearance.js body.stage (child < 13, youth < 18, elder from 55), so a
+// person reads as the same age in the town as on their portrait and paper doll.
+export const ageStage = age => { age = age ?? 30; return age < 13 ? 'child' : age < 18 ? 'youth' : age < 55 ? 'adult' : 'elder'; };
+const STAGE_SCALE = {child: .72, youth: .88, adult: 1, elder: .97};
 export function paintFigure(p, style, {res = 1, self = false} = {}) {
-  const r = rng('figure:' + p.id), role = ROLE(p), child = (p.age ?? 30) < 14, elder = (p.age ?? 30) >= 60, s = child ? .72 : 1;
+  const r = rng('figure:' + p.id), role = ROLE(p), stage = ageStage(p.age), elder = stage === 'elder', s = STAGE_SCALE[stage];
   const fw = 24, fh = 46, frames = 4, c = canvas(fw * frames * res, fh * res), ctx = c.getContext('2d');
   const pickc = a => a[Math.floor(r() * a.length)];
   const skin = pickc(style.skin), hair = elder ? '#c8c4bc' : pickc(style.hair), cloth = role === 'guard' ? style.clothing.guard.tabard : role === 'noble' || role === 'merchant' ? pickc(style.clothing.wealthy) : pickc(style.clothing.common);
