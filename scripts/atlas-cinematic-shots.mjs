@@ -198,6 +198,18 @@ try {
   await shot('11-enter');
   await run(`if(window.IronNav)window.IronNav.go('Map');await sleep(1500);`);
   // fps while zooming and panning: the browser tour's motion, from the kingdoms zoom
+  // the living-atlas tour's motion from LOCAL zoom (the tour measured 1 fps here): fps, long tasks and a CPU profile
+  if (arg('closefps', null)) {
+    await send('Profiler.enable'); await send('Profiler.setSamplingInterval', {interval: 500});
+    const live = await run(`const m=M();const live=await api('/atlas/live');const mine=live.items.find(i=>i.own)??live.items[0];m.jumpTo({center:mine?.position??[0,0],zoom:(globalThis.__ioAtlasBaseZoom??2.3)+4.2});await settle();await sleep(2500);return {zoom:m.getZoom(),pitch:m.getPitch()};`);
+    await send('Profiler.start');
+    await step('fps from local zoom (tour motion)', `const m=M();const long=[];const po=new PerformanceObserver(l=>{for(const e of l.getEntries())long.push(Math.round(e.duration))});try{po.observe({type:'longtask',buffered:false})}catch{}let frames=0,run=true;const tick=()=>{if(!run)return;frames++;requestAnimationFrame(tick)};requestAnimationFrame(tick);const t0=performance.now();const c=m.getCenter(),z=m.getZoom();m.easeTo({zoom:z+1.5,duration:1500});await sleep(1600);m.easeTo({zoom:z,center:c,duration:1500});await sleep(1600);m.panBy([120,60],{duration:900});await sleep(1000);run=false;po.disconnect();return {start:${JSON.stringify(live)},fps:Math.round(frames*1000/(performance.now()-t0)),longTasks:long.length,longestMs:Math.max(0,...long),totalLongMs:long.reduce((a,b)=>a+b,0)};`);
+    const {profile} = await send('Profiler.stop');
+    const self = new Map(), byId = new Map(profile.nodes.map(n => [n.id, n])), dt = profile.timeDeltas ?? [];
+    profile.samples.forEach((id, i) => { const n = byId.get(id), k = (n.callFrame.functionName || '(anon)') + ' ' + (n.callFrame.url.split('/').pop() || '') + ':' + n.callFrame.lineNumber; self.set(k, (self.get(k) ?? 0) + (dt[i] ?? 0)); });
+    const top = [...self].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([k, us]) => k + ' ' + Math.round(us / 1000) + 'ms');
+    results.push({step: 'profile of the close-zoom motion', ok: true, detail: top}); console.log('PROFILE ' + JSON.stringify(top));
+  }
   await step('fps (zoom and pan)', `const m=M();m.jumpTo({center:[0,0],zoom:(globalThis.__ioAtlasBaseZoom??2.3)+2});await settle();let idle=0,on=true;const it=()=>{if(!on)return;idle++;requestAnimationFrame(it)};requestAnimationFrame(it);await sleep(2000);on=false;let frames=0,run=true;const tick=()=>{if(!run)return;frames++;requestAnimationFrame(tick)};requestAnimationFrame(tick);const t0=performance.now();const c=m.getCenter(),z=m.getZoom();m.easeTo({zoom:z+1.5,duration:1500});await sleep(1600);m.easeTo({zoom:z,center:c,duration:1500});await sleep(1600);m.panBy([120,60],{duration:900});await sleep(1000);run=false;return {fps:Math.round(frames*1000/(performance.now()-t0)),idleFps:Math.round(idle/2),markers:$a('.maplibregl-marker').length,heapMB:Math.round((performance.memory?.usedJSHeapSize??0)/1048576)};`);
 } finally {
   const passed = results.filter(r => r.ok).length;

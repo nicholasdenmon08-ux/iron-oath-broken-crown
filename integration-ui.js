@@ -519,12 +519,13 @@ function mountTown(ctx, section, force = false) {
 let atlasModule = null;
 // The atlas page is the game's front door (task #7): the map fills the screen between the top bar, the rail and
 // (on phones) the bottom bar; no page card or heading around it. The classic map stays reachable below it.
-const ATLAS_PAGE_CSS = `body.ioShell #main>section.ioAtlasPage{position:fixed;top:58px;left:248px;right:0;bottom:0;z-index:1;margin:0;padding:0;border:0;border-radius:0;overflow-y:auto;background:#16282e}
+const ATLAS_PAGE_CSS = `body.ioShell #main>section.ioAtlasPage{position:fixed;top:98px;left:248px;right:0;bottom:0;z-index:1;margin:0;padding:0;border:0;border-radius:0;overflow-y:auto;background:#16282e}
 body.ioShell #main>section.ioAtlasPage>.pageHero{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0!important;padding:0!important}
 .ioAtlasPage .ioAtlasHolder{height:100%}.ioAtlasPage .ioAtlas{height:100%!important}
 .ioAtlasPage .ioAtlasHolder>.ioNote{margin:0;padding:40vh 0 0;text-align:center;font:italic 15px Georgia,serif;color:#e9dcbc}
 .ioAtlasPage .ioClassicToggle{margin:12px}
-@media (max-width:899px){body.ioShell #main>section.ioAtlasPage{top:98px;left:0;bottom:64px}}`;
+@media (max-width:899px){body.ioShell #main>section.ioAtlasPage{top:98px;left:0;bottom:64px}}
+/* below #5's breadcrumb bar (.ioCrumb: 58+40 px desktop, 52+46 px phone) */`;
 function mountDefaultAtlas(ctx, section) {
   if (!section) return;
   section.classList.add('ioAtlasPage');

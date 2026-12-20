@@ -1,0 +1,463 @@
+{
+  "width": 390,
+  "height": 844,
+  "passed": 13,
+  "total": 13,
+  "results": [
+    {
+      "step": "first view after sign-in",
+      "ok": true,
+      "ms": 2893,
+      "detail": {
+        "coldStartMs": 2887,
+        "page": "Map",
+        "hash": "#/world/strategic-atlas",
+        "atlasShare": 81,
+        "zoom": 4.874245863410282,
+        "base": 2.9742458634102817
+      }
+    },
+    {
+      "step": "continent",
+      "ok": true,
+      "ms": 3432,
+      "detail": {
+        "band": "continent",
+        "atlasShare": 81,
+        "realms": 2,
+        "clusters": 1,
+        "movers": 2,
+        "settlementSymbols": 7,
+        "placeLabels": 4,
+        "terrain": "3d"
+      }
+    },
+    {
+      "step": "local zoom with people",
+      "ok": true,
+      "ms": 6292,
+      "detail": {
+        "here": "Redwoodham",
+        "band": "local",
+        "people": 1,
+        "tiles": [],
+        "named": [
+          "You"
+        ],
+        "placeLabels": 6,
+        "settlementSymbols": 11,
+        "pitch": 50,
+        "movers": 4
+      }
+    },
+    {
+      "step": "click a settlement: inspection sheet with actions",
+      "ok": true,
+      "ms": 1059,
+      "detail": {
+        "clicked": "Windmerecross Estate",
+        "title": "Windmerecross Estate",
+        "actions": [
+          "View Windmerecross Estate (walk its streets when you are there)",
+          "Travel here…",
+          "Buy a home here (60 gold)",
+          "Buy a farm here (120 gold)",
+          "Buy a shop here (180 gold)",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "travel here: route preview",
+      "ok": true,
+      "ms": 1842,
+      "detail": {
+        "chips": [
+          "2 dayson the road",
+          "2food",
+          "highwaymostly"
+        ],
+        "drawn": 1,
+        "go": "Set out",
+        "enabled": true
+      }
+    },
+    {
+      "step": "click a named person: who, where, and an action",
+      "ok": true,
+      "ms": 852,
+      "detail": {
+        "person": "Lord Delmont",
+        "title": "Sir Thomas Humphreys",
+        "text": "PERSON\nSir Thomas Humphreys\n\nA person of note · Of your realm\n\nSomewhere in Ashford (exact whereabouts not known to you)\n\nShow Ashford on the map\nPeople of the realm\nClose",
+        "actions": [
+          "Show Ashford on the map",
+          "People of the realm",
+          "Close"
+        ]
+      }
+    },
+    {
+      "step": "regional view 7-region",
+      "ok": true,
+      "ms": 3926,
+      "detail": {
+        "realm": "Ashford",
+        "band": "region",
+        "pitch": 40,
+        "settlementSymbols": 10,
+        "placeLabels": 3,
+        "terrain": "3d",
+        "people": [
+          "You",
+          "Lord Delmont"
+        ],
+        "debug": {
+          "landmarks": {
+            "sprites": 16,
+            "settlements": 896,
+            "approval": "iron-oath-dev-mailbox#7 comment 7893372268 (Rowan; contact sheet kit-summer.jpg, manifest 1108f45)"
+          },
+          "requests": {
+            "raster-tile": 28,
+            "raster-dem": 139,
+            "baked/westmark": 28
+          }
+        },
+        "symbols": [
+          {
+            "name": "Oakwickham",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Ashford:hall:0:summer",
+            "off": "[-127.97598499061912,-155.25703564727954]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              217
+            ],
+            "px": [
+              109,
+              307
+            ],
+            "elev": 79200
+          },
+          {
+            "name": "Windmoorcross",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Ashford:hall:0:summer",
+            "off": "[-127.97598499061912,-155.25703564727954]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              217
+            ],
+            "px": [
+              -8,
+              364
+            ],
+            "elev": 126516
+          },
+          {
+            "name": "Silverergate",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Ashford:hall:0:summer",
+            "off": "[-127.97598499061912,-155.25703564727954]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              217
+            ],
+            "px": [
+              182,
+              249
+            ],
+            "elev": 3906
+          },
+          {
+            "name": "Stonewatercombe",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Ashford:hall:0:summer",
+            "off": "[-127.97598499061912,-155.25703564727954]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              217
+            ],
+            "px": [
+              97,
+              244
+            ],
+            "elev": 6769
+          },
+          {
+            "name": "Silverenbridge",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Ashford:hall:0:summer",
+            "off": "[-127.97598499061912,-155.25703564727954]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              217
+            ],
+            "px": [
+              15,
+              246
+            ],
+            "elev": 13003
+          },
+          {
+            "name": "Cedarridgestead",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Ashford:hall:0:summer",
+            "off": "[-127.97598499061912,-155.25703564727954]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              217
+            ],
+            "px": [
+              320,
+              392
+            ],
+            "elev": 30393
+          }
+        ],
+        "elevCrest": 128540,
+        "elevLow": 18394
+      }
+    },
+    {
+      "step": "regional view 8-westmark",
+      "ok": true,
+      "ms": 3627,
+      "detail": {
+        "realm": "Westmark",
+        "band": "region",
+        "pitch": 45,
+        "settlementSymbols": 15,
+        "placeLabels": 4,
+        "terrain": "3d",
+        "people": [
+          "You"
+        ],
+        "debug": {
+          "landmarks": {
+            "sprites": 16,
+            "settlements": 896,
+            "approval": "iron-oath-dev-mailbox#7 comment 7893372268 (Rowan; contact sheet kit-summer.jpg, manifest 1108f45)"
+          },
+          "requests": {
+            "raster-tile": 28,
+            "raster-dem": 140,
+            "baked/westmark": 28
+          }
+        },
+        "symbols": [
+          {
+            "name": "Aldermerecombe",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Ashford:hall:0:summer",
+            "off": "[-127.97598499061912,-155.25703564727954]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              217
+            ],
+            "px": [
+              -19,
+              60
+            ],
+            "elev": 6156
+          },
+          {
+            "name": "Castle Highenbury",
+            "type": "fortress",
+            "rank": 3,
+            "sprite": "lm-baked:Westmark:keep:0:summer",
+            "off": "[-126.18039215686274,-218.3111111111111]",
+            "ss": 0.2627840909090909,
+            "has": true,
+            "img": [
+              328,
+              282
+            ],
+            "px": [
+              94,
+              395
+            ],
+            "elev": 24205
+          },
+          {
+            "name": "Cedarhillcombe",
+            "type": "city",
+            "rank": 2,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              112,
+              310
+            ],
+            "elev": 11601
+          },
+          {
+            "name": "Briarhillham",
+            "type": "city",
+            "rank": 3,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              -10,
+              388
+            ],
+            "elev": 11340
+          },
+          {
+            "name": "Goldingstead",
+            "type": "city",
+            "rank": 1,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              -1,
+              317
+            ],
+            "elev": 15426
+          },
+          {
+            "name": "Oakhillcross",
+            "type": "city",
+            "rank": 3,
+            "sprite": "lm-baked:Westmark:hall:0:summer",
+            "off": "[-127.97598499061912,-156.36172607879925]",
+            "ss": 0.2130681818181818,
+            "has": true,
+            "img": [
+              256,
+              218
+            ],
+            "px": [
+              118,
+              244
+            ],
+            "elev": 22280
+          }
+        ],
+        "elevCrest": 128540,
+        "elevLow": 18394
+      }
+    },
+    {
+      "step": "Castle Delmont drawn at regional zoom",
+      "ok": true,
+      "detail": {
+        "name": "Castle Delmont",
+        "drawn": true,
+        "sprite": "lm-baked:Westmark:keep:0:summer",
+        "label": true,
+        "x": 195.00000000000037,
+        "y": 433.8686323625606
+      }
+    },
+    {
+      "step": "Castle Delmont keep sprite visible (pixel check)",
+      "ok": true,
+      "detail": {
+        "regional": {
+          "changedPixels": 12280,
+          "share": 0.077
+        },
+        "local": {
+          "changedPixels": 15506,
+          "share": 0.097
+        }
+      }
+    },
+    {
+      "step": "Castle Delmont: sheet, travel, route on the terrain",
+      "ok": true,
+      "ms": 937,
+      "detail": {
+        "title": "Castle Delmont",
+        "travel": false,
+        "actions": [
+          "View Castle Delmont (walk its streets when you are there)",
+          "Send caravan (10 food)",
+          "Close"
+        ],
+        "note": "Travel here is offered only inside your own realm (game rule)"
+      }
+    },
+    {
+      "step": "enter the settlement you stand in, from the map",
+      "ok": true,
+      "ms": 4738,
+      "detail": {
+        "place": "Redwoodham",
+        "action": "View Redwoodham (walk its streets when you are there)",
+        "page": "Daily life",
+        "hash": "#/world/current-settlement"
+      }
+    },
+    {
+      "step": "fps (zoom and pan)",
+      "ok": true,
+      "ms": 8133,
+      "detail": {
+        "fps": 60,
+        "idleFps": 60,
+        "markers": 22,
+        "heapMB": 216
+      }
+    }
+  ],
+  "shots": [
+    "t5-phone-1-first.png",
+    "t5-phone-2-continent.png",
+    "t5-phone-3-local.png",
+    "t5-phone-4-inspect.png",
+    "t5-phone-5-route.png",
+    "t5-phone-6-person.png",
+    "t5-phone-7-region.png",
+    "t5-phone-8-westmark.png",
+    "t5-phone-9-delmont.png",
+    "t5-phone-9b-delmont-close-regional.png",
+    "t5-phone-9b-delmont-close-regional-without.png",
+    "t5-phone-9c-delmont-close-local.png",
+    "t5-phone-9c-delmont-close-local-without.png",
+    "t5-phone-10-delmont-route.png",
+    "t5-phone-11-enter.png"
+  ],
+  "console": []
+}
