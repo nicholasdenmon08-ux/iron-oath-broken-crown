@@ -532,6 +532,25 @@
       },
       "test": "npm 446: 444 pass, 0 fail, 2 skipped (Westmark floor tests awaiting bake). Worker capture 9/9 on an isolated 120-day world, desktop and phone (docs/screenshots/library).",
       "scope": "Grand Library as a walkable destination (reading room, scriptorium, archive, scholars), reliability classes kept distinct, memoirs and disputed accounts, depositRecord API, Rowan keeper motives and Keeper's Summons, capped knowledge influence (only the profession XP bonus is wired). Fix: canonical authorities without an age were removed from institutions; the live world may already have lost Rowan as Grand Library leader (not restored automatically)."
+    },
+    {
+      "files": [
+        "merge overnight-battle 5e7ffec (7d0e36d..baf6a21)",
+        "tactical/encounter.js and engine",
+        "tactical-ui.js",
+        "heirlooms",
+        "tests/tactical-*.test.js",
+        "tests/heirlooms.test.js",
+        "docs/tactical-field-battle.md"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": true,
+        "liveVerified": "v0.40.44 and tactical-ui served; /heirlooms requires login; clock day 9 with 0 failures after deploy"
+      },
+      "test": "npm 481: 479 pass, 0 fail, 2 skipped. Soldier conservation per formation and per world; no gold or items created; world day unchanged; minors never engaged; HTTP battle with clock unchanged. Worker browser capture desktop and phone (docs/screenshots/battle).",
+      "scope": "One playable field battle built from Rowan's rowan-tactical-battlefield engine (ported with tests; preview not ported): engage a real hostile army, escrowed forces, real terrain and weather, deployment and reserves, orders, morale and fatigue, rally, retreat, surrender, server-resolved seeded turns, fog for the player, outcomes written to soldiers, prisoners, captives, injuries, equipment, renown and chronicle, deposits in the Grand Library. Heirloom identities with verified history apart from legends, earned fame only, no combat bonus. Gaps: AI defender only (no live PvP), NPC-NPC battles still abstract, frequent nightfall draws, procedural tile art, no ransom for rank-and-file prisoners."
     }
   ],
   "remaining": [
@@ -675,7 +694,7 @@
     "workers": {
       "iron-oath-wt-westmark (westmark-baked)": "P1 visual round 3: walls/floor, warm palette, granite-first Westmark, keep/props/library, six-kingdom architectural standards, gameplay screenshots compare-03/04",
       "iron-oath-wt-atlas (overnight-atlas)": "P2 living atlas: persistent moving armies/caravans/fleets/travellers with server-side fog of war, inspectable entities, terrain/borders/seasons/zoom",
-      "iron-oath-wt-battle (overnight-battle)": "P3 one playable tactical encounter built on rowan-tactical-battlefield, outcomes into real state; P4 heirloom identities with verified vs rumoured history",
+      "iron-oath-wt-battle (overnight-battle)": "P3/P4 done and deployed 5e7ffec",
       "iron-oath-wt-economy (overnight-economy)": "P6 food/treasury/unrest root causes with conservation tests; Rowan branch review; society systems",
       "iron-oath-wt-library (overnight-library)": "P7 done and deployed 7f361d9"
     },
