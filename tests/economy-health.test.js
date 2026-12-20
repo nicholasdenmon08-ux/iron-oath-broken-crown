@@ -109,3 +109,18 @@ test('conservation over 21 days: gold is constant and food changes only through 
   }
   assert.deepEqual(unexplained, {}, 'food created or destroyed outside the registry');
 });
+
+test('a market that runs low buys spare granary grain from a neighbour, not from an enemy, conserving food and gold', () => {
+  const mk = () => ({day: 7, treaties: {}, regions: {
+    y: {id: 'y', foodDemand: 100, foodSupply: 300, grainReserve: 0, treasury: 500, neighbors: ['a'], market: {food: 50}},
+    a: {id: 'a', foodDemand: 100, foodSupply: 2000, grainReserve: 1400, treasury: 0, neighbors: ['y'], market: {food: 2000}}}});
+  const w = mk(), food = () => Object.values(w.regions).reduce((n, r) => n + r.foodSupply + r.grainReserve + r.market.food, 0);
+  const gold = () => Object.values(w.regions).reduce((n, r) => n + r.treasury, 0), before = [food(), gold()];
+  provisionsTick(w);
+  assert.deepEqual([food(), gold()], before);
+  assert.ok(w.regions.y.market.food >= MARKET_FOOD_TARGET / 2, `market restocked to ${w.regions.y.market.food}`);
+  assert.ok(w.regions.a.foodSupply >= 14 * 100, 'the seller keeps two weeks of grain');
+  assert.ok(w.regions.a.treasury > 0, 'the seller was paid');
+  const war = mk(); war.treaties = {'a:y': 'war'}; provisionsTick(war);
+  assert.equal(war.regions.y.market.food, 50, 'no trade with an enemy');
+});

@@ -1,5 +1,5 @@
 // Public grain is distinct from household food and commercial market inventory.
-import {releaseGranary} from './public-finance.js';
+import {releaseGranary,MARKET_FOOD_TARGET} from './public-finance.js';
 export function provisionsTick(w){
  if(w.day%7)return;
  const regions=Object.values(w.regions),s=w.provisions??={lastDay:-1};
@@ -20,5 +20,15 @@ export function provisionsTick(w){
  if(n<10)continue;const cost=Math.ceil(n/10);r.treasury-=cost;q.treasury+=cost;q.foodSupply-=n;r.foodSupply+=n;
  }
  }
-
+ // Market relief: a market that has run low buys spare granary grain (above 14 days of demand) from a neighbour at the
+ // public-grain rate (1 gold per 10), paid from its treasury to the seller's. Food and gold move; nothing is created.
+ for(const r of regions){
+ if(!r.market||!(r.treasury>0)||(r.market.food??0)>=MARKET_FOOD_TARGET||r.enemyStrength>0)continue;
+ for(const q of regions){
+ if(q===r||!r.neighbors?.includes(q.id)||q.enemyStrength>0||!(q.foodDemand>0)||w.treaties?.[[r.id,q.id].sort().join(':')]==='war')continue;
+ const n=Math.floor(Math.min(2*MARKET_FOOD_TARGET-(r.market.food??0),q.foodSupply-14*q.foodDemand,r.treasury*10));
+ if(n<10)continue;const cost=Math.ceil(n/10);r.treasury-=cost;q.treasury+=cost;q.foodSupply-=n;r.market.food=(r.market.food??0)+n;r.marketRelief=(r.marketRelief??0)+n;
+ if(r.market.food>=MARKET_FOOD_TARGET)break;
+ }
+ }
 }
