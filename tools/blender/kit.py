@@ -916,7 +916,7 @@ def catalogue():
         ('Ashford', 'mill', 0, lambda k, st: mill(k, st, 6, 5, dict(roof='thatch', ground='stone', upper='timber'))),
     ]
     for i, v in enumerate([dict(awning=('#b83a2a', '#efe6d2'), goods='produce', seed=1), dict(awning=('#2f5a8a', '#efe6d2'), goods='cloth', seed=2), dict(awning=('#c8a040', '#6a4a2a'), goods='pottery', seed=3)]):
-        out.append(('any', 'stall', i, lambda k, st, v=v: stall(k, st, v)))
+        out.append(('any', 'marketstall', i, lambda k, st, v=v: stall(k, st, v)))
     out.append(('any', 'well', 0, lambda k, st: well(k, st, {})))
     return out
 
@@ -1031,7 +1031,7 @@ def main():
                 if geo: clear_kit(geo[0])
                 k = Kit()
                 if cat == 'building':
-                    rect, height = fn(k, st); foot = FOOT.get(kind, (1.6, 1.1) if kind == 'stall' else (2.2, 2.2))
+                    rect, height = fn(k, st); foot = FOOT.get(kind, (1.6, 1.1) if kind == 'marketstall' else (2.2, 2.2))
                     origin = 'footprint-corner'
                 elif cat == 'tree':
                     height = tree(k, st, kind, variant, season); rect = (-.4, -.4, .4, .4); foot = (1, 1); origin = 'centre'
@@ -1049,7 +1049,7 @@ def main():
             else: render(sc, os.path.join(OUT, 'preview-' + fname))
             x0, y0, x1, y1 = rect
             entry = {
-                'key': key, 'style': style, 'kind': kind, 'variant': variant, 'season': season, 'category': cat, 'file': fname,
+                'key': key, 'style': style, 'kind': kind, 'variant': variant, 'season': season, 'category': cat if kind in FOOT or cat != 'building' else 'piece', 'file': fname,
                 'size': [W, H], 'res': RES, 'anchor': to_px((0, 0, 0)), 'origin': origin, 'footprint': list(foot),
                 'collision': [[round(x0 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y1 / T, 3)], [round(x1 / T, 3), round(-y0 / T, 3)], [round(x0 / T, 3), round(-y0 / T, 3)]] if origin == 'footprint-corner' else [[-.25, -.25], [.25, -.25], [.25, .25], [-.25, .25]],
                 'mass': mass_of(rect, height) if origin == 'footprint-corner' else None,
