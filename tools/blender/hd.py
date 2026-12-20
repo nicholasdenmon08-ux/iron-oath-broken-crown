@@ -575,9 +575,19 @@ def hd_bush(k, st, season, kind):
     k.blob(st.snow, (0, 0, .95), .45, 3, sub=2, sz=.25, layer='snow')
     return 1.1
 
+def hay_mat():
+    def b(t):
+        v = t.coords('xyz', (16, 16, 1.6)); n = t.noise(v, 3, 6, .7); f = t.noise(t.coords('xyz', (40, 40, 3)), 4, 3, .6)
+        col = t.ramp(n, [(.25, '#7e6a42'), (.5, '#b39a62'), (.75, '#d4bd86')])
+        col = t.mix(.4, col, t.ramp(f, [(.3, (.75, .75, .72, 1)), (.7, (1.12, 1.1, 1.05, 1))]), 'MULTIPLY')
+        old = t.n('ShaderNodeMapRange', Value=t.z(), **{'From Min': 1.3, 'From Max': 2.0}).outputs[0]   # the weathered cap greys
+        col = t.mix(t.math('MULTIPLY', old, .55), col, shade('#857b62', 1.0))
+        t.finish(col, t.math('ADD', n, t.math('MULTIPLY', f, .5)), rough=.9, bump=.9, dist=.04, bevel=0)
+    return material('hd-hay-r4', b)
+
 def hd_haystack(k, st):
     """A rick on a stone staddle base with a thatched cap, rope weights and loose straw cards."""
-    straw = thatch_mat('hd-hay', '#c4ad76'); R = random.Random(7)   # round 4: sun-bleached hay, lighter than roof thatch
+    straw = hay_mat(); R = random.Random(7)   # round 4: sun-bleached hay with vertical strands, not a smooth brown dome
     k.cyl(st.rubble, (0, 0), .95, 0, .18, n=16)
     prof = [(.18, .82), (.5, .95), (.9, 1.0), (1.25, .97), (1.5, .85), (1.75, .62), (1.95, .32), (2.05, .08)]
     for (za, ra), (zb, rb) in zip(prof, prof[1:]): k.cyl(straw, (0, 0), ra, za, zb, n=20, r1=rb)

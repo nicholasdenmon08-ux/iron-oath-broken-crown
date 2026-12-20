@@ -87,12 +87,14 @@ def ground_mat(img, winter, flags=False):
         cob = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', n2, .66), .5), cob, shade('#5a5a3a', 1.0))   # moss in the joints at the edges
         setts_col = cob
         if flags:  # round 4: the market square is paved in large granite flags, so it reads as a place apart from the sett lanes
-            fv = t.n('ShaderNodeMapping', Vector=obj, Scale=(1.0, 1.0, 1.0)).outputs[0]
-            br = t.n('ShaderNodeTexBrick', Vector=fv, Scale=1.0, **{'Mortar Size': .022, 'Mortar Smooth': .35, 'Brick Width': .78, 'Row Height': .52, 'Bias': 0})
-            br.offset = .5; br.offset_frequency = 2; br.squash = .8; br.squash_frequency = 3
+            fw = t.n('ShaderNodeVectorMath', _operation='SUBTRACT'); t.link(t.n('ShaderNodeTexNoise', Vector=obj, Scale=.9, Detail=2.0).outputs['Color'], fw.inputs[0]); fw.inputs[1].default_value = (.5, .5, .5)
+            fs = t.n('ShaderNodeVectorMath', _operation='SCALE'); t.link(fw.outputs[0], fs.inputs[0]); fs.inputs['Scale'].default_value = .22   # hand-laid, not ruled
+            fv = t.n('ShaderNodeVectorMath', _operation='ADD'); t.link(obj, fv.inputs[0]); t.link(fs.outputs[0], fv.inputs[1]); fv = fv.outputs[0]
+            br = t.n('ShaderNodeTexBrick', Vector=fv, Scale=1.0, **{'Mortar Size': .035, 'Mortar Smooth': .3, 'Brick Width': 1.35, 'Row Height': .9, 'Bias': 0})
+            br.offset = .37; br.offset_frequency = 2; br.squash = .7; br.squash_frequency = 3
             br.inputs['Color1'].default_value = (0, 0, 0, 1); br.inputs['Color2'].default_value = (1, 1, 1, 1); br.inputs['Mortar'].default_value = (0, 0, 0, 1)
             per = t.n('ShaderNodeSeparateColor', Color=br.outputs['Color']).outputs[0]
-            flag = t.ramp(per, [(0, shade('#6e6a62', 1.0)), (.35, shade('#858076', 1.0)), (.7, shade('#948c7c', 1.0)), (1, shade('#7a7c7c', 1.0))])
+            flag = t.ramp(per, [(0, shade('#77716a', 1.0)), (.35, shade('#8e877a', 1.0)), (.7, shade('#9e9482', 1.0)), (1, shade('#838280', 1.0))])
             flag = t.mix(.45, flag, t.ramp(t.noise(obj, 6, 5, .6), [(.3, (.82, .82, .8, 1)), (.7, (1.1, 1.09, 1.06, 1))]), 'MULTIPLY')
             worn_f = t.math('MULTIPLY', t.math('GREATER_THAN', t.noise(obj, .7, 3), .55), .3)       # polished, paler paths of wear
             flag = t.mix(worn_f, flag, shade('#a49c8a', 1.0))
@@ -114,7 +116,8 @@ def ground_mat(img, winter, flags=False):
         # elevation cues: broad undulations in the open grass (shading only; the walk graph is flat by design)
         swell = t.math('MULTIPLY', t.noise(obj, .12, 2), t.math('SUBTRACT', 1.0, t.math('ADD', lane, t.math('ADD', plaza, yard))))
         h = t.math('ADD', h, t.math('MULTIPLY', swell, 6.0))
-        col = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', swell, .55), .3), col, shade('#8e8654', 1.0))   # sunlit crowns dry to straw
+        crown = t.n('ShaderNodeMapRange', Value=swell, **{'From Min': .42, 'From Max': .72}); crown.interpolation_type = 'SMOOTHSTEP'
+        col = t.mix(t.math('MULTIPLY', crown.outputs[0], .3), col, shade('#8e8654', 1.0))   # sunlit crowns dry to straw (soft edges, no camouflage)
         rough = t.math('SUBTRACT', .92, t.math('MULTIPLY', t.math('MULTIPLY', hollow, lane), .55))
         if winter:
             cover = t.math('SUBTRACT', 1.0, t.math('MULTIPLY', t.math('ADD', lane, plaza), .7))
