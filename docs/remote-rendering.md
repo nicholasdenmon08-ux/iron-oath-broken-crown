@@ -1,6 +1,6 @@
 # Remote Blender rendering on the RunPod RTX 4090
 
-Status: **prepared on the Mac; waiting for Rowan to install the pod side.** Nothing was purchased. The existing pod
+Status: **working** (verified 2026-12-20 20:19Z: a keep sprite rendered with OptiX on the RTX 4090; 38 s from submit to checksum-verified files on the Mac). Compute pilot approved by Nicholas with a **USD 10 cap**: `submit-job.sh` keeps a ledger in `~/.local/share/iron-oath-render/ledger.jsonl`, charges every job conservatively at the full pod rate (at least 2 min), refuses submissions that would pass the cap, and stops all submissions while `~/.local/share/iron-oath-render/STOP` exists. The pod itself is owned and billed by Merlin/Nicholas; this tool cannot stop it. Nothing was purchased. The existing pod
 (n9ifq18x3thwef) is reused. Merlin's ComfyUI services and artwork are untouched: the runner writes only to
 `/workspace/render-jobs/` and to the new folder `ComfyUI/output/merlin_renders/`.
 
