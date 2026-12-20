@@ -1,0 +1,134 @@
+{
+ "place": "region-5-p0-c0-f0-city",
+ "steps": [
+  {
+   "k": "join",
+   "v": {
+    "region": "Westmark",
+    "day": 0
+   }
+  },
+  {
+   "k": "pick",
+   "v": {
+    "picked": "region-5-p0-c0-f0-city",
+    "options": 16
+   }
+  },
+  {
+   "k": "afar",
+   "v": {
+    "baked": 293,
+    "bakedTextures": 56,
+    "coarse": false,
+    "painted": 1,
+    "stats": {
+     "sprites": 293,
+     "painted": 1,
+     "shadows": 260
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 99,
+     "fps": 57,
+     "heapMB": 67,
+     "objects": 698
+    },
+    "place": "JuniperwatercrossWatching over your own landscity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 n"
+   }
+  },
+  {
+   "k": "travel",
+   "v": {
+    "sheet": true,
+    "closed": true
+   }
+  },
+  {
+   "k": "arrived",
+   "v": {
+    "location": "region-5-p0-c0-f0-city"
+   }
+  },
+  {
+   "k": "present",
+   "v": {
+    "picked": "region-5-p0-c0-f0-city",
+    "options": 16
+   }
+  },
+  {
+   "k": "desktop",
+   "v": {
+    "baked": 293,
+    "bakedTextures": 56,
+    "coarse": false,
+    "painted": 1,
+    "stats": {
+     "sprites": 293,
+     "painted": 1,
+     "shadows": 260
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 99,
+     "fps": 60,
+     "heapMB": 73,
+     "objects": 700
+    },
+    "place": "JuniperwatercrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 named people"
+   }
+  },
+  {
+   "k": "phone",
+   "v": {
+    "picked": "region-5-p0-c0-f0-city",
+    "options": 16
+   }
+  },
+  {
+   "k": "phone-metrics",
+   "v": {
+    "baked": 293,
+    "bakedTextures": 56,
+    "coarse": false,
+    "painted": 1,
+    "stats": {
+     "sprites": 293,
+     "painted": 1,
+     "shadows": 260
+    },
+    "metrics": {
+     "engine": "phaser 4.3.0",
+     "renderer": "webgl",
+     "loadMs": 82,
+     "fps": 60,
+     "heapMB": 58,
+     "objects": 700
+    },
+    "place": "JuniperwatercrossCurrently presentcity · Westmark, ruled by Crown of Westmark · steady · spring · clear · 3 named people"
+   }
+  },
+  {
+   "k": "phone-probe",
+   "v": {
+    "loc": "http://127.0.0.1:62877/#/world/current-settlement",
+    "f1": "200 image/webp RIFF\u0004$\u0000\u0000WEBPVP8X\n\u0000\u0000\u00000\u0000\u0000\u0000�\u0000\u0000�\u0000\u0000ICCP�\u0001\u0000\u0000\u0000\u0000\u0001�lcms\u0004 \u0000\u0000mntrRGB XYZ \u0007�\u0000\u0003\u0000\u0014\u0000\t\u0000\u000e\u0000\u001dacspMS",
+    "fm": "200 application/json {\n \"schema\": 2,\n \"name\": \"Iron Oath Westmark architecture kit (HD flagship, Cycl",
+    "one": "ok 244",
+    "two": "ok 488",
+    "keys": [
+     "bk1:baked:any:marketstall:0:summer",
+     "bks:baked:any:marketstall:0:summer",
+     "bk1:baked:any:marketstall:1:summer",
+     "bks:baked:any:marketstall:1:summer",
+     "bk1:baked:any:marketstall:2:summer"
+    ],
+    "sceneKey": "town"
+   }
+  }
+ ],
+ "console": []
+}

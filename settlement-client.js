@@ -8,7 +8,7 @@ import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, ch
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=2';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=4';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=12';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=14';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl} from './baked-kit.js?v=2';
 import {styleFor} from './regional-styles.js?v=1';
 

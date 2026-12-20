@@ -174,7 +174,7 @@ export function buildIsoTown(s, env) {
   const BK = env.baked ?? null, KD = L.style.kingdom, bakedStats = globalThis.__ioBaked = {sprites: 0, painted: 0, shadows: 0};
   const approved = keys => [].concat(keys).some(k => env.overrides?.[k] && s.textures.exists('ov:' + k));
   const MOBILE = (env.res ?? 1.5) <= 1; // phones draw the 1x bake
-  const bk = (sprite, keys = []) => { if (!sprite || approved(keys) || !s.textures.exists(bakedTextureKey(sprite, MOBILE))) return null; used.add(sprite.key); bakedStats.sprites++; return bakedMeta(sprite, MOBILE); };
+  const bk = (sprite, keys = []) => { if (!sprite || approved(keys)) return null; const mob = s.textures.exists(bakedTextureKey(sprite, MOBILE)) ? MOBILE : s.textures.exists(bakedTextureKey(sprite, !MOBILE)) ? !MOBILE : null; if (mob === null) return null; used.add(sprite.key); bakedStats.sprites++; return bakedMeta(sprite, mob); }; // the other resolution if that is what loaded (e.g. a window resized across the phone breakpoint)
   // Baked cast shadows: their own sprite on the ground (under every object), replacing the engine's caster for that piece.
   const castShadow = (m, x, y, scale = 1) => { if (!m?.shadow || !s.textures.exists(m.shadow.key)) return false; track(s.add.image(x, y, m.shadow.key).setOrigin(m.shadow.anchor[0] / m.shadow.size[0], m.shadow.anchor[1] / m.shadow.size[1]).setScale(scale).setDepth(-5e5).setAlpha(.82)); bakedStats.shadows = (bakedStats.shadows ?? 0) + 1; return true; };
   const casters = [], smokes = [], labels = [];
@@ -241,8 +241,8 @@ export function buildIsoTown(s, env) {
   for (const p of L.props) { const key = 'iso-prop:' + L.style.kingdom + ':' + p.kind, m = bk(bakedProp(BK, KD, p.kind), 'prop:' + L.style.kingdom + ':' + p.kind) || texture(key, () => paintProp(p.kind, L.style, res), 'prop:' + L.style.kingdom + ':' + p.kind); place(key, m, p.world[0], p.world[1], p.depth); }
   // terrain (painted after casters are known so shadows can be baked in)
   // Baked town floor (flagship only, exact layout fingerprint): drawn over the painted countryside, under every shadow.
-  const floor = bakedGround(BK, L, view.place.id, L.season, cond), floorKey = floor && bakedGroundKey(floor, MOBILE), hasFloor = !!(floor && s.textures.exists(floorKey) && !approved(['ground:' + view.place.id]));
-  if (hasFloor) { const lay = floor.layer, f = MOBILE ? lay.mobile : lay, k2 = f.res / lay.res; track(s.add.image(...L.toWorld(floor.rect[0], floor.rect[1]), floorKey).setOrigin(lay.anchor[0] / lay.size[0], lay.anchor[1] / lay.size[1]).setScale(1 / f.res).setDepth(-9e5)); bakedStats.floor = floor.place + ':' + floor.season + (k2 < 1 ? '@half' : ''); }
+  const floor = bakedGround(BK, L, view.place.id, L.season, cond), floorMob = floor && (s.textures.exists(bakedGroundKey(floor, MOBILE)) ? MOBILE : !MOBILE), floorKey = floor && bakedGroundKey(floor, floorMob), hasFloor = !!(floor && s.textures.exists(floorKey) && !approved(['ground:' + view.place.id]));
+  if (hasFloor) { const lay = floor.layer, f = floorMob ? lay.mobile : lay, k2 = f.res / lay.res; track(s.add.image(...L.toWorld(floor.rect[0], floor.rect[1]), floorKey).setOrigin(lay.anchor[0] / lay.size[0], lay.anchor[1] / lay.size[1]).setScale(1 / f.res).setDepth(-9e5)); bakedStats.floor = floor.place + ':' + floor.season + (k2 < 1 ? '@half' : ''); }
   const gkey = 'iso-ground:' + placeKey + ':' + cond + (hasFloor ? ':floor' : '');
   for (const k of [...cache.keys()]) if (k.startsWith('iso-ground:' + view.place.id + ':') && k !== gkey) { cache.delete(k); owners.delete(k); if (s.textures.exists(k)) s.textures.remove(k); if (s.textures.exists(k + ':shadow')) s.textures.remove(k + ':shadow'); owners.delete(k + ':shadow'); } // same place, older weather
   mark('trees');
@@ -383,7 +383,11 @@ export function buildIsoTown(s, env) {
   const style = L.style.light, sun = s.add.rectangle(0, 0, 10, 10, parseInt(style.grade.slice(1), 16), cond === 'clear' || cond === 'drought' ? style.strength : 0).setDepth(8.2e6);
   if (grade) grade.setBlendMode(cond === 'fog' || cond === 'snow' ? PH.BlendModes.SCREEN : PH.BlendModes.MULTIPLY);
   tone.setBlendMode(PH.BlendModes.MULTIPLY); sun.setBlendMode(PH.BlendModes.SCREEN);
-  const cover = () => { if (!tone.geom) return; const w = cam.width / cam.zoom + 8, h = cam.height / cam.zoom + 8; for (const r of [grade, tone, sun]) r?.setPosition(cam.midPoint.x, cam.midPoint.y).setSize(w, h).setOrigin(.5); };
+  // Cinematic vignette for the HD baked flagship (presentation only; it carries no simulation meaning): edges sink toward
+  // warm umber like the reference renders' lens falloff. Kingdoms still on painted art keep their current look.
+  let vignette = null;
+  if (bakedStats.sprites > 0) { if (!s.textures.exists('io-vignette')) { const c = canvas(256, 160), x = c.getContext('2d'), g = x.createRadialGradient(128, 80, 40, 128, 80, 150); g.addColorStop(0, 'rgba(20,14,8,0)'); g.addColorStop(.6, 'rgba(20,14,8,.12)'); g.addColorStop(1, 'rgba(14,10,6,.62)'); x.fillStyle = g; x.fillRect(0, 0, 256, 160); s.textures.addCanvas('io-vignette', c); } vignette = s.add.image(0, 0, 'io-vignette').setDepth(8.3e6).setOrigin(.5); }
+  const cover = () => { if (!tone.geom) return; const w = cam.width / cam.zoom + 8, h = cam.height / cam.zoom + 8; for (const r of [grade, tone, sun]) r?.setPosition(cam.midPoint.x, cam.midPoint.y).setSize(w, h).setOrigin(.5); vignette?.setPosition(cam.midPoint.x, cam.midPoint.y).setDisplaySize(w, h); };
   on('update', cover);
   if (cond === 'fog') { const c = canvas(256, 256), x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 10, 128, 128, 128); g.addColorStop(0, 'rgba(230,234,238,.55)'); g.addColorStop(1, 'rgba(230,234,238,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); if (!s.textures.exists('io-fog')) s.textures.addCanvas('io-fog', c); // fewer, broader banks: the same veil with a fraction of the overdraw (26 stacked layers stalled low-end GPUs)
   for (let i = 0; i < 9; i++) { const r = rng('fog' + i), f = s.add.image((i % 3 + .2 + r() * .6) * L.width / 3, PAD(L) + (Math.floor(i / 3) + .2 + r() * .6) * (L.height - PAD(L)) / 3, 'io-fog').setScale(7 + r() * 3, 3.5 + r() * 1.5).setDepth(7.9e6).setAlpha(.85); s.tweens.add({targets: f, x: f.x + 400 + r() * 400, duration: 40000 + r() * 30000, yoyo: true, repeat: -1, ease: 'Sine.inOut'}); } }
