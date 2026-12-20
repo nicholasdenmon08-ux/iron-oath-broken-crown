@@ -401,11 +401,11 @@ function ensurePendingSection() {
 }
 
 // Where the game opens after sign-in or choosing a character (task #7: the atlas is the game's front door).
-// A deep link always wins; a rite the player must answer before play (the Rite of Becoming) keeps them on
-// their profile; otherwise the strategic atlas. Pure, tested in Node.
-export function landingPage({deep = null, requested = 'Overview', have = new Set(), s = null} = {}) {
+// A deep link always wins; otherwise the strategic atlas. (The Rite of Becoming is offered to every new adult
+// with no deadline and does not block play, so it does not hold the player on the profile; it stays one tap
+// away there.) Pure, tested in Node.
+export function landingPage({deep = null, requested = 'Overview', have = new Set()} = {}) {
   if (deep && have.has(deep)) return deep;
-  if (s?.upbringing?.rite && !s?.actor?.rite?.completed && have.has('Overview')) return 'Overview';
   if (have.has('Map')) return 'Map';
   return have.has(requested) ? requested : [...have][0] ?? requested;
 }
@@ -416,7 +416,7 @@ export function show(page, {fromHistory = false} = {}) {
   const have = available();
   if (nav.initial) { // first render: a deep link, else the atlas (landingPage)
     nav.initial = false;
-    page = landingPage({deep: routeForHash(location.hash)?.page, requested: page, have, s: nav.s ?? window.__ioState ?? null});
+    page = landingPage({deep: routeForHash(location.hash)?.page, requested: page, have});
     fromHistory = true;
   }
   const exact = have.has(page);

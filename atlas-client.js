@@ -532,8 +532,11 @@ export async function mountAtlas(ctx) {
     const region = q.region ?? id.split('-').slice(0, 2).join('-');
     return {...q, region, regionName: regionName(region)};
   }
+  // Selection: a gold ring stays on the place (or person) you picked, so the sheet and the map agree.
+  function select(lngLat) { map.getSource('io-selected')?.setData({type: 'FeatureCollection', features: lngLat ? [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: lngLat}}] : []}); }
   function showSettlement(id) {
     const q = placeInfo(id); if (!q) return;
+    select(coord(q.mapX ?? q.x, q.mapY ?? q.y));
     const realm = political?.realms.find(r => r.regions.includes(q.region));
     const lines = [q.type.replace(/^./, c => c.toUpperCase()) + ' in ' + q.regionName, realm ? 'Held by ' + (realm.ownerName ?? realm.name) : ''].filter(Boolean);
     const r = (state?.regions ?? []).find(x => x.id === q.region);
@@ -715,6 +718,7 @@ export async function mountAtlas(ctx) {
   }
   function showPerson(p) {
     if (!p) return;
+    select(p.position);
     const place = p.place ? placeInfo(p.place) : null;
     const lines = [p.own ? 'This is you: ' + p.name + '.' : p.role ?? 'A person of note', place ? 'At ' + place.name + ' in ' + place.regionName : p.regionName ? 'Somewhere in ' + p.regionName + (p.approximate ? ' (exact whereabouts not known to you)' : '') : null];
     const acts = personActions(p, place, state);
@@ -820,11 +824,18 @@ export async function mountAtlas(ctx) {
     map.addLayer({id: 'coastSurf', type: 'line', source: 'coast', layout: {'line-join': 'round'}, paint: {'line-color': '#e9e3c9', 'line-opacity': .32, 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 2.5, 8, 9], 'line-blur': 2}}, 'provinceBorders');
     map.addLayer({id: 'coastInk', type: 'line', source: 'coast', layout: {'line-join': 'round'}, paint: {'line-color': '#3b3126', 'line-opacity': .55, 'line-width': ['interpolate', ['linear'], ['zoom'], 2, .5, 8, 1.4]}}, 'provinceBorders');
   }
+  map.addSource('io-selected', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
+  map.addLayer({id: 'io-selected', type: 'circle', source: 'io-selected', paint: {'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 10, 8, 22], 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#e0bf72', 'circle-stroke-width': 3, 'circle-stroke-opacity': .95}});
   map.addSource('io-legs', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
   map.addLayer({id: 'io-legs', type: 'line', source: 'io-legs', minzoom: 3, layout: {'line-cap': 'round'}, paint: {'line-color': ['case', ['get', 'own'], '#f4e3a1', '#efe6cf'], 'line-opacity': .75, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.2, 8, 3], 'line-dasharray': [1, 1.6]}});
 
   for (const type of ['village', 'fiefdom', 'city', 'fortress', 'religious']) map.addImage('atlas-' + type, settlementIcon(type), {pixelRatio: 2});
-  map.addLayer({id: 'settlementArt', type: 'symbol', source: 'settlements', layout: {'icon-image': ['concat', 'atlas-', ['get', 'type']], 'icon-allow-overlap': true,
+  // Scale-dependent: cities always; fortresses, then abbeys and estates, then villages appear as you close in,
+  // relative to the zoom that fits the continent on this screen (so phones and desktops match).
+  const B = map.cameraForBounds([[-17, -11], [17, 11]], {padding: 4})?.zoom ?? 2.3;
+  map.addLayer({id: 'settlementArt', type: 'symbol', source: 'settlements', filter: ['any', ['==', ['get', 'type'], 'city'],
+    ['all', ['==', ['get', 'type'], 'fortress'], ['>=', ['zoom'], B + .9]], ['all', ['in', ['get', 'type'], ['literal', ['religious', 'fiefdom']]], ['>=', ['zoom'], B + 2]],
+    ['>=', ['zoom'], B + 2.9]], layout: {'icon-image': ['concat', 'atlas-', ['get', 'type']], 'icon-allow-overlap': true,
     // scale-aware: cities and fortresses read from the continent zoom, lesser places grow in as you close in
     'icon-size': ['interpolate', ['linear'], ['zoom'], 1, ['match', ['get', 'type'], ['city', 'fortress'], .42, .12], 3, ['match', ['get', 'type'], ['city', 'fortress'], .62, ['village'], .22, .38], 5, ['match', ['get', 'type'], ['city', 'fortress'], .9, ['village'], .5, .68], 7, ['match', ['get', 'type'], ['city', 'fortress'], 1.2, .95], 9.5, 1.6],
     'symbol-sort-key': ['match', ['get', 'type'], 'city', 0, 'fortress', 1, 'religious', 2, 'fiefdom', 3, 4]}});
@@ -922,6 +933,18 @@ export async function mountAtlas(ctx) {
   await poll();
   // The game opens on the atlas: start at the kingdoms zoom centred on you (your journey, army or place).
   { const p = selfPosition(); if (p) { map.jumpTo({center: p, zoom: baseZoom + (phone() ? 1.9 : 2.1)}); applyZoomBand(); } }
+
+  // Development diagnostics (no visible UI): ids and coordinates of what is drawn, for checking alignment across
+  // zooms and refreshes. Read it from the console or a test: globalThis.__ioAtlasDebug().
+  globalThis.__ioAtlasDebug = () => {
+    const box = mapEl.getBoundingClientRect(), hit = el => { const r = el.getBoundingClientRect(); return [Math.round(r.left - box.left), Math.round(r.top - box.top), Math.round(r.width), Math.round(r.height)]; };
+    let tiles = null; try { const sc = map.style.sourceCaches?.terrainDetail ?? map.style.tileManagers?.terrainDetail; tiles = sc ? Object.values(sc._tiles ?? {}).map(t => t.tileID.canonical.z + '/' + t.tileID.canonical.x + '/' + t.tileID.canonical.y + ':' + t.state) : null; } catch {}
+    return {zoom: map.getZoom(), base: baseZoom, band: host.dataset.zoomBand, center: map.getCenter().toArray(), detailTiles: tiles,
+      movers: [...markers].map(([id, e]) => ({id, kind: e.item?.kind ?? 'cluster', lngLat: e.marker.getLngLat().toArray(), hit: hit(e.node)})),
+      people: [...peopleMarkers].map(([id, m]) => ({id, name: m._ioPerson?.name, lngLat: m.getLngLat().toArray(), approximate: m._ioPerson?.approximate, hit: hit(m.getElement())})),
+      labels: [...nameLabels].map(([id, m]) => ({id, lngLat: m.getLngLat().toArray(), shown: m.getElement().style.visibility !== 'hidden'})),
+      routePreview: map.getSource('io-route-preview')?._data ?? null, activeRoutes: globalThis.__ioActiveRoutes ?? 0};
+  };
 
   instance = {
     host, map,

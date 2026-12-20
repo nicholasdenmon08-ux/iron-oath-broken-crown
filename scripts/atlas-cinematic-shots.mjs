@@ -121,7 +121,7 @@ try {
   // 3. local zoom on the player's own place
   const local = await step('local zoom with people', `const m=M();const s=await api('/state');const ex=await api('/exploration');const all=globalThis.__ioAtlasData.settlements;const here=all.find(q=>q.id===ex.location)??all.find(q=>q.id===ex.town?.id)??all.find(q=>q.id.startsWith(s.region.id+'-')&&q.type==='city');
     const b0=globalThis.__ioAtlasBaseZoom??2.3;m.jumpTo({center:pt(here),zoom:b0+4.6});await settle();
-    return {here:here?.name,band:$q('.ioAtlas').dataset.zoomBand,people:$a('.ioPerson').length,named:$a('.ioPerson .ioPersonName').filter(e=>e.offsetParent&&e.closest('.ioPerson').style.visibility!=='hidden').map(e=>e.textContent).slice(0,8),placeLabels:$a('.ioPlaceLabel').filter(e=>e.style.visibility!=='hidden').length,movers:$a('.ioActivity').length};`);
+    return {here:here?.name,band:$q('.ioAtlas').dataset.zoomBand,people:$a('.ioPerson').length,tiles:(globalThis.__ioAtlasDebug?.().detailTiles??[]).slice(0,6),named:$a('.ioPerson .ioPersonName').filter(e=>e.offsetParent&&e.closest('.ioPerson').style.visibility!=='hidden').map(e=>e.textContent).slice(0,8),placeLabels:$a('.ioPlaceLabel').filter(e=>e.style.visibility!=='hidden').length,movers:$a('.ioActivity').length};`);
   await shot('3-local');
   // 4. click a settlement in the player's region (not where they stand) with the mouse
   const target = await run(`const m=M();const ex=await api('/exploration');const ids=new Set(ex.places.filter(p=>p.id!==ex.location&&['village','city','fiefdom'].includes(p.type)).map(p=>p.id));const all=globalThis.__ioAtlasData.settlements.filter(q=>ids.has(q.id));

@@ -13,12 +13,12 @@ import {elevation} from '../atlas-terrain.js';
 
 const have = new Set(['Overview', 'Map', 'Military', 'Market']);
 
-test('the game opens on the atlas; deep links and the Rite of Becoming are never hijacked', () => {
+test('the game opens on the atlas; deep links are never hijacked', () => {
   assert.equal(landingPage({have}), 'Map', 'a plain sign-in lands on the atlas');
   assert.equal(landingPage({have, requested: 'Overview', s: {actor: {rite: {completed: true}}, upbringing: {rite: {prompt: 'x'}}}}), 'Map');
   assert.equal(landingPage({deep: 'Military', have}), 'Military', 'a deep link wins');
   assert.equal(landingPage({deep: 'Nowhere', have}), 'Map', 'an unknown deep link falls back to the atlas');
-  assert.equal(landingPage({have, s: {actor: {rite: null}, upbringing: {rite: {prompt: 'Who are you?'}}}}), 'Overview', 'an unanswered rite keeps the profile first');
+
   assert.equal(landingPage({have: new Set(['Overview']), requested: 'Overview'}), 'Overview', 'no atlas page: the requested page');
 });
 

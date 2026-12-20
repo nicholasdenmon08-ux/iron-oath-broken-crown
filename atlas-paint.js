@@ -97,7 +97,7 @@ export function farmWeight(x, y) {
 }
 // Irregular field parcels: a jittered Voronoi patchwork (no two parcels the same shape or furrow direction).
 // Returns {id, edge}: the parcel's seed cell and the distance to the nearest parcel boundary (in units).
-const PARCEL = 1.7;
+const PARCEL = .8;
 function parcel(x, y) {
   const gx = Math.floor(x / PARCEL), gy = Math.floor(y / PARCEL);
   let d1 = 1e9, d2 = 1e9, id = null;
@@ -163,7 +163,7 @@ export function paintAt(x, y, ps = .2) {
       const ang = hash(P.id[0] + 3, P.id[1]) * Math.PI, fu = x * Math.cos(ang) + y * Math.sin(ang);
       if (hash(P.id[1], P.id[0] + 9) > .4 && ps < .12 && Math.sin(fu * 22) > .55) c = mix(c, [98, 84, 52], .22); // furrows when close
       const hw = Math.max(.05, ps * .9);
-      if (P.edge < hw) c = mix(c, [46, 64, 34], .7 * near); // hedgerows, only when close
+      if (P.edge < hw) c = mix(c, [46, 64, 34], .5 * near); // hedgerows, only when close
       field = true;
     }
   }
