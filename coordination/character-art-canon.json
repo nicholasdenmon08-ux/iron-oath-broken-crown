@@ -1,0 +1,26 @@
+{
+  "schema": "iron-oath-character-art-canon/1",
+  "purpose": "Owner-set canon for how specific families and characters look. Applies to portraits, rigged character masters, atlas figures and markers, tactical and settlement representations. Appearance never implies gameplay traits.",
+  "rules": [
+    {
+      "id": "house-stevenson-heritage",
+      "decidedBy": "Nicholas (owner)",
+      "source": "iron-oath-dev-mailbox issue #9, comment 7895790178 (2026-12-20)",
+      "scope": {"house": "stevenson", "anchor": "nat-stevenson", "includes": "Nathaniel (Nat) Stevenson and his descendants and heirs by genealogy (parentIds), including ancestors nat-stevenson-i and nat-stevenson-ii where depicted"},
+      "canon": {
+        "heritage": "House Stevenson is a Black family: skin tones in the deep-brown range, with natural variation between individuals.",
+        "hair": "Adults (18+) wear dreadlocks/locs; age-appropriate styling for younger members (no locs implied for children unless chosen later).",
+        "faces": "Individually distinctive faces with a persistent family resemblance (shared features within the house, never identical portraits).",
+        "continuity": "Each person keeps the same face, skin and hair across every representation and over time; changes only through age or story."
+      },
+      "preserve": ["actor ids", "genealogy", "names", "stats", "histories"],
+      "mustNot": ["change unrelated characters", "infer or alter gameplay traits from appearance", "reuse one portrait for different Stevenson family members"],
+      "qa": [
+        "Every Stevenson portrait, master and figure is checked against this rule before approval or integration.",
+        "Portrait assignment from the approved imported collection selects only matching candidates for Stevenson actors (adult locs, deep-brown skin), with distinct faces per person.",
+        "The procedural identity (appearance.js / portraitParams) applies this canon for the house instead of the hashed default, with a test."
+      ],
+      "status": "recorded; implementation queued (not yet applied in code or art)"
+    }
+  ]
+}
