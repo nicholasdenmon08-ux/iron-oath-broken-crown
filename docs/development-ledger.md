@@ -27,6 +27,7 @@ Live world: there have been no resets. Day 17 began at about 15:47Z on 2026-12-2
 | Atlas round 2: phone labels, sea-lane fleets, mover verification, hillshade, seasons | P1 | iron-oath-wt-atlas / atlas-round2 | |
 | Right of Absence and Law of the Displaced Crown | P1 | iron-oath-wt-library / phase3-absence | |
 | Economic audit, catalogue and economies of scale | P1 | iron-oath-wt-economy / phase3-economy | |
+| Rowan autonomous player and QA bridge: account, scoped token, limits, pause, memory, journal, runner, Playwright QA, GitHub reporting | P1 | iron-oath-wt-battle / rowan-agent | Includes verifying and repairing Keeper of History |
 
 ## Completed (not runtime)
 
@@ -53,10 +54,7 @@ Live world: there have been no resets. Day 17 began at about 15:47Z on 2026-12-2
 1. **Real-world notifications:** SSE `/events`, Web Push/VAPID, a delivery queue, preferences, quiet hours and delivery records. Waits for the authentication merge.
    - Email has no authorised provider in the code or environment, so Nicholas decides (TECH-ACQ-013 §1.7).
    - SMS needs a cost approval.
-2. **Rowan as a living inhabitant:** travel, visits, correspondence, finances, commissions and memoirs.
-   - Verify Keeper of History and repair it with an idempotent migration if needed.
-   - Must follow ordinary rules: no free wealth and no privileged knowledge.
-3. **Rowan browser playtest agent:** drives the real graphical interface on isolated test worlds only. It stays separate from the in-world Rowan.
+2. *(Rowan inhabitant and playtest agent: now active, see above.)*
 4. **Exploration-first settlements, phase 2:**
    - NPC schedules shown in their actual graphical locations;
    - walkable interiors;
