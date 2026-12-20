@@ -267,8 +267,11 @@ export function resolveTurn(state, turn, ordersA, ordersB) {
   }
   const moved = new Set();
   for (const [k, us] of moves) {
-    if (us.length !== 1 || occupiedBy(s, k % WIDTH, Math.floor(k / WIDTH))) { events.push('Contested ground: formations held'); continue; }
-    const u = us[0], destination = {x: k % WIDTH, y: Math.floor(k / WIDTH)};
+    if (occupiedBy(s, k % WIDTH, Math.floor(k / WIDTH))) { events.push('Contested ground: formations held'); continue; }
+    // Two formations making for the same ground: the swifter, then the steadier, then the luckier takes it.
+    const u = [...us].sort((a, b) => TYPES[b.type].speed - TYPES[a.type].speed || b.morale - a.morale || hash(s.seed + ':ground:' + turn + ':' + a.id) - hash(s.seed + ':ground:' + turn + ':' + b.id))[0];
+    if (us.length > 1) events.push(u.name + ' took the contested ground');
+    const destination = {x: k % WIDTH, y: Math.floor(k / WIDTH)};
     u.facing = face(u, destination); u.x = destination.x; u.y = destination.y; u.fatigue = clamp(u.fatigue + 8, 0, 100); moved.add(u.id);
     if (u.formation === 'shieldwall' || (u.formation === 'loose' && !ranged(u))) u.formation = 'line';
   }
@@ -285,7 +288,7 @@ export function resolveTurn(state, turn, ordersA, ordersB) {
     const guard = t.stance === 'brace' && front > 0 ? .65 : 1, tired = 1 - u.fatigue / 150, spirit = .5 + u.morale / 150;
     const charge = o.kind === 'charge' ? (t.type === 'spearmen' && t.stance === 'brace' && front > 0 ? .65 : 1.35) : 1;
     const shape = formationOf(u).att * (front > 0 ? (shot ? formationOf(t).missile : formationOf(t).def) : 1);
-    const loss = Math.max(1, Math.round(u.count * .19 * TYPES[u.type].power / TYPES[t.type].armor * cover * counter * guard * tired * spirit * flank * charge * shape * commanderAura(s, u) * (1 + u.experience / 200) * (.85 + .3 * hash(s.seed + ':' + turn + ':' + u.id + ':' + t.id))));
+    const loss = Math.max(1, Math.round(u.count * .15 * TYPES[u.type].power / TYPES[t.type].armor * cover * counter * guard * tired * spirit * flank * charge * shape * commanderAura(s, u) * (1 + u.experience / 200) * (.85 + .3 * hash(s.seed + ':' + turn + ':' + u.id + ':' + t.id))));
     damage.set(t.id, (damage.get(t.id) ?? 0) + loss); u.fatigue = clamp(u.fatigue + 12, 0, 100);
     events.push(u.name + (o.kind === 'charge' ? ' charged ' : shot ? ' loosed on ' : ' engaged ') + t.name);
     if (!shot) melee.push([u, t]);
@@ -306,8 +309,8 @@ export function resolveTurn(state, turn, ordersA, ordersB) {
   const newRouts = [];
   for (const u of s.units) {
     const n = Math.min(u.count, damage.get(u.id) ?? 0); if (!n) continue;
-    u.count -= n; u.fallen += n; u.morale = clamp(u.morale - Math.ceil(50 * n / Math.max(1, u.count + n)), 0, 100); events.push(u.name + ' lost ' + n);
-    if (u.count > 0 && !u.routed && (u.morale <= 22 || u.count <= u.initial * .2)) { u.routed = true; newRouts.push(u); events.push(u.name + ' broke formation'); }
+    u.count -= n; u.fallen += n; u.morale = clamp(u.morale - Math.ceil(75 * n / Math.max(1, u.count + n)), 0, 100); events.push(u.name + ' lost ' + n);
+    if (u.count > 0 && !u.routed && (u.morale <= 28 || u.count <= u.initial * .25)) { u.routed = true; newRouts.push(u); events.push(u.name + ' broke formation'); }
   }
   for (const r of newRouts) for (const u of s.units.filter(v => v.side === r.side && active(v) && dist(v, r) <= 2)) u.morale = Math.max(0, u.morale - (r.commander ? 12 : 5));
   // Leadership steadies nearby formations; fatigue wears on everyone who fought.
