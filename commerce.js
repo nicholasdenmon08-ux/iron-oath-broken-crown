@@ -28,6 +28,7 @@
 import {marketQuote, marketPrice, MARKET_TARGETS, DEFAULT_MARKET_TARGET} from './market-price.js';
 import {planRoute, seatOf} from './travel-network.js';
 import {draw} from './variation.js';
+import {transferGold} from './integration.js';
 
 export const COMMERCE = {
   BRANCH_FEE: 100,          // charter fee for a branch, paid to the branch region's treasury
@@ -110,7 +111,12 @@ export function shipmentRisk(w, e, from, to) {
   return Math.max(COMMERCE.MIN_RISK, COMMERCE.SHIP_RISK + (hostile ? COMMERCE.WAR_RISK : 0) - COMMERCE.GUARD_RISK * s.guardTiers);
 }
 
-const pay = (from, to, field, amount) => { const n = Math.max(0, Math.min(from.gold ?? 0, amount)); from.gold -= n; to[field] = (to[field] ?? 0) + n; return n; };
+// Every commerce payment is a named transfer on the integration ledger (actor ↔ region). Guild dues go to the guild
+// treasury, which the ledger cannot address; they are moved directly and the guild treasury is on the conservation
+// books (financialSnapshot 'guild').
+const ledger = (w, from, to, amount, reason) => { if (amount > 0) transferGold(w, from, to, amount, reason); return amount; };
+const pay = (w, owner, region, amount, reason) => ledger(w, 'actor:' + owner.id, 'region:' + region.id, Math.max(0, Math.min(owner.gold ?? 0, amount)), reason);
+const payGuild = (owner, guild, amount) => { const n = Math.max(0, Math.min(owner.gold ?? 0, amount)); owner.gold -= n; guild.treasury = (guild.treasury ?? 0) + n; return n; };
 
 // --- Actions (called from enterpriseAction; `a` is the acting owner, `e` the business) -----------------------------
 export function commerceAction(w, a, e, b, check) {
@@ -119,7 +125,7 @@ export function commerceAction(w, a, e, b, check) {
     case 'openBranch': {
       const r = w.regions[a.regionId];
       check(e.owner === a.id && e.status === 'active' && r?.market && !hasLocation(e, r.id) && (e.branches ?? []).filter(x => x.status !== 'closed').length < COMMERCE.MAX_BRANCHES && !atWar(w, e.region, r.id) && !w.travel?.[a.id] && a.gold >= COMMERCE.BRANCH_FEE, 'cannot open a branch here');
-      a.gold -= COMMERCE.BRANCH_FEE; r.treasury += COMMERCE.BRANCH_FEE;
+      ledger(w, 'actor:' + a.id, 'region:' + r.id, COMMERCE.BRANCH_FEE, 'branch charter');
       e.branches ??= [];
       const old = e.branches.find(x => x.region === r.id);
       if (old) Object.assign(old, {status: 'open', opened: w.day, missed: 0}); else e.branches.push({region: r.id, opened: w.day, status: 'open', missed: 0});
@@ -142,7 +148,7 @@ export function commerceAction(w, a, e, b, check) {
       check(e.owner === a.id && e.status === 'active' && c?.business === e.id && c.status === 'stored' && hasLocation(e, to) && to !== from && !atWar(w, from, to), 'cannot ship that consignment');
       const route = routeBetween(w, from, to, c.count), freight = freightCost(c.count, route.days, scale.efficiency) + route.toll;
       check(a.gold >= freight, 'cannot pay the carriers');
-      a.gold -= freight; w.regions[from].treasury += freight;
+      ledger(w, 'actor:' + a.id, 'region:' + from, freight, 'freight');
       c.freight = (c.freight ?? 0) + freight; c.status = 'shipping'; c.to = to; c.due = w.day + route.days; c.departed = w.day;
       return c;
     }
@@ -167,7 +173,7 @@ export function commerceAction(w, a, e, b, check) {
 function sellStored(w, e, c, r) {
   const revenue = marketQuote(r, c.good, c.count, false), toll = marketToll(r, revenue);
   if (r.treasury < revenue - toll) return false;
-  r.treasury -= revenue - toll; w.actors[e.owner].gold += revenue - toll;
+  ledger(w, 'region:' + r.id, 'actor:' + e.owner, revenue - toll, 'factor sale');
   r.market[c.good] = (r.market[c.good] ?? 0) + c.count;
   c.status = 'sold'; c.closed = w.day; c.destination = r.id; c.toll = toll; c.profit = revenue - toll - c.cost - (c.freight ?? 0); e.profit = (e.profit ?? 0) + c.profit;
   return true;
@@ -201,7 +207,7 @@ export function businessTick(w, secret = 'commerce') {
     for (const br of e.branches ?? []) {
       if (br.status === 'closed') continue;
       const r = w.regions[br.region]; if (!r) continue;
-      const paid = pay(owner, r, 'treasury', COMMERCE.BRANCH_UPKEEP);
+      const paid = pay(w, owner, r, COMMERCE.BRANCH_UPKEEP, 'branch upkeep');
       br.missed = paid < COMMERCE.BRANCH_UPKEEP ? (br.missed ?? 0) + 1 : 0;
       if (br.missed >= 3) {
         for (const c of goods) if (c.status === 'stored' && c.location === br.region && (c.origin !== br.region ? sellStored(w, e, c, r) : false)) { /* sold */ }
@@ -215,8 +221,8 @@ export function businessTick(w, secret = 'commerce') {
     for (const [region, units] of Object.entries(stored)) {
       const r = w.regions[region]; if (!r) continue;
       const guild = isGuildMember(w, owner.id, region);
-      pay(owner, r, 'treasury', storageFee(units, guild));
-      if (guild) pay(owner, w.advancement.guilds[region + ':merchant'], 'treasury', COMMERCE.GUILD_DUES);
+      pay(w, owner, r, storageFee(units, guild), 'storage');
+      if (guild) payGuild(owner, w.advancement.guilds[region + ':merchant'], COMMERCE.GUILD_DUES);
     }
   }
   // Market supply contracts: weekly delivery from the house's warehouse in that region.
@@ -229,7 +235,7 @@ export function businessTick(w, secret = 'commerce') {
     if (r.treasury < value) { k.status = 'suspended'; k.reason = 'the market could not pay'; continue; }
     const lots = Object.values(ent.cargo).filter(c => c.business === e.id && c.status === 'stored' && c.location === r.id && c.good === k.good && c.origin !== r.id).sort((x, y) => x.storedDay - y.storedDay || x.id.localeCompare(y.id));
     if (lots.reduce((n, c) => n + c.count, 0) < k.quantity) {
-      k.missed++; k.penalties = (k.penalties ?? 0) + pay(owner, r, 'treasury', Math.ceil(value * COMMERCE.CONTRACT_PENALTY));
+      k.missed++; k.penalties = (k.penalties ?? 0) + pay(w, owner, r, Math.ceil(value * COMMERCE.CONTRACT_PENALTY), 'contract penalty');
       if (k.missed >= COMMERCE.CONTRACT_MISSES) k.status = 'breached';
       continue;
     }
@@ -241,7 +247,7 @@ export function businessTick(w, secret = 'commerce') {
       if (!c.count) { c.status = 'delivered'; c.destination = r.id; c.closed = w.day; }
     }
     const toll = marketToll(r, value);
-    r.treasury -= value - toll; owner.gold += value - toll;
+    ledger(w, 'region:' + r.id, 'actor:' + owner.id, value - toll, 'supply contract delivery');
     r.market[k.good] = (r.market[k.good] ?? 0) + k.quantity;
     e.profit = (e.profit ?? 0) + value - toll - cost;
     k.delivered++; k.revenue = (k.revenue ?? 0) + value - toll;
