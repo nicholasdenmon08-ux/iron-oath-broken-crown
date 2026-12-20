@@ -499,6 +499,20 @@
       },
       "test": "npm test 432 tests: 430 pass, 0 fail, 2 skipped (town-floor tests run once the floor is baked); local headless Chrome (Metal) Juniperwatercross: desktop 1440x900 57-60 fps, phone 390x844 60 fps with 1x sprites, 293 baked sprites + 260 baked shadow sprites, 1 painted building",
       "scope": "Westmark HD flagship phase 2, iterations 1-2: Cycles PBR kit (72 sprites, 2x + 1x + shadow layers, 5.6 MB); engine 1x/shadow/floor/wall support; baked assets moved to the static rate budget (phone reload was refused with 429). Walls, drum tower and town floor built but not rendered (RunPod runner). Art pending Rowan/Merlin review."
+    },
+    {
+      "files": [
+        "merge de01ac2 (westmark-baked c712229..03fb4e2)",
+        "tools/blender/remote (hd|ground allow-list)"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": true,
+        "liveVerified": "assets and manifest live; 120-request burst on baked sprites all 200 (rate-limit fix); visual review pending Rowan/Merlin"
+      },
+      "test": "npm 431 pass / 0 fail / 2 skipped (town-floor tests wait for the pod floor bake); live manifest 90 sprites = 72 Cycles GPU Westmark + 18 Eevee Ashford; 2x, @1x and .shadow files served; v0.40.42; clock day 6. Agent measurements (local, headless Metal): desktop 57-60 fps, phone 60 fps, heap 72/57 MB.",
+      "scope": "Westmark HD phase 2 (iterations 1-2, compare-01/02). Remaining: walls and floor via the pod, warmer palette, masonry contrast, keep roof and props, painted library, Ashford-style variants in Westmark for Rowan/Merlin to decide."
     }
   ],
   "remaining": [
