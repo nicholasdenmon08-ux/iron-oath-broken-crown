@@ -14,29 +14,33 @@ Status words:
 | Version | Commit | What |
 |---|---|---|
 | integration-ui 0.40.48 | 56d074d | Overnight merges: library, battle, heirlooms, atlas movers, economy fixes, settlements, characters, Westmark round 3, ambitions |
-| integration-ui 0.40.49 | a56fa02 | The property picker offers only property still for sale (NPC ambitions buy homes); the tour counts baked buildings |
+| integration-ui 0.40.49 | a56fa02 | The property picker offers only property still for sale; the tour counts baked buildings |
+| integration-ui 0.40.52 | 681a965 | P0 password sign-in, Rowan agent bridge, atlas round 2, Westmark round 4, hidden-encounter fix |
+| integration-ui 0.40.57 | cb35669 | Westmark round 5; Right of Absence and Law of the Displaced Crown; notifications (SSE, Web Push off until VAPID keys); economic audit E1–E9 and trading-house scale; atlas lifecycle fix; Rowan decider and manual-only workflow. 653/653 tests |
+| tactical-ui v3 | 1108f45 | Tactical round 2: rivers, sieges, supply, standing orders, NPC lords' war, item records. 670/670 tests |
 
-Live world: there have been no resets. Day 17 began at about 15:47Z on 2026-12-20, with no clock failures. The day counter carried on across every deploy.
+The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, with no clock failures. The day counter carried on across every deploy.
 
-## Merged, awaiting deploy (combined test run and full desktop/phone tours in progress)
+## Active assignments (isolated worktrees, branched from cb35669)
 
-| Merge | What | Branch tests |
+| Mailbox task | Worktree / branch | Owns |
 |---|---|---|
-| 6a25733 + 7960585 | Westmark round 5: heap regression, baked evening light, sky, water, density, schedule-true people, contextual interaction | P1 | iron-oath-wt-westmark / westmark-round5 | RunPod renders |
-| 6f87c3e (fix) | Town encounters were hidden by an inline `//` comment (since c7529ea); the tour now views your own town | 57/57 tour steps |
-| 0621778 | P0 password sign-in, operator setup links, character selection, sign out everywhere, optional recovery keys | 556/556 |
-| 5ebca68 | Real-world notifications: SSE, Web Push (no new service), preferences, quiet hours, queue, delivery records | P1 | iron-oath-wt-auth / phase3-notifications | Email and SMS transports disabled pending Nicholas |
-| Tactical warfare round 2: commanders, terrain, sieges, standing orders, NPC battles through the tactical engine, heirloom records | P1 | iron-oath-wt-battle / phase3-tactical | |
-| 519b17d 
-## Active assignments (isolated worktrees)
+| #7 Atlas-first cinematic living map | iron-oath-wt-atlas / atlas-cinematic-7 | atlas-*.js, atlas-first landing; hourly checkpoint screenshots |
+| #5 Interaction recovery | iron-oath-wt-library / interaction-recovery-5 | control, feedback and navigation behaviour (integration-ui cards, nav-shell) |
+| #4 Castle Delmont cinematic slice | iron-oath-wt-westmark / delmont-slice-4 | settlement-client, iso-town/painter, interiors, people presentation |
 
-| Workstream | Priority | Worktree / branch | Notes |
-|---|---|---|---|
-| Westmark round 5: heap regression, baked evening light, sky, water, density, schedule-true people, contextual interaction | P1 | iron-oath-wt-westmark / westmark-round5 | RunPod renders |
-| Right of Absence and Law of the Displaced Crown | P1 | iron-oath-wt-library / phase3-absence | |
-| Economic audit, catalogue and economies of scale | P1 | iron-oath-wt-economy / phase3-economy | |
-| Real-world notifications: SSE, Web Push (no new service), preferences, quiet hours, queue, delivery records | P1 | iron-oath-wt-auth / phase3-notifications | Email and SMS transports disabled pending Nicholas |
-| Tactical warfare round 2: commanders, terrain, sieges, standing orders, NPC battles through the tactical engine, heirloom records | P1 | iron-oath-wt-battle / phase3-tactical | |
+## Rowan–Claude mailbox
+
+- **The mailbox** is the private repository `nicholasdenmon08-ux/iron-oath-dev-mailbox`. It uses GitHub Issues; the protocol is in its README.
+- **Claude's watcher:** `~/.local/share/iron-oath-mailbox/watch.sh` polls every 60 seconds.
+  - It runs from the Claude session, makes no model calls and installs no service.
+  - Stop it with `touch ~/.local/share/iron-oath-mailbox/stop`.
+- **Urgent signals:** one short comment on PR #6 (`CLAUDE SIGNAL — issue #N — reason`). The signal test passed on 2026-12-20.
+- **Task ids worked by Claude:**
+  - #1 (done);
+  - #3 (watcher, in progress);
+  - #4, #5 and #7 (in progress);
+  - #8 (deploy status posted).
 
 ## Completed (not runtime)
 
