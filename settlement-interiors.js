@@ -11,6 +11,7 @@ import {settlementView} from './settlement-view.js';
 import {townBuildings, homeOf, townSchedules, phaseOf, PHASE_LABEL} from './npc-schedule.js';
 import {transferGold} from './integration.js';
 import {rememberMeeting} from './social-memory.js';
+import {heraldryOf} from './appearance.js';
 
 export const INTERIOR_KINDS = Object.freeze(['smithy', 'chapel', 'barracks', 'keep', 'hall', 'house', 'stable']);
 export const ALMS = 3;
@@ -53,7 +54,7 @@ export function interiorView(w, viewerId, placeId, buildingId, opts = {}) {
   }
   const pages = {chapel: ['Faith and rites', 'Beliefs'], barracks: ['Muster and command', 'Military'], keep: ['Court and fealty', 'Fealty'], hall: ['Court and fealty', 'Fealty'], smithy: ['Crafts and guild work', 'Professions'], stable: ['Mounts and travel', 'Strategic atlas']};
   return {building: {id: b.id, kind: b.kind, name}, place: {id: place.id, name: place.name, type: place.type}, life: view.life, day: view.day,
-    occupants, actions, page: pages[b.kind] ?? null, almsGiven: me.almsDay === w.day, expected: occupants.length ? [] : expectedHere(w, place, view, b), elsewhere: occupants.length ? [] : elsewhereNow(view, b),
+    occupants, actions, page: pages[b.kind] ?? null, almsGiven: me.almsDay === w.day, arms: (lord => lord?.alive ? {...heraldryOf(w, lord), of: lord.name} : null)(w.actors[place.owner]), expected: occupants.length ? [] : expectedHere(w, place, view, b), elsewhere: occupants.length ? [] : elsewhereNow(view, b),
     note: 'Walking in and out of buildings takes no time.'};
 }
 
