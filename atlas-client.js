@@ -1607,7 +1607,10 @@ export async function mountAtlas(ctx) {
   }
   let settleTimer = null;
   // symbols are placed a frame or two after a move: re-check names against what was actually placed
-  map.on('moveend', () => { applyZoomBand(); clearTimeout(settleTimer); settleTimer = setTimeout(applyZoomBand, 450); }); applyZoomBand();
+  // ...and once more when the map is idle: on a slow phone 450 ms can still see the previous view's symbols, which
+  // left a new view with no names at all (lane #31 verification batch)
+  let idleCheck = false;
+  map.on('moveend', () => { applyZoomBand(); clearTimeout(settleTimer); settleTimer = setTimeout(applyZoomBand, 450); if (!idleCheck) { idleCheck = true; map.once('idle', () => { idleCheck = false; applyZoomBand(); }); } }); applyZoomBand();
   // Moving parties glide along today's leg (once a second; nothing runs while the atlas is hidden).
   const animator = setInterval(() => {
     if (!host.isConnected) return; // detached between a page rebuild and attach(): skip, never tear down
