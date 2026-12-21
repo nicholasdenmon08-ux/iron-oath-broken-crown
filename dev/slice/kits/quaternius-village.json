@@ -1,0 +1,6 @@
+{"kit": "quaternius-village", "dir": "slice27-quaternius-village", "tier": "building",
+ "tiers": {"barrel": "prop", "crate": "prop", "fence": "prop", "hay": "prop", "bench-1": "prop", "bags": "prop", "rock-1": "prop", "rock-2": "prop", "marketstand-2": "prop"},
+ "useAll": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+ "licence": {"id": "CC0-1.0", "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)", "commercialUse": true, "webglDelivery": true},
+ "provenance": {"method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)", "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)", "url": "https://opengameart.org/content/lowpoly-medieval-village-pack", "registryKey": "free:opengameart/quaternius-medieval-village-pack", "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"},
+ "pieces": ["house-1", "house-2", "house-3", "house-4", "inn", "blacksmith", "mill", "sawmill", "stable", "bell-tower", "barrel", "cart", "crate", "fence", "marketstand-1", "marketstand-2", "well", "hay", "bench-1", "bags", "rock-1", "rock-2"]}

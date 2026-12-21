@@ -1,0 +1,1517 @@
+{
+ "note": "Dev slice (lane #27) model records. Metadata only: the files live under SLICE_ASSET_DIR, never in git. PROVISIONAL; approval belongs to Merlin/Rowan and Nicholas.",
+ "models": [
+  {
+   "id": "slice:kenney-castle:bridge-straight",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "bridge-straight.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "13fc2e9191a7ecb29bd1862b548357f2bb5da33f4bbd6917bdd8a2584de7ec3a",
+   "bytes": 24380,
+   "triangles": 192,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:door",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "door.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "e183718440fcca8c0bc842ea2d8a2ddfe9e5ac3ed529758b9e9c8e9f95ac5683",
+   "bytes": 24516,
+   "triangles": 188,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:flag",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "flag.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "8763101db6d56583a779857b0106c496d84168b810e82ef82844b506d3824f85",
+   "bytes": 22748,
+   "triangles": 144,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:flag-banner-long",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "flag-banner-long.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "198b23751e855d1fc0bf051b33087ee90b45528abd72bcc398dfe0473bff95e2",
+   "bytes": 14208,
+   "triangles": 68,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:flag-pennant",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "flag-pennant.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "ceb7f515bec517c045294cdf3dc42b687e0a98905a1080fe97436be93551e429",
+   "bytes": 21208,
+   "triangles": 118,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:gate",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "gate.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "ae32a26b2038c50bb1da0b2302550d6697e797c91f662a85fdd52c475d948ed2",
+   "bytes": 21424,
+   "triangles": 146,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:metal-gate",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "metal-gate.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "7a217d67811bd75f80eaddcb7785ee2ef7b7e0a368894f7da98a6fcfe8f5715a",
+   "bytes": 30792,
+   "triangles": 190,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:rocks-large",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "rocks-large.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "f380f8eb792a6dc40e9f181f9424ce66b0e9d04f735280a3dbd909c3580f1cc0",
+   "bytes": 23764,
+   "triangles": 150,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:rocks-small",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "rocks-small.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "c83974b6e49088d26854ab60b672f55a61d89dd34d7a16ee4d9da0b8f3c7178b",
+   "bytes": 22752,
+   "triangles": 140,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:stairs-stone",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "stairs-stone.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "ee53f363c725cc737a8621e4999285cbbd41785859d898fbe9f8152bfe349c92",
+   "bytes": 17384,
+   "triangles": 104,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tower-base",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tower-base.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "52e28bf80945ef441d1a3a860144f3e452c02d2c00f25c13335aee28513da48c",
+   "bytes": 49280,
+   "triangles": 332,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tower-hexagon-base",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tower-hexagon-base.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "85aa903cab5557c6f62a893b81fe5595d1da89e580acaa8e5a4e4e366b2c6b87",
+   "bytes": 15888,
+   "triangles": 68,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tower-hexagon-mid",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tower-hexagon-mid.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "4118a067558056afa9c4a3c1da246351880a9b844e9c16a6fa42ba4005b9d41d",
+   "bytes": 41116,
+   "triangles": 404,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tower-hexagon-roof",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tower-hexagon-roof.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "c10dc05430e216064b5ea717f3ed8dcc78961593ff3c444e5caa620e26369884",
+   "bytes": 15960,
+   "triangles": 68,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tower-hexagon-top",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tower-hexagon-top.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "65411bd87207735fb6e7a4954bd4b895c90032f46b22195b753e8793602143e7",
+   "bytes": 21404,
+   "triangles": 168,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tower-hexagon-top-wood",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tower-hexagon-top-wood.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "5291c3cd33ce0de25f1a1f8c0ae411c825a15474831bd5cfc7ba903d9f0e7472",
+   "bytes": 21408,
+   "triangles": 164,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tower-square-arch",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tower-square-arch.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "a5a21bb31c90a9bbb5c78f1923c0f642ebca75b2912a0cd8f1a43cb8fa77b885",
+   "bytes": 37272,
+   "triangles": 308,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tower-square-base",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tower-square-base.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "c28cc20ca9e03e9fef6b4996d7224732b832d6aeae56fada269061ba5f0bedc2",
+   "bytes": 12008,
+   "triangles": 28,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tower-square-mid",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tower-square-mid.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "232421ab4739b2d65e5b810f8642c9d561cfdc0862970adb773ecd98fb2fe563",
+   "bytes": 15292,
+   "triangles": 76,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tower-square-mid-windows",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tower-square-mid-windows.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "92f29024d420841dbd7fbe8b8bdb089246f5ab90f18a1dac0f660012c4f4cc27",
+   "bytes": 38400,
+   "triangles": 364,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tower-square-top",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tower-square-top.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "e8759f9ea4bf766fc4c4c0e75877a59c6e0c33be1d9ca7dcff925d26e0a62478",
+   "bytes": 20828,
+   "triangles": 148,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tower-square-top-roof",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tower-square-top-roof.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "74363d2f318f4a5bae2fba429914453ae64690cd75bb6b3b0f147da2373b8602",
+   "bytes": 18808,
+   "triangles": 116,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tower-top",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tower-top.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "5176c1e6f8569a4f1b6aa4a6d56b6c557afff8a773b7ca90c4a935733e28ccb8",
+   "bytes": 34960,
+   "triangles": 320,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tree-large",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tree-large.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "6d23c7866e34bc70b840b5bbd5ea507bac056ddefcfcdfa3654f8a04111f5de9",
+   "bytes": 28804,
+   "triangles": 229,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:tree-small",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "tree-small.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "d91baf8038b944e9795b43302058c9a039f7e055e0023fb36415f9e8263956fb",
+   "bytes": 23368,
+   "triangles": 164,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:wall",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "wall.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "196df14932c4277adcc71696722b04c0f1911d34fa3316fff74fab6bb72ffd9c",
+   "bytes": 24104,
+   "triangles": 178,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:wall-corner",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "wall-corner.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "4c18b0151bef5bccebd4f0ba8836ec9a8c96e1719c9d2d935b5af3f6ceae8bbd",
+   "bytes": 22816,
+   "triangles": 168,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:wall-doorway",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "wall-doorway.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "a559e4d4d0d109ec23909c4ebfda694016296ec39661aedb49fa3e32dfb30d90",
+   "bytes": 45112,
+   "triangles": 500,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:wall-half",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "wall-half.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "c17ed148fa31a37c61f6ce69c56d798ed26ec96902e7dfb9e9e70508c8b6421e",
+   "bytes": 19684,
+   "triangles": 126,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:wall-narrow-wood",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "wall-narrow-wood.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "85b00e29c7b6d3264d1927529f85b934c81bc5c1ee30f9c4c8057b510c48e63e",
+   "bytes": 34364,
+   "triangles": 266,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:wall-narrow-wood-fence",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "wall-narrow-wood-fence.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "e39a1c94df125e612a33b62f408d823b7fb777554fc729dab6fc8eaa2debb155",
+   "bytes": 40540,
+   "triangles": 326,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:kenney-castle:wall-pillar",
+   "dir": "slice27-kenney-castle-kit",
+   "file": "wall-pillar.glb",
+   "use": "Castle Delmont gate and walls, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "0fc10abae8bad91ec938da54a0d457143f4976c497facab076d0d756b783e4e0",
+   "bytes": 25708,
+   "triangles": 186,
+   "textureBytes": 7529,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Kenney Castle Kit 2.0 License.txt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (kenney.nl zip, GLB format folder); shared colormap.png embedded by scripts/slice/embed-glb-textures.mjs, geometry untouched",
+    "source": "Kenney Castle Kit 2.0 (kenney.nl)",
+    "url": "https://kenney.nl/assets/castle-kit",
+    "registryKey": "kenney:castle-kit",
+    "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:bags",
+   "dir": "slice27-quaternius-village",
+   "file": "bags.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "e3b04c9025f2275705376092dee79cbf1e24bf4c21e7ad45ebba74984bc44f78",
+   "bytes": 25824,
+   "triangles": 912,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:barrel",
+   "dir": "slice27-quaternius-village",
+   "file": "barrel.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "eaa1bf5a7adfbf627a8e3ab0f00fa0c2b2d8e701a12f95db7d4f59b802ec449c",
+   "bytes": 58684,
+   "triangles": 1312,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:bell-tower",
+   "dir": "slice27-quaternius-village",
+   "file": "bell-tower.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "ac726cdf1dbf33b0cc8a7f461f4a1f9fbed928636ed49ac21b48d763f5b2eb10",
+   "bytes": 631880,
+   "triangles": 11799,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:bench-1",
+   "dir": "slice27-quaternius-village",
+   "file": "bench-1.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "a4e23aeaacd4a8f8297a5531201049d2e2baaab1c2fe623fcd69ae3017450cac",
+   "bytes": 20352,
+   "triangles": 376,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:blacksmith",
+   "dir": "slice27-quaternius-village",
+   "file": "blacksmith.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "0e5560d60585b309e11f15b9578be2cdd6953a8d5a7fdb42e527a2363af7edce",
+   "bytes": 403896,
+   "triangles": 7659,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:cart",
+   "dir": "slice27-quaternius-village",
+   "file": "cart.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "b8285d2acf9055a3147476ab16299cb92a594b293ee64165f4acaac45f7a6b9d",
+   "bytes": 122040,
+   "triangles": 2660,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:crate",
+   "dir": "slice27-quaternius-village",
+   "file": "crate.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "015958719cfe6126b5d0e0115582d0896ec0e2f0076a5cf839eefdbca81815fd",
+   "bytes": 39304,
+   "triangles": 784,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:fence",
+   "dir": "slice27-quaternius-village",
+   "file": "fence.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "4340da0be0f696ab4c83e6f6f6e001a51d2dd585e2965bc976fd11255bb5336f",
+   "bytes": 11276,
+   "triangles": 208,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:hay",
+   "dir": "slice27-quaternius-village",
+   "file": "hay.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "c764c4a91637fde521f82e13fe29e59fb2052ff8cd56f7078caaf815c53efdd7",
+   "bytes": 29616,
+   "triangles": 488,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:house-1",
+   "dir": "slice27-quaternius-village",
+   "file": "house-1.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "7fc66118429e30fdfa7ccb70a61e463642a9f0de818f96efdf0f4f371cf97192",
+   "bytes": 341104,
+   "triangles": 5758,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:house-2",
+   "dir": "slice27-quaternius-village",
+   "file": "house-2.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "d1d679af1a8289c4762f9a2a60cace0551f504f42bb84157a45c858d7904e47e",
+   "bytes": 421492,
+   "triangles": 7162,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:house-3",
+   "dir": "slice27-quaternius-village",
+   "file": "house-3.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "21adc3188563b363e17382382729865a9ba30f8e508417daff738e095264cc4b",
+   "bytes": 281376,
+   "triangles": 4668,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:house-4",
+   "dir": "slice27-quaternius-village",
+   "file": "house-4.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "29352fb7e8566ed08dcf2dc734a756296e0354e62450da0107b5ef8206011814",
+   "bytes": 174860,
+   "triangles": 3024,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:inn",
+   "dir": "slice27-quaternius-village",
+   "file": "inn.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "12900188de2501b1e4c1cd62771aeb79095103c78814c127aff849c8d05eb1e3",
+   "bytes": 407528,
+   "triangles": 7756,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:marketstand-1",
+   "dir": "slice27-quaternius-village",
+   "file": "marketstand-1.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "d5ae4525ff8d6f4698a6d31c46fbdd4fd3c23ec134d9cd2a1069c198035c0d5e",
+   "bytes": 81956,
+   "triangles": 1548,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:marketstand-2",
+   "dir": "slice27-quaternius-village",
+   "file": "marketstand-2.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "c59cfb0839a0db120f9b2f18e7723aa3e569a00251ab249238db9a27ffa3fb56",
+   "bytes": 60948,
+   "triangles": 1132,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:mill",
+   "dir": "slice27-quaternius-village",
+   "file": "mill.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "f1ea7f3945619b2f296b81d56e102bb723d88d86360e73d1e687ab7c94d7e403",
+   "bytes": 470272,
+   "triangles": 8126,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:rock-1",
+   "dir": "slice27-quaternius-village",
+   "file": "rock-1.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "fa2344e7a71847df756a4d4c0ab3b4d6916bda5b6f7ad28eb59ecc9ea203c42d",
+   "bytes": 2588,
+   "triangles": 28,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:rock-2",
+   "dir": "slice27-quaternius-village",
+   "file": "rock-2.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "prop",
+   "sha256": "642113e1d48a371861d8c2d6594759e1324841c3617bf5f0bc381951ae4dc114",
+   "bytes": 4272,
+   "triangles": 56,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:sawmill",
+   "dir": "slice27-quaternius-village",
+   "file": "sawmill.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "f5b3ff7e006295bd67ffee3e75d81b1a2dd7652a7f6ee70c068b5cf0b1a7b477",
+   "bytes": 256072,
+   "triangles": 4335,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:stable",
+   "dir": "slice27-quaternius-village",
+   "file": "stable.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "5201a6eee2e69d749151ffc2dfff831acf4454c68631c3ff9cdda3b0970e11a5",
+   "bytes": 367124,
+   "triangles": 6246,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-village:well",
+   "dir": "slice27-quaternius-village",
+   "file": "well.glb",
+   "use": "Juniperwatercross outskirts, dev slice (acquired kit geometry, placed; nothing modelled)",
+   "tier": "building",
+   "sha256": "46752abb239c582d05f9f3b4b73192a6e8625ad61d837df5ab2ed61ed438abad",
+   "bytes": 94660,
+   "triangles": 1870,
+   "textureBytes": 0,
+   "maxTextureEdge": 0,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (pack License.txt; OpenGameArt page CC0)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip, author upload); OBJ+MTL converted to GLB by scripts/slice/obj2glb.mjs (fan triangulation, Kd as base colour, geometry as authored)",
+    "source": "Quaternius, LowPoly Medieval Village Pack (Dec 2020)",
+    "url": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+    "registryKey": "free:opengameart/quaternius-medieval-village-pack",
+    "zipSha256": "c38d8632c3c883043809a5db9b2f47b7033e298ab4bd073bb5c29ad323df60fc"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  }
+ ]
+}
