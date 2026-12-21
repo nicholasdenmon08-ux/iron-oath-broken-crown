@@ -246,7 +246,11 @@ test('push payloads carry no sensitive character information', () => {
   for (const kind of Object.keys(KINDS)) {
     const {id} = notify(w, 'acc-a', {kind, dedupeKey: 'p:' + kind, serverDetail: 'Lady Ysolde Varn of Ashford Vale owes 300 gold'});
     const r = state(w).records['acc-a'].find(x => x.id === id);
-    const payload = pushPayload(r), text = JSON.stringify(payload);
+    const payload = pushPayload(r);
+    // nid and ct are random opaque tokens (they may contain any digits, e.g. "300"); check them for shape, and every
+    // human-readable field for leaks.
+    for (const k of ['nid', 'ct']) if (k in payload) assert.match(String(payload[k]), /^[A-Za-z0-9_-]{1,64}$/, kind + ' ' + k + ' is not an opaque token');
+    const {nid, ct, ...readable} = payload, text = JSON.stringify(readable);
     assert.deepEqual(Object.keys(payload).filter(k => !['title', 'body', 'url', 'tag', 'nid', 'ct', 'requireInteraction'].includes(k)), []);
     for (const secret of ['Ysolde', 'Ashford', '300', 'gold', 'captive', 'siege', 'removal', 'succession', 'letter', r.title, r.text]) assert.ok(!text.includes(secret), kind + ' leaks ' + secret);
     assert.ok(Object.values(PUSH_TEXT).some(t => t.title === payload.title && t.body === payload.body));
