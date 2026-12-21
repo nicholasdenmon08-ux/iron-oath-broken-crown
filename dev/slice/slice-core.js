@@ -409,5 +409,5 @@ export function canonBodyFor(label) {
 // The UAL Walk_Loop (Quaternius, CC0) retargeted onto every G6 crowd body (scripts/slice/g6-walk.py) is served as a
 // separate kit, slice:g6-walk:<piece>; the page prefers it and falls back to round 2's slice:g6-crowd body (run clip
 // slowed). heightsPerSecond: the clip's stance-foot speed over the source body height, measured by the script.
-export const WALK_CLIP = Object.freeze({name: /^human_(male|female)_walk$/, source: 'UAL Walk_Loop', heightsPerSecond: 0.75});
+export const WALK_CLIP = Object.freeze({name: /^human_(male|female)_walk$/, source: 'UAL Walk_Loop', heightsPerSecond: 0.5848}); // measured: 0.925 m/s stance-foot speed over a 1.58 m source body (walk-report.json)
 export const walkBodyId = id => String(id).replace(/^slice:g6-crowd:/, 'slice:g6-walk:');

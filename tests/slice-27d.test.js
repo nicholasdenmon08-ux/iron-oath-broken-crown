@@ -140,3 +140,12 @@ test('Rowan feedback: a readable storm on the phone, still darker than rain; the
   assert.ok(h.light >= .5, 'storm ambient lifted from round 3 (.4)');
   assert.match(SRC, /put\('well', 8, 0/);
 });
+
+test('walk: every G6 crowd body has a CC0 walk-retargeted twin that passes the slice gates, plus the loadout body', () => {
+  for (const sex of ['male', 'female']) for (const p of C.CROWD_PRESETS) {
+    const id = C.walkBodyId(`slice:g6-crowd:g6_${sex}_${p}`), r = MODELS.find(m => m.id === id); assert.ok(r, id);
+    assert.deepEqual(validateSliceModel(r), [], id); assert.equal(r.licence.id, 'CC0-1.0'); assert.equal(r.dir, 'slice27d-g6-walk'); assert.equal(r.approval.status, 'pending');
+  }
+  const lo = MODELS.find(m => m.id === 'slice:g6-walk:g6_male_loadout'); assert.ok(lo); assert.deepEqual(validateSliceModel(lo), []);
+  assert.ok(C.WALK_CLIP.heightsPerSecond > .4 && C.WALK_CLIP.heightsPerSecond < .9, 'a walking pace (about 1 m/s for a 1.72 m figure)');
+});
