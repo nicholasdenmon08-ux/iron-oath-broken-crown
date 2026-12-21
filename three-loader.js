@@ -10,7 +10,10 @@
 // The same SOFTWARE_GL rule as atlas-client.js. No state is changed by any tier: the world runs without the view.
 export const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render/i;
 export const THREE_MODULE = '/vendor/three/three.module.js';
+export const THREE_WEBGPU_MODULE = '/vendor/three/three.webgpu.js';
 export const THREE_ADDONS = Object.freeze({sky: '/vendor/three/addons/objects/Sky.js', gltf: '/vendor/three/addons/loaders/GLTFLoader.js'});
+// Addons for the WebGPU renderer (node materials): the WebGL Sky's ShaderMaterial does not run there; SkyMesh does.
+export const THREE_WEBGPU_ADDONS = Object.freeze({sky: '/vendor/three/addons/objects/SkyMesh.js', gltf: '/vendor/three/addons/loaders/GLTFLoader.js'});
 
 // What this device can do, without loading anything. doc: a Document (injectable for tests).
 export function probeGraphics(doc = globalThis.document) {
@@ -39,4 +42,36 @@ export function loadThree({addons = ['sky'], probe = probeGraphics(), importer =
     return {tier: 'three', THREE, addons: out, probe};
   })().catch(e => { pending = null; return {tier: 'diorama', reason: 'load-failed', error: String(e?.message ?? e), probe}; });
   return pending;
+}
+
+// WebGPU, for the Cinematic quality tier ONLY (owner approval 2026-12-21). Detection must pass before anything is
+// downloaded: navigator.gpu exists, an adapter is granted, and it is not a fallback (software) adapter, and the
+// WebGL probe shows a hardware GPU. Resolves {webgpu: true, adapter} or {webgpu: false, reason}. nav is injectable.
+export async function detectWebGPU(nav = globalThis.navigator, probe = probeGraphics()) {
+  try {
+    if (!nav?.gpu?.requestAdapter) return {webgpu: false, reason: 'no-webgpu'};
+    if (probe?.software) return {webgpu: false, reason: 'software-gl'};
+    const adapter = await nav.gpu.requestAdapter({powerPreference: 'high-performance'});
+    if (!adapter) return {webgpu: false, reason: 'no-adapter'};
+    if (adapter.isFallbackAdapter || adapter.info?.isFallbackAdapter) return {webgpu: false, reason: 'fallback-adapter'};
+    return {webgpu: true, adapter};
+  } catch (e) { return {webgpu: false, reason: 'webgpu-error', error: String(e?.message ?? e)}; }
+}
+
+// The renderer for a quality tier: 'cinematic' tries WebGPU (three.webgpu.js) after detection, and falls back to the
+// WebGL2 path of loadThree() when detection fails or the module does not load. Every other quality uses WebGL2 only;
+// it never downloads three.webgpu.js. Resolves loadThree()'s result plus {renderer: 'webgpu'|'webgl2', webgpuReason?}.
+export async function loadRenderer({quality = 'high', addons = ['sky'], probe = probeGraphics(), nav = globalThis.navigator, importer = u => import(u)} = {}) {
+  if (quality === 'cinematic' && chooseTier(probe) === 'three') {
+    const d = await detectWebGPU(nav, probe);
+    if (d.webgpu) {
+      try {
+        const THREE = await importer(THREE_WEBGPU_MODULE), out = {};
+        for (const k of addons) { const url = THREE_WEBGPU_ADDONS[k]; if (url) out[k] = await importer(url); }
+        return {tier: 'three', renderer: 'webgpu', THREE, addons: out, probe};
+      } catch (e) { const r = await loadThree({addons, probe, importer}); return {...r, renderer: r.tier === 'three' ? 'webgl2' : null, webgpuReason: 'load-failed'}; }
+    }
+    const r = await loadThree({addons, probe, importer}); return {...r, renderer: r.tier === 'three' ? 'webgl2' : null, webgpuReason: d.reason};
+  }
+  const r = await loadThree({addons, probe, importer}); return {...r, renderer: r.tier === 'three' ? 'webgl2' : null};
 }

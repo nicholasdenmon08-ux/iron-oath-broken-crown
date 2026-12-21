@@ -10,7 +10,8 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 
 ```
 {id: 'model:figure:mannequin', category: 'model3d', format: 'glb', use, version,
- file: 'models/x.glb', sha256, bytes, triangles, tier: 'hero'|'npc'|'mount'|'prop'|'foliage',
+ file: 'models/x.glb', sha256, bytes, triangles, textureBytes, maxTextureEdge,
+ tier: 'hero'|'npc'|'mount'|'prop'|'foliage'|'building-hero'|'building'|'tree'|'hedgerow',
  licence: {id: 'CC0-1.0'|'MIT'|'own', name, commercialUse: true, webglDelivery: true},
  provenance: {method, source, url: 'https://…'} (or {author} for 'own'),
  approval: {status: 'approved'|'pending'|'rejected', by: 'Nicholas'|'Rowan'|'Merlin', date: 'YYYY-MM-DD'}}
@@ -25,11 +26,28 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 | `glbStats(buf)` | Returns `{triangles}` or `{error}`. |
 | `verifyModelFile(e, bytes, hash)` | Checks a file on disk against its record. |
 | `approvedModelRecords(m)` | Returns the approved records that pass every gate. |
-| `loadModelLibrary({repoDir, merlinRoot, readFile, exists, hash})` | Returns `{models: {id: {file, path, tier, triangles, bytes, sha256, version}}, problems}`. |
+| `loadModelLibrary({repoDir, merlinRoot, readFile, exists, hash})` | Returns `{models: {id: {file, path, tier, group, cinematicOnly, triangles, bytes, textureBytes, maxTextureEdge, sha256, version}}, problems}`. |
 
 **Constants:** `BUDGETS`, `LIVE_LICENCES`, `APPROVERS`, `REQUIRED_EXTENSIONS`.
 
-**Adding a tier:** add one row to `BUDGETS` (`{triangles, bytes}`) and a test. Every check reads that table. A `building` tier, proposed by #26, is waiting on an owner decision.
+**Tiers (`BUDGETS`):**
+
+| Tier | Group | Triangles | File | Textures | Largest edge | Source |
+|---|---|---|---|---|---|---|
+| hero | figure | 12k | 3 MiB | 2.5 MiB | 1024 px | design |
+| npc | figure | 3k | 1 MiB | 768 KiB | 512 px | design |
+| mount | figure | 5k | 2 MiB | 1.5 MiB | 1024 px | design |
+| prop | prop | 1.5k | 256 KiB | 192 KiB | 512 px | provisional |
+| foliage | environment | 800 | 128 KiB | 96 KiB | 256 px | provisional |
+| building-hero | building | 120k | 40 MiB | 32 MiB | 4096 px | #26 §2.4 |
+| building | building | 30k | 12 MiB | 8 MiB | 2048 px | #26 §2.4 |
+| tree | environment | 40k (Cinematic only) | 8 MiB | 4 MiB | 2048 px | #26 §2.4 |
+| hedgerow | environment | 4k | 1 MiB | 512 KiB | 1024 px | #26 §2.4 |
+
+- The building and environment tiers were approved by Nicholas on 2026-12-21.
+- Their triangle figures are the LOD0 maxima in #26's spec. All byte, texture and edge figures are PROVISIONAL.
+- `textureBytes` and `maxTextureEdge` are measured from the embedded images (PNG, KTX2 or JPEG; any other format is refused) and must equal the record.
+- **Adding a tier:** add one row to `BUDGETS` and a test. Every check reads that table.
 
 **Refused:**
 - TurboSquid, Fab, Quixel, Megascans and the Unity Asset Store.
@@ -43,7 +61,7 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 
 **Request:** signed in (Bearer). It describes only the caller's own journey or march. A query that names another actor (`actor`, `actorId`, `id`, `viewer`, `journey` or `account`) gets a 403.
 
-**Exports:** `travelScene(w, viewerId, {now, clockRunning, radius})`, `nearbySubset(w, viewerId, live, at, radius)`, `groundSamples(x, y, radius, step)`, `SCENE_VERSION`, `SCENE_RADIUS` (4) and `GROUND_STEP` (1).
+**Exports:** `travelScene(w, viewerId, {now, clockRunning, radius})`, `nearbySubset(w, viewerId, live, at, radius)`, `groundSamples(x, y, radius, step)`, `presentationPace(own, running)`, `SCENE_VERSION`, `SCENE_RADIUS` (4), `GROUND_STEP` (1), `WALK_SPEED`, `STAGE_DEFAULT` (200), `STAGE_MIN` (20) and `STAGE_MAX` (2000).
 
 **Payload (v1):**
 
@@ -52,6 +70,7 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 {v: 1, day, serverNow, clock, travelling: true, radius: 4,
  journey: {kind: 'traveller'|'caravan'|'army', progress, heading, x, y, position: [lng, lat], motion?: {t0, t1, segment: [[lng, lat]…≤24]},
            from, to, destinationName, eta, region, regionName, roadClass: 'highway'|'road'|'trail'|…|null, road: [[x, y]…]},
+ presentation: {moving, gait: 'walk'|'idle', walkSpeed: m/s, stageMetresPerUnit, animationRate, trueUnitsPerHour, arrivesAt: ms|null},
  light: {hour, phase: 'night'|'dawn'|'morning'|'midday'|'afternoon'|'evening'},
  weather: {condition, season, visibility},
  ground: {origin: [x0, y0], step, cols, rows, elevation: [m…], relief: [atlas-dem relief…], terrain},
@@ -68,19 +87,32 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 - **Subset:** `nearby` is a subset of the atlas payload for this viewer, within `radius`. It adds no field and drops `actorId`.
 - **Exclusions:** minors, provisional ages, minor or unknown accounts, concealed heirs, Rowan and other players' journeys never appear. Any entry the scene cannot resolve fails closed.
 
+**Presentation pace** (owner approval, 2026-12-21, short journeys): the party walks naturally, decoupled from the world clock.
+- `walkSpeed` is the on-screen pace: foot 1.4, caravan 1.2 and army 1.3 m/s.
+- `stageMetresPerUnit` is how many stage metres one map unit is drawn as. It is chosen so the true rate along the road (`trueUnitsPerHour`, from the server's own leg) appears as `walkSpeed`, clamped to 20–2000 m. Only the picture's scale changes.
+- `animationRate` is the on-screen ground speed divided by `walkSpeed`. It is 1 unless the scale is clamped; scale the gait cycle by it so feet never slide.
+- When the clock is stopped, or there is no leg today: `moving: false`, `gait: 'idle'`, `stageMetresPerUnit: 200`, `arrivesAt: null`. The party rests and no motion is invented.
+- `arrivesAt` is the server time of the world day the journey is due. Progress and arrival are always the server's; there is no artificial waiting.
+- When the server reports the journey has ended (`travelling: false` on a poll or the day-tick notification), end the walk at once. Never hold it for an animation, and never end it on a client timer.
+
 **Client rules (design §3):**
 - The client may interpolate inside `[t0, t1]` and must snap to the server on every poll.
 - The client never moves the party and never places anything that is not in `nearby`.
 
 ## 3. three.js r187 and the lazy loader
 
-- **`three-vendor.js`:** serves `/vendor/three/{three.module.js, three.core.js, addons/objects/Sky.js, addons/loaders/GLTFLoader.js, addons/utils/BufferGeometryUtils.js, addons/utils/SkeletonUtils.js}`.
+- **`three-vendor.js`:** serves `/vendor/three/{three.module.js, three.core.js, three.webgpu.js, three.tsl.js, addons/objects/Sky.js, addons/objects/SkyMesh.js, addons/loaders/GLTFLoader.js, addons/utils/BufferGeometryUtils.js, addons/utils/SkeletonUtils.js}`.
   - Each file is served only if it matches its pinned sha256.
-  - In addons, `from 'three'` is rewritten to the served module path.
+  - In addons, the bare specifiers `three`, `three/webgpu` and `three/tsl` are rewritten to the served module paths.
   - Exports: `THREE_VERSION`, `THREE_FILES`, `threeAsset(name)`, `immersiveDevEnabled(env)` and `immersiveDevFile(url, env)`.
 - **`three-loader.js`** (browser; no page imports it yet):
   - `loadThree({addons: ['sky'|'gltf'], probe, importer})` returns `{tier: 'three', THREE, addons}` or `{tier: 'diorama'|'atlas', reason}`.
-  - Also exports `probeGraphics()`, `chooseTier(probe)` and `SOFTWARE_GL`.
+  - `loadRenderer({quality, addons, probe, nav, importer})` adds `renderer: 'webgpu'|'webgl2'` and `webgpuReason`.
+    - **WebGPU for the Cinematic quality only** (owner approval, 2026-12-21). `three.webgpu.js` is requested only after `detectWebGPU()` passes: `navigator.gpu` exists, an adapter is granted, it is not a fallback adapter, and the WebGL probe shows hardware.
+    - The WebGPU path loads `THREE_WEBGPU_ADDONS` (`SkyMesh`, not `Sky`).
+    - Every failure falls back to the WebGL2 path, with `webgpuReason` set to `no-webgpu`, `no-adapter`, `fallback-adapter`, `software-gl`, `webgpu-error` or `load-failed`.
+    - Software GL still goes to the diorama.
+  - Also exports `probeGraphics()`, `chooseTier(probe)`, `detectWebGPU(nav, probe)`, `SOFTWARE_GL`, `THREE_MODULE`, `THREE_WEBGPU_MODULE`, `THREE_ADDONS` and `THREE_WEBGPU_ADDONS`.
 - **Tests:** `tests/three-vendor.test.js`.
 
 ## 4. Dev page (Stage 0 spike)

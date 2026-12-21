@@ -17,6 +17,11 @@ export const THREE_BASE = '/vendor/three/';
 export const THREE_FILES = Object.freeze({
   'three.module.js': {path: 'build/three.module.js', sha256: '104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341'},
   'three.core.js': {path: 'build/three.core.js', sha256: '613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578'},
+  // WebGPU renderer for the Cinematic tier only (owner approval 2026-12-21): loaded by three-loader.js only after
+  // WebGPU capability detection passes; three.webgpu.js imports three.tsl.js and three.core.js.
+  'three.webgpu.js': {path: 'build/three.webgpu.js', sha256: 'eafead3154ec06093f3108bddceab360f048a6fcebd7c085d5aae0ab5404bd25'},
+  'three.tsl.js': {path: 'build/three.tsl.js', sha256: 'd8f3cdb8b85b799a5631bd9a8d77e185d88ce1eb1bb051f48b332728a5423e3f'},
+  'addons/objects/SkyMesh.js': {path: 'examples/jsm/objects/SkyMesh.js', sha256: '64804362f468a70d5d0283161241d85ef5c47fa1944ca916542a04217c3ebe64'},
   'addons/objects/Sky.js': {path: 'examples/jsm/objects/Sky.js', sha256: '34121b60a3bd9adc004a5a637f6135e9d2b72757eeb9e476ae1988fe2db6a9fb'},
   'addons/loaders/GLTFLoader.js': {path: 'examples/jsm/loaders/GLTFLoader.js', sha256: '532ac726e120039acbcd6cf54328c57acbf7b438176afaa6951257126d11bff1'},
   'addons/utils/BufferGeometryUtils.js': {path: 'examples/jsm/utils/BufferGeometryUtils.js', sha256: '7bda2a8ba836b2bcf67cb938d4b9e1bb5d1b1bc616817103ed858c0b58296ce7'},
@@ -32,7 +37,8 @@ export function threeAsset(name, root = new URL('./node_modules/three/', import.
   if (!existsSync(file)) return {error: 'three.js ' + THREE_VERSION + ' is not installed'};
   const raw = readFileSync(file);
   if (createHash('sha256').update(raw).digest('hex') !== f.sha256) return {error: name + ' does not match the pinned three.js ' + THREE_VERSION};
-  const body = name.startsWith('addons/') ? Buffer.from(raw.toString('utf8').replace(/(from\s*)(['"])three\2/g, `$1$2${THREE_BASE}three.module.js$2`)) : raw;
+  const SPEC = {three: 'three.module.js', 'three/webgpu': 'three.webgpu.js', 'three/tsl': 'three.tsl.js'};
+  const body = name.startsWith('addons/') ? Buffer.from(raw.toString('utf8').replace(/(from\s*)(['"])(three(?:\/webgpu|\/tsl)?)\2/g, (_, f, q, spec) => `${f}${q}${THREE_BASE}${SPEC[spec]}${q}`)) : raw;
   const out = {body, gz: gzipSync(body, {level: 9}), sha256: f.sha256};
   cache.set(key, out);
   return out;

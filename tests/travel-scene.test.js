@@ -8,7 +8,7 @@ import {initializeGeography} from '../geography.js';
 import {liveActivity, hashString} from '../atlas-live.js';
 import {planRoute, seatOf, storedRoute} from '../travel-network.js';
 import {DAY_MS} from '../world-clock.js';
-import {travelScene, nearbySubset, SCENE_RADIUS} from '../travel-scene.js';
+import {travelScene, nearbySubset, SCENE_RADIUS, WALK_SPEED, STAGE_MIN, STAGE_MAX, STAGE_DEFAULT} from '../travel-scene.js';
 import {startServer} from './support/isolated-server.mjs';
 
 function world() {
@@ -144,4 +144,24 @@ test('HTTP /travel/scene: signed-in only, your own journey only', {timeout: 1800
     assert.equal(other.travelling, false, 'another player\u2019s journey is never your scene');
     assert.ok(!JSON.stringify(other).includes(them) && !JSON.stringify(other).includes('Other Tester'));
   } finally { await srv.stop(); }
+});
+
+test('presentation pace: a natural walk on screen, decoupled from the clock rate; progress and arrival stay the server\u2019s', () => {
+  const {w, viewer, travel} = world(); travel(viewer);
+  const next = 1_000_000_000_000; w.clock = {nextTickAt: next};
+  const j = w.exploration.journeys[viewer.id], span = j.due - j.departed;
+  const a = travelScene(w, viewer.id, {now: next - DAY_MS * .7, clockRunning: true}), b = travelScene(w, viewer.id, {now: next - DAY_MS * .2, clockRunning: true});
+  const p = a.presentation, atlas = own(liveActivity(w, viewer.id, {now: next - DAY_MS * .7, clockRunning: true}), viewer);
+  assert.equal(p.moving, true); assert.equal(p.gait, 'walk'); assert.equal(p.walkSpeed, WALK_SPEED.traveller);
+  assert.ok(p.stageMetresPerUnit >= STAGE_MIN && p.stageMetresPerUnit <= STAGE_MAX);
+  const onScreen = p.trueUnitsPerHour / 3600 * p.stageMetresPerUnit;
+  if (p.stageMetresPerUnit > STAGE_MIN && p.stageMetresPerUnit < STAGE_MAX) { assert.ok(Math.abs(onScreen - p.walkSpeed) < .01, 'on-screen pace is a natural walk: ' + onScreen); assert.ok(Math.abs(p.animationRate - 1) < .01); }
+  else assert.ok(Math.abs(p.animationRate - onScreen / p.walkSpeed) < .01, 'clamped: the gait cycle scales with ground speed');
+  assert.equal(a.journey.progress, atlas.progress, 'the presentation never changes progress');
+  assert.ok(b.journey.progress > a.journey.progress, 'the true position still advances with the clock');
+  assert.equal(p.arrivesAt, next + (j.due - w.day - 1) * DAY_MS, 'arrival is the world day the journey is due: no artificial waiting');
+  assert.equal(b.presentation.arrivesAt, p.arrivesAt, 'and does not move while you watch');
+  assert.ok(Math.abs(a.journey.progress - .3 / span) < .005);
+  const stopped = travelScene(w, viewer.id, {now: next - DAY_MS * .7, clockRunning: false}).presentation;
+  assert.deepEqual([stopped.moving, stopped.gait, stopped.stageMetresPerUnit, stopped.arrivesAt, stopped.animationRate], [false, 'idle', STAGE_DEFAULT, null, 0], 'a stopped clock: the party rests, no invented motion');
 });
