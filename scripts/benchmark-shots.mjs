@@ -57,6 +57,7 @@ try {
   for (const L of LIGHTS) {
     await fixture.prepare(L);
     for (const tier of TIERS) {
+      try {
       await fixture.clockAt(L.hour);
       const base = fixture.base;
       await send('Page.navigate', {url: base + '/dev/benchmark/index.html'}); await sleep(800);
@@ -70,6 +71,7 @@ try {
       run.perf = await evaluate(`window.__bench.measure(10000)`, 60000);
       console.log(L.id, tier, JSON.stringify(run.perf));
       report.runs.push(run);
+      } catch (e) { report.runs.push({light: L.id, tier, error: String(e?.message ?? e), console: log.slice(-10)}); console.error(L.id, tier, e); }
     }
     await fixture.finish(); // arrival stays authoritative: the journey ends through the server's own day
   }

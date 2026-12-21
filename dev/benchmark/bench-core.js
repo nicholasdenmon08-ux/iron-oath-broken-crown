@@ -57,7 +57,7 @@ export const LOOKS = Object.freeze({
 // Tiers (spec 2.6). Only High and Standard are built in this round (WebGL2). Budgets are the pass/fail numbers the
 // engineering gate checks; settings are what the page does to stay inside them.
 export const TIERS = Object.freeze({
-  cinematic: {built: false, renderer: 'webgpu (owner-approved; waits for #25 to vendor three.webgpu.js)', fps: 60, budget: {calls: 1200, triangles: 4e6, textureMB: 768}},
+  cinematic: {built: false, renderer: 'webgpu with WebGL2 fallback (owner-approved; #25 0a80b49 vendors it; not built in the benchmark yet)', fps: 60, budget: {calls: 1200, triangles: 4e6, textureMB: 768}},
   high: {built: true, fps: 60, budget: {calls: 400, triangles: 1.5e6, textureMB: 256},
     settings: {dpr: 1.5, msaa: 4, grade: true, shadow: 2048, shadowSoft: true, shadowBox: 140, texture: 1024, terrainSegments: 320, trees: 1, hedge: 1, far: 2600}},
   standard: {built: true, fps: 60, budget: {calls: 250, triangles: 6e5, textureMB: 160},
