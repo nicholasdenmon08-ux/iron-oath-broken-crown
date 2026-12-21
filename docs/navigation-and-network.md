@@ -117,3 +117,22 @@ Merlin and Rowan, final acceptance to Nicholas.
 - **Water:** rivers already widen with discharge; lakes gain a pale shallow band inside the shore.
 - **Captures:** `node scripts/atlas-cinematic-shots.mjs --only looks [--regional yes]` (through `scripts/heavy.sh`)
   reports the visible kingdom names, ground and glyph timings and the settlement symbols drawn per view.
+
+### Lane #31 follow-up: realm tint, phone names, Yamamah glyphs (PROVISIONAL)
+
+Rowan approved this reversible visual follow-up (mailbox 7905164347). It is display only: territory grid, province borders, fog, routes, atlasSight and nameable are unchanged. Art approval remains with Merlin, Rowan and Nicholas.
+
+- **Realm tint** (`tintPixels`). The first frame still shows the cell image. In idle bands, it is then replaced by a tint drawn 4× (phone) or 6× (desktop) finer. Each pixel blends the four nearest cells, so realm edges become a soft ramp centred on the same edges the border lines follow. The tint stops at the painted coast (`terrainLight.sea`) instead of the 2-league staircase. `__ioAtlasTint` reports `{ms, totalMs, size, coast}`.
+- **Names** (`namePriority`, `keyCapitals`).
+  - The selected place, the capital nearest you and the capital nearest the middle of the view are always placed first, clear only of the controls.
+  - All other names follow by priority and collision, avoiding the key names, kingdom names, movers and glyphs.
+  - On a phone continent view, names are 11 px with a heavier ink edge, and glyph keep-outs and padding are wider. No type of place is hidden outright.
+- **Yamamah glyphs.** Parapets, crenels and doorways use Yamamah's own timber colour (`regional-styles.js`). Every glyph has a dark outer edge under the parchment halo.
+- **Honeycomb.** The capture batch showed that the honeycomb at kingdom and local zoom is the painted furlong hedgerows (`atlas-paint.js`, a closed dark Voronoi net), not the realm tint. In paint v5:
+  - only about half of the furlongs are hedged; the rest meet at a pale balk;
+  - hedges are broken and uneven along their length, and lighter.
+
+  The cache keys are now `raster.png?v=8` and `raster-tile ?v=5`. This was checked offline with `paintExtent` at detail-tile resolution, not yet in a browser.
+- **Coast staircase: resolved.** The verification batch's `--diag` shots narrowed the staircase to `terrainDetail`. It came from the binary land/sea test at detail-tile resolution, seen overzoomed or far off in a tilted view. Hiding the season ground, the hillshade/snowline, the tint or the coast lines did not remove it. The fix (`atlas-tiles.js`, TILE_VERSION 2, `raster-tile ?v=6`) anti-aliases shore pixels with four sub-samples; inland pixels are unchanged.
+- **Names on a slow phone.** After a jump, the placed symbols can still belong to the previous view. `applyZoomBand` now retries every 500 ms, up to 8 times, and does one more check when the map goes idle.
+- **Names at local zoom.** At local zoom a place is named even where glyph collision dropped its glyph (`nameNeedsGlyph`). On a phone, local zoom uses desktop padding. The chief place in view nearest you, and the one nearest the middle of the view, are always named first. Your own marker and any oversized party marker now keep names clear of them.
