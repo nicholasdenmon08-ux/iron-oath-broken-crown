@@ -100,6 +100,7 @@ try {
       await evaluate('window.__slice.toggleCamera()');
       if (run === RUNS[0]) { await evaluate('window.__slice.catchUpDemo(30)'); await evaluate('window.__slice.frames(20)'); r.catchUp = await info(); await shot(`${run}-catchup-run`); }
       for (const s of ['S1', 'S2', 'S5', 'S6']) { await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); }
+      r.person = await evaluate('window.__slice.viewPerson(0)'); if (r.person) { await evaluate('window.__slice.frames(20)'); await shot(`${run}-person`); }
       await evaluate('window.__slice.freeCamera()');
       r.perf = await evaluate('window.__slice.measure(300)', 90000);
       r.people = (await info()).people;

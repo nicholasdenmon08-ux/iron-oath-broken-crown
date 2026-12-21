@@ -26,6 +26,7 @@ if (location.hash.startsWith('#t=')) { localStorage.setItem('token', decodeURICo
 const token = localStorage.getItem('token');
 const note = t => { $('note').hidden = false; $('note').textContent = t; };
 const api = async (path, body) => { const r = await fetch(path, {method: body ? 'POST' : 'GET', headers: {'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store'}); const d = await r.json().catch(() => null); if (!r.ok) throw Error(d?.error ?? path.split('?')[0] + ' ' + r.status); return d; };
+let T0 = 0;
 const slice = globalThis.__slice = {version: C.SLICE_VERSION, provisional: C.PROVISIONAL, ready: null, error: null, log: []};
 
 // ---------- shared state: the server snapshot, people, and the player's choices ----------
@@ -72,17 +73,19 @@ slice.ready = main().catch(e => { slice.error = String(e?.message ?? e); note('S
 
 async function main() {
   if (!token) throw Error('sign in on the main page first; this dev page reuses that session');
+  // round 2: three.js loads in parallel with the scene data (it was fetched only after them); timings are reported
+  T0 = performance.now(); const threeP = q.get('view') === '2d' ? null : loadThree({addons: ['sky', 'gltf']}); slice.timings = {};
   const [corridor, models] = await Promise.all([api('/dev/benchmark/corridor?id=' + encodeURIComponent(CORRIDOR)), api('/dev/slice/models').catch(e => ({models: [], refused: [String(e.message)]}))]);
   S.models = new Map(models.models.map(m => [m.id, m])); slice.models = {count: models.models.length, refused: models.refused ?? [], assetRoot: models.assetRoot};
-  await refresh();
+  await refresh(); slice.timings.sceneData = Math.round(performance.now() - T0);
   if (!S.snap) throw Error('not travelling: start a journey on the corridor, then reload (the view shows only your own journey)');
   const credits = [...new Set(models.models.filter(m => m.credit).map(m => m.credit))];
-  $('credits').textContent = (credits.length ? 'Credits: ' + credits.join(' \u00b7 ') + ' \u00b7 ' : '') + 'CC0: Kenney Castle Kit; Quaternius village' + ([...S.models.keys()].some(k => /knight/.test(k)) ? ', knight' : '') + ([...S.models.keys()].some(k => /horse/.test(k)) ? ', horse' : '');
+  $('credits').textContent = (credits.length ? 'Credits: ' + credits.join(' \u00b7 ') + ' \u00b7 ' : '') + 'CC0: Kenney Castle Kit; Quaternius village; System G6 crowd; Poly Haven ground' + ([...S.models.keys()].some(k => /knight/.test(k)) ? ', knight' : '') + ([...S.models.keys()].some(k => /horse/.test(k)) ? ', horse' : '');
   renderPanel();
   if (!FREEZE) setInterval(() => refresh().then(renderPanel).catch(() => {}), 15000);
   addEventListener('keydown', e => { if (e.key === 'v' || e.key === 'V') toggleCamera(); if ((e.key === 'e' || e.key === 'E') && S.people[0]) choose(S.people[0], 'approach'); });
   $('cam').onclick = toggleCamera;
-  const loaded = q.get('view') === '2d' ? {tier: 'diorama', reason: 'requested'} : await loadThree({addons: ['sky', 'gltf']});
+  const loaded = threeP ? await threeP : {tier: 'diorama', reason: 'requested'}; slice.timings.three = Math.round(performance.now() - T0);
   const v = C.viewFor(loaded, location.search); slice.view = v.view;
   if (v.view === '2d') {
     $('veil').hidden = true; $('cam').hidden = true;
@@ -168,7 +171,7 @@ async function build3d(loaded, corridor) {
     renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = c.fov; camera.updateProjectionMatrix();
     camera.position.set(c.pos[0], height(c.pos[0], c.pos[1]) + c.h, c.pos[1]); camera.lookAt(c.look[0], height(c.look[0], c.look[1]) + c.lookH, c.look[1]);
     renderer.render(world, camera); world.remove(tmp); world.background = null;
-    slice.firstFrameMs = Math.round(performance.now()); $('veil').classList.add('thin');
+    slice.firstFrameMs = Math.round(performance.now()); slice.timings.firstFrame = Math.round(performance.now() - T0); $('veil').classList.add('thin');
   }
   // ---------- acquired models (dev route; verified server side; PROVISIONAL) ----------
   const gltf = new GLTFLoader(), cache = new Map(), missing = new Set();
@@ -197,9 +200,9 @@ async function build3d(loaded, corridor) {
   const townGroup = new THREE.Group(); world.add(townGroup); let townCount = 0;
   {
     const r = C.rng('town:' + corridor.town.id), VS = 3.2, spots = [], face = (x, z, p) => Math.atan2(p[0] - x, p[1] - z);
-    for (let i = 0; i < 14; i++) { const s = L0 - 12 - i * 26 - r() * 8; if (s < R + 60) break; const {p, dir} = C.pointAlong(road0, s), side = i % 2 ? 1 : -1, off = 17 + r() * 10, x = p[0] - dir[1] * off * side, z = p[1] + dir[0] * off * side; spots.push({x, z, face: face(x, z, p), piece: C.TOWN_PIECES[i % C.TOWN_PIECES.length]}); }
+    for (let i = 0; i < T.townRoad; i++) { const s = L0 - 12 - i * 26 - r() * 8; if (s < R + 60) break; const {p, dir} = C.pointAlong(road0, s), side = i % 2 ? 1 : -1, off = 17 + r() * 10, x = p[0] - dir[1] * off * side, z = p[1] + dir[0] * off * side; spots.push({x, z, face: face(x, z, p), piece: C.TOWN_PIECES[i % C.TOWN_PIECES.length]}); }
     for (let i = 0; i < 10; i++) { const a = r() * Math.PI * 2, d = 24 + r() * 70, x = town[0] + Math.cos(a) * d, z = town[1] + Math.sin(a) * d; spots.push({x, z, face: face(x, z, town), piece: C.TOWN_PIECES[(i + 3) % C.TOWN_PIECES.length]}); }
-    for (let i = 0; i < 16; i++) { const s = L0 - 8 - r() * 160; const {p, dir} = C.pointAlong(road0, s), side = r() < .5 ? 1 : -1, off = 5 + r() * 3; spots.push({x: p[0] - dir[1] * off * side, z: p[1] + dir[0] * off * side, face: r() * 6.3, piece: C.TOWN_PROPS[i % C.TOWN_PROPS.length], prop: true}); }
+    for (let i = 0; i < T.townProps; i++) { const s = L0 - 8 - r() * 160; const {p, dir} = C.pointAlong(road0, s), side = r() < .5 ? 1 : -1, off = 5 + r() * 3; spots.push({x: p[0] - dir[1] * off * side, z: p[1] + dir[0] * off * side, face: r() * 6.3, piece: C.TOWN_PROPS[i % C.TOWN_PROPS.length], prop: true}); }
     const placed = [];
     for (const s of spots) {
       if (!s.prop && (placed.some(p => Math.hypot(p[0] - s.x, p[1] - s.z) < 18) || C.nearestOnPoly(roadAll, [s.x, s.z]).d < 11)) continue;
@@ -402,6 +405,9 @@ async function build3d(loaded, corridor) {
   slice.onCamera = () => { camInit = false; stamp(); };
   slice.setStation = async id => { const s = C.riderStation(C.stations({road: route, castle, town, party: [party.position.x, party.position.z], castleRadius: R})[id], id, mounted, [party.position.x, party.position.z]); if (!s) throw Error('unknown station ' + id); station = id; stationOffset = ['S3', 'S4', 'S6'].includes(id) ? {...s, pos: [s.pos[0] - party.position.x, s.pos[1] - party.position.z], look: [s.look[0] - party.position.x, s.look[1] - party.position.z]} : null; hero.root.visible = true; setCamera(s, true); focusShadow(id === 'S1' ? C.pointAlong(route, R + 25).p : [party.position.x, party.position.z]); stamp(); await frames(4); return {id, name: s.name}; };
   slice.freeCamera = () => { station = null; stationOffset = null; camInit = false; stamp(); };
+  // round 2 (captures): a fixed close view of the i-th drawn person, 3 m off their shoulder; null when nobody is drawn
+  slice.viewPerson = async (i = 0) => { const f = [...figures.values()][i]; if (!f) return null; const p = f.root.position; station = 'person'; stationOffset = null;
+    camera.position.set(p.x + 2.2, p.y + 1.7, p.z + 2.2); camera.fov = 45; camera.updateProjectionMatrix(); camera.lookAt(p.x, p.y + 1.1, p.z); stamp(); await frames(4); return {key: f.person.key, preset: f.preset}; };
   // ---------- loop ----------
   function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (rt) { const pr = renderer.getPixelRatio(); rt.setSize(Math.round(w * pr), Math.round(h * pr)); } }
   addEventListener('resize', resize); resize();
@@ -440,7 +446,7 @@ async function build3d(loaded, corridor) {
   }
   function stamp() {
     const snap = S.snap, j = snap.journey, hour = C.fractionalHour(snap), p = snap.presentation ?? {};
-    $('what').textContent = `Lane #27 vertical slice \u00b7 ${corridor.label} \u00b7 ${tier.name} [${TIER_PICK.reason}] (WebGL2) \u00b7 ${station ? station + ' ' + C.STATION_NAMES[station] : S.camera === 'first' ? 'first person' : 'third person'} \u00b7 ${mounted ? 'mounted' : 'on foot'}`;
+    $('what').textContent = `Lane #27 vertical slice \u00b7 ${corridor.label} \u00b7 ${tier.name} [${TIER_PICK.reason}] (WebGL2) \u00b7 ${station ? station + ' ' + (C.STATION_NAMES[station] ?? 'close view') : S.camera === 'first' ? 'first person' : 'third person'} \u00b7 ${mounted ? 'mounted' : 'on foot'}`;
     $('truth').textContent = `server: day ${snap.day} \u00b7 ${hour.toFixed(2)} h ${snap.light.phase} \u00b7 ${snap.weather.condition}/${snap.weather.season} \u00b7 light ${set} \u00b7 sun ${sunInfo.elevation.toFixed(1)}\u00b0 \u00b7 progress ${(j.progress * 100).toFixed(1)}% \u2192 ${j.destinationName ?? '?'}${S.ended ? ' (journey ended)' : ''} \u00b7 pace ${p.moving ? (p.walkSpeed * (p.animationRate || 1)).toFixed(2) + ' m/s' : 'resting'} \u00b7 stage ${STAGE.toFixed(0)} m/unit${onCorridor ? '' : ' \u00b7 NOT ON CORRIDOR'} \u00b7 castle ${castleProxy ? 'PROXY (kit models unavailable)' : 'Kenney kit'} \u00b7 town ${townCount} Quaternius pieces \u00b7 figure ${hero.glb ? 'GLB' : 'MANNEQUIN placeholder'} \u00b7 crowd ${figures.size}${crowdCapped ? ' (+' + crowdCapped + ' in panel only)' : ''} \u00b7 ${precip ? precip.kind + ' ' + precip.drops + ' streaks' : 'no precipitation drawn'} \u00b7 road ${slice.road?.surface ?? '?'}${mounted ? ' \u00b7 horse ' + (horse.mixer ? 'GLB' : 'PROXY placeholder') : ''} \u00b7 ${FREEZE ? 'frozen snapshot' : 'live'} \u00b7 build ${BUILD}`;
   }
   // ---------- warm-up behind the veil (as #26 round 3) ----------
@@ -451,11 +457,11 @@ async function build3d(loaded, corridor) {
   for (const t of texList) { renderer.initTexture(t); await frames(1); }
   await renderer.compileAsync(world, camera); if (rt) { renderer.initRenderTarget(rt); await renderer.compileAsync(postScene, postCam); }
   for (let i = 0; i < 3; i++) { render(); await frames(1); }
-  $('veil').hidden = true; stamp(); requestAnimationFrame(frame);
+  $('veil').hidden = true; stamp(); requestAnimationFrame(frame); slice.timings.ready = Math.round(performance.now() - T0);
   if (q.get('station')) await slice.setStation(q.get('station'));
   slice.info = () => ({view: '3d', tier: tier.name, stage: STAGE, mounted, camera: S.camera, station, onCorridor, routeLen: Math.round(routeLen), drawnAt: Math.round(drawnAt * 10) / 10, targetAt: Math.round(targetAt * 10) / 10, gait: gaitNow.gait, speed: gaitNow.speed,
     set, phase: S.snap.light.phase, condition: S.snap.weather.condition, hour: C.fractionalHour(S.snap), progress: S.snap.journey.progress, ended: S.ended, castleProxy, townCount, figure: hero.glb ?? 'mannequin', clips: hero.clips ?? null, horse: horse ? (horse.mixer ? 'glb' : 'proxy') : null,
-    people: slice.people(), figures: figures.size, crowd: [...figures.values()].map(f => f.preset), crowdCapped, tierReason: TIER_PICK.reason, precipitation: precip ? {kind: precip.kind, drops: precip.drops} : null, road: slice.road, stoneGraded: gradedMats.size, firstFrameMs: slice.firstFrameMs, shadows: renderer.shadowMap.enabled, missingModels: [...missing], inPassage, gpu, decor: slice.decor, cameraPos: camera.position.toArray().map(v => Math.round(v * 10) / 10), partyPos: party.position.toArray().map(v => Math.round(v * 10) / 10)});
+    people: slice.people(), figures: figures.size, crowd: [...figures.values()].map(f => f.preset), crowdCapped, tierReason: TIER_PICK.reason, precipitation: precip ? {kind: precip.kind, drops: precip.drops} : null, road: slice.road, stoneGraded: gradedMats.size, firstFrameMs: slice.firstFrameMs, timings: slice.timings, shadows: renderer.shadowMap.enabled, missingModels: [...missing], inPassage, gpu, decor: slice.decor, cameraPos: camera.position.toArray().map(v => Math.round(v * 10) / 10), partyPos: party.position.toArray().map(v => Math.round(v * 10) / 10)});
   slice.measure = async (n0 = 300) => { times.length = 0; await frames(n0); return {...C.frameStats(times, tier.fps), headless: HEADLESS, gpu, tier: tier.name}; };
   slice.frames = frames;
   // Demonstration of the catch-up gait: the drawn party is set back along the road (presentation only; the server's

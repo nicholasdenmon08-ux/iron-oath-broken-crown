@@ -5,7 +5,7 @@ import {transferGold,canSpendTurn,spendTurn} from './integration.js';
 import {draw} from './variation.js';
 import {isMinor} from './society-common.js';
 import {hiddenHeirs} from './heir-privacy.js';
-import {displayName,humanize,feminine} from './npc-identity.js';
+import {displayName,humanize,figureHint} from './npc-identity.js';
 import {planRoute,storedRoute,nodeFor,transport,routeLegs} from './travel-network.js';
 const innAdjectives=['Silver','Golden','Black','White','Red','Green','Grey','Copper','Iron','Ivory','Amber','Blue','Old','Royal','Wandering','Sleeping','Laughing','Dancing','Broken','Crooked','Quiet','Bold','Rusty','Lucky','Gentle','Wild','Humble','Gilded','Painted','Hollow','Hidden','Faithful'];
 const innSubjects=['Stag','Fox','Lion','Crown','Lantern','Harp','Oak','Raven','Hound','Swan','Pilgrim','Knight','Plough','Anchor','Falcon','Boar','Bear','Hare','Wolf','Ram','Bell','Shield','Spear','Rose','Thistle','Wren','Horse','Goose','Heron','Pike','Grail','Horseshoe','Sickle','Badger','Miller','Shepherd','Sailor','Archer','Abbott','Dragon','Wheel','Chalice','Cockerel','Owl','Hawk','Fisher','Merchant','Smith','Trout','Salmon','Apple','Pear','Acorn','Willow','Tower','Gate','Bridge','Barrel','Kettle','Anvil','Quill','Candle','Moon','Sun'];
@@ -24,7 +24,7 @@ export function explorationMap(w,id){
  const e=w.exploration;
  const location=g.places[e.locations[id]]?.region===a.regionId?e.locations[id]:a.regionId;
  const here=g.places[location];const contacts=here?.type==='tavern'?Object.values(w.actors).filter(b=>b.id!==id&&b.alive&&b.age>=18&&a.age>=18&&b.regionId===a.regionId&&e.locations[b.id]===location&&!e.journeys[b.id]&&!w.travel?.[b.id]&&!w.warLedger?.captives?.[b.id]).map(b=>({id:b.id,name:displayName(w,b),requiresConsent:b.kind==='player'||!!b.accountId||b.id==='rowan'})):[];
- return {location,town:localTown(w,location),venue:here?.type??null,contacts,journey:e.journeys[id]??null,encounter:e.encounters[id]?{...e.encounters[id],name:humanize(w,e.encounters[id].name),figure:feminine(e.encounters[id].contact)?'feminine':'masculine'}:null,places:Object.values(g.places).filter(p=>p.region===a.regionId&&['village','city','tavern','library','fortress','religious','fiefdom'].includes(p.type)),neighborPlaces:Object.values(g.places).filter(p=>(w.regions[a.regionId].neighbors??[]).includes(p.region)&&['city','village'].includes(p.type)).map(p=>({id:p.id,name:p.name,region:w.regions[p.region].name})),neighbors:w.regions[a.regionId].neighbors??[]};
+ return {location,town:localTown(w,location),venue:here?.type??null,contacts,journey:e.journeys[id]??null,encounter:e.encounters[id]?{...e.encounters[id],name:humanize(w,e.encounters[id].name),figure:figureHint(w.actors[e.encounters[id].contact])}:null,places:Object.values(g.places).filter(p=>p.region===a.regionId&&['village','city','tavern','library','fortress','religious','fiefdom'].includes(p.type)),neighborPlaces:Object.values(g.places).filter(p=>(w.regions[a.regionId].neighbors??[]).includes(p.region)&&['city','village'].includes(p.type)).map(p=>({id:p.id,name:p.name,region:w.regions[p.region].name})),neighbors:w.regions[a.regionId].neighbors??[]};
 }
 // Why a journey cannot start, or null. Shared by the journey itself and the route preview so the player is
 // told exactly what blocks them (a pending road encounter no longer does: setting out again moves on from it).

@@ -47,6 +47,14 @@ export const isRegistryName = name => REGISTRY_NAME.test(String(name ?? ''));
 // The kingdom a registry label belongs to (its first words), else the actor's realm.
 const kingdomOf = (w, a) => REGISTRY_NAME.exec(a?.name ?? '')?.[1] ?? a?.realm ?? w?.regions?.[a?.regionId]?.name ?? 'Westmark';
 export const feminine = id => portraitParams(id).beard < 0 && hash('given:' + id) < .82;
+// A body-shape hint for 3D presentation (lane #27b). A registry-labelled person: the same reading as their derived
+// given name. Anyone with a real name: only what their portrait already shows (a beard is drawn only for masculine
+// people), else null: the client then reads only a title in the shown name, never guesses from realm or ancestry.
+export function figureHint(a) {
+  if (!a?.id) return null;
+  if (isRegistryName(a.name)) return feminine(a.id) ? 'feminine' : 'masculine';
+  return portraitParams(a.id).beard >= 0 ? 'masculine' : null;
+}
 
 // The family a person belongs to: a parent with a registry label passes theirs down.
 function familyRoot(w, a, depth = 0) {

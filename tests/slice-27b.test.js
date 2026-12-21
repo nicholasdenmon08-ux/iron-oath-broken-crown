@@ -11,7 +11,7 @@ import {glbStats} from '../model3d-gate.js';
 import {materialGlb} from '../scripts/slice/material-glb.mjs';
 import {seedWorld} from '../world.js';
 import {explorationMap} from '../exploration.js';
-import {feminine} from '../npc-identity.js';
+import {figureHint} from '../npc-identity.js';
 
 const SRC = readFileSync(new URL('../dev/slice/slice.js', import.meta.url), 'utf8');
 
@@ -55,6 +55,7 @@ test('crowd bodies: from role or party, never from realm or ancestry; the figure
   assert.match(C.crowdPreset({key: 'traveller-a', kind: 'traveller'}).preset, /^villager_[ab]$/);
   assert.equal(C.crowdPreset({key: 'x', figure: 'feminine'}).gender, 'female');
   assert.equal(C.crowdPreset({key: 'x', figure: 'masculine'}).gender, 'male');
+  for (const k of ['a', 'b', 'c', 'd']) { assert.equal(C.crowdPreset({key: k, label: 'Traveller: Sir Thomas Humphreys'}).gender, 'male'); assert.equal(C.crowdPreset({key: k, label: 'Lady Maud Kestle, Ruler of X'}).gender, 'female'); }
   const p = {key: 'person-q', kind: 'person', role: null, figure: 'feminine'};
   for (const realm of ['Westmark', 'Yamamah', 'Northreach']) assert.deepEqual(C.crowdPreset({...p, realm, ancestry: realm}), C.crowdPreset(p), 'realm/ancestry never matters');
   assert.equal(C.crowdPreset(p).id, 'slice:g6-crowd:g6_female_' + C.crowdPreset(p).preset);
@@ -73,7 +74,7 @@ test('the encounter carries a figure hint that matches the name; no minors or co
   (w.exploration ??= {}).locations ??= {}; w.exploration.journeys ??= {}; w.exploration.encounters ??= {}; w.exploration.locations.p1 = 'region-5-p0-c0-f0-fort';
   const npc = Object.values(w.actors).find(a => a.kind === 'npc' && a.regionId === 'region-5' && a.age >= 18);
   w.exploration.encounters.p1 = {day: 15, place: 'region-5-p0-c0-f0-fort', contact: npc.id, name: npc.name, kind: 'roadside pilgrim'};
-  assert.equal(explorationMap(w, me.id).encounter.figure, feminine(npc.id) ? 'feminine' : 'masculine');
+  assert.equal(explorationMap(w, me.id).encounter.figure ?? null, figureHint(npc));
   assert.equal(w.exploration.encounters.p1.figure, undefined, 'stored record unchanged');
 });
 
@@ -103,4 +104,13 @@ test('first frame: a cheap frame is drawn before models, and the shadow map is s
   assert.ok(shadowsOn > models, 'shadows after');
   assert.match(SRC, /renderer\.shadowMap\.enabled = false;/);
   assert.ok(SRC.indexOf('new THREE.WebGLRenderTarget') > first, 'MSAA target allocated after the first frame');
+});
+
+test('figure hint: registry people follow their derived name; named people only a bearded portrait; else none', async () => {
+  const {portraitParams} = await import('../settlement-art.js');
+  const {feminine, isRegistryName} = await import('../npc-identity.js');
+  const w = seedWorld(600), all = Object.values(w.actors).filter(a => a.kind === 'npc');
+  for (const a of all.filter(a => isRegistryName(a.name)).slice(0, 50)) assert.equal(figureHint(a), feminine(a.id) ? 'feminine' : 'masculine');
+  for (const a of all.filter(a => !isRegistryName(a.name))) assert.equal(figureHint(a), portraitParams(a.id).beard >= 0 ? 'masculine' : null, a.name);
+  assert.equal(figureHint(null), null);
 });

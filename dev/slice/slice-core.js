@@ -164,10 +164,10 @@ export const TOWN_PROPS = Object.freeze(['barrel', 'cart', 'crate', 'well', 'hay
 // Mobile is built for the slice only (bench-core keeps #26's benchmark tiers unchanged): no shadow map, no MSAA, no
 // grade, a coarse terrain and thin decor, no rain. A phone must never fall through to High.
 export const SLICE_TIERS = Object.freeze({
-  high: {...B.TIERS.high, settings: {...B.TIERS.high.settings, rain: 1, crowd: 12, groundPbr: true}},
-  standard: {...B.TIERS.standard, settings: {...B.TIERS.standard.settings, rain: .35, crowd: 8, groundPbr: true}},
+  high: {...B.TIERS.high, settings: {...B.TIERS.high.settings, rain: 1, crowd: 12, groundPbr: true, townRoad: 14, townProps: 16}},
+  standard: {...B.TIERS.standard, settings: {...B.TIERS.standard.settings, rain: .35, crowd: 8, groundPbr: true, townRoad: 14, townProps: 16}},
   mobile: {...B.TIERS.mobile, built: true,
-    settings: {dpr: 1, msaa: 0, grade: false, shadow: 0, shadowSoft: false, shadowBox: 60, texture: 256, terrainSegments: 96, trees: .2, hedge: .3, far: 1000, rain: 0, crowd: 4, groundPbr: false}},
+    settings: {dpr: 1, msaa: 0, grade: false, shadow: 0, shadowSoft: false, shadowBox: 60, texture: 256, terrainSegments: 96, trees: .2, hedge: .3, far: 1000, rain: 0, crowd: 4, groundPbr: false, townRoad: 6, townProps: 0}},
 });
 export function sliceTierOf(name) { const t = Object.hasOwn(SLICE_TIERS, name ?? '') ? SLICE_TIERS[name] : null; return t?.built ? {name, ...t} : null; }
 // The tier for this device: ?tier= wins when it names a built tier; otherwise device-class hints. A touch-first device,
@@ -183,8 +183,8 @@ export function chooseTier({query = '', coarse = false, ua = '', mobileHint = nu
 // Precipitation from the server's weather condition (travel scene weather.condition), scaled by the tier. One draw:
 // streaks are animated on the GPU inside a box that follows the camera. Off on Mobile; null when it is not falling.
 export const PRECIP = Object.freeze({
-  rain: {drops: 6000, speed: 15, length: .55, wind: [.9, .3], opacity: .32, colour: 0xa9b4c0},
-  storm: {drops: 12000, speed: 21, length: .8, wind: [3.2, 1.1], opacity: .42, colour: 0x9aa6b4},
+  rain: {drops: 6000, speed: 15, length: .7, wind: [.9, .3], opacity: .42, colour: 0xa9b4c0},
+  storm: {drops: 12000, speed: 21, length: 1, wind: [3.2, 1.1], opacity: .5, colour: 0x9aa6b4},
   snow: {drops: 5000, speed: 1.4, length: .06, wind: [.5, .2], opacity: .75, colour: 0xf2f4f7},
 });
 export function precipitationFor(condition, tier) {
@@ -200,7 +200,9 @@ export const CROWD_PRESETS = Object.freeze(['guard_heavy', 'soldier_medium', 'vi
 const keyHash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
 export function crowdPreset(person) {
   const h = keyHash(person?.key ?? person?.id ?? ''), role = String(person?.role ?? ''), kind = person?.kind;
-  const gender = person?.figure === 'feminine' ? 'female' : person?.figure === 'masculine' ? 'male' : h & 1 ? 'female' : 'male';
+  // no hint: a title in the shown name (Sir, Lady...), else a stable hash of the entry key
+  const title = /(^|: )(Sir|Ser|Lord|King|Prince|Brother|Father)\b/.test(person?.label ?? '') ? 'male' : /(^|: )(Lady|Dame|Queen|Princess|Sister|Mother)\b/.test(person?.label ?? '') ? 'female' : null;
+  const gender = person?.figure === 'feminine' ? 'female' : person?.figure === 'masculine' ? 'male' : title ?? (h & 1 ? 'female' : 'male');
   let preset;
   if (/\b(Commander|Captain|Marshal|Garrison)\b/i.test(role)) preset = 'guard_heavy';
   else if (kind === 'army' || kind === 'column') preset = 'soldier_medium';
