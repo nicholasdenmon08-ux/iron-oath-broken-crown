@@ -747,6 +747,13 @@ function gateTurns(main, s) {
     if (left <= 0) for (const b of acts) if (!b.disabled) gate(b, 'No activity turns left today: this opens again on day ' + (s.day + 1) + '.');
   }
 }
+export function plotSearchWhy(s) {
+  const a = s.actor ?? {}, r = s.region ?? {};
+  if (r.owner !== a.id) return 'Only the ruler of ' + (r.name ?? 'this region') + ' can have it searched for plots. You must hold the region you stand in.';
+  if (a.lastPlotSearch === s.day) return 'Your agents already searched ' + r.name + ' today. Search again tomorrow.';
+  if ((a.gold ?? 0) < 15) return 'A search costs 15 gold; you have ' + (a.gold ?? 0) + '.';
+  return null;
+}
 function gateKnownRules(main, s) {
   gateTurns(main, s);
   // dynastic.js: a proposal needs courtship allowed by both (players start with it off) and none of yours pending
@@ -759,6 +766,12 @@ function gateKnownRules(main, s) {
     else if (propose && (s.dynastic ?? []).some(o => o.from === s.actor.id && o.status === 'pending')) gate(propose, 'Your earlier proposal is still awaiting an answer. Withdraw it to propose again.');
   }
   const raw = b => (b.dataset.ioRaw ?? b.textContent).trim();
+  // succession.js investigate: only the ruler of the region where you stand, 15 gold, once a day. (It was drawn on the
+  // animal formations page by mistake; mobile.html now puts it under Sovereign decisions.)
+  for (const b of main.querySelectorAll('button')) if (/^Investigate local conspiracies/.test(raw(b))) {
+    const why = plotSearchWhy(s); b.textContent = 'Search ' + (s.region?.name ?? 'your region') + ' for plots against you (15 gold)';
+    if (why) gate(b, why);
+  }
   // professions.js: at most 3 active professions
   const jobs = sectionOf(main, 'Professions'), active = Object.values(s.careers?.records ?? {}).filter(c => c?.active).length;
   if (jobs && active >= 3) for (const b of jobs.querySelectorAll('button')) if (!b.disabled && /^join \w+$/.test(raw(b))) gate(b, 'You already follow 3 professions, the most anyone can. Retire from one to take up another.');

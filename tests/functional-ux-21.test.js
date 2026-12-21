@@ -41,7 +41,7 @@ test('success shows the meaningful in-world result and the updated state, never 
 test('accepted with nothing visible changed says exactly that (no fake success)', () => {
   const o = describeOutcome({label: 'Save standing orders', before: st({}), after: st({}), responses: [{ok: true}]});
   assert.equal(o.accepted, true);
-  assert.match(o.lines[0], /The world accepted it\. Your gold, provisions, soldiers and holdings are unchanged/);
+  assert.match(o.lines[0], /The server recorded it, but it changed none of your gold, provisions, soldiers, skills, items or holdings/);
   assert.doesNotMatch(o.lines.join(' '), /done/i);
 });
 
@@ -249,4 +249,29 @@ test('every journeyView field the travelling card reads is produced by the serve
     assert.ok(tv.includes(f), 'journeyView has ' + f);
   assert.match(srv, /exploration:\{[^}]*journeyView:journeyView\(w,id\)/, '/settlement carries exploration.journeyView');
   assert.match(srv, /reroute:rerouteJourney/, '/army reroute is wired');
+});
+
+test('the conspiracy search sits under Sovereign decisions, not animal formations, and mirrors succession.js', async () => {
+  const html = read('mobile.html');
+  assert.doesNotMatch(html, /button\(formationPanel,"Investigate local conspiracies/);
+  assert.match(html, /const sovereignPanel=panel\(main,"Sovereign decisions"\);button\(sovereignPanel,"Investigate local conspiracies \(15 gold\)",\(\)=>api\("\/succession",\{action:"investigate"\}\)\)/);
+  assert.match(read('succession.js'), /case 'investigate':\{const r=w\.regions\[a\.regionId\];if\(r\?\.owner!==id\|\|a\.gold<15\|\|a\.lastPlotSearch===w\.day\)throw Error\('investigation unavailable'\)/);
+  const {plotSearchWhy} = await import('../integration-ui.js');
+  const base = {day: 5, actor: {id: 'p', gold: 40}, region: {name: 'Ashford', owner: 'p'}};
+  assert.equal(plotSearchWhy(base), null);
+  assert.match(plotSearchWhy({...base, region: {name: 'Ashford', owner: 'k'}}), /Only the ruler of Ashford/);
+  assert.match(plotSearchWhy({...base, actor: {id: 'p', gold: 40, lastPlotSearch: 5}}), /already searched/);
+  assert.match(plotSearchWhy({...base, actor: {id: 'p', gold: 3}}), /15 gold; you have 3/);
+});
+
+test('outcomes name skills trained, items repaired and requests now awaiting an answer (no generic "accepted")', async () => {
+  const {describeOutcome} = await import('../action-outcome.js');
+  const base = {day: 3, actor: {id: 'p', gold: 20, skills: {leadership: 1}, items: {s1: {id: 's1', name: 'iron_sword', durability: 40}}}, society: {mentorship: {bonds: []}}};
+  const trained = describeOutcome({label: 'Drill', before: base, after: {...base, actor: {...base.actor, gold: 15, skills: {leadership: 2}}}});
+  assert.ok(trained.changes.includes('Leadership +1 (now 2)'), trained.changes.join('|'));
+  const fixed = describeOutcome({label: 'Repair', before: base, after: {...base, actor: {...base.actor, items: {s1: {id: 's1', name: 'iron_sword', durability: 100}}}}});
+  assert.ok(fixed.changes.includes('Iron sword: condition 40 → 100'));
+  const asked = describeOutcome({label: 'Ask the smith', before: base, after: {...base, society: {mentorship: {bonds: [{id: '1', role: 'apprentice', mentorName: 'Hal Smith', status: 'proposed', profession: 'artisan'}]}}}});
+  assert.equal(asked.accepted, false);
+  assert.match(asked.changes[0], /Request sent to Hal Smith: to teach you Artisan\. It waits for their answer/);
 });

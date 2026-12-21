@@ -9,6 +9,7 @@
 
 const TTL = 5 * 60 * 1000;
 const clean = s => String(s ?? '').replace(/\s+/g, ' ').replace(/[\s\u2026.→]+$/u, '').trim();
+const words = x => String(x ?? '').replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
 const plural = (n, one, many = one + 's') => n + ' ' + (Math.abs(n) === 1 ? one : many);
 
 // The words the server used, from a reply to an action. Replies are {ok, result} with result a string or an object.
@@ -40,6 +41,23 @@ export function stateChanges(before, after) {
   const march = s => s.army?.march?.destinationName ?? null, journey = s => s.army?.journey?.destinationName ?? null;
   if (march(after) && march(after) !== march(before)) out.push({key: 'march', text: 'Marching to ' + march(after) + ' · arrives on day ' + after.army.march.arrivalDay});
   if (journey(after) && journey(after) !== journey(before)) out.push({key: 'journey', text: 'On the road to ' + journey(after) + ' · arrives on day ' + after.army.journey.arrivalDay});
+  // skills, health, morale and faith the action trained or spent
+  const sk = x => x?.actor?.skills ?? {};
+  for (const k of new Set([...Object.keys(sk(before)), ...Object.keys(sk(after))])) {
+    const d = (sk(after)[k] ?? 0) - (sk(before)[k] ?? 0); if (d && typeof d === 'number') out.push({key: 'skill:' + k, text: words(k) + ' ' + (d > 0 ? '+' : '') + d + ' (now ' + sk(after)[k] + ')'});
+  }
+  for (const [k, name] of [['health', 'Health'], ['morale', 'Morale'], ['piety', 'Piety'], ['prestige', 'Prestige']]) {
+    const x = before.actor[k], y = after.actor[k]; if (typeof x === 'number' && typeof y === 'number' && x !== y) out.push({key: k, text: name + ' ' + (y > x ? '+' : '') + (y - x) + ' (now ' + y + ')'});
+  }
+  // an item's condition (repairs)
+  const cond = x => Object.fromEntries(Object.values(x?.actor?.items ?? {}).filter(i => i && typeof i.durability === 'number').map(i => [i.id, i]));
+  for (const [id, it] of Object.entries(cond(after))) { const was = cond(before)[id]; if (was && was.durability !== it.durability) out.push({key: 'item:' + id, text: words(it.name ?? it.type) + ': condition ' + was.durability + ' → ' + it.durability}); }
+  // requests now waiting on someone else's answer (mentorship, employment, proposals): accepted, not yet decided
+  const bonds = x => Object.fromEntries((x?.society?.mentorship?.bonds ?? []).map(b => [b.id, b]));
+  for (const [id, bd] of Object.entries(bonds(after))) if (!bonds(before)[id] && bd.status === 'proposed') {
+    const other = bd.role === 'apprentice' ? bd.mentorName : bd.studentName;
+    out.push({key: 'request:' + id, text: 'Request sent' + (other ? ' to ' + other : '') + ': ' + (bd.role === 'apprentice' ? 'to teach you ' : 'to learn ') + words(bd.profession) + '. It waits for their answer.'});
+  }
   if (!after.army?.camp && before.army?.camp) out.push({key: 'camp', text: 'The army broke camp'});
   if (after.army?.camp && !before.army?.camp) out.push({key: 'camp', text: 'The army made camp at ' + after.army.camp.placeName});
   return out;
@@ -59,7 +77,7 @@ export function describeOutcome({label, before, after, responses = []}) {
     if (!/^\//.test(e.label ?? '') && !(/\//.test(detail) && !/\s/.test(detail))) lines.push(e.label + (detail ? ': ' + detail : ''));
   }
   const accepted = !lines.length && !changes.length;
-  return {tone: 'ok', title, lines: accepted ? ['The world accepted it. Your gold, provisions, soldiers and holdings are unchanged.'] : lines, changes: changes.map(c => c.text), accepted};
+  return {tone: 'ok', title, lines: accepted ? ['The server recorded it, but it changed none of your gold, provisions, soldiers, skills, items or holdings, and reported no other result.'] : lines, changes: changes.map(c => c.text), accepted};
 }
 
 export function describeFailure({label, message}) {
