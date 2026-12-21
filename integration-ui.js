@@ -4,6 +4,7 @@
 // pages, and adds a "What can I do now?" guide. It adds no mechanics: every control calls an
 // existing route with the payload that route already accepts.
 import {marketCards} from './market-ui.js?v=1';
+import {mountDecisionInbox} from './decision-inbox-client.js?v=1';
 import {clarifyLabel, explainRefusal, hospitalityOptions, institutionOptions, familyOptions, claimOptions, rivalryOptions, rulerOptions, factionOptions, journalLines, installIdPrompt, renderOptions} from './journeys.js?v=1.40.4';
 
 const HINTS = {
@@ -653,7 +654,7 @@ function mountDefaultAtlas(ctx, section) {
   const status = document.createElement('p'); status.className = 'ioNote'; status.textContent = 'Loading the world atlas…'; holder.append(status);
   const start = async () => {
     try {
-      atlasModule ??= await import('/atlas-client.js?v=0.40.65');
+      atlasModule ??= await import('/atlas-client.js?v=0.40.66');
       await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, refresh: ctx.refresh, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place); else if (a.open === 'page' && a.page) ctx.navigate(a.page); else if (a.open === 'military') { window.dispatchEvent(new CustomEvent('io:military-encounter', {detail: {opponent: a.opponent ?? null, region: a.region ?? null, from: 'atlas'}})); ctx.navigate('Military'); } }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
       status.remove();
     } catch (e) {
@@ -895,6 +896,7 @@ export function enhance(ctx) {
   if (!s?.actor) return;
   if (!document.getElementById('ioUx21Css')) { const st = document.createElement('style'); st.id = 'ioUx21Css'; st.textContent = UX21_CSS; document.head.append(st); }
   const wrapped = {...ctx, rawApi: ctx.api};
+  mountDecisionInbox({api: ctx.api, main, navigate}).catch(() => {}); // #24 read-only decision inbox
   // Guide on the Overview page.
   const overview = sectionOf(main, 'Overview');
   if (overview) {
