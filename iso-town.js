@@ -5,6 +5,7 @@ import {rng} from './settlement-art.js?v=3';
 import {canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=4';
 import {HW, HH, ZU} from './iso-layout.js?v=5';
 import {dressingFor} from './wall-dressing.js?v=3';
+import {frameFor, returnCell, bearsArms} from './town-selection.js?v=1';
 import {bakedBuilding, bakedStall, bakedWell, bakedTree, bakedProp, bakedMeta, bakedTextureKey, bakedGround, bakedGroundKey, bakedWall, bakedTower, bakedTiles, bakedTileKey, TILE_KINDS} from './baked-kit.js?v=4';
 
 const SUN = {spring: 42, summer: 56, autumn: 34, winter: 22}; // sun elevation (degrees) by season
@@ -278,7 +279,7 @@ export function buildIsoTown(s, env) {
   const bk = (sprite, keys = []) => { if (!sprite || approved(keys)) return null; const mob = s.textures.exists(bakedTextureKey(sprite, MOBILE)) ? MOBILE : s.textures.exists(bakedTextureKey(sprite, !MOBILE)) ? !MOBILE : null; if (mob === null) return null; used.add(sprite.key); bakedStats.sprites++; return bakedMeta(sprite, mob); }; // the other resolution if that is what loaded (e.g. a window resized across the phone breakpoint)
   // Baked cast shadows: their own sprite on the ground (under every object), replacing the engine's caster for that piece.
   const castShadow = (m, x, y, scale = 1) => { if (!m?.shadow || !s.textures.exists(m.shadow.key)) return false; track(s.add.image(x, y, m.shadow.key).setOrigin(m.shadow.anchor[0] / m.shadow.size[0], m.shadow.anchor[1] / m.shadow.size[1]).setScale(scale).setDepth(-5e5).setAlpha(.82)); bakedStats.shadows = (bakedStats.shadows ?? 0) + 1; return true; };
-  const casters = [], smokes = [], labels = [], contacts = [];
+  const casters = [], smokes = [], labels = [], contacts = [], crests = [];
   // Round 5 visible state (present visits only: from afar prosperity is intelligence and is null). The region's real
   // prosperity (settlement-view.js prosperity(): food against demand, unrest, infrastructure) sets how busy the streets
   // and yards are; a struggling town is thinner and some yards stand empty.
@@ -321,6 +322,7 @@ export function buildIsoTown(s, env) {
         img.footprint = b; s.__objects.set(b.id, img);
         img.on('pointerup', () => { if (rig.dragging || s.__personPress) return; select('building', b); env.goTo?.(b.door); });
         labels.push(label(L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2, mass.h * .9), b.name + (env.enterable?.has(b.kind) && env.me ? '  \u25b8 enter' : ''))); // walk-in buildings say so
+        if (bearsArms(b) && view.place?.arms) crests.push([labels.at(-1), s.add.image(0, 0, sealTexture(view.place.arms)).setOrigin(1, 1).setDepth(9e6)]); // lane 34d: the lord's arms on the seat
       }
     }
     if (b.kind === 'market' && b.interactive) {
@@ -524,7 +526,8 @@ export function buildIsoTown(s, env) {
   bakedStats.damaged = damaged;
   let avatar = null, avatarWalk = null, avatarCell = null;
   if (me) {
-    avatarCell = [...map.spawn]; avatar = addFigure(me, avatarCell, true);
+    const back = env.returnTo && map.buildings.find(b => b.id === env.returnTo || (b.placeId && b.placeId === env.returnTo));
+    avatarCell = (back && returnCell(map, back)) ?? [...map.spawn]; avatar = addFigure(me, avatarCell, true); // lane 34d: stepping out, you stand at its door
     if (encounter) {
       const side = map.blocked[avatarCell[1]]?.[avatarCell[0] + 1] ? -1 : 1, who = addFigure({id: encounter.contact}, [avatarCell[0] + side, avatarCell[1]]).setFlipX(true);
       s.__objects.set(encounter.contact, who); labels.push(label([who.x, who.y - 52], '!'));
@@ -542,7 +545,7 @@ export function buildIsoTown(s, env) {
     if (!avatar) return false;
     const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1]}[e.key];
     if (d) { const c = [avatarCell[0] + d[0], avatarCell[1] + d[1]]; if (c[0] >= 0 && c[1] >= 0 && c[0] < map.cols && c[1] < map.rows && !map.blocked[c[1]][c[0]]) { env.goTo(c); cam.pan(...L.toWorld(c[0] + .5, c[1] + .5), 180); } return true; }
-    if (e.key === 'Enter') { const b = map.buildings.filter(b => b.interactive).sort((x, y) => dist(x.door, avatarCell) - dist(y.door, avatarCell))[0]; if (b && dist(b.door, avatarCell) <= 3) select('building', b); return true; }
+    if (e.key === 'Enter') { const b = map.buildings.filter(b => b.interactive).sort((x, y) => dist(x.door, avatarCell) - dist(y.door, avatarCell))[0]; if (b && dist(b.door, avatarCell) <= 3) select('building', b, false, {keyboard: true}); return true; }
     return false;
   }});
   const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
@@ -590,7 +593,12 @@ export function buildIsoTown(s, env) {
     s.__follow?.__walk?.resume(); // whoever was selected before goes about their business
     sel.clear(); s.__follow = null; tag.setVisible(false); const obj = s.__objects.get(target.id); if (!obj) return;
     obj.__walk?.pause(); if (obj.__name) tag.setText(obj.__name).setVisible(true);
-    if (obj.footprint) { const b = obj.footprint, pts = [[b.tx, b.ty], [b.tx + b.tw, b.ty], [b.tx + b.tw, b.ty + b.th], [b.tx, b.ty + b.th]].map(([c, r]) => L.toWorld(c, r)); sel.lineStyle(3 / cam.zoom, 0xffe08a, .95); sel.strokePoints(pts.map(([x, y]) => ({x, y})), true); if (fromList) cam.pan(...L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2), 360, 'Sine.easeInOut'); }
+    if (obj.footprint) { // lane 34d: a dark halo under the gold line and a door marker, both a constant size on screen; the
+      // camera moves only on a phone when the building is not already in the safe part of the view (frameFor)
+      const b = obj.footprint, z = cam.zoom || 1, F = frameFor(L, b, cam.worldView, {coarse: !!env.coarse && !fromList && !target.stay}), pts = F.outline.map(([x, y]) => ({x, y}));
+      sel.fillStyle(0xffe08a, .14).fillPoints(pts, true); sel.lineStyle(8 / z, 0x140c06, .7).strokePoints(pts, true); sel.lineStyle(3.5 / z, 0xffe08a, 1).strokePoints(pts, true);
+      if (F.door && b.kind !== 'market') { const [dx, dy] = F.door, r = 9 / z; sel.fillStyle(0x140c06, .75).fillCircle(dx, dy, r + 3 / z); sel.fillStyle(0xffe08a, 1).fillCircle(dx, dy, r); sel.fillStyle(0x140c06, 1).fillTriangle(dx - 5 / z, dy - 3 / z, dx + 5 / z, dy - 3 / z, dx, dy + 5 / z); }
+      if (fromList) cam.pan(...L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2), 360, 'Sine.easeInOut'); else if (F.pan) cam.pan(...F.pan, 360, 'Sine.easeInOut'); }
     else { s.__follow = obj; if (fromList) cam.pan(obj.x, obj.y, 360, 'Sine.easeInOut'); }
   });
   on('io-approach', id => { const o = s.__objects.get(id), c = o?.__walk?.cell?.(); if (!c || !env.goTo) return; const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [c[0] + dx, c[1] + dy]).find(([x, y]) => !map.blocked[y]?.[x]); if (near) env.goTo(near, () => o.setFlipX(o.x > (avatar?.x ?? o.x))); });
@@ -679,7 +687,19 @@ export function buildIsoTown(s, env) {
   weather(s, precip);
   // labels: fixed screen size at any zoom, always above the light layers
   function label([x, y], text) { return s.add.text(x, y, text, {fontFamily: 'Georgia, "Iowan Old Style", serif', fontSize: '34px', color: '#fff3d6', backgroundColor: 'rgba(24,16,8,0.62)', padding: {x: 14, y: 6}, stroke: '#140c06', strokeThickness: 4}).setOrigin(.5, 1).setDepth(9e6).setResolution(2); }
-  on('update', () => { const k = Math.min(1.3, .5 / cam.zoom); for (const t of labels) t.setScale(k); });
+  on('update', () => { const k = Math.min(1.3, .5 / cam.zoom); for (const t of labels) t.setScale(k); for (const [t, c] of crests) c.setScale(k * t.height / 56).setPosition(t.x - t.displayWidth / 2 - 4 * k, t.y).setVisible(t.visible); });
+  // the lord's arms as a small heater shield (heraldryOf colours and division), one texture per coat
+  function sealTexture(arms) {
+    const F = arms.colours?.field ?? '#6b5a44', O = arms.colours?.other ?? '#e8e4d8', d = arms.division ?? 'plain', key = 'io-seal:' + F + O + d;
+    if (s.textures.exists(key)) return key;
+    const c = canvas(48, 56), x = c.getContext('2d'), P = () => { x.beginPath(); x.moveTo(4, 4); x.lineTo(44, 4); x.lineTo(44, 30); x.quadraticCurveTo(44, 44, 24, 52); x.quadraticCurveTo(4, 44, 4, 30); x.closePath(); };
+    P(); x.fillStyle = F; x.fill(); x.save(); P(); x.clip(); x.fillStyle = O; x.strokeStyle = O;
+    const R = (a, b, w, h) => x.fillRect(a, b, w, h), T = pts => { x.beginPath(); x.moveTo(...pts[0]); for (const p of pts.slice(1)) x.lineTo(...p); x.closePath(); x.fill(); };
+    ({'per-pale': () => R(24, 0, 24, 56), 'per-fess': () => R(0, 26, 48, 30), 'per-bend': () => T([[4, 4], [44, 52], [4, 52]]), quarterly: () => { R(24, 0, 24, 26); R(0, 26, 24, 30); }, chevron: () => T([[4, 42], [24, 20], [44, 42], [44, 30], [24, 8], [4, 30]]),
+      fess: () => R(0, 20, 48, 12), pale: () => R(19, 0, 10, 56), cross: () => { R(20, 0, 8, 56); R(0, 18, 48, 8); }, saltire: () => { x.lineWidth = 7; x.beginPath(); x.moveTo(4, 4); x.lineTo(44, 52); x.moveTo(44, 4); x.lineTo(4, 52); x.stroke(); }})[d]?.();
+    x.restore(); P(); x.lineWidth = 3; x.strokeStyle = '#2b2117'; x.stroke();
+    s.textures.addCanvas(key, c); return key;
+  }
   s.cameras.main.fadeIn(280, 0, 0, 0);
   return {rig, avatar, figures, labels};
 }
