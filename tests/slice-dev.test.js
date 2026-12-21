@@ -204,3 +204,51 @@ test('HTTP: the slice is 404 with the switch off and served with it on (page, co
     assert.equal((await fetch(on.base + '/dev/slice/model/slice%3Akenney-castle%3Agate')).status, 404);
   } finally { await on.stop(); }
 });
+
+// ---------- the slice against the real world model ----------
+import {seedWorld} from '../world.js';
+import {initializeStrategy} from '../strategy.js';
+import {initializeGeography} from '../geography.js';
+import {personalTravel, explorationMap, explorationTick} from '../exploration.js';
+import {planRoute, storedRoute} from '../travel-network.js';
+import {travelScene} from '../travel-scene.js';
+import {isMinor} from '../society-common.js';
+import {hiddenHeirs} from '../heir-privacy.js';
+
+const CASTLE = 'region-5-p0-c0-f0-fort', TOWN = 'region-5-p0-c0-f0-city';
+let shared;
+function corridorWorld() {
+  if (!shared) { const w = initializeStrategy(seedWorld(600)); initializeGeography(w); for (const r of Object.values(w.regions)) r.weather = {...r.weather, condition: 'clear', travel: 100}; shared = w; }
+  const w = structuredClone(shared);
+  const a = Object.values(w.actors).find(x => x.alive && x.age >= 25 && x.kind === 'npc' && x.regionId === 'region-5' && !x.accountId); a.kind = 'player'; a.soldiers = 0; a.food = 200; a.gold = 200;
+  explorationMap(w, a.id); w.exploration.locations[a.id] = CASTLE; personalTravel(w, a.id, TOWN, {mode: 'foot'});
+  return {w, a};
+}
+
+test('people on the corridor: a real adult traveller meeting the player appears; a minor, a concealed heir and Rowan on the same road never do', () => {
+  const {w, a} = corridorWorld(), plan = planRoute(w, TOWN, CASTLE, {mode: 'foot'}), hidden = hiddenHeirs(w, a.id);
+  const pool = Object.values(w.actors).filter(x => x.alive && x.kind === 'npc' && x.regionId === 'region-5' && !x.accountId && x.id !== 'rowan' && !/inhabitant \d+$/i.test(x.name) && !w.exploration.journeys[x.id] && !(x.soldiers > 0));
+  const adult = pool.find(x => x.age >= 25 && !isMinor(w, x) && !hidden.has(x.id)), minor = pool.find(x => isMinor(w, x));
+  assert.ok(adult && minor, 'the seeded world has both');
+  const others = [adult, minor]; if (w.actors.rowan) { w.actors.rowan.regionId = 'region-5'; others.push(w.actors.rowan); }
+  for (const n of others) w.exploration.journeys[n.id] = {destination: CASTLE, origin: 'region-5', departed: w.day, due: w.day + plan.days, food: 1, route: storedRoute(plan)};
+  const next = 1_000_000_000_000; w.clock = {nextTickAt: next};
+  const s = travelScene(w, a.id, {now: next - 3600000 * .5, clockRunning: true}), seen = C.visiblePeople(s, null), text = JSON.stringify(seen);
+  assert.ok(seen.some(p => p.label.includes(adult.name)), 'the adult traveller is on the road');
+  assert.ok(!text.includes(minor.name), 'never the minor');
+  assert.ok(!/rowan/i.test(text), 'never Rowan');
+  assert.ok(seen.every(p => p.source === 'nearby'), 'every figure comes from the scene');
+});
+
+test('Right of Absence: the journey arrives on the server with no view open, and the character is unharmed; the page can only answer an encounter', () => {
+  const {w, a} = corridorWorld(), health = a.health;
+  for (let i = 0; i < 3 && w.exploration.journeys[a.id]; i++) { w.day++; explorationTick(w, 'slice-secret'); }
+  assert.equal(w.exploration.journeys[a.id], undefined); assert.equal(w.exploration.locations[a.id], TOWN, 'arrived by the server alone');
+  assert.equal(a.alive, true); assert.equal(a.health, health);
+  const src = ['../dev/slice/slice.js', '../dev/slice/fallback.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
+  const writes = [...src.matchAll(/api\(([^)]*),\s*([^)]+)\)/g)].map(m => m[0]);
+  assert.deepEqual(writes, ['api(a.route, a.body)'], 'the only request with a body is the player\u2019s own approach / ignore');
+  const routes = new Set(['encounter', 'person', 'caravan', 'traveller'].flatMap(k => ['approach', 'ignore'].map(c => C.actionFor({kind: k}, c).route)));
+  assert.deepEqual([...routes].sort(), ['/road-encounter', null].sort(), 'and that goes only to the existing encounter route');
+  assert.ok(!/setTimeout\([^)]*(road-encounter|personal-travel)/.test(src) && !/personal-travel|\/army|\/march/.test(src), 'the page never moves, stops or reroutes the journey');
+});
