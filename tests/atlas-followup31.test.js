@@ -76,3 +76,15 @@ test('detail tiles anti-alias the coast: shore pixels blend land and sea, inland
   assert.ok(blended > coast * .5, `shore pixels blended: ${blended}/${coast}`);
   assert.ok(plain > 100);
 });
+
+test('local zoom: every glyph is kept and a name whose box collides with nothing is always placed (Dunmere 11 -> 7 regression)', async () => {
+  const {settlementOverlap} = await import('../atlas-client.js');
+  assert.equal(settlementOverlap('local'), true);
+  assert.equal(settlementOverlap('region'), false); assert.equal(settlementOverlap('continent'), false);
+  // the phone local spacing is the earlier one (gap 8, keep-out 4, pad 3) and a free name is placed on its preferred side
+  const {half, pad, gap} = nameSpacing(false, true);
+  assert.deepEqual([half, pad, gap], [4, 3, 8]);
+  const places = [[80, 200], [300, 200], [80, 500], [300, 500]], dots = places.map(([x, y]) => ({l: x - half, t: y - half, r: x + half, b: y + half}));
+  const p = placeLabels(places.map(([x, y], i) => ({id: 'p' + i, x, y, w: 120, h: 14, gap, priority: i})), {width: 390, height: 844, pad, obstacles: dots});
+  for (let i = 0; i < places.length; i++) assert.equal(p.get('p' + i)?.side, 'bottom', 'p' + i + ' placed below its glyph');
+});

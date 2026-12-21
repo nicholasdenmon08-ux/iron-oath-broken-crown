@@ -374,6 +374,9 @@ export function nameSpacing(compact, phone) {
   const half = compact ? 7 : 4, pad = compact ? 4 : phone ? 3 : 2;
   return {half, pad, gap: half + pad + (compact ? 2 : 1)};
 }
+// Settlement glyphs may overlap only at local zoom: there each place keeps its glyph and so its name; at the
+// continent and kingdom zooms glyph collision still thins them out.
+export const settlementOverlap = band => band === 'local';
 // The capitals that must stay legible: the nearest to you and the nearest to the middle of the view (screen px).
 export function keyCapitals(cands, {self = null, centre = null} = {}) {
   const caps = cands.filter(c => c.rank === 0), out = new Set();
@@ -1114,6 +1117,9 @@ export async function mountAtlas(ctx) {
     const moverSize = host.dataset.zoomBand === 'continent' ? 26 : 34;
     for (const entry of markers.values()) { if (moverSize === 26 && entry.item?.kind === 'traveller') continue; const p = map.project(entry.marker.getLngLat()); if (p.x > -40 && p.y > -40 && p.x < width + 40 && p.y < height + 40) movers.push({l: p.x - moverSize / 2, t: p.y - moverSize / 2, r: p.x + moverSize / 2, b: p.y + moverSize / 2}); }
     for (const m of peopleMarkers.values()) { const r = m.getElement().getBoundingClientRect(); if (r.width) movers.push({l: r.left - origin.left, t: r.top - origin.top, r: r.right - origin.left, b: r.bottom - origin.top}); }
+    // your own marker (a tall pin) and any party marker larger than the nominal box: their drawn size is the keep-out
+    let own = null; try { own = self.marker?.getElement(); } catch {} // (declared further down in mount)
+    for (const el of [own, ...[...markers.values()].map(e => e.marker.getElement())]) { if (!el || el.hidden) continue; const r = el.getBoundingClientRect(); if (r.width > moverSize || r.height > moverSize) movers.push({l: r.left - origin.left, t: r.top - origin.top, r: r.right - origin.left, b: r.bottom - origin.top}); }
     const placedRealms = [...realmPick.values()].filter(Boolean).map(v => v.box);
     // everyone else: by priority, clear of controls, kingdom names, movers, glyphs and the key names (wider spacing on a phone continent)
     const pick = placeLabels(cands.filter(c => !key.has(c.id)), {width, height, obstacles: [...chrome, ...keyBoxes, ...placedRealms, ...movers, ...dots], pad});
@@ -1586,6 +1592,9 @@ export async function mountAtlas(ctx) {
     const z = map.getZoom(), band = zoomBand(z, baseZoom ?? 2.3);
     const bandChanged = host.dataset.zoomBand !== band;
     if (bandChanged) { host.dataset.zoomBand = band; renderLegend(); if (host.dataset.terrain === '3d' && !map.isMoving()) map.easeTo({pitch: band === 'continent' ? 0 : band === 'region' ? 40 : 50, duration: reduced() ? 0 : 700}); }
+    // at local zoom every settlement keeps its glyph (nothing is crowded there), so every one can be named
+    const overlap = settlementOverlap(band);
+    if (map.getLayer('settlementArt') && map.getLayoutProperty('settlementArt', 'icon-allow-overlap') !== overlap) map.setLayoutProperty('settlementArt', 'icon-allow-overlap', overlap);
     const wanted = new Set(), b = map.getBounds(), inView = [];
     // a name only where its symbol was actually placed (collision may hide a lesser place's symbol)
     let placed = null; try { if (map.getLayer('settlementArt')) placed = new Set(map.queryRenderedFeatures({layers: ['settlementArt']}).map(f => f.properties.id)); } catch {}
