@@ -117,6 +117,8 @@ export function validateCinematicManifest(m) {
     if (e.original != null && (!ORIGINAL.test(e.original.file ?? '') || !e.original.file.startsWith(`originals/${e.sha256}.`))) bad('original mirror must be originals/<sha256>.<ext>');
     if (e.approval?.status === 'approved' && !(e.derivatives?.length || e.original)) bad('approved art needs at least one servable file');
     if (e.placeholder != null && !/^#[0-9a-f]{6}$/.test(e.placeholder)) bad('placeholder must be #rrggbb');
+    // optional focal point (0..1) for ArtFrame crops (art-frame.js): keeps the subject in view at any aspect
+    if (e.focal != null && !(typeof e.focal === 'object' && [e.focal.x, e.focal.y].every(v => typeof v === 'number' && v >= 0 && v <= 1) && Object.keys(e.focal).every(k => k === 'x' || k === 'y'))) bad('focal must be {x, y} with both in 0..1');
   }
   const a = m.assignments ?? {};
   for (const [kind, category] of Object.entries(ASSIGNMENT_KINDS)) {

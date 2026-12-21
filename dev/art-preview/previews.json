@@ -1,0 +1,26 @@
+{
+ "schema": "iron-oath-art-preview/1",
+ "note": "DEV-ONLY previews of UNAPPROVED art for Rowan or Merlin to judge in the real UI. Never an approval: nothing here enters assets/cinematic/manifest.json. Files are read from ART_PREVIEW_DIR (an absolute path, e.g. Merlin's Inbox/derivatives) and must match these sha256 values.",
+ "previews": [
+  {
+   "id": "gate3-dark",
+   "title": "Castle Delmont gatehouse, weathered dark, presentation (21:9)",
+   "dir": "gate3-v3-1-dark-presentation",
+   "kind": "banner",
+   "placeId": "region-5-p0-c0-f0-fort",
+   "replaces": "cine:settlement:804055f56a5af2d5",
+   "focal": {"x": 0.402, "y": 0.71},
+   "placeholder": "#1f1e20",
+   "width": 1680,
+   "height": 720,
+   "master": {"file": "gate3-v3-1-dark-presentation.png", "sha256": "76580b4adfef26f26f5ed3c2f4f5e95edb209655aeea8e811ae968903b713e93"},
+   "files": [
+    {"file": "gate3-v3-1-dark-presentation-640.jpg", "width": 640, "bytes": 27256, "sha256": "bb929f91a298a9c3cd8b4f36e46f4788f57dcc0f380bd36ee9a7085c34d24758"},
+    {"file": "gate3-v3-1-dark-presentation-1024.jpg", "width": 1024, "bytes": 68597, "sha256": "bb10f2b6241816282d2c392db51600dc9f7bb3d7fb556ff8628044ccb8ccf42d"},
+    {"file": "gate3-v3-1-dark-presentation-1680.jpg", "width": 1680, "bytes": 198875, "sha256": "6edbef50284aff86a75fdfb83570c503ab95bc1baca5d7b3947060a06a8458d2"}
+   ],
+   "status": "unapproved",
+   "caption": "dark gatehouse \u00b7 awaiting Rowan or Merlin"
+  }
+ ]
+}

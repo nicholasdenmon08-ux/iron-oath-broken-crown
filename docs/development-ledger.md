@@ -147,3 +147,8 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
 - **What it is:** one procedural Blender model, built from canonical footprint data. It is not AI-reconstructed. TripoSR is blocked on 8 GB of memory.
 - **Where it runs:** a dev-only castle page whose flow runs atlas → settlement → gate → hall (`/settlement-interior`) → conversation (`/tavern-conversation`) → exit → atlas.
 - **Assets:** stored in Merlin's `Inbox/pilot-10`, unapproved. See `docs/pilot10-castle-delmont.md`.
+
+## Lane #37 2026-12-21: ArtFrame universal artwork holder + dark gatehouse preview (dev only, UNAPPROVED)
+- **Branch:** `art-37`, based on `art-9d` (ceb02d7). **Rollback:** revert the lane commits. The shared files are `settlement-client.js` (callers migrated), `cinematic-art.js` (serves `/art-frame.js` and carries `focal`), `cinematic-assign.js` (validates the optional `focal`) and `server.js` (one dev route).
+- **What it is:** `art-frame.js`, one holder for every kind of picture: portrait, conversation, avatar, settlement or banner, venue, encounter, historical, item and landmark. It handles aspect, fit, focal point, srcset, lazy loading, captions and a procedural fallback. Portraits fail closed. The town header, the arrival panel, the people list and the conversation portrait now use it. See `docs/art-frame.md`.
+- **Dark gate:** the presentation derivative is in Merlin's `Inbox/derivatives/gate3-v3-1-dark-presentation` and is UNAPPROVED. It is shown only through the dev-only `/dev/art-preview/` route (404 unless the switch is on) with `?artPreview=gate3-dark`. The bound pale gate is unchanged but **rejected for shipping**.
