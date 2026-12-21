@@ -1,5 +1,6 @@
 import {spendTurn,canSpendTurn,transferGold} from './integration.js';
 import {careerCredit} from './professions.js';
+import {assertPlayerName} from './player-names.js';
 import {apprenticeshipConflict,withApprenticeshipIndex,noteApprenticeship} from './apprenticeship.js';
 export const institutionTypes={guild:['artisan','merchant','miner','farmer'],academy:['scholar','physician','explorer','diplomat'],coven:['witch','sorcerer','seer'],militaryOrder:['soldier','swordsman','sailor'],religiousOrder:['clergy'],householdSchool:['household','spy']};
 const state=w=>{const s=w.institutions??={};s.records??={};s.serial??=0;s.lastDay??=-1;return s;};
@@ -8,7 +9,7 @@ const npc=a=>adult(a)&&a.kind==='npc'&&a.id!=='rowan'&&!a.accountId;
 const qualified=(a,type)=>institutionTypes[type]?.some(p=>a.professions?.[p]?.active);
 const log=(i,w,event,detail={})=>{i.history.push({day:w.day,event,...detail});if(i.history.length>500)i.history.shift();};
 export function institutionAction(w,id,b){const s=state(w),a=w.actors[id],r=w.regions[a?.regionId],i=s.records[b.institution];if(!adult(a)||!r||w.warLedger?.captives?.[id])throw Error('institution unavailable');
-if(b.action==='found'){if(!qualified(a,b.type)||a.gold<100||typeof b.name!=='string'||!b.name.trim()||b.name.length>60||Object.values(s.records).some(x=>x.region===a.regionId&&x.name.toLowerCase()===b.name.trim().toLowerCase()))throw Error('founding unavailable');a.gold-=100;const key=String(++s.serial);s.records[key]={id:key,name:b.name.trim(),type:b.type,region:a.regionId,founder:id,leader:id,treasury:100,property:{},influence:0,members:{[id]:{joined:w.day}},applications:{},apprentices:{},history:[{day:w.day,event:'founded',actor:id}]};return;}
+if(b.action==='found'){if(!qualified(a,b.type)||a.gold<100||typeof b.name!=='string'||!b.name.trim()||b.name.length>60||Object.values(s.records).some(x=>x.region===a.regionId&&x.name.toLowerCase()===b.name.trim().toLowerCase()))throw Error('founding unavailable');assertPlayerName(b.name);a.gold-=100;const key=String(++s.serial);s.records[key]={id:key,name:b.name.trim(),type:b.type,region:a.regionId,founder:id,leader:id,treasury:100,property:{},influence:0,members:{[id]:{joined:w.day}},applications:{},apprentices:{},history:[{day:w.day,event:'founded',actor:id}]};return;}
 if(!i)throw Error('unknown institution');if(i.closed&&!['royalOrder','withdrawOrder','appeal','support','evacuate','repay','seekSanctuary','answerSanctuary','relocate','rebuild','recoverManuscript','patronize','dispatchDefense','archiveCampaign','requestArchiveTurn','archiveTurn','declineArchiveTurn'].includes(b.action))throw Error('institution closed');const member=i.members[id],leader=i.leader===id,local=a.regionId===i.region;
 i.politics??={election:null,patrons:{},rivals:{},loans:{},projects:{},serial:0};
 const p=i.politics;p.charters??={};p.petitions??={};p.alumni??={};p.crisis??=null;
