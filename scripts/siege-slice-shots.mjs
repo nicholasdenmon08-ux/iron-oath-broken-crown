@@ -90,6 +90,11 @@ const swords=()=>{const foot=mine().filter(u=>['infantry','spearmen','guard'].in
 // Only a step that brings the formation closer (the acceptance batch of 4bbeee8 showed tired swordsmen shuttling
 // between two cells: fatigue >= 70 leaves foot a budget of 1, and rough ground costs 2).
 function stepTo(u,goal,taken=[]){const d=c=>Math.abs(c[0]-goal[0])+Math.abs(c[1]-goal[1]);const free=(u.reach??[]).filter(([x,y])=>!taken.some(t=>t[0]===x&&t[1]===y));const best=free.sort((p,q)=>d(p)-d(q)||p[1]-q[1])[0]??null;return best&&d(best)<d([u.x,u.y])?best:null;}
+// Where the climbers make for: open plain ground at the foot of a plain stretch of wall, nearest to them. Tired
+// climbers rest first (fatigue >= 62 would leave them a move budget of 1, which rough ground cannot be entered with).
+function climbGoal(s){const g=V().siege.gate,W=V().width,t=(x,y)=>V().terrain[y*W+x],taken=(x,y)=>V().units.some(u=>!u.offField&&!u.withdrawn&&u.count>0&&u.x===x&&u.y===y&&u.id!==s.id);
+ const c=[5,4,7,3,8].map(y=>[g.x-1,y]).filter(([x,y])=>t(g.x,y)==='wall'&&t(x,y)==='plain'&&!taken(x,y)).sort((p,q)=>(Math.abs(p[0]-s.x)+Math.abs(p[1]-s.y))-(Math.abs(q[0]-s.x)+Math.abs(q[1]-s.y)));return c[0]??[g.x-1,g.y-2];}
+function climbOrder(s,taken=[]){if(!s||wallReach(s).length)return null;if((s.fatigue??0)>=62)return 'rest';return stepTo(s,climbGoal(s),taken)??'rest';}
 const wallReach=u=>(u?.reach??[]).filter(([x,y])=>['wall','tower'].includes(V().terrain[y*V().width+x]));
 async function endTurn(){const t=V().turn;click('End turn');await until(()=>!B()||V().turn>t||V().status!=='active',160);await sleep(1600);return {turn:V().turn,status:V().status,gate:V().siege?.gate?.hp,note:B().note,live:B().live};}`;
   const run = code => evaluate(`(async()=>{${PRELUDE}${code}})()`);
@@ -110,7 +115,7 @@ async function endTurn(){const t=V().turn;click('End turn');await until(()=>!B()
   await frames('desktop-deploy');
   if (baseline) {
     await run(`click('Begin the battle');await until(()=>V().status==='active');await sleep(1500);`);
-    await run(`await endTurn();`); await frames('desktop-turn2');
+    await run(`await endTurn();`); await frames('desktop-turn2'); await shot('baseline-turn2-desktop');
   } else {
     await shot('01-desktop-deploy');
     await run(`click('Begin the battle');await until(()=>V().status==='active');await sleep(1500);`);
@@ -122,9 +127,10 @@ async function endTurn(){const t=V().turn;click('End turn');await until(()=>!B()
     // March: each turn the ram (mouse: Move, then the lit cell nearest the gate) and the swordsmen beside it.
     for (let i = 0; i < 12; i++) {
       const st = await run(`return {assault:!!ram()?.assault,turn:V().turn,status:V().status};`); if (st.assault || st.status !== 'active') break;
-      const plan = await run(`const r=ram(),g=V().siege.gate,s=swords();const a=stepTo(r,[g.x-1,g.y]);const b=s&&!wallReach(s).length?stepTo(s,[g.x-1,g.y-2],[a]):null;return {r:r.id,a,s:s?.id,b};`);
+      const plan = await run(`const r=ram(),g=V().siege.gate,s=swords();const a=stepTo(r,[g.x-1,g.y]);const b=climbOrder(s,[a]);return {r:r.id,a,s:s?.id,b};`);
       await run(`B().select(${JSON.stringify(plan.r)});await sleep(200);click('Move');`); await mouse(await cellPoint(...plan.a));
-      if (plan.b) { await run(`B().select(${JSON.stringify(plan.s)});await sleep(200);click('Move');`); await mouse(await cellPoint(...plan.b)); }
+      if (plan.b === 'rest') await run(`B().select(${JSON.stringify(plan.s)});await sleep(200);click('Rest');`);
+      else if (plan.b) { await run(`B().select(${JSON.stringify(plan.s)});await sleep(200);click('Move');`); await mouse(await cellPoint(...plan.b)); }
       note('march', {plan, orders: await run(`return [...B().orders.values()];`), result: await run(`return await endTurn();`)});
     }
     await run(`B().select(ram().id);await sleep(1200);`);
@@ -132,7 +138,7 @@ async function endTurn(){const t=V().turn;click('End turn');await until(()=>!B()
     await shot('03-desktop-ram-at-gate-before');
     // 2-3. A valid ram order: the "Ram the gate" button, then End turn; the gate's health falls on screen.
     note('ram-before', await run(`return {gate:V().siege.gate,ram:ram()};`));
-    await run(`click('Ram the gate');await sleep(300);const s=swords();if(s&&!wallReach(s).length){const b=stepTo(s,[V().siege.gate.x-1,V().siege.gate.y-2],[]);if(b){B().select(s.id);await sleep(150);click('Move');B().tap(b[0],b[1]);}}B().select(ram().id);`);
+    await run(`click('Ram the gate');await sleep(300);const s=swords(),b=climbOrder(s);if(b==='rest'){B().select(s.id);await sleep(150);click('Rest');}else if(b){B().select(s.id);await sleep(150);click('Move');B().tap(b[0],b[1]);}B().select(ram().id);`);
     note('ram-staged', await run(`await sleep(300);return {orders:[...B().orders.values()],live:B().live};`));
     await shot('04-desktop-ram-order-staged');
     const t0 = await run(`const t=V().turn;click('End turn');return t;`);
@@ -140,18 +146,27 @@ async function endTurn(){const t=V().turn;click('End turn');await until(()=>!B()
     note('ram-result', await run(`await until(()=>V().turn>${t0}||V().status!=='active',160);await sleep(1800);return {turn:V().turn,gate:V().siege.gate,feedback:B().feedback,note:B().note,live:B().live,events:V().log.at(-1)?.events};`));
     await shot('06-desktop-ram-after-gate-updated');
     await frames('desktop-after-ram');
+    // A refused command through the same client path: the archers ordered to ram (only foot beside the gate may).
+    // The battle as the server reports it is hashed before and after: a refusal must change nothing.
+    note('refused', await run(`const h=async()=>{const t=await (await fetch('/tactical',{headers:{Authorization:'Bearer '+sessionStorage.getItem('token')}})).json();const b=new TextEncoder().encode(JSON.stringify(t.battle));return [...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');};
+      const before=await h(),turn=V().turn,a=mine().find(u=>u.type==='archers');B().orders.clear();B().orders.set(a.id,{unit:a.id,kind:'assault'});B().select(a.id);await sleep(200);click('End turn');
+      await until(()=>/^Refused/.test(B().live),80);await sleep(600);const after=await h();return {order:{unit:a.id,kind:'assault'},live:B().live,turnBefore:turn,turnAfter:V().turn,hashBefore:before,hashAfter:after,unchanged:before===after};`));
+    await shot('06b-desktop-refused-order-unchanged');
+    await run(`B().orders.clear();B().select(ram().id);await sleep(300);`);
     // Same session on the phone: reload at 390x844 with touch, reopen the same battle.
     report.exchanges.push(...(await run(`return window.__lane11;`).catch(() => []) ?? []));
     await viewport(390, 844, 2, true); await send('Page.reload'); await sleep(4000);
     note('phone-open', await run(`return await openBattle();`));
     await shot('07-phone-resumed-same-battle', 78);
     // If the climbers are not yet beside the wall, they close up by touch (the ram keeps ramming meanwhile).
-    for (let i = 0; i < 5; i++) {
-      const st = await run(`const s=swords();return {status:V().status,ready:!!wallReach(s).length,id:s?.id,step:s?stepTo(s,[V().siege.gate.x-1,V().siege.gate.y-2]):null};`);
+    for (let i = 0; i < 9; i++) {
+      const st = await run(`const s=swords();return {status:V().status,ready:!!wallReach(s).length,id:s?.id,fatigue:s?.fatigue,at:s?[s.x,s.y]:null,step:climbOrder(s)};`);
+      note('climber', st);
       if (st.status !== 'active' || st.ready || !st.step) break;
       await touch(await elPoint(`[...document.querySelectorAll('.tbRow')].find(b=>b.getAttribute('aria-label').startsWith(V().units.find(u=>u.id===sessionStorage.__climber)?.name))`));
-      await touch(await elPoint(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Move'&&!b.disabled)`));
-      await run(`document.querySelector('.tbStage').scrollIntoView();await sleep(300);`); await touch(await cellPoint(...st.step));
+      if (st.step === 'rest') await touch(await elPoint(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Rest'&&!b.disabled)`));
+      else { await touch(await elPoint(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Move'&&!b.disabled)`));
+        await run(`document.querySelector('.tbStage').scrollIntoView();await sleep(300);`); await touch(await cellPoint(...st.step)); }
       await run(`const r=ram();if(r?.assault)B().orders.set(r.id,{unit:r.id,kind:'assault'});`);
       const t1 = await run(`return V().turn;`);
       await touch(await elPoint(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('End turn'))`));

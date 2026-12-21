@@ -187,13 +187,11 @@ async function battlefield({call, done}) {
     if (view.weather === 'fog') scene.add.rectangle(W / 2, H / 2, W * 3, H * 3, 0xd8d8cc, .22).setDepth(9000);
     scene.events.on('update', time => { for (const r of ropes) { if (!r.active) { ropes.delete(r); continue; } const base = r.getData('base'); r.points.forEach((p, i) => { const f = i / (r.points.length - 1); p.x = base[i].x; p.y = Math.sin(time / 210 + i * .9) * 9 * f; }); r.setDirty(); } });
     lastLogTurn = view.log?.at(-1)?.turn ?? 0;
-    drawLight(W, H);
     render();
   }
   // Light with what Phaser already has (no new renderer or assets): a low sun from the west, deeper shade at the
-  // field's edges and, at a siege, a haze over the town behind the wall. One Graphics, drawn once.
-  function drawLight(W, H) {
-    const g = scene.add.graphics().setDepth(8500);
+  // field's edges and, at a siege, a haze over the town behind the wall. Drawn into the ground and baked with it.
+  function drawLight(g, W, H) {
     for (let i = 0; i < 6; i++) { const a = .05 * (6 - i) / 6, d = i * 10; g.fillStyle(0x0e0b08, a).fillRect(0, d, W, 10).fillRect(0, H - d - 10, W, 10).fillRect(d, 0, 10, H).fillRect(W - d - 10, 0, 10, H); }
     g.fillStyle(0xffd9a0, .05).fillRect(0, 0, W / 2, H);
     if (view.siege) { const x = (view.siege.wallX + 1) * T; for (let i = 0; i < 4; i++) g.fillStyle(0xd8d4c8, .05 + i * .02).fillRect(x + i * T, 0, W - x - i * T, H); }
@@ -226,6 +224,20 @@ async function battlefield({call, done}) {
     }
     terrainSig = view.terrain.join();
     g.lineStyle(1, 0x2b2a1c, .08); for (let x = 0; x <= view.width; x++) g.lineBetween(x * T, 0, x * T, view.height * T); for (let y = 0; y <= view.height; y++) g.lineBetween(0, y * T, view.width * T, y * T);
+    drawLight(g, view.width * T, view.height * T);
+    bakeGround();
+  }
+  // Performance (lane #11 perf pass): a Graphics object replays every shape every frame. The ground, its light and
+  // haze never change between turns, so they are baked once into a texture and drawn as one image; rebaked only
+  // when the terrain changes (a breach). If baking is unavailable the Graphics simply stays as it was.
+  let groundKey = null, groundSerial = 0;
+  function bakeGround() {
+    const g = layers.ground, W = view.width * T, H = view.height * T, key = 'tbGround:' + (++groundSerial);
+    try {
+      g.generateTexture(key, W, H); if (!scene.textures.exists(key)) throw Error('no texture');
+      layers.groundImg?.destroy(); layers.groundImg = scene.add.image(0, 0, key).setOrigin(0, 0).setDepth(-10);
+      if (groundKey) scene.textures.remove(groundKey); groundKey = key; g.clear(); g.setVisible(false);
+    } catch (e) { g.setVisible(true); console.warn('ground bake unavailable', e.message); }
   }
   // A formation is a block of small soldiers in ranks; its shape shows the battle formation. Each troop kind has
   // its own silhouette (levy pitchforks, sword-and-shield foot, long spears, bows, crossbows, knights in barding,
@@ -239,9 +251,8 @@ async function battlefield({call, done}) {
     const slots = [];
     if (u.formation === 'wedge') { let r = 0, k = 0; while (k < n) { for (let i = 0; i <= r && k < n; i++, k++) slots.push([-r * 6 + 10, (i - r / 2) * 7]); r++; } }
     else { const cols = u.formation === 'shieldwall' ? 9 : u.formation === 'loose' ? 4 : mounted ? 4 : 6, gap = u.formation === 'loose' ? 9 : u.formation === 'shieldwall' ? 4.5 : mounted ? 8.5 : 6.5; for (let k = 0; k < n; k++) slots.push([-(Math.floor(k / cols)) * (mounted ? 10 : 8) + 6, ((k % cols) - (cols - 1) / 2) * gap]); }
-    // Grounded shadows: one soft pool under the formation, one small shadow per figure (sun from the west).
-    g.fillStyle(0x14100b, .22).fillEllipse(2, 6, T - 10, T * .55);
-    for (const [a, b] of slots) { const px = fx ? a * fx : b, py = fx ? b : a * fy; g.fillStyle(0x14100b, .35).fillEllipse(px + 1.5, py + 2.5, mounted ? 10 : 5, 2.4); }
+    // Grounded shadow: one soft pool under the whole formation (per-figure shadows cost too much per frame).
+    g.fillStyle(0x14100b, .26).fillEllipse(2, 7, T - 8, T * .6);
     for (const [i, [a, b]] of slots.entries()) {
       const px = fx ? a * fx : b, py = fx ? b : a * fy, dx = fx || 0, dy = fy || 0, hue = tier === 'motley' ? [0x8a6d4a, 0x6b5a3a, livery][i % 3] : body;
       if (mounted) {
