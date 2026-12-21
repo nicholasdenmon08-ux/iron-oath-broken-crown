@@ -190,3 +190,45 @@ Mounted-rider clips are the one place where acquisition changes the result, beca
 - **Trade-offs:**
   - MPFB faces and cloth fall short of cinematic quality in close-up.
   - Every purchase is baked-only and fitted to another body.
+
+---
+
+## 6. Ships
+
+**What we hold:**
+- **No ship or boat recipe exists** in `kit.py` or `hd.py`; the only ship is a signboard emblem.
+- No ship sprites are in the Westmark kit.
+
+**Unknown, flagged for Nicholas and Rowan: which ship types canon needs.** A high-medieval setting suggests:
+- **cogs or hulks** for trade;
+- **clinker-built boats** for fishing and river traffic;
+- possibly **galleys**.
+
+Later carracks and 17th-century Dutch ships are **off-period**.
+
+**At sprite size:** what reads is the hull shape (a cog's high straight sides and castles fore and aft against a longship's low sweep), the single square sail, which can carry the **House heraldry colour**, and the waterline. Plank and rope detail matter only in close-ups and plates.
+
+| Path | Candidate (preview) | Price and contents | (a) Baked | (b) Live | Fit (period / sprite size) | Rig and customisation | Mobile live | Hours vs custom |
+|---|---|---|---|---|---|---|---|---|
+| Free | **Sketchfab CC-BY "Cog" and "Cog 02"** (agt14032013): https://sketchfab.com/3d-models/4e4410f87bc64ea2ab2f5d3ea65a69c5 and https://sketchfab.com/3d-models/324bf37516334af59d24aa272ca949e3 | $0; 787,658 and 312,517 faces (API); no description | ✅ credit | ✅ credit after heavy LOD | **Right period** (cog). Quality and texture unknown; dense meshes. | Sail recolour for heraldry; re-topology needed for live | 312k → ≤ 15k needs a decimate-and-bake (6–10 h) | **10–18 h** to sprites and plates; **needs a free Sketchfab account** |
+| Free | **Sketchfab CC-BY "Gislinge Viking Boat"** (OpusPoly): https://sketchfab.com/3d-models/01098ad7973647a9b558f41d2ebc5193 | $0; 29,035 faces; 1,255 likes. QUOTED: "a 12th Century CE working boat … construction at around 1130 CE … reconstruction based off the Gislinge Boat Open Source Project" | ✅ credit | ✅ credit | **Right period** for a fishing or working boat; well regarded | — | ✅ (29k → 5–10k feasible) | **4–8 h**; needs a Sketchfab account |
+| Free | Sketchfab CC-BY "Carrack \| Holk" (maritima): https://sketchfab.com/3d-models/65d4a28ca8ab40fd8c693aca1447fd56 | $0; ~1,000,000 faces. QUOTED: "15th and early 16th centuries … a development of the cog" | ✅ credit | ⚠️ size | Late-period but plausible for a rich House | — | Heavy | 10–16 h; account |
+| Free | Sketchfab CC-BY "Viking Longship" (FoxxAssets, 14,813 faces, 2K): https://sketchfab.com/3d-models/ecc03f0875e34a0cb2e66c40b22383e5 | $0 | ✅ credit | ✅ credit | Earlier period (Viking); fine for raiders | — | ✅ as-is | 3–6 h; account |
+| Free | **Poly Haven CC0 "Dutch Ship Medium / Large 01 / Large 02", "Ship Pinnace"**: https://polyhaven.com/a/dutch_ship_medium, https://polyhaven.com/a/ship_pinnace | $0; 69,162 / 110,616 / 183,837 polys (API); Pinnace has **rigging** | ✅ | ✅ | **Off-period** (17th-century "colonial"). Useful for sail, rope and timber materials, and as a lighting and scale reference | Sails and rigging reusable on our hull | Heavy | Parts donor: saves 2–5 h on sails and rigging |
+| Buy | KoTeN, "Medieval Galley": https://www.fab.com/listings/b3a3d7c2-37fb-48a6-b76e-094cdc692579 | $39.99; **Blender**, glTF, Unity, Unreal; 295 MB | ✅ | ⚠️ written permission | Galley "used in battle by medieval states" | Unverified | ? | 8–14 h; baked-only |
+| Buy | Opus Poly, "Viking Longship – Skuldelev 2": https://www.fab.com/listings/abc2a83d-1c3a-4de1-8ae1-2c4840e019ef | $29.99; FBX; 451 MB | ✅ | ⚠️ | Viking period, archaeological (same author as the CC-BY Gislinge boat) | — | ? | 6–10 h; baked-only |
+| Buy | MainStore ships (Galleon, Frigate, Age of Sail, $79.99–$249.99) | Unreal only | ✅ | ⚠️ | **Off-period** | — | — | Rejected |
+| Buy | Low-cost "Medieval Ship" listings ($1.99–$19.99; businessyuen, Artifacts Hub 3d) | No ratings, no evidence | ✅ | ⚠️ | Unknown | — | — | Not recommended without previews |
+| Adapt | Avramania / Kenney (CC0) boats | $0 | ✅ | ✅ | Stylised | — | ✅ | Far LOD only |
+| Custom | **New `hd.py` ship recipe**: clinker hull from a lofted curve, castles, single mast and square sail with a House colour, Poly Haven `medieval_wood` and rope; `--export-master` / `--lod` | $0 | ✅ | ✅ | Exact period and heraldry; one master serves atlas, plates and live | Full control | ✅ | **20–35 h** for a cog plus a boat (ESTIMATE; nothing exists today) |
+
+**Recommendation: ships.**
+1. **First, a canon decision:** which ship types appear, and where (river, coast, atlas only).
+2. **If a free Sketchfab account is approved:** start from the **CC-BY Gislinge boat** (12th century, 29k faces, a cheap LOD) and the **CC-BY Cog**. Add credits, decimate and bake. About 14–26 h for both, clean for baked and live.
+3. **Without an account:** a **custom `hd.py` ship recipe** (20–35 h), taking sails and rigging parts from Poly Haven CC0. This is the only route that is clean everywhere with no account.
+4. **No purchase recommended.** The only Blender-ready medieval option (KoTeN Galley, $39.99) is baked-only and unrated.
+
+**Trade-offs:**
+- The CC-BY cogs have unknown texture quality, and their meshes are very dense.
+- The Dutch ships are well made but the wrong period.
+- At atlas sprite size, even the custom recipe only needs the silhouette and a heraldic sail.
