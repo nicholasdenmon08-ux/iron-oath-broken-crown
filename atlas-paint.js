@@ -12,7 +12,7 @@ import {sampleShade, sampleCast, sampleOcclusion, SHADOW_DIR} from './atlas-reli
 import {initializeGeography} from './geography.js';
 import {visualPosition} from './atlas-cache.js';
 
-export const PAINT_VERSION = 3;
+export const PAINT_VERSION = 4; // 4: strip fields in hedged furlongs, lobed closed canopy (lane #31)
 // Open-ocean colour; the map background and the raster's feathered edge use the same value.
 export const DEEP_SEA = [22, 40, 46]; // dark slate (approved dark master, task #7)
 
@@ -95,18 +95,21 @@ export function farmWeight(x, y) {
   const i = Math.floor(u), j = Math.floor(v), i1 = Math.min(FW - 1, i + 1), j1 = Math.min(FH - 1, j + 1), fu = u - i, fv = v - j;
   return (g[j * FW + i] * (1 - fu) + g[j * FW + i1] * fu) * (1 - fv) + (g[j1 * FW + i] * (1 - fu) + g[j1 * FW + i1] * fu) * fv;
 }
-// Irregular field parcels: a jittered Voronoi patchwork (no two parcels the same shape or furrow direction).
-// Returns {id, edge}: the parcel's seed cell and the distance to the nearest parcel boundary (in units).
-const PARCEL = .8;
+// Fields as a medieval landscape reads from above (lane #31): irregular furlongs (a jittered Voronoi of ~1.5 units,
+// hedged at their edges), each ploughed in long parallel strips in its own direction, every strip its own crop.
+// Returns {id, edge, strip, stripEdge}: the furlong's seed cell, distance to its hedge, the strip index inside it and
+// the distance to the strip's furrow line (units).
+const PARCEL = 1.5;
 function parcel(x, y) {
   const gx = Math.floor(x / PARCEL), gy = Math.floor(y / PARCEL);
   let d1 = 1e9, d2 = 1e9, id = null;
   for (let j = gy - 1; j <= gy + 1; j++) for (let i = gx - 1; i <= gx + 1; i++) {
     const sx = (i + .15 + hash(i, j * 3 + 1) * .7) * PARCEL, sy = (j + .15 + hash(i * 5 - 2, j) * .7) * PARCEL;
-    const d = Math.hypot((x - sx) * (1 + hash(i, j) * .6), y - sy);
+    const d = Math.hypot((x - sx) * (1 + hash(i, j) * .5), y - sy);
     if (d < d1) { d2 = d1; d1 = d; id = [i, j]; } else if (d < d2) d2 = d;
   }
-  return {id, edge: (d2 - d1) / 2};
+  const ang = hash(id[0] + 3, id[1]) * Math.PI, sw = .14 + hash(id[1] - 4, id[0]) * .12, fu = (x * Math.cos(ang) + y * Math.sin(ang)) / sw, strip = Math.floor(fu), f = fu - strip;
+  return {id, edge: (d2 - d1) / 2, strip, stripEdge: Math.min(f, 1 - f) * sw};
 }
 // Tree crowns in clumps: crowns on a jittered lattice whose spacing never drops below ~6 pixels, so forests read
 // as canopy (darker blobs with a soft shadow to the south-east), not stipple, at every zoom and on a phone.
@@ -119,8 +122,9 @@ function canopy(x, y, density, spacing) {
     for (let c = c0 - 1; c <= c0 + 1; c++) {
       if (hash(c * 3 + 11, r * 5 - 7) > density) continue;
       const cx = (c + .5) * TREE + off + (hash(c, r) - .5) * .5 * TREE, cy = (r + .5) * ROW + (hash(r, c) - .5) * .45 * ROW;
-      const rad = TREE * (.42 + hash(c + 99, r - 99) * .3);
-      const dx = x - cx, dy = (y - cy) * 1.1, e = Math.hypot(dx, dy) / rad;
+      const rad = TREE * (.4 + hash(c + 99, r - 99) * .42);
+      // lobed crowns (no two the same outline): the radius wavers with the angle around the crown
+      const dx = x - cx, dy = (y - cy) * 1.1, th = Math.atan2(dy, dx), lobe = 1 + .08 * Math.sin(th * 3 + hash(c - 31, r + 17) * 6.3) + .05 * Math.sin(th * 7 + hash(c + 13, r) * 6.3), e = Math.hypot(dx, dy) / (rad * lobe);
       if (e < 1 && (!best || !best.inside || cy > best.cy)) best = {inside: true, e, dx: dx / rad, dy: dy / rad, cy, tone: hash(c - 5, r + 5)};
       else if (!best) { const sx = x - .42 * SHADOW_DIR[0] * rad - cx, sy = (y - .42 * SHADOW_DIR[1] * rad - cy) * 1.1; /* canopy shadows fall away from the one sun (atlas-relief SUN) */ if (Math.hypot(sx, sy) < rad * 1.08) best = {inside: false, shadow: true, cy: -1e9}; }
     }
@@ -174,12 +178,14 @@ export function paintAt(x, y, ps = .2) {
     const P = parcel(x + (noise(x / 3, y / 3) - .5) * .8, y + (noise(x / 3 + 5, y / 3) - .5) * .8);
     const keep = hash(P.id[0] * 7 + 3, P.id[1] * 11 - 5) < (farm - .42) * 3;
     if (keep) {
-      const col = FIELD[Math.floor(hash(P.id[0], P.id[1] + 77) * FIELD.length)];
-      c = mix(c, col, .55 * near); // gone below local zoom (no tiling patchwork at the kingdom scale)
-      const ang = hash(P.id[0] + 3, P.id[1]) * Math.PI, fu = x * Math.cos(ang) + y * Math.sin(ang);
-      if (hash(P.id[1], P.id[0] + 9) > .4 && ps < .12 && Math.sin(fu * 22) > .55) c = mix(c, [98, 84, 52], .22); // furrows when close
-      const hw = Math.max(.05, ps * .9);
-      if (P.edge < hw) c = mix(c, [46, 64, 34], .5 * near); // hedgerows, only when close
+      // each furlong has a main crop and its strips vary around it (fallow, stubble, young green), never a mosaic
+      const main = FIELD[Math.floor(hash(P.id[0], P.id[1] + 77) * FIELD.length)], alt = FIELD[Math.floor(hash(P.strip, P.id[0] * 13 + P.id[1]) * FIELD.length)];
+      const col = mix(main, alt, hash(P.strip * 7 + 1, P.id[1] - P.id[0]) < .35 ? .7 : .15);
+      c = mix(c, col, .5 * near); // gone below local zoom (no tiling patchwork at the kingdom scale)
+      if (ps < .06 && P.stripEdge < Math.max(.012, ps * .6)) c = mix(c, [98, 84, 52], .28 * near); // furrow lines between strips when close
+      const hw = Math.max(.045, ps * .8), hedge = P.edge < hw;
+      if (hedge) c = mix(c, [40, 58, 30], .5 * near); // hedgerows around each furlong, only when close
+      else if (P.edge < hw * 2.2) c = mix(c, [52, 66, 38], .22 * near); // their shade
       field = true;
     }
   }
@@ -187,12 +193,14 @@ export function paintAt(x, y, ps = .2) {
   if (!field && h > 110 && h < 1700 && m > .47 - (K.forest - 1) * .12) {
     // a few large coherent masses: low-frequency moisture and a broad clump field, crisp-edged but not blotchy
     const clump = noise(x / 13 + 50, y / 13) * .8 + noise(x / 4 - 20, y / 4) * .2;
-    const density = clamp((m - .5 + (K.forest - 1) * .1) * 7) * clamp((clump - .42) * 4) * (h > 1200 ? .6 : 1) * Math.min(1, K.forest);
+    const d0 = clamp((m - .5 + (K.forest - 1) * .1) * 7) * clamp((clump - .42) * 4) * (h > 1200 ? .6 : 1) * Math.min(1, K.forest);
+    // closed canopy in the heart of a wood (crowns touching), scattered trees only at its edges
+    const density = d0 < .5 ? d0 : Math.min(1, .5 + (d0 - .5) * 1.8);
     if (density > .03) {
-      const spacing = Math.max(.42, ps * 6.5), t = canopy(x, y, density, spacing);
-      if (t?.inside) { const lit = clamp(.5 - (t.dx * SHADOW_DIR[0] + t.dy * SHADOW_DIR[1]) * .72); c = mix(mix(K.treeDark, K.treeLight, t.tone * .8), [104, 128, 70], lit * .45); if (t.e > .8) c = mix(c, [16, 30, 20], .45); }
-      else if (t?.shadow) c = mix(c, [18, 30, 24], .6);
-      else c = mix(c, mix(K.treeDark, c, .4), density * .65); // forest floor between crowns
+      const spacing = Math.max(.36, ps * 6), t = canopy(x, y, density, spacing);
+      if (t?.inside) { const lit = clamp(.5 - (t.dx * SHADOW_DIR[0] + t.dy * SHADOW_DIR[1]) * .8); c = mix(mix(K.treeDark, K.treeLight, t.tone * .85), [112, 134, 72], lit * lit * .6); if (t.e > .78) c = mix(c, [14, 26, 18], .5 * (t.e - .78) / .22 + .15); }
+      else if (t?.shadow) c = mix(c, [16, 28, 22], .62);
+      else c = mix(c, mix(K.treeDark, [20, 32, 24], .45), clamp(density * 1.15) * .8); // dark understorey between crowns
     }
   }
   // mountains: grey-brown rock shaded from the real elevation (north-west light, strong exaggeration), spurs and

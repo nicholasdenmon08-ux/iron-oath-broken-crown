@@ -475,7 +475,7 @@ function webglAvailable() {
 }
 async function rasterSource(width) {
   // Preferred: server PNG decoded natively by the browser. Fallback: legacy raw RGB endpoint.
-  const url = '/atlas/raster.png?v=6&w=' + width; // v6: one sun, cast shadows and occlusion (Rowan's review)
+  const url = '/atlas/raster.png?v=7&w=' + width; // v7: strip fields, closed canopy (lane #31); v6: one sun, cast shadows and occlusion
   const ok = await new Promise(resolve => { const img = new Image(); img.onload = () => resolve(true); img.onerror = () => resolve(false); img.src = url; });
   if (ok) return url;
   const rr = await fetch('/atlas/raster', {cache: 'no-store'});
@@ -1158,7 +1158,7 @@ export async function mountAtlas(ctx) {
       sky(); let skyPitch = map.getPitch(); map.on('pitchend', () => { if (Math.abs(map.getPitch() - skyPitch) > 2) { skyPitch = map.getPitch(); sky(); } });
     }
     host.dataset.terrain = useTerrain ? '3d' : tq === '0' ? 'flat' : 'shade';
-    map.addSource('terrainDetail', {type: 'raster', tiles: ['/atlas/raster-tile/{z}/{x}/{y}.png?v=3'], tileSize: 256, minzoom: 6, maxzoom: 8, bounds: [-18, -12, 18, 12]});
+    map.addSource('terrainDetail', {type: 'raster', tiles: ['/atlas/raster-tile/{z}/{x}/{y}.png?v=4'], tileSize: 256, minzoom: 6, maxzoom: 8, bounds: [-18, -12, 18, 12]});
     map.addLayer({id: 'terrainDetail', type: 'raster', source: 'terrainDetail', minzoom: 5.6, paint: {'raster-fade-duration': 250, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 5.6, 0, 6.2, 1], 'raster-resampling': 'linear'}}, 'provinceBorders');
     map.setLayoutProperty('terrain', 'visibility', 'none');
   }
