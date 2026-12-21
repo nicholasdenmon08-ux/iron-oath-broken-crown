@@ -199,6 +199,10 @@ test('a settlement scene sleeps while its stage is hidden (back on the atlas) an
   stage.rects = 1; stage.clientWidth = 400;
   syncLoopToStage(game, stage, doc); assert.equal(loop.sleeping, false, 'awake when shown');
   doc.hidden = true; syncLoopToStage(game, stage, doc); assert.equal(loop.sleeping, true, 'asleep in a background tab');
+  // real Phaser TimeStep: only `running` exists (no `sleeping`); a loop put to sleep must wake again
+  const real = {running: true, sleep() { this.running = false; }, wake() { this.running = true; }}, g2 = {loop: real};
+  stage.rects = 0; stage.clientWidth = 0; doc.hidden = false; syncLoopToStage(g2, stage, doc); assert.equal(real.running, false, 'sleeps while hidden');
+  stage.rects = 1; stage.clientWidth = 400; syncLoopToStage(g2, stage, doc); assert.equal(real.running, true, 'wakes when shown (loop.sleeping does not exist in Phaser)');
   assert.equal(stageVisible({isConnected: false}, {hidden: false}), false, 'detached');
 });
 

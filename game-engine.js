@@ -38,6 +38,7 @@ export function drawProblem(game, wanted) {
   if (!game) return 'no-game';
   const c = game.canvas;
   if (!c || !c.width || !c.height || !(game.scale?.width > 0)) return 'canvas-0x0';
+  if (game.loop && game.loop.running === false) return 'loop-stopped';
   if (!game.scene?.isActive(wanted)) return 'scene-not-running:' + wanted;
   return null;
 }
@@ -45,7 +46,10 @@ export function syncLoopToStage(game, parent, doc = globalThis.document) {
   const loop = game?.loop; if (!loop) return false;
   const show = stageVisible(parent, doc);
   if (show) refitIfCollapsed(game, parent);
-  if (!show && !loop.sleeping) loop.sleep(); else if (show && loop.sleeping) loop.wake();
+  // Phaser's TimeStep has no `sleeping` property (measured: undefined), only `running`; reading `sleeping` meant a loop
+  // put to sleep while the stage was briefly hidden never woke again (frozen last frame: black or olive stage).
+  const asleep = loop.sleeping ?? loop.running === false;
+  if (!show && !asleep) loop.sleep(); else if (show && asleep) loop.wake();
   return show;
 }
 export function sleepWhenHidden(game, parent) {

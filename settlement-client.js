@@ -4,7 +4,7 @@
 // transition, weather, chimney smoke and a hearth, and an equipment interface. Every fact comes from
 // GET /settlement, /exploration and /state; every action is an existing route. The DOM list beside the
 // canvas mirrors the scene for keyboards and screen readers, and is the whole UI if WebGL fails.
-import {TILE, refitIfCollapsed, drawProblem, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=9';
+import {TILE, refitIfCollapsed, drawProblem, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=10';
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=4';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
@@ -667,7 +667,7 @@ async function createInstance(host, ctx) {
     const why = stageProblem();
     if (!why) { stage.querySelector('.ioTownBlank')?.remove(); return; }
     console.warn('settlement stage not drawn (' + (n ? 'retry failed' : 'repairing') + '):', why, {mode: mode(), stage: [stage.clientWidth, stage.clientHeight], game: game ? [game.scale.width, game.scale.height] : null});
-    if (n === 0) { if (why === 'canvas-0x0') refitIfCollapsed(game, stage); if (game && stageProblem()) showNow(); drawTimer = setTimeout(() => checkDraw(gen, 1), 1500); return; }
+    if (n === 0) { if (why === 'canvas-0x0') refitIfCollapsed(game, stage); if (why === 'loop-stopped') game.loop.wake(); if (game && stageProblem()) showNow(); drawTimer = setTimeout(() => checkDraw(gen, 1), 1500); return; }
     const card = loadingCard('Scene could not be drawn (' + why + ').'); card.classList.add('ioTownBlank');
     card.querySelector('.ioTownLoadingBar')?.remove();
     if (!card.querySelector('button')) card.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Retry', onclick: () => { card.remove(); show(); }}));

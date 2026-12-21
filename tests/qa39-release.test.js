@@ -80,6 +80,7 @@ test('a stage that would show nothing is named, repaired and never left blank ac
     scene: {isActive: k => k === g.on}}; return g; };
   const stage = {clientWidth: 734, clientHeight: 646};
   assert.equal(drawProblem(null, 'town'), 'no-game');
+  assert.equal(drawProblem({canvas: {width: 5, height: 5}, scale: {width: 5}, loop: {running: false}, scene: {isActive: () => true}}, 'town'), 'loop-stopped');
   const g = mk(); assert.equal(drawProblem(g, 'town'), null); assert.equal(drawProblem(g, 'interior'), 'scene-not-running:interior');
   let repaired = 0, blank = 0;
   for (const round of [1, 2, 3, 4, 5]) for (const venue of ['tavern', 'hall', 'chapel', 'library', 'smithy']) for (const to of ['interior', 'town']) {
