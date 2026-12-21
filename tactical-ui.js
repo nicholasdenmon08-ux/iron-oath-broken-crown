@@ -162,7 +162,7 @@ async function battlefield({call, done}) {
   const live = h('div', {class: 'tbLive', role: 'status', 'aria-live': 'polite'}); root.append(live);
   const announce = t => { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); };
   const orders = new Map(), placements = new Map();
-  const layers = {}, lastPos = new Map(), figures = new Map(), bumps = new Set(); let flashText = '', terrainSig = '', lastLogTurn = 0;
+  const layers = {}, lastPos = new Map(), figures = new Map(), bumps = new Set(); let groundKey = null, groundSerial = 0; // declared before createGame: build() runs inside it let flashText = '', terrainSig = '', lastLogTurn = 0;
   const close = async () => { game?.destroy(true); root.remove(); await done?.(); };
   const refresh = async () => { const o = await call('/tactical'); view = o.battle ?? (o.last && view ? {...o.last.view, result: o.last.result} : null); return o; };
   await refresh();
@@ -230,7 +230,6 @@ async function battlefield({call, done}) {
   // Performance (lane #11 perf pass): a Graphics object replays every shape every frame. The ground, its light and
   // haze never change between turns, so they are baked once into a texture and drawn as one image; rebaked only
   // when the terrain changes (a breach). If baking is unavailable the Graphics simply stays as it was.
-  let groundKey = null, groundSerial = 0;
   function bakeGround() {
     const g = layers.ground, W = view.width * T, H = view.height * T, key = 'tbGround:' + (++groundSerial);
     try {
