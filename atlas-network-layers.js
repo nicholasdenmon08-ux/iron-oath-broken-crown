@@ -75,6 +75,9 @@ export function addNetworkLayers(map, data, {riversBefore, roadsBefore, base = n
     L({id: 'net-lake-shore', type: 'line', source: 'net-lakes', filter: ['==', ['get', 'kind'], 'lake'], paint: {'line-color': '#8c7c57', 'line-width': Z(2, 1, 6, 3, 9, 7), 'line-blur': 1}}, riversBefore),
     L({id: 'net-marsh', type: 'fill', source: 'net-lakes', filter: ['==', ['get', 'kind'], 'deltaMarsh'], paint: {'fill-color': '#6d8461', 'fill-opacity': .45, 'fill-antialias': true}}, riversBefore),
     L({id: 'net-lake', type: 'fill', source: 'net-lakes', filter: ['==', ['get', 'kind'], 'lake'], paint: {'fill-color': '#4a7a90', 'fill-outline-color': '#6f9bab'}}, riversBefore),
+    // shallows: a pale, blurred band just inside each lake shore (lake rings run clockwise, so inward is a negative offset)
+    L({id: 'net-lake-shallows', type: 'line', source: 'net-lakes', filter: ['==', ['get', 'kind'], 'lake'], layout: {'line-join': 'round'},
+      paint: {'line-color': '#86b4bb', 'line-opacity': .5, 'line-width': Z(2, 1.5, 6, 4, 9, 10), 'line-offset': Z(2, -.75, 6, -2, 9, -5), 'line-blur': Z(2, 1, 6, 2.5, 9, 6)}}, riversBefore),
     // banks: sandy / rocky edge a little wider than the water
     L({id: 'net-bank', type: 'line', source: 'net-rivers', minzoom: 4.5, layout: {'line-join': 'round', 'line-cap': 'round'},
       paint: {'line-color': ['case', ['>=', ['get', 'w'], 2.6], '#a08d63', '#8a7b5b'], 'line-width': waterPlus(1, [[2, .4], [6, 1.6], [9, 4]]), 'line-opacity': Z(2, .5, 5, .85), 'line-blur': .6}}, riversBefore),

@@ -1490,7 +1490,7 @@ export async function mountAtlas(ctx) {
     let localNet = null;
     globalThis.__ioAtlasNetwork = (async () => {
     try {
-      const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=6')]);
+      const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=7')]);
       if (!net) return false; // the map lives on while detached, so add the network even mid-rebuild
       const ids = mod.addNetworkLayers(map, net, {riversBefore: 'provinceBorders', roadsBefore: 'flows', base: B});
       for (const id of ['rivers', 'roads']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
