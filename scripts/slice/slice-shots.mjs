@@ -19,11 +19,20 @@ import {isMinor} from '../../society-common.js';
 // #26's golden and overcast lights, plus a clear midday at which a traveller met on the road is close by.
 const LIGHTS = {...BENCH_LIGHTS, day: {id: 'day', want: c => c === 'clear' || c === 'drought', hour: 11.75}, night: {id: 'night', want: () => true, hour: 22.3},
   // round 2 (#27b): falling rain or a storm, mid-afternoon
-  rain: {id: 'rain', want: c => c === 'rain' || c === 'storm', hour: 14.5}};
+  rain: {id: 'rain', want: c => c === 'rain' || c === 'storm', hour: 14.5},
+  // round 3 (#27c): one run per wet look; if the days do not bring it, the disposable world's region weather is set
+  // directly (fixture only, recorded as forced in report.json, like #26's clock schedule)
+  storm: {id: 'storm', want: c => c === 'storm', hour: 14.5, force: 'storm'}, snow: {id: 'snow', want: c => c === 'snow', hour: 13, force: 'snow'},
+  fog: {id: 'fog', want: c => c === 'fog', hour: 10.5, force: 'fog'}};
+// Round 3 (#27c): the weather each line of encounter dialogue can carry (dialogue-grammar.js WEATHER, read from its
+// source so the classifier stays in step), to tell which condition a captured dialogue actually speaks of.
+const WEATHER_WORDS = (() => { const src = readFileSync(new URL('../../dialogue-grammar.js', import.meta.url), 'utf8'), block = src.slice(src.indexOf('const WEATHER = {'), src.indexOf('};', src.indexOf('const WEATHER = {')));
+  return Object.fromEntries([...block.matchAll(/^\s*(\w+): \{now: \[(.*?)\], tail: \[(.*?)\]\}/gm)].map(m => [m[1], [...(m[2] + ',' + m[3]).matchAll(/'([^']+)'/g)].map(x => x[1])])); })();
+const dialogueWeather = lines => { const t = (lines ?? []).join(' '); return Object.entries(WEATHER_WORDS).filter(([, ps]) => ps.some(p => t.includes(p))).map(([c]) => c); };
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const here = new URL('../..', import.meta.url).pathname, out = resolve(arg('out', join(tmpdir(), 'slice27'))), BUILD = arg('build', 'local');
-const RUNS = arg('runs', 'foot-day,mounted-golden,foot-overcast').split(','), PHONE = process.argv.includes('--phone'), UNCAPPED = process.argv.includes('--uncapped');
+const RUNS = arg('runs', 'foot-day,mounted-golden,foot-overcast').split(','), WAIT_DAYS = Number(arg('wait-days', 30)), PRESET = arg('preset', null), PHONE = process.argv.includes('--phone'), UNCAPPED = process.argv.includes('--uncapped');
 const [W, H] = arg('viewport', PHONE ? '390x844' : '1600x900').split('x').map(Number), DPR = PHONE ? 3 : 1;
 if (!process.env.SLICE_ASSET_DIR) console.warn('SLICE_ASSET_DIR is not set: the page will use proxies and placeholders');
 Object.assign(process.env, {IRON_OATH_DEV_SLICE: '1', NODE_ENV: 'development'});
@@ -51,11 +60,26 @@ if (PHONE) { await send('Emulation.setTouchEmulationEnabled', {enabled: true, ma
 // round 2: the phone run leaves the tier to the page's device-class choice (it must pick Mobile); --tier overrides
 const TIERQ = arg('tier', PHONE ? '' : 'high'), tierQ = TIERQ ? 'tier=' + TIERQ : 'auto=1';
 const evaluate = async (expr, ms = 120000) => { const r = await Promise.race([send('Runtime.evaluate', {expression: expr, awaitPromise: true, returnByValue: true}), sleep(ms).then(() => ({timeout: true}))]); if (r.timeout) throw Error('page did not respond: ' + expr.slice(0, 80)); if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description?.split('\n')[0] ?? r.exceptionDetails.text); return r.result.value; };
-const shot = async name => { const file = join(out, name + '.jpg'), r = await send('Page.captureScreenshot', {format: 'jpeg', quality: 88}); writeFileSync(file, Buffer.from(r.data, 'base64')); report.shots.push(file); return file; };
-const report = {lane: 27, status: 'PROVISIONAL \u2014 not accepted (engineering capture; art approval Merlin/Rowan, final acceptance Nicholas)', build: BUILD, viewport: [W, H, DPR], phone: PHONE, uncapped: UNCAPPED, runs: [], shots: [], console: log, fixture: null};
+const shot = async (name, extra = null) => { const file = join(out, name + '.jpg'), r = await send('Page.captureScreenshot', {format: 'jpeg', quality: 88}); writeFileSync(file, Buffer.from(r.data, 'base64')); report.shots.push(file);
+  // round 3 (#27c): what the 3D scene drew (day, region, condition) against what the server says now for the player
+  try { const page = await evaluate('window.__slice.info?.().scene ?? null'), server = await truth(); const c = {shot: file, page, server, ...(extra ?? {})};
+    c.match = !!page && page.condition === server.condition && page.day === server.day && (!page.region || page.region === server.region);
+    if (extra?.dialogue) c.match = c.match && extra.dialogue.condition === page?.condition && extra.dialogue.region === (page?.region ?? extra.dialogue.region) && extra.dialogue.day === page?.day && (!extra.dialogue.spokenOf.length || extra.dialogue.spokenOf.includes(page?.condition));
+    report.consistency.push(c); if (!c.match) report.mismatches.push(file); } catch (e) { report.consistency.push({shot: file, error: String(e.message)}); }
+  return file; };
+// The server's own truth for the player, on the same day: /state (the region they are in and its weather; the
+// road-encounter dialogue reads exactly this) and, while travelling, /travel/scene (the region under the party).
+let truth = async () => null;
+const report = {lane: 27, round: '27c', consistency: [], mismatches: [], status: 'PROVISIONAL \u2014 not accepted (engineering capture; art approval Merlin/Rowan, final acceptance Nicholas)', build: BUILD, viewport: [W, H, DPR], phone: PHONE, uncapped: UNCAPPED, runs: [], shots: [], console: log, fixture: null};
 
 const fixture = await createFixture({root: here, log: (k, v) => console.log('fixture', k, JSON.stringify(v).slice(0, 300))});
 const call = (p, b) => fixture.call(p, b ? {body: b} : {});
+truth = async () => { const st = (await call('/state')).data, sc = (await call('/travel/scene')).data;
+  return {day: st?.day ?? null, region: st?.region?.id ?? null, condition: st?.region?.weather?.condition ?? st?.weather?.condition ?? null, scene: sc?.travelling ? {day: sc.day, region: sc.journey?.region ?? null, condition: sc.weather?.condition ?? null} : null}; };
+async function forceWeather(condition) { // fixture only: the disposable world's own region weather (recorded)
+  const rid = (await call('/state')).data?.region?.id ?? 'region-5'; await fixture.stop(); const file = join(fixture.dir, 'world.json'), w = JSON.parse(readFileSync(file, 'utf8'));
+  // season and condition only: the game's normalizeWeather fills harvest/travel/trade/visibility for that condition on load
+  w.regions[rid].weather = {season: w.regions[rid].weather?.season, condition}; writeFileSync(file, JSON.stringify(w)); await fixture.start(false); return rid; }
 const advance = days => fixture.call('/operator/alpha/advance', {as: fixture.operator, body: {days}});
 async function open(qs) {
   await send('Page.navigate', {url: fixture.base + '/manifest.webmanifest'}); await sleep(400);
@@ -86,7 +110,9 @@ try {
       await fixture.stop(); await fixture.start(false);
       // wait at the castle for the weather the light needs, then set out on the corridor, mounted or on foot
       let here0 = (await call('/exploration')).data?.location; if (here0 !== CASTLE && here0 !== TOWN) r.steps.push({warn: 'not at a corridor end: ' + here0});
-      for (let d = 0; d < 30; d++) { const c = (await call('/state')).data.region.weather.condition; if (L.want(c)) { r.steps.push({weather: c, waited: d}); break; } await advance(1); }
+      let found = false; for (let d = 0; d < WAIT_DAYS; d++) { const c = (await call('/state')).data.region.weather.condition; if (L.want(c)) { r.steps.push({weather: c, waited: d}); found = true; break; } await advance(1); }
+      if (!found && L.force) { r.forcedWeather = {condition: L.force, region: await forceWeather(L.force), afterDays: WAIT_DAYS}; r.steps.push({forced: r.forcedWeather}); }
+      else if (!found) r.steps.push({warn: 'wanted weather not reached in ' + WAIT_DAYS + ' days; captured with ' + (await call('/state')).data.region.weather.condition});
       here0 = (await call('/exploration')).data?.location;
       const set = await call('/personal-travel', {destination: here0 === TOWN ? CASTLE : TOWN, mode});
       r.steps.push({setOut: set.status, error: set.data?.error ?? null, from: here0});
@@ -99,7 +125,8 @@ try {
       await evaluate('window.__slice.toggleCamera()'); await evaluate('window.__slice.frames(60)'); await shot(`${run}-first`); r.walk.push(await info());
       await evaluate('window.__slice.toggleCamera()');
       if (run === RUNS[0]) { await evaluate('window.__slice.catchUpDemo(30)'); await evaluate('window.__slice.frames(20)'); r.catchUp = await info(); await shot(`${run}-catchup-run`); }
-      for (const s of ['S1', 'S2', 'S5', 'S6']) { await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); }
+      r.stations = {}; for (const s of ['S1', 'S2', 'S5', 'S6']) { r.stations[s] = await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); }
+      if (PRESET && run === RUNS[0]) { r.preset = await evaluate(`window.__slice.previewPreset(${JSON.stringify(PRESET)})`); if (r.preset) { await evaluate('window.__slice.frames(40)'); await shot(`${run}-preset-${PRESET}-PROVISIONAL`); } await evaluate('window.__slice.clearPreview()'); }
       r.person = await evaluate('window.__slice.viewPerson(0)'); if (r.person) { await evaluate('window.__slice.frames(20)'); await shot(`${run}-person`); }
       await evaluate('window.__slice.freeCamera()');
       r.perf = await evaluate('window.__slice.measure(300)', 90000);
@@ -114,7 +141,15 @@ try {
         await evaluate('(async()=>{await window.__slice.frames(1);})()'); await sleep(16500);
         r.arrival.info = await info(); await shot(`${run}-arrived`);
         const enc = r.arrival.info.people.find(p => p.kind === 'encounter');
-        if (enc) { r.arrival.dialogue = await evaluate(`window.__slice.choose('encounter','approach')`); await evaluate('window.__slice.frames(30)'); await shot(`${run}-encounter-approach`); }
+        if (enc) {
+          // round 3 (#27c): bring the page to today's server truth first (a refresh reads /state after arrival), so the
+          // sky and the dialogue come from the same day and region; whatever remains different is recorded and flagged.
+          r.arrival.pageBefore = await evaluate('window.__slice.refresh()'); await evaluate('window.__slice.frames(30)');
+          const before = await truth(); r.arrival.dialogue = await evaluate(`window.__slice.choose('encounter','approach')`); await evaluate('window.__slice.frames(30)');
+          const dlg = {day: before.day, region: before.region, condition: before.condition, spokenOf: dialogueWeather(r.arrival.dialogue?.lines)};
+          r.arrival.dialogueTruth = dlg; const page = (await info()).scene;
+          const ok = page && page.condition === dlg.condition && page.day === dlg.day && (!page.region || page.region === dlg.region);
+          await shot(`${run}-encounter-approach${ok ? '' : '-MISMATCH'}`, {dialogue: dlg}); }
         else r.arrival.note = 'no road encounter today (65% chance per arrival, server roll)';
       }
     } catch (e) { r.error = String(e?.stack ?? e); console.error(run, e); }
@@ -122,6 +157,7 @@ try {
   }
 } catch (e) { report.error = String(e?.stack ?? e); console.error(e); }
 finally {
+  report.consistent = report.mismatches.length === 0; report.preferred = report.consistency.filter(c => c.match).map(c => c.shot);
   writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 1));
   reap(); await fixture.dispose().catch(() => {}); try { rmSync(profile, {recursive: true, force: true}); } catch {}
   console.log('report', join(out, 'report.json'), report.shots.length, 'shots');

@@ -94,3 +94,16 @@ test('after arrival the page reads today\'s weather for the player\'s own region
   assert.match(ex, /const region=w\.regions\?\.\[a\.regionId\]/);
   assert.match(ex, /weather:region\?\.weather\?\.condition\?\?null/);
 });
+
+test('captures record the scene\'s and the dialogue\'s day, region and condition, and flag a mismatch', () => {
+  const S = readFileSync(new URL('../scripts/slice/slice-shots.mjs', import.meta.url), 'utf8');
+  assert.match(S, /report = \{lane: 27, round: '27c', consistency: \[\], mismatches: \[\]/);
+  assert.match(S, /const page = await evaluate\('window\.__slice\.info\?\.\(\)\.scene \?\? null'\), server = await truth\(\)/);
+  assert.match(S, /c\.match = !!page && page\.condition === server\.condition && page\.day === server\.day/);
+  assert.match(S, /extra\.dialogue\.condition === page\?\.condition && extra\.dialogue\.region === /);
+  assert.match(S, /r\.arrival\.pageBefore = await evaluate\('window\.__slice\.refresh\(\)'\)/, 'the page is brought to today before the dialogue');
+  assert.match(S, /encounter-approach\$\{ok \? '' : '-MISMATCH'\}/);
+  assert.match(S, /report\.preferred = report\.consistency\.filter\(c => c\.match\)/);
+  assert.match(S, /r\.forcedWeather = \{condition: L\.force/, 'a forced fixture weather is recorded');
+  assert.match(SRC, /slice\.refresh = async \(\) => \{ await refresh\(\)/);
+});

@@ -38,7 +38,7 @@ async function refresh() {
     // Round 3 (#27c): after arrival the scene carries no weather, and round 2 kept the last travelling day's sky (a
     // storm over a dry day's dialogue). The player's own /state gives today's day and the weather of the region they
     // are in now: the same region and day the road-encounter dialogue reads.
-    if (S.snap) { const st = await api('/state').catch(() => null); if (st?.weather?.condition) S.snap = {...S.snap, day: st.day ?? S.snap.day, weather: {...S.snap.weather, condition: st.weather.condition, season: st.weather.season ?? S.snap.weather.season}, journey: {...S.snap.journey, region: st.region?.id ?? S.snap.journey.region}, weatherSource: 'state'}; } }
+    if (S.snap) { const st = await api('/state').catch(() => null), wx = st?.region?.weather ?? st?.weather; if (wx?.condition) S.snap = {...S.snap, day: st.day ?? S.snap.day, weather: {...S.snap.weather, condition: wx.condition, season: wx.season ?? S.snap.weather.season}, journey: {...S.snap.journey, region: st.region?.id ?? S.snap.journey.region}, weatherSource: 'state'}; } }
   else { S.snap = {...scene, weatherSource: 'scene'}; S.ended = false; }
   S.people = C.visiblePeople(S.snap, ex).filter(p => !S.dismissed.has(p.key));
   slice.onRefresh?.();
@@ -57,6 +57,7 @@ async function choose(person, choice) {
 }
 slice.choose = (key, choice) => { const p = S.people.find(x => x.key === key); if (!p) throw Error('not visible: ' + key); return choose(p, choice); };
 slice.people = () => S.people.map(p => ({key: p.key, kind: p.kind, label: p.label}));
+slice.refresh = async () => { await refresh(); renderPanel(); return {day: S.snap?.day ?? null, region: S.snap?.journey?.region ?? null, condition: S.snap?.weather?.condition ?? null, source: S.snap?.weatherSource ?? null}; };
 
 // The people panel: everyone the server lets this player see, each with Approach / Ignore.
 function renderPanel() {
