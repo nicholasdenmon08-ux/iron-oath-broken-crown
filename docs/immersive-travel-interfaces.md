@@ -92,13 +92,18 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 
 ## 3. three.js r187 and the lazy loader
 
-- **`three-vendor.js`:** serves `/vendor/three/{three.module.js, three.core.js, addons/objects/Sky.js, addons/loaders/GLTFLoader.js, addons/utils/BufferGeometryUtils.js, addons/utils/SkeletonUtils.js}`.
+- **`three-vendor.js`:** serves `/vendor/three/{three.module.js, three.core.js, three.webgpu.js, three.tsl.js, addons/objects/Sky.js, addons/objects/SkyMesh.js, addons/loaders/GLTFLoader.js, addons/utils/BufferGeometryUtils.js, addons/utils/SkeletonUtils.js}`.
   - Each file is served only if it matches its pinned sha256.
-  - In addons, `from 'three'` is rewritten to the served module path.
+  - In addons, the bare specifiers `three`, `three/webgpu` and `three/tsl` are rewritten to the served module paths.
   - Exports: `THREE_VERSION`, `THREE_FILES`, `threeAsset(name)`, `immersiveDevEnabled(env)` and `immersiveDevFile(url, env)`.
 - **`three-loader.js`** (browser; no page imports it yet):
   - `loadThree({addons: ['sky'|'gltf'], probe, importer})` returns `{tier: 'three', THREE, addons}` or `{tier: 'diorama'|'atlas', reason}`.
-  - Also exports `probeGraphics()`, `chooseTier(probe)` and `SOFTWARE_GL`.
+  - `loadRenderer({quality, addons, probe, nav, importer})` adds `renderer: 'webgpu'|'webgl2'` and `webgpuReason`.
+    - **WebGPU for the Cinematic quality only** (owner approval, 2026-12-21). `three.webgpu.js` is requested only after `detectWebGPU()` passes: `navigator.gpu` exists, an adapter is granted, it is not a fallback adapter, and the WebGL probe shows hardware.
+    - The WebGPU path loads `THREE_WEBGPU_ADDONS` (`SkyMesh`, not `Sky`).
+    - Every failure falls back to the WebGL2 path, with `webgpuReason` set to `no-webgpu`, `no-adapter`, `fallback-adapter`, `software-gl`, `webgpu-error` or `load-failed`.
+    - Software GL still goes to the diorama.
+  - Also exports `probeGraphics()`, `chooseTier(probe)`, `detectWebGPU(nav, probe)`, `SOFTWARE_GL`, `THREE_MODULE`, `THREE_WEBGPU_MODULE`, `THREE_ADDONS` and `THREE_WEBGPU_ADDONS`.
 - **Tests:** `tests/three-vendor.test.js`.
 
 ## 4. Dev page (Stage 0 spike)
