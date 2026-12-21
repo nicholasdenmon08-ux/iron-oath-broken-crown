@@ -8,11 +8,11 @@
 // served at local zoom (atlas-tiles.js) are seamless with each other and between tiles. No geography, names,
 // coordinates or world state are read or changed: this is paint over the same terrain.
 import {elevation} from './atlas-terrain.js';
-import {sampleShade} from './atlas-relief.js';
+import {sampleShade, sampleCast, sampleOcclusion, SHADOW_DIR} from './atlas-relief.js';
 import {initializeGeography} from './geography.js';
 import {visualPosition} from './atlas-cache.js';
 
-export const PAINT_VERSION = 2;
+export const PAINT_VERSION = 3;
 // Open-ocean colour; the map background and the raster's feathered edge use the same value.
 export const DEEP_SEA = [22, 40, 46]; // dark slate (approved dark master, task #7)
 
@@ -122,7 +122,7 @@ function canopy(x, y, density, spacing) {
       const rad = TREE * (.42 + hash(c + 99, r - 99) * .3);
       const dx = x - cx, dy = (y - cy) * 1.1, e = Math.hypot(dx, dy) / rad;
       if (e < 1 && (!best || !best.inside || cy > best.cy)) best = {inside: true, e, dx: dx / rad, dy: dy / rad, cy, tone: hash(c - 5, r + 5)};
-      else if (!best) { const sx = x - .3 * rad - cx, sy = (y - .38 * rad - cy) * 1.1; if (Math.hypot(sx, sy) < rad * 1.08) best = {inside: false, shadow: true, cy: -1e9}; }
+      else if (!best) { const sx = x - .42 * SHADOW_DIR[0] * rad - cx, sy = (y - .42 * SHADOW_DIR[1] * rad - cy) * 1.1; /* canopy shadows fall away from the one sun (atlas-relief SUN) */ if (Math.hypot(sx, sy) < rad * 1.08) best = {inside: false, shadow: true, cy: -1e9}; }
     }
   }
   return best;
@@ -190,7 +190,7 @@ export function paintAt(x, y, ps = .2) {
     const density = clamp((m - .5 + (K.forest - 1) * .1) * 7) * clamp((clump - .42) * 4) * (h > 1200 ? .6 : 1) * Math.min(1, K.forest);
     if (density > .03) {
       const spacing = Math.max(.42, ps * 6.5), t = canopy(x, y, density, spacing);
-      if (t?.inside) { const lit = clamp(.5 - t.dx * .5 - t.dy * .55); c = mix(mix(K.treeDark, K.treeLight, t.tone * .8), [104, 128, 70], lit * .45); if (t.e > .8) c = mix(c, [16, 30, 20], .45); }
+      if (t?.inside) { const lit = clamp(.5 - (t.dx * SHADOW_DIR[0] + t.dy * SHADOW_DIR[1]) * .72); c = mix(mix(K.treeDark, K.treeLight, t.tone * .8), [104, 128, 70], lit * .45); if (t.e > .8) c = mix(c, [16, 30, 20], .45); }
       else if (t?.shadow) c = mix(c, [18, 30, 24], .6);
       else c = mix(c, mix(K.treeDark, c, .4), density * .65); // forest floor between crowns
     }
@@ -203,7 +203,7 @@ export function paintAt(x, y, ps = .2) {
     const mtn = clamp((h - 650) / 1300), sm = mtn * mtn * (3 - 2 * mtn), dd = Math.max(.25, ps * 1.2);
     const relief = mountainRelief;
     const gx = (relief(x + dd, y) - relief(x - dd, y)) / (2 * dd), gy = (relief(x, y + dd) - relief(x, y - dd)) / (2 * dd);
-    const lit = clamp(.5 + (gx + gy) * .0022), t = clamp((h - 1250) / 800); // facing the north-west sun: lit
+    const lit = clamp(.5 + (gx * SHADOW_DIR[0] + gy * SHADOW_DIR[1]) * .0031), t = clamp((h - 1250) / 800); // slopes facing the sun (atlas-relief SUN) are lit
     c = mix(c, mix([92, 86, 76], [122, 116, 104], noise(x * .5, y * .5)), t);
     c = mix(c, lit < .5 ? [34, 40, 50] : [168, 160, 144], (lit < .5 ? Math.min(.8, (.5 - lit) * 1.8) : Math.min(.5, (lit - .5) * 1.3)) * sm);
     const dy = Math.abs(y - (65 + 23 * Math.sin(x / 47) + 7 * Math.sin(x / 11)));
@@ -211,7 +211,11 @@ export function paintAt(x, y, ps = .2) {
   }
   // broad relief everywhere (shared hillshade), steel-blue in the shade, restrained warm light
   const s = sampleShade(x, y), k = Math.min(1, h / 160);
-  if (s < 0) c = mix(c, SHADOW, Math.min(.5, -s * 1.6) * k); else c = mix(c, LIGHT, Math.min(.25, s * 1.1) * k);
+  if (s < 0) c = mix(c, SHADOW, Math.min(.5, -s * 1.6) * k); else c = mix(c, LIGHT, Math.min(.32, s * 1.3) * k);
+  // cast shadows of the ranges and occlusion in valleys and at the foot of the relief (atlas-relief.js)
+  const cast = sampleCast(x, y), occ = sampleOcclusion(x, y);
+  if (cast > 0) c = mix(c, SHADOW, cast * .58 * k);
+  if (occ > 0) c = mix(c, [26, 30, 34], Math.min(.45, occ * .65) * k);
   // grade: desaturate a little towards slate so greens stay deep and natural rather than storybook-bright
   const lum = c[0] * .3 + c[1] * .59 + c[2] * .11; c = mix(c, [lum * .92, lum * .97, lum * 1.06], .3); c = [c[0] * .8, c[1] * .82, c[2] * .86];
   const grain = (hashF(x / ps, y / ps, 4) - .5) * 4 + (noise(x * 3, y * 3) - .5) * 6;
