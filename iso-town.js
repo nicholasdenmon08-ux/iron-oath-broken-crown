@@ -4,6 +4,7 @@
 import {rng} from './settlement-art.js?v=3';
 import {canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=4';
 import {HW, HH, ZU} from './iso-layout.js?v=5';
+import {dressingFor} from './wall-dressing.js?v=1';
 import {bakedBuilding, bakedStall, bakedWell, bakedTree, bakedProp, bakedMeta, bakedTextureKey, bakedGround, bakedGroundKey, bakedWall, bakedTower, bakedTiles, bakedTileKey, TILE_KINDS} from './baked-kit.js?v=4';
 
 const SUN = {spring: 42, summer: 56, autumn: 34, winter: 22}; // sun elevation (degrees) by season
@@ -160,7 +161,8 @@ export function paintGround(L, GS, {weather = 'clear', casters = [], separateSha
   const lanes = [];
   if (L.walls) {
     const [c0, r0, c1, r1] = L.walls.rect;
-    for (const [gx, gy, axis] of L.walls.gates) lanes.push(axis === 'x' ? road([gx + .5, gy], [gx + .5 + (gx % 3) - 1, L.rows + k], 'gs') : road([gx, gy + .5], [L.cols + k, gy + .5 + (gy % 3) - 1], 'ge'));
+    const GD = dressingFor(L)?.gates; // lane 34b: start at the centre of the gate run as drawn (set back), not the gate cell's corner
+    for (const [gx, gy, axis] of L.walls.gates) { const g = GD?.find(g => (g.side === 's' || g.side === 'n') === (axis === 'x')), o = g ? g.centre : axis === 'x' ? [gx + .5, gy] : [gx, gy + .5]; lanes.push(axis === 'x' ? road(o, [o[0] + (gx % 3) - 1, L.rows + k], 'gs') : road(o, [L.cols + k, o[1] + (gy % 3) - 1], 'ge')); }
     if (L.river) { const g = L.walls.gates.find(g => g[2] === 'x'); if (g) bridgeAt = [g[0] + .5, L.river.band + 1.6 * Math.sin((g[0] + .5) / 7 + 1.3) + .7 * Math.sin((g[0] + .5) / 3.1)]; }
   }
   for (const pts of lanes) { for (const [w, col, a] of [[44, st.road[1], lanePat ? .45 : .9], [32, st.road[0], 1]]) { ctx.strokeStyle = lanePat && w === 32 ? lanePat : shade(col, 1, a); ctx.lineWidth = w; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); } }
@@ -276,7 +278,7 @@ export function buildIsoTown(s, env) {
   const bk = (sprite, keys = []) => { if (!sprite || approved(keys)) return null; const mob = s.textures.exists(bakedTextureKey(sprite, MOBILE)) ? MOBILE : s.textures.exists(bakedTextureKey(sprite, !MOBILE)) ? !MOBILE : null; if (mob === null) return null; used.add(sprite.key); bakedStats.sprites++; return bakedMeta(sprite, mob); }; // the other resolution if that is what loaded (e.g. a window resized across the phone breakpoint)
   // Baked cast shadows: their own sprite on the ground (under every object), replacing the engine's caster for that piece.
   const castShadow = (m, x, y, scale = 1) => { if (!m?.shadow || !s.textures.exists(m.shadow.key)) return false; track(s.add.image(x, y, m.shadow.key).setOrigin(m.shadow.anchor[0] / m.shadow.size[0], m.shadow.anchor[1] / m.shadow.size[1]).setScale(scale).setDepth(-5e5).setAlpha(.82)); bakedStats.shadows = (bakedStats.shadows ?? 0) + 1; return true; };
-  const casters = [], smokes = [], labels = [], contacts = [];
+  const casters = [], smokes = [], labels = [], contacts = []; let hallMass = null;
   // Round 5 visible state (present visits only: from afar prosperity is intelligence and is null). The region's real
   // prosperity (settlement-view.js prosperity(): food against demand, unrest, infrastructure) sets how busy the streets
   // and yards are; a struggling town is thinner and some yards stand empty.
@@ -302,7 +304,7 @@ export function buildIsoTown(s, env) {
       const keys = ['building:' + L.style.kingdom + ':' + view.place.id + ':' + b.id, familyVariant('building:' + L.style.kingdom + ':' + b.kind, b.design.seed, [b.tw, b.th])];
       const key = 'iso-b:' + placeKey + ':' + b.id, baked = bk(bakedBuilding(BK, KD, b, L.season, cond), keys), m = baked || texture(key, () => paintBuilding(b, L.style, {res, season: L.season}), keys);
       if (!baked) bakedStats.painted++;
-      const img = place(key, m, x, y, b.depth), mass = m.mass ?? massOf(b);
+      const img = place(key, m, x, y, b.depth), mass = m.mass ?? massOf(b); if (b.kind === 'hall') hallMass = mass;
       if (baked && b.kind === 'house') { // lived-in clutter (reference pass): a barrel, log pile, bucket or cart against the front and the east wall, inside the footprint, never on the walk graph
         const r = rng('clutter:' + b.id);
         for (const [c, rr] of [[b.tx + .6, b.ty + b.th - .12], [b.tx + b.tw - .12, b.ty + b.th * .45]]) if (r() < .72) { const pm = bk(bakedProp(BK, KD, ['barrel', 'logs', 'bucket', 'barrel', 'logs', 'cart', 'barrel'][Math.floor(r() * 7)])); if (pm) place(pm.key, pm, ...L.toWorld(c, rr), b.depth + 1).setScale(.85 / pm.res); }
@@ -338,14 +340,36 @@ export function buildIsoTown(s, env) {
     // Runs of the same shape share one texture (painted at the origin, placed at the run's start); the
     // footprint box, shadow and depth are offset by the run's position, so nothing moves.
     const shift = (b, [c, r]) => ({x0: b.x0 + c, y0: b.y0 + r, x1: b.x1 + c, y1: b.y1 + r});
-    for (const run of L.walls.runs) {
+    const W0 = L.walls;
+    // lane 34b (wall-dressing.js): runs drawn on the set-back line, towers capping corners, gate joins and the layout's
+    // towers slid off houses; each tower sorts in front of the runs it caps. Without a dressing, the layout as before.
+    const D = dressingFor(L), runsAt = D ? D.runs.map(r => ({...W0.runs[r.i], a: r.a})) : W0.runs, towersAt = D ? D.towers.map(t => ({at: t.at, depthSum: t.depthSum})) : W0.towers.map(t => ({at: t}));
+    for (const run of runsAt) {
       const rel = [+(run.b[0] - run.a[0]).toFixed(3), +(run.b[1] - run.a[1]).toFixed(3)];
       const wk = 'wall:' + L.style.kingdom + ':' + L.walls.kind + ':' + (run.gate ? 'gate' : 'run'), bw = !L.walls.low && L.walls.kind === 'curtain' ? bk(bakedWall(BK, KD, rel, run.gate, L.season, cond), wk) : null;
       const key = 'iso-wall:' + L.style.kingdom + ':' + L.walls.kind + ':' + rel + ':' + run.gate, m = bw || texture(key, () => paintWallRun([0, 0], rel, L.style, {res, gate: run.gate, low: L.walls.low}), wk);
       const box = shift(m.box, run.a), at = L.toWorld(run.a[0], run.a[1]); place(key, m, ...at, L.depth(box.x1, box.y1)); if (!castShadow(bw, ...at)) casters.push({kind: 'box', ...box, h: m.height});
     }
-    for (const t of L.walls.towers) { const tk = 'wall:' + L.style.kingdom + ':tower', bt = !L.walls.low && L.walls.kind === 'curtain' ? bk(bakedTower(BK, KD, L.season, cond), tk) : null, key = 'iso-tower:' + L.style.kingdom, m = bt || texture(key, () => paintWallRun([0, 0], [0, 0], L.style, {res, tower: true}), tk); const box = shift(m.box, t), at = L.toWorld(t[0], t[1]); place(key, m, ...at, L.depth(box.x1, box.y1) + 1); if (!castShadow(bt, ...at)) casters.push({kind: 'box', ...box, h: m.height + 2}); }
+    for (const T of towersAt) { const t = T.at; const tk = 'wall:' + L.style.kingdom + ':tower', bt = !L.walls.low && L.walls.kind === 'curtain' ? bk(bakedTower(BK, KD, L.season, cond), tk) : null, key = 'iso-tower:' + L.style.kingdom, m = bt || texture(key, () => paintWallRun([0, 0], [0, 0], L.style, {res, tower: true}), tk); const box = shift(m.box, t), at = L.toWorld(t[0], t[1]); place(key, m, ...at, Math.max(L.depth(box.x1, box.y1), T.depthSum != null ? L.depth(T.depthSum, 0) : -Infinity) + 1); if (!castShadow(bt, ...at)) casters.push({kind: 'box', ...box, h: m.height + 2}); }
   }
+  if (L.walls) { const D = dressingFor(L); if (D) {
+    const st = L.style, g = s.add.graphics().setDepth(-8.9e5); track(g);
+    const quad = (p, q, w) => { const dx = q[0] - p[0], dy = q[1] - p[1], n = Math.hypot(dx, dy) || 1, ox = -dy / n * w / 2, oy = dx / n * w / 2; return [L.toWorld(p[0] + ox, p[1] + oy), L.toWorld(q[0] + ox, q[1] + oy), L.toWorld(q[0] - ox, q[1] - oy), L.toWorld(p[0] - ox, p[1] - oy)]; };
+    const fill = (pts, col, a) => { g.fillStyle(parseInt(col.slice(1, 7), 16), a); g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.closePath(); g.fillPath(); };
+    const diamond = (p, w) => [L.toWorld(p[0] - w / 2, p[1]), L.toWorld(p[0], p[1] - w / 2), L.toWorld(p[0] + w / 2, p[1]), L.toWorld(p[0], p[1] + w / 2)];
+    for (const [w, col, a] of [[1.15, st.road?.[1] ?? '#6a5a40', .55], [.85, st.road?.[0] ?? '#8a7a5a', .95]]) for (const ap of D.approaches) { for (let i = 0; i < ap.path.length - 1; i++) fill(quad(ap.path[i], ap.path[i + 1], w), col, i === ap.path.length - 2 ? a * .7 : a); for (const p of ap.path.slice(0, -1)) fill(diamond(p, w), col, a); }
+    const hall = D.civic && L.buildings.find(b => b.id === D.civic.hall), her = D.civic?.colours;
+    if (hall && her) { // the town hall flies the kingdom's colours: a roof flag and two banners on its street front (sprite and hit shape untouched)
+      const h = s.add.graphics().setDepth(hall.depth + 2); track(h);
+      const field = parseInt(her.field.slice(1), 16), charge = parseInt(her.charge.slice(1), 16), H = hallMass?.h ?? (hall.design?.storeys ?? 3) * (hall.design?.storeyH ?? 3);
+      const cx = hall.tx + hall.tw / 2, cy = hall.ty + hall.th / 2, [px, py] = L.toWorld(cx, cy, H + 2.2), [bx, by] = L.toWorld(cx, cy, H + 8.5);
+      h.lineStyle(2, 0x2a2420, 1); h.lineBetween(px, py, bx, by); h.fillStyle(field, 1); h.fillRect(bx, by, 26, 15); h.fillStyle(charge, 1); h.fillRect(bx + 3, by + 5, 20, 5);
+      const face = hall.ty + hall.th + .02;
+      for (const c of [hall.tx + hall.tw * .3, hall.tx + hall.tw * .62]) { const top = H * .62, bot = Math.max(1.2, top - 4.2), pts = [L.toWorld(c, face, top), L.toWorld(c + .8, face, top), L.toWorld(c + .8, face, bot), L.toWorld(c + .4, face, bot - .7), L.toWorld(c, face, bot)];
+        h.fillStyle(field, 1); h.beginPath(); h.moveTo(...pts[0]); for (const p of pts.slice(1)) h.lineTo(...p); h.closePath(); h.fillPath();
+        const [sx, sy] = L.toWorld(c + .4, face, (top + bot) / 2); h.fillStyle(charge, 1); h.fillCircle(sx, sy, 5); }
+    }
+  } }
   mark('walls');
   // moored boats and a real siege camp
   for (const b of L.boats ?? []) { const key = 'iso-boat:' + L.style.kingdom + ':' + b.variant, m = texture(key, () => paintBoat(b.variant, L.style, {res}), 'boat:' + L.style.kingdom + ':' + b.variant); const img = place(key, m, b.world[0], b.world[1], b.depth); s.tweens.add({targets: img, y: img.y + 2, duration: 1600 + b.variant * 300, yoyo: true, repeat: -1, ease: 'Sine.inOut'});
@@ -378,7 +402,8 @@ export function buildIsoTown(s, env) {
   mark('boatsCamp');
   // vegetation and props
   const sway = WIND[cond] ?? .8, trees = [];
-  for (const t of L.trees) { const key = 'iso-tree:' + L.style.kingdom + ':' + t.species + ':' + t.variant + ':' + L.season + ':' + (cond === 'snow'), ak = 'tree:' + L.style.kingdom + ':' + t.species + ':' + t.variant + ':' + L.season, bt = bk(bakedTree(BK, KD, t, L.season, cond), ak), m = bt || texture(key, () => paintTree(t.species, t.variant, L.season, {res, snow: cond === 'snow' || L.season === 'winter'}), ak); const img = place(key, m, t.world[0], t.world[1], t.depth).setScale(t.scale * (bt ? .85 : 1) / m.res); trees.push(img); if (!castShadow(m, t.world[0], t.world[1], t.scale * .85)) casters.push({kind: 'tree', c: t.c + .5, r: t.r + .5, h: m.height * t.scale * .8}); }
+  const hideTree = dressingFor(L)?.hideTree;
+  for (const t of L.trees) { if (hideTree?.(t)) continue; const key = 'iso-tree:' + L.style.kingdom + ':' + t.species + ':' + t.variant + ':' + L.season + ':' + (cond === 'snow'), ak = 'tree:' + L.style.kingdom + ':' + t.species + ':' + t.variant + ':' + L.season, bt = bk(bakedTree(BK, KD, t, L.season, cond), ak), m = bt || texture(key, () => paintTree(t.species, t.variant, L.season, {res, snow: cond === 'snow' || L.season === 'winter'}), ak); const img = place(key, m, t.world[0], t.world[1], t.depth).setScale(t.scale * (bt ? .85 : 1) / m.res); trees.push(img); if (!castShadow(m, t.world[0], t.world[1], t.scale * .85)) casters.push({kind: 'tree', c: t.c + .5, r: t.r + .5, h: m.height * t.scale * .8}); }
   on('update', (time) => { for (let i = 0; i < trees.length; i++) { const t = trees[i]; if (t.visible) t.angle = Math.sin(time / (900 + (i % 7) * 130) + i) * sway * .5; } });
   for (const p of L.props) { const key = 'iso-prop:' + L.style.kingdom + ':' + p.kind, m = bk(bakedProp(BK, KD, p.kind), 'prop:' + L.style.kingdom + ':' + p.kind) || texture(key, () => paintProp(p.kind, L.style, res), 'prop:' + L.style.kingdom + ':' + p.kind); place(key, m, p.world[0], p.world[1], p.depth); }
   // terrain (painted after casters are known so shadows can be baked in)
