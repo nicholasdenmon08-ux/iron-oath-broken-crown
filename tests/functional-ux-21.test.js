@@ -275,3 +275,14 @@ test('outcomes name skills trained, items repaired and requests now awaiting an 
   assert.equal(asked.accepted, false);
   assert.match(asked.changes[0], /Request sent to Hal Smith: to teach you Artisan\. It waits for their answer/);
 });
+
+test('realm cards: live where seen, last report for distant holdings, honest fog otherwise (never "unknown")', async () => {
+  const {realmLine} = await import('../integration-ui.js');
+  const s = {day: 12, actor: {id: 'p', regionId: 'a'}, region: {id: 'a'}};
+  assert.match(realmLine({id: 'a', name: 'Ashford', unrest: 5, loyalty: 60, fortification: 2}, s).text, /^Unrest 5 · Loyalty 60 · Fortification 2 — seen with your own eyes/);
+  assert.match(realmLine({id: 'b', name: 'Dunmere', owner: 'p', unrest: 10, loyalty: 50, fortification: 1, reportedDay: 10}, s).text, /last report from your stewards, day 10 \(2 days old\)/);
+  assert.match(realmLine({id: 'b', name: 'Dunmere', owner: 'p', reportedDay: null}, s).text, /No report yet from your stewards in Dunmere/);
+  const fog = realmLine({id: 'c', name: 'Westmark', owner: 'k'}, s).text;
+  assert.match(fog, /^No recent report\. You neither hold Westmark nor stand in it/); assert.doesNotMatch(fog, /unknown|undefined/);
+  assert.match(read('visibility.js'), /seen\.has\(id\)\?\{id,name,realm,owner,terrain,unrest:r\.unrest,loyalty:r\.loyalty/);
+});

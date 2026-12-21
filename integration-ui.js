@@ -747,6 +747,27 @@ function gateTurns(main, s) {
     if (left <= 0) for (const b of acts) if (!b.disabled) gate(b, 'No activity turns left today: this opens again on day ' + (s.day + 1) + '.');
   }
 }
+// Realm cards (#21, owner feedback): unrest, loyalty and fortification are seen live only where you stand or what you
+// hold (visibility.js observedRegions). Distant holdings may carry the last report your stewards sent
+// (lane #19: reportedDay); anything else is fog of war and is said as such, never "unknown"/"undefined".
+export function realmLine(r, s) {
+  const here = s.actor?.regionId === r.id || s.region?.id === r.id, mine = r.owner === s.actor?.id;
+  const nums = ['unrest', 'loyalty', 'fortification'].every(k => typeof r[k] === 'number');
+  const values = nums ? 'Unrest ' + r.unrest + ' · Loyalty ' + r.loyalty + ' · Fortification ' + r.fortification : null;
+  if (nums && Number.isFinite(r.reportedDay)) { const age = (s.day ?? r.reportedDay) - r.reportedDay; return {text: values + ' — last report from your stewards, day ' + r.reportedDay + (age > 0 ? ' (' + age + (age === 1 ? ' day' : ' days') + ' old)' : ' (today)') + '.', live: false}; }
+  if (nums) return {text: values + (here ? ' — seen with your own eyes: you are here.' : mine ? ' — your holding.' : '.'), live: true};
+  if (mine) return {text: 'No report yet from your stewards in ' + r.name + '. Their report comes by road; visit to see it yourself.', live: false};
+  return {text: 'No recent report. You neither hold ' + r.name + ' nor stand in it, so its unrest, loyalty and defences are not known to you. Travel there to see for yourself.', live: false};
+}
+function realmReports(main, s) {
+  const sec = sectionOf(main, 'Realm'); if (!sec) return;
+  const byName = new Map((s.regions ?? []).map(r => [r.name, r]));
+  for (const card of sec.querySelectorAll('article')) {
+    const r = byName.get(card.querySelector('h3')?.textContent?.trim()); if (!r) continue;
+    const p = [...card.querySelectorAll('p')].find(x => /^Unrest /.test(x.textContent)); if (!p) continue;
+    const line = realmLine(r, s); p.textContent = line.text; p.classList.add('ioRealmReport', line.live ? 'ioLive' : 'ioReported');
+  }
+}
 export function plotSearchWhy(s) {
   const a = s.actor ?? {}, r = s.region ?? {};
   if (r.owner !== a.id) return 'Only the ruler of ' + (r.name ?? 'this region') + ' can have it searched for plots. You must hold the region you stand in.';
@@ -945,6 +966,7 @@ export function enhance(ctx) {
   installRefusalHelp();
   idPickers(wrapped, main);
   readableJson(main);
+  realmReports(main, s);
   collapseLongLists(main);
   tidy(main, s);
   for (const section of main.children) if (isEmpty(section)) {
