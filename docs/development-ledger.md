@@ -141,3 +141,9 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
   - #7 map-first shell (#14a).
 
   The ready queue is #10 then #12. #11 is deferred.
+
+## Pilot #10 2026-12-21: Castle Delmont map-to-ground (dev only, PROVISIONAL)
+- **Branch:** `pilot-10`, based on a91dcd5. Pilot commits are 90a33d4 and onward. **Rollback:** revert them. The only shared file is `slice-dev.js`, which gained additive dev routes.
+- **What it is:** one procedural Blender model, built from canonical footprint data. It is not AI-reconstructed. TripoSR is blocked on 8 GB of memory.
+- **Where it runs:** a dev-only castle page whose flow runs atlas → settlement → gate → hall (`/settlement-interior`) → conversation (`/tavern-conversation`) → exit → atlas.
+- **Assets:** stored in Merlin's `Inbox/pilot-10`, unapproved. See `docs/pilot10-castle-delmont.md`.

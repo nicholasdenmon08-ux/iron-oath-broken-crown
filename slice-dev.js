@@ -94,7 +94,35 @@ const FILES = Object.freeze({
   '/dev/slice/': ['dev/slice/index.html', 'text/html; charset=utf-8'], '/dev/slice/index.html': ['dev/slice/index.html', 'text/html; charset=utf-8'],
   '/dev/slice/slice.js': ['dev/slice/slice.js', 'text/javascript; charset=utf-8'], '/dev/slice/slice-core.js': ['dev/slice/slice-core.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/fallback.js': ['dev/slice/fallback.js', 'text/javascript; charset=utf-8'], '/dev/slice/slice.css': ['dev/slice/slice.css', 'text/css; charset=utf-8'],
+  // pilot #10 (Castle Delmont map-to-ground): the castle page, behind the same switch
+  '/dev/slice/castle.html': ['dev/slice/castle.html', 'text/html; charset=utf-8'], '/dev/slice/castle.js': ['dev/slice/castle.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/castle-core.js': ['dev/slice/castle-core.js', 'text/javascript; charset=utf-8'],
 });
+// ---------- pilot #10: one PROCEDURAL model of our own (licence 'own', as model3d-gate LIVE_LICENCES), dev only ----------
+// The record (dev/slice/pilot10.json) binds the file to its sha256, byte length, triangle and texture figures (checked
+// on every read with model3d-gate verifyModelFile) and to the canonical source fingerprint it was built from. The file
+// is read from PILOT10_ASSET_DIR (an absolute path; Merlin's Inbox/pilot-10); no model binary lives in the repository.
+// It is never an approval: approval.status must stay 'pending' here (the page stamps it PROVISIONAL).
+const PILOT_MANIFEST = new URL('./dev/slice/pilot10.json', import.meta.url);
+export function validatePilotModel(e) {
+  const at = `pilot model ${e?.id ?? '(no id)'}`, errs = [];
+  if (e?.id !== 'pilot10:castle-delmont') errs.push(`${at}: id must be pilot10:castle-delmont`);
+  if (!MODEL_FILE.test(e?.file ?? '') || String(e?.file).includes('..')) errs.push(`${at}: file must be a relative .glb path`);
+  if (!HEX.test(e?.sha256 ?? '')) errs.push(`${at}: file needs its sha256`);
+  if (e?.licence?.id !== 'own' || e?.licence?.method !== 'procedural') errs.push(`${at}: only our own procedural geometry is served here (licence.id own, method procedural)`);
+  if (e?.licence?.thirdPartyImages !== false) errs.push(`${at}: the GLB must carry no third-party images (the page paints it with the CC0 carriers it already serves)`);
+  if (!e?.provenance?.generator || !/^[0-9a-f]{16}$/.test(e?.provenance?.sourceFingerprint ?? '')) errs.push(`${at}: provenance needs its generator and the canonical source fingerprint`);
+  const b = BUDGETS[e?.tier]; if (!b || b.group !== 'building') errs.push(`${at}: tier must be a building budget`);
+  for (const k of ['triangles', 'bytes', 'textureBytes', 'maxTextureEdge']) { if (!(Number.isInteger(e?.[k]) && e[k] >= (k === 'triangles' || k === 'bytes' ? 1 : 0))) errs.push(`${at}: needs ${k}`); else if (b && e[k] > b[k]) errs.push(`${at}: ${k} ${e[k]} is over the ${e.tier} budget`); }
+  if (e?.approval?.status !== 'pending') errs.push(`${at}: the pilot model is served only as pending (PROVISIONAL), never as approved here`);
+  return errs;
+}
+export function pilotModel({record, root, read = p => (existsSync(p) ? readFileSync(p) : null)}) {
+  const errs = validatePilotModel(record); if (errs.length) return {errs};
+  if (!root || !isAbsolute(root)) return {errs: ['pilot model: PILOT10_ASSET_DIR is not set to an absolute path']};
+  const base = resolve(root), p = resolve(base, record.file); if (!p.startsWith(base + sep)) return {errs: ['pilot model: path escapes PILOT10_ASSET_DIR']};
+  const bytes = read(p), bad = verifyModelFile(record, bytes, sha); return bad.length ? {errs: bad} : {bytes, errs: []};
+}
 const MANIFEST = new URL('./dev/slice/models.json', import.meta.url);
 let cached = null;
 function library(env) {
@@ -112,6 +140,12 @@ export function sliceRoute(req, res, {env = process.env, json}) {
   if (path === '/dev/slice/models') {
     const lib = library(env);
     json(res, 200, {v: SLICE_VERSION, provisional: PROVISIONAL, assetRoot: lib.root, models: lib.models, refused: lib.refused}); return true;
+  }
+  if (path === '/dev/slice/pilot10/info' || path === '/dev/slice/pilot10/model') {
+    const record = existsSync(PILOT_MANIFEST) ? JSON.parse(readFileSync(PILOT_MANIFEST, 'utf8')) : null, got = pilotModel({record, root: env.PILOT10_ASSET_DIR ?? ''});
+    if (path.endsWith('/info')) { json(res, 200, {v: SLICE_VERSION, provisional: PROVISIONAL, id: record?.id ?? null, procedural: true, served: !got.errs.length, refused: got.errs, triangles: record?.triangles ?? null, bytes: record?.bytes ?? null, sourceFingerprint: record?.provenance?.sourceFingerprint ?? null, approval: record?.approval?.status ?? null}); return true; }
+    if (got.errs.length) { json(res, 404, {error: 'Not found'}); return true; }
+    res.writeHead(200, {...head, 'Content-Type': 'model/gltf-binary', 'Content-Length': got.bytes.length}); res.end(got.bytes); return true;
   }
   if (path.startsWith('/dev/slice/model/')) {
     const id = decodeURIComponent(path.slice('/dev/slice/model/'.length)), hit = library(env).byId.get(id);
