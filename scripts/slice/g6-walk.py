@@ -7,6 +7,10 @@
 # The existing clips, meshes, atlas and io_slot extras are untouched; inputs are never modified; outputs go to a new folder.
 # Also measures the clip's natural ground speed (stance-foot speed relative to the pelvis) in body heights per second.
 #   blender -b --factory-startup --python-exit-code 1 -P scripts/slice/g6-walk.py -- <inDir> <ual.glb> <outDir> name.glb...
+# A name may be an absolute path to lane #28's full g6_human_<sex>.glb: that becomes g6_<sex>_loadout.glb, the heavy
+# guard outfit with TWO right-hand weapons (A: wep_main_hand_sword_old, B: wep_two_handed_sword), the helmet and the
+# shield on their io_slot sockets, the 1024 PNG atlas (as scripts/slice/g6-crowd.py) and the idle/run clips, for the
+# equipment-swap preview (Rowan's request). Other outfits and clips are dropped.
 import bpy, sys, os, json, math
 from mathutils import Vector, Matrix
 
@@ -125,10 +129,40 @@ def natural_speed(arm, act, fr):
             'heightsPerSecond': round(v / height, 4) if height else 0, 'stanceSamples': len(speeds)}
 
 
+LOADOUT = {'male': ['human_male_head_default', 'human_male_heavy_armor', 'human_male_heavy_boots', 'human_male_heavy_gloves', 'human_male_heavy_helmet',
+                    'wep_shield_old', 'wep_main_hand_sword_old', 'wep_two_handed_sword'],
+           'female': ['human_female_head_default', 'human_female_heavy_armor', 'human_female_heavy_boots', 'human_female_heavy_gloves', 'human_female_heavy_helmet',
+                      'wep_shield_old', 'wep_main_hand_sword_old', 'wep_two_handed_sword']}
+KEEP = ('_idle', '_run')
+
+
+def prune_loadout(sex, garm, gobjs, gacts, tmp):
+    keep = set(LOADOUT[sex])
+    for o in list(gobjs):
+        if o.type == 'MESH' and o.name not in keep:
+            bpy.data.objects.remove(o, do_unlink=True)
+    for a in list(gacts):
+        if not a.name.endswith(KEEP):
+            bpy.data.actions.remove(a)
+    os.makedirs(tmp, exist_ok=True)
+    for img in list(bpy.data.images):
+        if img.size[0] == 0 or not img.users: continue
+        if max(img.size) > 1024: img.scale(1024, 1024)
+        p = os.path.join(tmp, 'loadout_' + sex + '_' + img.name.replace('/', '_') + '.png')
+        img.filepath_raw = p; img.file_format = 'PNG'; img.save()
+        if img.packed_file: img.unpack(method='REMOVE')
+        img.filepath = p; img.source = 'FILE'; img.reload(); img.pack()
+    return sorted(o.name for o in bpy.data.objects if o.type == 'MESH')
+
+
 report = {'clip': CLIP, 'source': os.path.basename(ualp), 'files': {}}
 for name in names:
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    loadout = os.path.basename(name).startswith('g6_human_')
     garm, gobjs, gacts = import_glb(os.path.join(src, name))
+    sex = 'female' if 'female' in os.path.basename(name) else 'male'
+    kept = prune_loadout(sex, garm, gobjs, gacts, os.path.join(out, 'tmp')) if loadout else None
+    name = ('g6_%s_loadout.glb' % sex) if loadout else name
     uarm, uobjs, uacts = import_glb(ualp)
     walk = [a for a in uacts if a.name == CLIP or a.name.startswith(CLIP)][0]
     if 'speed' not in report:
@@ -138,7 +172,6 @@ for name in names:
     uf = math.copysign(1, (wh(uarm, 'ball_l') - wh(uarm, 'foot_l')).y)
     if gf != uf:
         uarm.rotation_mode = 'XYZ'; uarm.rotation_euler.z += math.pi; bpy.context.view_layer.update()
-    sex = 'female' if 'female' in name else 'male'
     act, fr, mapped, rested = retarget(uarm, garm, walk, 'human_%s_walk' % sex)
     for o in uobjs:
         bpy.data.objects.remove(o, do_unlink=True)
@@ -147,7 +180,7 @@ for name in names:
     set_action(garm, None)
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, name), export_format='GLB', export_image_format='AUTO', export_extras=True,
                               export_animations=True, export_animation_mode='ACTIONS', export_skins=True, export_yup=True)
-    report['files'][name] = {'actions': [a.name for a in bpy.data.actions], 'frames': fr, 'mappedBones': mapped, 'restBones': rested, 'facingFlip': gf != uf}
+    report['files'][name] = {'actions': [a.name for a in bpy.data.actions], 'frames': fr, 'mappedBones': mapped, 'restBones': rested, 'facingFlip': gf != uf, **({'loadoutMeshes': kept} if kept else {})}
     print('G6WALK', name, json.dumps(report['files'][name]))
 json.dump(report, open(os.path.join(out, 'walk-report.json'), 'w'), indent=1)
 print('G6WALK_DONE', json.dumps(report.get('speed')))

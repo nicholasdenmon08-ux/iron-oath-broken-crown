@@ -339,7 +339,7 @@ export function stationTarget(id, {castle, gateDir, party, partyDir = gateDir, m
 // kit's warm plaster swatches become stone (r clearly above b, not a saturated paint colour): blue roofs, dark window
 // voids and flags keep their palette. The palette lightness still shades the stone (trims read darker).
 export const CASTLE_STONE = Object.freeze({set: 'slice:polyhaven:castle_wall_slates', mobileSet: 'slice:polyhaven:castle_wall_slates_512', tile: 2.5, normal: .85,
-  ref: .55, shade: [.55, 1.25], tint: [1.04, 1.0, .96]});
+  ref: .5, shade: [.6, 1.2], tint: [1.04, 1.0, .96]}); // ref: the linear luminance of the main wall swatch (e8b08a)
 // How much of a palette colour (sRGB 0..1) becomes stone; the same formula runs in the page's shader.
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function stoneWeight([r, g, b]) {

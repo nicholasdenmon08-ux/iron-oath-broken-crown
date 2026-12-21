@@ -40,3 +40,8 @@ body.compact #hud { top: 6px; right: 6px; display: flex; flex-direction: column;
 body.compact #credits { font-size: 9px; bottom: 3px; }
 /* round 2: after the cheap first frame the veil shrinks to a status line, so the road is visible while models load */
 #veil.thin { inset: auto 0 0 0; height: 2.2em; background: rgba(20, 18, 15, .7); font-size: 14px; }
+/* round 4 (#27d): preset lineup labels and the top banner for previews */
+.ptag { position: fixed; z-index: 2; pointer-events: none; transform: translate(-50%, -100%); padding: 1px 6px; font: 11px ui-monospace, Menlo, monospace; background: rgba(18, 15, 12, .72); border-bottom: 2px solid #d0583a; white-space: nowrap; }
+#banner.top { top: 12%; }
+#banner.top b { font-size: 18px; color: #ffb19a; }
+body.compact #banner.top { top: 9%; }

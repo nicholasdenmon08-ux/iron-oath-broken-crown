@@ -238,7 +238,7 @@ async function build3d(loaded, corridor) {
           wS = smoothstep(.05, .15, p.r - p.b) * (1. - smoothstep(.6, .75, sat)) * smoothstep(.25, .4, mx);
           vec3 sc = texture2D(tStone, suv.zy).rgb * sbw.x + texture2D(tStone, suv.xz).rgb * sbw.y + texture2D(tStone, suv.xy).rgb * sbw.z;
           sArm = texture2D(tStoneArm, suv.zy) * sbw.x + texture2D(tStoneArm, suv.xz) * sbw.y + texture2D(tStoneArm, suv.xy) * sbw.z;
-          float k = clamp(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) / ${f3(Math.pow(CS.ref, 2.2))}, ${f3(CS.shade[0])}, ${f3(CS.shade[1])});
+          float k = clamp(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) / ${f3(CS.ref)}, ${f3(CS.shade[0])}, ${f3(CS.shade[1])});
           diffuseColor.rgb = mix(diffuseColor.rgb, sc * vec3(${CS.tint.map(f3).join(', ')}) * k * mix(1., sArm.r, .8), wS); }`;
   function stoneGrade(o) {
     o.traverse(m => { if (!m.isMesh) return; m.material = gradedMats.get(m.material.uuid) ?? (() => {
@@ -371,10 +371,19 @@ async function build3d(loaded, corridor) {
   const mounted = S.snap.journey.mode === 'mounted';
   const hero = await figure(KNIGHT, 0xa89a88), party = new THREE.Group(); party.add(hero.root); world.add(party);
   // Equipment on the shared knight skeleton (lane #28: bone-attached nodes with extras.io_slot): one visible per slot.
-  const gear = {}; hero.root.traverse(o => { const slot = o.userData?.io_slot; if (slot) (gear[slot] ??= []).push(o); });
-  slice.gear = (slot, name) => { const list = gear[slot]; if (!list) return null; const pick = name ?? list[(list.findIndex(o => o.visible) + 1) % list.length].name; for (const o of list) o.visible = o.name === pick || (slot === 'shoulders'); stamp?.(); return pick; };
-  slice.gearState = () => Object.fromEntries(Object.entries(gear).map(([k, l]) => [k, l.filter(o => o.visible).map(o => o.name)]));
-  if (gear.head || gear.weapon_r) { $('gear').hidden = false; $('helm').onclick = () => slice.gear('head'); $('weapon').onclick = () => slice.gear('weapon_r'); }
+  // Round 4 (#27d): G6 sockets name their slots helmet / weapon_R, the knight's head / weapon_r: one vocabulary here.
+  // A helmet may be taken off (the cycle includes "none"); a weapon slot shows exactly one. The Helmet and Weapon
+  // buttons act on the preview figure while one is shown, else on the player's own figure.
+  const SLOT = sl => ({helmet: 'head', weapon_R: 'weapon_r', weapon_L: 'weapon_l'})[sl] ?? sl, OPTIONAL = new Set(['head']);
+  const gearOf = root => { const g = {}; root.traverse(o => { const sl = o.userData?.io_slot; if (sl) (g[SLOT(sl)] ??= []).push(o); }); return g; };
+  function swapGear(g, slot, name) { const list = g?.[slot]; if (!list) return null; const opts = [...list.map(o => o.name), ...(OPTIONAL.has(slot) ? [null] : [])], cur = list.find(o => o.visible)?.name ?? null;
+    const pick = name !== undefined ? name : opts[(opts.indexOf(cur) + 1) % opts.length]; for (const o of list) o.visible = o.name === pick || slot === 'shoulders'; return pick; }
+  let preview = null, lineup = null; // the preset previews (declared here: the gear buttons read them)
+  const gear = gearOf(hero.root);
+  slice.gear = (slot, name) => { const pick = swapGear(preview?.gear ?? gear, SLOT(slot), name); stamp?.(); return pick; };
+  slice.gearState = () => Object.fromEntries(Object.entries(preview?.gear ?? gear).map(([k, l]) => [k, l.filter(o => o.visible).map(o => o.name)]));
+  const gearButtons = () => { const g = preview?.gear ?? gear; $('gear').hidden = !(g.head || g.weapon_r); };
+  $('helm').onclick = () => slice.gear('head'); $('weapon').onclick = () => slice.gear('weapon_r'); gearButtons();
   // A rider sits: the walk clips have no seated pose, so the thighs and shins are bent after each mixer update.
   const bones = {}; hero.root.traverse(o => { if (o.isBone) bones[o.name] = o; });
   const qa = new THREE.Quaternion(), ax = new THREE.Vector3(1, 0, 0);
@@ -518,23 +527,41 @@ async function build3d(loaded, corridor) {
   // Round 3 (#27c, item 4): a close look at one System G6 crowd preset (default the armoured guard_heavy), DEV ONLY and
   // PROVISIONAL. It is a model preview placed beside the road, not a person: nothing is sent to the server, it has no
   // name and never enters the people panel, and the stamp says so. Live-world figures still come only from the server.
-  let preview = null;
+  // Round 4 (#27d): preset 'loadout' is the equipment-swap figure (g6_<sex>_loadout: heavy guard, helmet, shield and two
+  // right-hand weapons on their io_slot sockets); gait 'walk' cycles the retargeted walk IN PLACE, side-on.
+  const presetId = (preset, gender) => { if (preset === 'loadout') return `slice:g6-walk:g6_${gender}_loadout`; const id0 = `slice:g6-crowd:g6_${gender}_${preset}`; return S.models.has(C.walkBodyId(id0)) ? C.walkBodyId(id0) : id0; };
+  function previewSpot(k = 9, off = 3.2) { const a = C.pointAlong(route, Math.max(0, Math.min(routeLen, drawnAt + k * facing))), side = [-a.dir[1], a.dir[0]]; return {a, side, x: a.p[0] + side[0] * off, z: a.p[1] + side[1] * off}; }
   slice.previewPreset = async (preset = 'guard_heavy', gender = 'male', gait = 'idle') => {
-    const id0 = `slice:g6-crowd:g6_${gender}_${preset}`, id = S.models.has(C.walkBodyId(id0)) ? C.walkBodyId(id0) : id0; if (!C.CROWD_PRESETS.includes(preset) || !S.models.has(id)) return null;
-    if (preview) world.remove(preview.root);
+    const id = presetId(preset, gender); if (!(C.CROWD_PRESETS.includes(preset) || preset === 'loadout') || !S.models.has(id)) return null;
+    clearPreviews();
     preview = await figure(id, 0x888888, 1.8); preview.preset = gender + ' ' + preset + (gait === 'walk' ? ' walk cycle in place' : ''); world.add(preview.root);
-    const a = C.pointAlong(route, Math.min(routeLen, drawnAt + 9 * facing)), side = [-a.dir[1], a.dir[0]], x = a.p[0] + side[0] * 3.2, z = a.p[1] + side[1] * 3.2;
-    preview.root.position.set(x, height(x, z), z); preview.root.rotation.y = Math.atan2(-side[0], -side[1]) + (gait === 'walk' ? Math.PI / 2 : .45); preview.gait = gait; play(preview, gait, gait === 'walk' ? preview.natural.walk : 0, 0); // round 4: 'walk' cycles the clip IN PLACE, side-on focusShadow([x, z]);
+    preview.gear = gearOf(preview.root); if (preview.gear.weapon_r) swapGear(preview.gear, 'weapon_r', preview.gear.weapon_r[0].name); gearButtons();
+    const {a, side, x, z} = previewSpot();
+    preview.root.position.set(x, height(x, z), z); preview.root.rotation.y = Math.atan2(-side[0], -side[1]) + (gait === 'walk' ? Math.PI / 2 : .45); preview.gait = gait; play(preview, gait, gait === 'walk' ? preview.natural.walk : 0, 0); focusShadow([x, z]);
     const cx = x - side[0] * 2.6 + a.dir[0] * -.9 * facing, cz = z - side[1] * 2.6 + a.dir[1] * -.9 * facing;
     station = 'preset'; stationOffset = null; camera.position.set(cx, height(cx, cz) + 1.55, cz); camera.fov = 34; camera.updateProjectionMatrix(); camera.lookAt(x, height(x, z) + 1.05, z);
-    partyKey.position.set(cx, height(cx, cz) + 2.2, cz); stamp(); await frames(6); return {preset: preview.preset, glb: preview.glb, clips: preview.clips, walkClip: preview.walkClip ?? null, natural: preview.natural};
+    partyKey.position.set(cx, height(cx, cz) + 2.2, cz); stamp(); await frames(6); return {preset: preview.preset, glb: preview.glb, clips: preview.clips, walkClip: preview.walkClip ?? null, natural: preview.natural, gear: slice.gearState()};
   };
+  // Rank and silhouette: presets side by side (models, not people), idle, one fixed camera fitted to all of them at any
+  // aspect, each labelled PROVISIONAL PRESET PREVIEW. Nothing enters the panel or the server.
+  slice.previewLineup = async (presets = ['villager_a', 'soldier_medium', 'guard_heavy'], gender = 'male') => {
+    clearPreviews(); const {a, side, x, z} = previewSpot(10, 4), along = [a.dir[0] * facing, a.dir[1] * facing], figs = [];
+    for (const [i, pr] of presets.entries()) { const id = presetId(pr, gender); if (!S.models.has(id)) continue; const f = await figure(id, 0x888888, 1.8), k = (i - (presets.length - 1) / 2) * 1.25, px = x + along[0] * k, pz = z + along[1] * k;
+      f.root.position.set(px, height(px, pz), pz); f.root.rotation.y = Math.atan2(-side[0], -side[1]); play(f, 'idle', 0, 0); f.preset = pr; f.label = document.createElement('div'); f.label.className = 'ptag'; f.label.textContent = pr.replace('_', ' '); document.body.append(f.label); world.add(f.root); figs.push(f); }
+    if (!figs.length) return null;
+    lineup = {figs}; const base = Math.min(...figs.map(f => f.root.position.y)), corners = C.boxCorners([x, z], along, (presets.length - 1) / 2 * 1.25 + .55, .4, base, base + 1.95);
+    const s0 = {pos: [x - side[0] * 6, z - side[1] * 6], h: 1.5, look: [x, z], lookH: 1.0, fov: 30}, s = C.fitShot(s0, {aspect: camera.aspect, corners, ground: height, insets: overlays()});
+    station = 'lineup'; stationOffset = null; setCamera(s, true); partyKey.position.set(x - side[0] * 3, base + 2.4, z - side[1] * 3); focusShadow([x, z]);
+    $('bannerTitle').textContent = 'PROVISIONAL PRESET PREVIEW'; $('bannerSub').textContent = 'models, not people in the world \u00b7 ' + gender + ' \u00b7 ' + tier.name; $('banner').classList.add('on', 'top');
+    stamp(); await frames(8); return {presets: figs.map(f => f.preset), glb: figs.map(f => f.glb), tier: tier.name, fit: s.fit};
+  };
+  function clearPreviews() { if (preview) world.remove(preview.root); preview = null; if (lineup) { for (const f of lineup.figs) { world.remove(f.root); f.label.remove(); } lineup = null; $('banner').classList.remove('on', 'top'); } gearButtons(); }
   // Round 4 (#27d): a close look at a person the server shows WALKING on the road (the retargeted walk clip at true
   // pace), the camera travelling beside them. Null when nobody drawn is walking (captures then use the preview walk).
   let walker = null;
   slice.viewWalker = async () => { const f = [...figures.values()].find(x => x.moving && (x.speed ?? 0) > .2 && x.root.visible); if (!f) return null; walker = f; station = 'walker'; stationOffset = null; stamp(); await frames(30);
     return {key: f.person.key, preset: f.preset, speed: Math.round((f.speed ?? 0) * 100) / 100, clip: f.current?.getClip().name ?? null, walkClip: f.walkClip ?? null, natural: f.natural.walk}; };
-  slice.clearPreview = () => { if (preview) world.remove(preview.root); preview = null; slice.freeCamera(); };
+  slice.clearPreview = () => { clearPreviews(); slice.freeCamera(); };
   // ---------- loop ----------
   function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (rt) { const pr = renderer.getPixelRatio(); rt.setSize(Math.round(w * pr), Math.round(h * pr)); } if (station && C.STATION_IDS.includes(station)) slice.setStation(station); }
   addEventListener('resize', resize); resize();
@@ -552,7 +579,7 @@ async function build3d(loaded, corridor) {
     play(hero, mounted ? 'ride' : gaitNow.gait, gaitNow.speed, t); hero.mixer?.update(dt); if (mounted && hero.mixer) seat();
     if (horse?.mixer) { const c = gaitNow.gait === 'canter' ? horse.clips.run : gaitNow.speed > 0 ? horse.clips.walk : horse.clips.idle; if (c && horse.cur !== c) { horse.mixer.stopAllAction(); horse.mixer.clipAction(c).play(); horse.cur = c; } horse.mixer.update(dt * Math.max(.3, C.clipRate(gaitNow.speed, gaitNow.gait === 'canter' ? 6 : 2.1))); }
     else if (horse) { const w = t * 7 * Math.max(.4, gaitNow.speed / 2.1), amp = gaitNow.speed > 0 ? .45 : 0; horse.root.userData.legs.forEach((l, i) => { l.rotation.x = Math.sin(w + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * amp; }); }
-    if (preview?.mixer) preview.mixer.update(dt);
+    if (preview?.mixer) preview.mixer.update(dt); if (lineup) for (const f of lineup.figs) f.mixer?.update(dt);
     for (const f of figures.values()) f.dt = dt;
     placePeople();
     for (const f of figures.values()) { const sp = f.speed ?? 0; play(f, sp > .2 ? (sp > 3 ? 'run' : 'walk') : 'idle', sp, t); f.mixer?.update(dt); }
@@ -584,7 +611,7 @@ async function build3d(loaded, corridor) {
   }
   function moment(p) {
     const nearGate = !toTownEnd && Math.hypot(p[0] - gate[0], p[1] - gate[1]) < C.GATE_MOMENT.near, which = S.ended ? (toTownEnd ? 'town' : 'gate') : nearGate ? 'gate' : null;
-    if (which && momentShown !== which) { momentShown = which; const m = C.arrivalMoment({toTown: which === 'town', townName: corridor.town.name ?? 'Juniperwatercross'}); banner(m.title, m.sub); momentUntil = performance.now() + C.GATE_MOMENT.hold; slice.moment = {...m, at: which, t: Date.now()}; }
+    if (which && momentShown !== which) { momentShown = which; const m = C.arrivalMoment({toTown: which === 'town', castleName: corridor.castle.name ?? 'Castle Delmont', townName: corridor.town.name ?? 'Juniperwatercross'}); banner(m.title, m.sub); momentUntil = performance.now() + C.GATE_MOMENT.hold; slice.moment = {...m, at: which, t: Date.now()}; }
     gateCam = momentShown && performance.now() < momentUntil && !S.dialogue ? momentCamera(momentShown) : null;
   }
   slice.showMoment = () => { momentShown = null; momentUntil = 0; return slice.moment ?? null; };
@@ -600,6 +627,7 @@ async function build3d(loaded, corridor) {
   // A name tag over the person in focus (tapped in the 3D view) or, failing that, the one who stopped you.
   const tagV = new THREE.Vector3();
   function placeTag() {
+    if (lineup) for (const f of lineup.figs) { tagV.copy(f.root.position).setY(f.root.position.y + 2.0).project(camera); f.label.style.left = ((tagV.x + 1) / 2 * innerWidth) + 'px'; f.label.style.top = ((1 - tagV.y) / 2 * innerHeight) + 'px'; }
     const key = S.focus ?? S.dialogue?.key ?? S.people.find(p => p.kind === 'encounter')?.key, f = key ? figures.get(key) : null, el = $('tag');
     if (!f || !f.root.visible) { el.hidden = true; return; }
     tagV.copy(f.root.position).setY(f.root.position.y + 2.05).project(camera);
@@ -629,7 +657,7 @@ async function build3d(loaded, corridor) {
   function stamp() {
     const snap = S.snap, j = snap.journey, hour = C.fractionalHour(snap), p = snap.presentation ?? {};
     $('short').hidden = false; $('short').textContent = `\u00b7 ${station ?? (S.camera === 'first' ? 'first person' : 'third person')} \u00b7 ${tier.name}${S.ended ? ' \u00b7 arrived' : ''}`;
-    $('what').textContent = `Lane #27 vertical slice \u00b7 ${corridor.label} \u00b7 ${tier.name} [${TIER_PICK.reason}] (WebGL2) \u00b7 ${gateCam && !station ? 'ARRIVAL MOMENT (' + momentShown + ') \u00b7 ' : ''}${S.dialogue?.key && !station && figures.has(S.dialogue.key) && S.camera === 'third' ? 'dialogue two-shot \u00b7 ' : ''}${station === 'preset' && preview ? 'PROVISIONAL PRESET PREVIEW: G6 ' + preview.preset + ' (a model, not a person in the world)' : station ? station + ' ' + (C.STATION_NAMES[station] ?? 'close view') + (fitted?.id === station && (fitted.back > 0 || fitted.fov > 0) ? ` (fitted to ${fitted.aspect}: fov ${fitted.fov.toFixed(0)}\u00b0, back ${fitted.back} m)` : '') : S.camera === 'first' ? 'first person' : 'third person'} \u00b7 ${mounted ? 'mounted' : 'on foot'}`;
+    $('what').textContent = `Lane #27 vertical slice \u00b7 ${corridor.label} \u00b7 ${tier.name} [${TIER_PICK.reason}] (WebGL2) \u00b7 ${gateCam && !station ? 'ARRIVAL MOMENT (' + momentShown + ') \u00b7 ' : ''}${S.dialogue?.key && !station && figures.has(S.dialogue.key) && S.camera === 'third' ? 'dialogue two-shot \u00b7 ' : ''}${station === 'lineup' && lineup ? 'PROVISIONAL PRESET PREVIEW: G6 lineup ' + lineup.figs.map(f => f.preset).join(' / ') + ' (models, not people in the world)' : station === 'preset' && preview ? 'PROVISIONAL PRESET PREVIEW: G6 ' + preview.preset + ' (a model, not a person in the world)' + (preview.gear?.head || preview.gear?.weapon_r ? ' \u00b7 gear ' + Object.values(slice.gearState()).flat().filter(n => /helmet|wep_/.test(n)).join(', ') : '') : station ? station + ' ' + (C.STATION_NAMES[station] ?? 'close view') + (fitted?.id === station && (fitted.back > 0 || fitted.fov > 0) ? ` (fitted to ${fitted.aspect}: fov ${fitted.fov.toFixed(0)}\u00b0, back ${fitted.back} m)` : '') : S.camera === 'first' ? 'first person' : 'third person'} \u00b7 ${mounted ? 'mounted' : 'on foot'}`;
     $('truth').textContent = `server: day ${snap.day} \u00b7 ${hour.toFixed(2)} h ${snap.light.phase} \u00b7 ${snap.weather.condition}/${snap.weather.season}${snap.weatherSource === 'state' ? ' (today, from /state)' : ''} \u00b7 sky ${W.mode === 'flat' ? W.condition + ' dome' : 'physical'} \u00b7 light ${set} \u00b7 sun ${sunInfo.elevation.toFixed(1)}\u00b0 \u00b7 progress ${(j.progress * 100).toFixed(1)}% \u2192 ${j.destinationName ?? '?'}${S.ended ? ' (journey ended)' : ''} \u00b7 pace ${p.moving ? (p.walkSpeed * (p.animationRate || 1)).toFixed(2) + ' m/s' : 'resting'} \u00b7 stage ${STAGE.toFixed(0)} m/unit${onCorridor ? '' : ' \u00b7 NOT ON CORRIDOR'} \u00b7 castle ${castleProxy ? 'PROXY (kit models unavailable)' : 'Kenney kit'} \u00b7 town ${townCount} Quaternius pieces \u00b7 figure ${hero.glb ? 'GLB' : 'MANNEQUIN placeholder'} \u00b7 crowd ${figures.size}${crowdCapped ? ' (+' + crowdCapped + ' in panel only)' : ''} \u00b7 ${precip ? precip.kind + ' ' + precip.drops + ' streaks' : 'no precipitation drawn'} \u00b7 road ${slice.road?.surface ?? '?'}${mounted ? ' \u00b7 horse ' + (horse.mixer ? 'GLB' : 'PROXY placeholder') : ''} \u00b7 ${FREEZE ? 'frozen snapshot' : 'live'} \u00b7 build ${BUILD}`;
   }
   // ---------- warm-up behind the veil (as #26 round 3) ----------
