@@ -41,8 +41,8 @@ test('names: the selected place, then the capitals near you and the middle of th
 });
 
 test('a name never collides with its own glyph (the first capture batch showed 0 names on a phone kingdom view)', () => {
-  for (const [compact, phone] of [[true, true], [false, true], [false, false]]) {
-    const {half, pad, gap} = nameSpacing(compact, phone), x = 200, y = 300;
+  for (const [compact, phone, band] of [[true, true, 'continent'], [false, true, 'region'], [false, true, 'local'], [false, false, 'region']]) {
+    const {half, pad, gap} = nameSpacing(compact, phone, band), x = 200, y = 300;
     const own = {l: x - half, t: y - half, r: x + half, b: y + half};
     for (const side of ['bottom', 'top', 'right', 'left']) {
       const p = placeLabels([{id: 'a', x, y, w: 90, h: 14, gap, priority: 0, sides: [side]}], {width: 400, height: 600, pad, obstacles: [own]});
@@ -84,8 +84,9 @@ test('local zoom: a name whose box collides with nothing is always placed (Dunme
   // the chief place nearest you is always named, also in a close view with no capital
   assert.deepEqual([...keyCapitals([{id: 'town', rank: 1, x: 10, y: 10}, {id: 'v', rank: 5, x: 12, y: 10}, {id: 'far', rank: 1, x: 300, y: 300}], {self: [11, 11]})], ['town']);
   // the phone local spacing is the earlier one (gap 8, keep-out 4, pad 3) and a free name is placed on its preferred side
-  const {half, pad, gap} = nameSpacing(false, true);
-  assert.deepEqual([half, pad, gap], [4, 3, 8]);
+  assert.deepEqual(Object.values(nameSpacing(false, true, 'region')), [4, 3, 8], 'phone kingdom spacing unchanged');
+  const {half, pad, gap} = nameSpacing(false, true, 'local');
+  assert.deepEqual([half, pad, gap], [4, 2, 8], 'phone local packs names as a desktop does');
   const places = [[80, 200], [300, 200], [80, 500], [300, 500]], dots = places.map(([x, y]) => ({l: x - half, t: y - half, r: x + half, b: y + half}));
   const p = placeLabels(places.map(([x, y], i) => ({id: 'p' + i, x, y, w: 120, h: 14, gap, priority: i})), {width: 390, height: 844, pad, obstacles: dots});
   for (let i = 0; i < places.length; i++) assert.equal(p.get('p' + i)?.side, 'bottom', 'p' + i + ' placed below its glyph');

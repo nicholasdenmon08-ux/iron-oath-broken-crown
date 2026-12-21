@@ -370,9 +370,9 @@ export function namePriority(type, order = 0, {selected = false, key = false} = 
 }
 // Glyph keep-out (half size), collision padding and label gap: a name must clear other glyphs but never its own,
 // so the gap always exceeds the keep-out plus padding. A phone continent view spaces names further apart.
-export function nameSpacing(compact, phone) {
-  const half = compact ? 7 : 4, pad = compact ? 4 : phone ? 3 : 2;
-  return {half, pad, gap: half + pad + (compact ? 2 : 1)};
+export function nameSpacing(compact, phone, band = 'region') {
+  const half = compact ? 7 : 4, pad = compact ? 4 : phone && band !== 'local' ? 3 : 2; // local zoom packs names as on a desktop
+  return {half, pad, gap: compact ? half + pad + 2 : 8};
 }
 // A name needs its glyph to have survived glyph collision at the continent and kingdom zooms (that is what thins
 // them out); at local zoom nothing is crowded, so every place with room for its name is named.
@@ -1099,7 +1099,7 @@ export async function mountAtlas(ctx) {
     // every kingdom keeps its name on screen: centred on its heartland, else just below or above it, clear of the controls
     // the selected place and the nearby capitals are named first, clear only of the controls: always legible
     // a label must clear other glyphs but never its own: its gap stays wider than the glyph keep-out plus padding
-    const compact = phone() && host.dataset.zoomBand === 'continent', {half, pad, gap} = nameSpacing(compact, phone());
+    const compact = phone() && host.dataset.zoomBand === 'continent', {half, pad, gap} = nameSpacing(compact, phone(), host.dataset.zoomBand);
     const cands = [], dots = [];
     for (const [id, m] of nameLabels) {
       const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement());
