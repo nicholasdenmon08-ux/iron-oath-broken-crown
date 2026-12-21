@@ -8,6 +8,7 @@ import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, ch
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=4';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
+import {mountRerouteBanner} from './reroute-banner.js?v=1';
 import {buildIsoTown, prepaintTown} from './iso-town.js?v=18';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
 import {styleFor} from './regional-styles.js?v=2';
@@ -129,6 +130,7 @@ async function createInstance(host, ctx) {
   const root = el('section', {className: 'ioTown'}); root.setAttribute('aria-label', 'Settlement view');
   root.innerHTML = '<div class="ioTownHead"></div><div class="ioTownStage" tabindex="0" aria-label="Settlement scene. Arrow keys move you, or pan when you are not here. Plus and minus zoom. Enter uses the nearest door."></div><div class="ioTownPanel" aria-live="polite"></div><details class="ioTownList" open><summary>Places and people here</summary><div></div></details>';
   const head = root.querySelector('.ioTownHead'), stage = root.querySelector('.ioTownStage'), panel = root.querySelector('.ioTownPanel'), list = root.querySelector('.ioTownList div');
+  let tripOutcome = null; // #21: the last journey action's result, kept on the travelling card across re-renders
   let view = null, ex = null, map = null, room = null, venue = null, game = null, selected = null, destroyed = false, libView = null, inside = null, insideView = null;
   let talk = null; // a conversation in progress stays in the scene across re-reads and page renders until the player closes it
   const api = (p, b) => ctx.api(p, b);
@@ -208,21 +210,7 @@ async function createInstance(host, ctx) {
     }
     const j = ex?.journey;
     if (j) {
-      // #21 travelling state from the journey record (exploration.js: destination, departed, due) and the named journey
-      // in /state (army.journey.destinationName). route.from/to/via are road-network node ids: never shown to players.
-      const named = window.__ioLastState?.army?.journey ?? ctx.state?.army?.journey ?? null;
-      const to = j.destinationName ?? named?.destinationName ?? view.establishments.find(e => e.id === j.destination)?.name ?? (j.destination === view.place.id ? view.place.name : 'your destination');
-      const total = Math.max(1, (j.due ?? view.day) - (j.departed ?? view.day)), done = Math.min(total, Math.max(0, view.day - (j.departed ?? view.day))), left = Math.max(0, (j.due ?? view.day) - view.day);
-      const card = el('div', {className: 'ioTownTravel ioCard'}); card.setAttribute('role', 'status');
-      card.append(el('h4', {textContent: 'Travelling to ' + to}));
-      const from = j.originName ?? named?.originName ?? null;
-      card.append(el('p', {className: 'ioNote', textContent: (from ? 'From ' + from + '. ' : '') + 'You are on the road: towns, people and buildings open again when you arrive.'}));
-      const bar = el('div', {className: 'ioTownTrip'}); for (const [k, x] of [['role', 'progressbar'], ['aria-valuemin', '0'], ['aria-valuemax', String(total)], ['aria-valuenow', String(done)], ['aria-label', 'Journey progress']]) bar.setAttribute(k, x);
-      const fill = el('span'); fill.style.width = Math.round(100 * done / total) + '%'; bar.append(fill); card.append(bar);
-      card.append(el('p', {textContent: 'Day ' + done + ' of ' + total + ' on the road · arrives on day ' + j.due + (left ? ' · ' + left + (left === 1 ? ' day' : ' days') + ' to go' : ' · arriving today') + ' (today is day ' + view.day + ').'}));
-      head.append(card);
-      actionButton(card, 'Turn back from the journey', () => api('/army', {action: 'turn-back'}));
-      card.append(nav('Follow the journey on the atlas', 'Map'));
+      head.append(travelCard(j, ex?.journeyView ?? view.journeyView ?? null));
     } else if (v.marching) {
       head.append(el('p', {className: 'ioTownAway', textContent: 'Your army is on the march. Halt it to make camp where the column stands; you can then walk the streets and enter buildings while it holds camp.'}));
       actionButton(head, 'Halt the march and make camp', async () => { await api('/army', {action: 'cancel'}); try { await api('/army', {action: 'encamp'}); } catch (e) { flash('The march is halted. The army could not make camp here: ' + e.message, true); } });
@@ -375,21 +363,96 @@ async function createInstance(host, ctx) {
   }
   function regardWord(t) { return t >= 75 ? 'devoted' : t >= 60 ? 'warm' : t >= 45 ? 'cordial' : t >= 25 ? 'reserved' : 'wary'; }
   function regard(t) { if (t == null) return ''; const w = regardWord(t); return {devoted: 'They hold you in deep regard.', warm: 'They are warm towards you.', cordial: 'They are cordial with you.', reserved: 'They are reserved with you.', wary: 'They are wary of you.'}[w]; }
+  // #21 + #23: the travelling state, read from the server's journey view model (travel-view.js journeyView:
+  // from/to/near/via names, heading, day N of M, arrival, reroute and turn-back offers with their own words). The raw
+  // journey record is only a fallback for an older server; its route ids are road-network nodes and never shown.
+  // where each road activity is done (nav-shell page names); the journey's own choices are on this card
+  const ROAD_PAGES = {letters: 'People of the realm', household: 'Family', governance: 'Governance', reading: 'Guilds & contracts', equipment: 'Health & gear'};
+  function travelCard(j, jv) {
+    const named = window.__ioLastState?.army?.journey ?? ctx.state?.army?.journey ?? null;
+    const to = jv?.to?.name ?? named?.destinationName ?? view.establishments.find(e => e.id === j.destination)?.name ?? (j.destination === view.place.id ? view.place.name : 'your destination');
+    const total = jv?.totalDays ?? Math.max(1, (j.due ?? view.day) - (j.departed ?? view.day));
+    const dayN = jv?.dayOfJourney ?? Math.min(total, Math.max(1, view.day - (j.departed ?? view.day) + 1));
+    const due = jv?.arrivalDay ?? j.due, left = jv?.daysRemaining ?? Math.max(0, due - view.day);
+    const card = el('div', {className: 'ioTownTravel ioCard'}); card.setAttribute('role', 'region'); card.setAttribute('aria-label', 'Your journey');
+    card.append(el('h4', {textContent: (jv?.returning ? 'Returning to ' : 'Travelling to ') + to + (jv?.to?.kingdom ? ', ' + jv.to.kingdom : '')}));
+    const where = [jv?.from?.name ? 'From ' + jv.from.name : null, jv?.heading ? 'heading ' + jv.heading : null,
+      jv?.via?.length ? 'by way of ' + jv.via.join(', ') : null].filter(Boolean).join(' \u00b7 ');
+    if (where) card.append(el('p', {className: 'ioNote ioTripWhere', textContent: where + '.'}));
+    if (jv?.near?.name) card.append(el('p', {className: 'ioNote ioTripNear', textContent: (jv.near.name === jv.from?.name ? 'Just out of ' : 'Now near ') + jv.near.name + '.'}));
+    const bar = el('div', {className: 'ioTownTrip'}); for (const [k, x] of [['role', 'progressbar'], ['aria-valuemin', '0'], ['aria-valuemax', String(total)], ['aria-valuenow', String(dayN)], ['aria-label', 'Journey: day ' + dayN + ' of ' + total]]) bar.setAttribute(k, x);
+    const fill = el('span'); fill.style.width = Math.round(100 * (jv?.progress ?? Math.max(0, dayN - 1) / total)) + '%'; bar.append(fill); card.append(bar);
+    const at = jv?.arrivesAt ? new Date(jv.arrivesAt) : null;
+    card.append(el('p', {className: 'ioTripDay', textContent: 'Day ' + dayN + ' of ' + total + ' \u00b7 arrives on day ' + due + (at && !isNaN(at) ? ' (about ' + at.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + ')' : '') + (left ? ' \u00b7 ' + left + (left === 1 ? ' day' : ' days') + ' to go' : ' \u00b7 arriving today') + '.'}));
+    card.append(el('p', {className: 'ioNote', textContent: 'You are on the road: towns, people and buildings open again when you arrive.'}));
+    if (tripOutcome && Date.now() - tripOutcome.at < 300000) card.append(tripBox(tripOutcome));
+    const acts = el('div', {className: 'ioTripActs'}); card.append(acts);
+    const offer = (o, label, action, fallbackWhy) => {
+      const row = el('div', {className: 'ioTripOffer'}); acts.append(row);
+      const b = actionButton(row, label, () => api('/army', {action}));
+      b.dataset.ioKey = 'journey:' + action;
+      if (o?.text) row.append(el('p', {className: 'ioNote', textContent: o.text}));
+      if (o && !o.available) { b.disabled = true; b.dataset.ioLocked = '1'; b.setAttribute('aria-disabled', 'true'); row.append(el('p', {className: 'ioWhy', textContent: o.text ?? fallbackWhy})); }
+      return b;
+    };
+    if (jv) {
+      const rr = offer(jv.reroute, jv.reroute?.available ? 'Take the shorter road (arrive day ' + jv.reroute.arrivalDay + ')' : 'Take a shorter road', 'reroute', 'No shorter road from here: this is already the best road.');
+      mountRerouteBanner(card, jv, {run: () => rr.click()}); // one-time notice, the same server offer
+      if (jv.stop) offer(jv.stop, jv.stop.available ? 'Stop at ' + (jv.stop.at?.name ?? 'the next place') + ' (arrive day ' + jv.stop.arrivalDay + ')' : 'Stop at the next place', 'stop', 'There is no place to stop before your destination.');
+      const tb = jv.turnBack;
+      offer(tb, tb?.kind === 'stay' ? 'Stay at ' + (tb.to?.name ?? 'where you are') : tb?.available ? 'Turn back to ' + (tb.to?.name ?? 'where you set out') : 'Turn back', 'turn-back', 'You cannot turn back now.');
+    } else actionButton(acts, 'Turn back from the journey', () => api('/army', {action: 'turn-back'}));
+    acts.append(nav('Follow the journey on the atlas', 'Map'));
+    // #23 roadActivities: what can be done on the road, each opening where it is done; the rest say why not
+    const can = (jv?.activities ?? []).filter(x => x.key !== 'route');
+    if (can.length) {
+      const box = el('details', {className: 'ioTripCan'}); box.open = !root.dataset.ioTripCanClosed;
+      box.ontoggle = () => { if (box.open) delete root.dataset.ioTripCanClosed; else root.dataset.ioTripCanClosed = '1'; };
+      box.append(el('summary', {textContent: 'On the road you can…'}));
+      const ul = el('ul', {className: 'ioTripCanList'}); box.append(ul);
+      for (const x of can) {
+        const li = el('li', {className: x.available ? 'ioCan' : 'ioCannot'}); ul.append(li);
+        const page = ROAD_PAGES[x.key];
+        if (x.available && page) { const b = nav(x.label, page); b.dataset.ioKey = 'road:' + x.key; li.append(b); }
+        else if (x.available && x.key === 'encounter') li.append(el('span', {textContent: x.label + ' (above).'}));
+        else if (x.available) li.append(el('span', {textContent: x.label}));
+        else { const b = el('button', {type: 'button', textContent: x.label, disabled: true}); b.setAttribute('aria-describedby', 'ioWhy-' + x.key); li.append(b, el('p', {className: 'ioWhy', id: 'ioWhy-' + x.key, textContent: x.why ?? 'Not available on the road.'})); }
+      }
+      card.append(box);
+    }
+    return card;
+  }
+  function tripBox(o) { // same markup as action-outcome.js results (mark, body, changes, dismiss)
+    const box = el('div', {className: 'ioOutcome ioTripOutcome ' + (o.error ? 'err' : 'ok')}); box.setAttribute('role', o.error ? 'alert' : 'status');
+    const mark = el('span', {className: 'ioOutcomeMark', textContent: o.error ? '!' : '\u2713'}); mark.setAttribute('aria-hidden', 'true');
+    const body = el('div', {className: 'ioOutcomeBody'}); body.append(el('strong', {textContent: o.title}));
+    for (const line of o.lines ?? []) body.append(el('p', {textContent: line}));
+    if (o.changes?.length) { const c = el('p', {className: 'ioOutcomeChanges'}); for (const x of o.changes) c.append(el('span', {textContent: x})); body.append(c); }
+    const tools = el('div', {className: 'ioOutcomeTools'});
+    const x = el('button', {type: 'button', className: 'ioOutcomeX', textContent: '\u00d7'}); x.setAttribute('aria-label', 'Dismiss this result');
+    x.onclick = () => { tripOutcome = null; box.remove(); }; tools.append(x);
+    box.append(mark, body, tools);
+    return box;
+  }
+  function showTrip(o) { tripOutcome = {...o, at: Date.now()}; const card = root.querySelector('.ioTownTravel'); if (!card) return false; card.querySelector('.ioTripOutcome')?.remove(); card.querySelector('.ioTripActs')?.before(tripBox(tripOutcome)); return true; }
   function actionButton(parent, label, run, {confirmText} = {}) {
     const b = el('button', {type: 'button', textContent: label, className: 'ioTownAct'});
     b.onclick = async () => {
       if (confirmText && !(await (await import('/ui-kit.js')).askConfirm(confirmText))) return;
-      b.disabled = true; const status = document.getElementById('status');
+      if (b.dataset.ioLocked || b.getAttribute('aria-busy') === 'true') return;
+      const trip = !!b.closest('.ioTownTravel');
+      b.disabled = true; b.setAttribute('aria-busy', 'true'); b.classList.add('ioPending'); const status = document.getElementById('status');
       // #21: say what the server did (its reply, the journal entry, the gold/food it changed), read after the refresh
       const before = window.__ioLastState, log0 = (window.__ioPostLog ?? []).length;
       try {
         await run(); if (status) status.textContent = ''; await load(); await ctx.onChanged?.();
         const m = await window.ioOutcomeUi?.().catch(() => null);
         const o = m?.describeOutcome({label, before, after: window.__ioLastState, responses: (window.__ioPostLog ?? []).slice(log0).map(x => x.d)});
-        flash(o ? [o.title, ...o.lines, ...o.changes].join(' \u00b7 ') : label + ' \u2014 done.');
+        if (trip) showTrip({title: o?.title ?? label, lines: o?.lines ?? [], changes: o?.changes ?? []});
+        if (!trip || !root.querySelector('.ioTownTravel')) flash(o ? [o.title, ...o.lines, ...o.changes].join(' \u00b7 ') : label + ' \u2014 done.');
       }
-      catch (e) { if (status) status.textContent = e.message; flash(e.message, true); }
-      finally { b.disabled = false; }
+      catch (e) { if (status) status.textContent = trip ? '' : e.message; if (!(trip && showTrip({error: true, title: label + ' \u2014 not done', lines: [e.message.charAt(0).toUpperCase() + e.message.slice(1)]}))) flash(e.message, true); }
+      finally { b.disabled = false; b.removeAttribute('aria-busy'); b.classList.remove('ioPending'); }
     };
     parent.append(b); return b;
   }

@@ -41,7 +41,7 @@ test('success shows the meaningful in-world result and the updated state, never 
 test('accepted with nothing visible changed says exactly that (no fake success)', () => {
   const o = describeOutcome({label: 'Save standing orders', before: st({}), after: st({}), responses: [{ok: true}]});
   assert.equal(o.accepted, true);
-  assert.match(o.lines[0], /The world accepted it\. Your gold, provisions, soldiers and holdings are unchanged/);
+  assert.match(o.lines[0], /The server recorded it, but it changed none of your gold, provisions, soldiers, skills, items or holdings/);
   assert.doesNotMatch(o.lines.join(' '), /done/i);
 });
 
@@ -203,15 +203,17 @@ test('a person already beside you is never offered "travel here"; proposals show
 test('travelling is one explicit state in the settlement view; counts distinguish notable people from population', () => {
   const src = read('settlement-client.js'), ui = read('integration-ui.js');
   assert.match(src, /if \(!travelling\) head\.append\(el\('p', \{className: 'ioTownStatus/, 'no "Visited today" while on the road');
-  assert.match(src, /'Day ' \+ done \+ ' of ' \+ total \+ ' on the road · arrives on day ' \+ j\.due/);
-  assert.match(src, /'Travelling to ' \+ to/);
+  assert.match(src, /'Day ' \+ dayN \+ ' of ' \+ total \+ ' \\u00b7 arrives on day ' \+ due/);
+  assert.match(src, /\(jv\?\.returning \? 'Returning to ' : 'Travelling to '\) \+ to/);
+  assert.match(src, /travelCard\(j, ex\?\.journeyView \?\? view\.journeyView \?\? null\)/);
   assert.doesNotMatch(src, /j\.route\?\.(to|from|via)/, 'route node ids are never shown');
   assert.match(src, /named\?\.destinationName/);
   assert.doesNotMatch(src, /'Turn back and stay here'/);
   assert.match(src, /'notable person', 'notable people'\) \+ ' here now'/);
   assert.match(src, /'about ' \+ Number\(r\.population\)\.toLocaleString\(\) \+ ' people in ' \+ r\.name/);
   assert.doesNotMatch(src, /' named ' \+ \(view\.presentCount === 1/);
-  assert.match(ui, /ex\.journey \? ' \\u2014 where you set out' : ' \\u2014 you are here'/);
+  assert.match(ui, /ex\.journey \? ' \\u2014 nearest on your road' : ' \\u2014 you are here'/);
+  assert.match(ui, /const nearId = ex\.journey \? ex\.journeyView\?\.near\?\.id : null;/);
   assert.match(ui, /\.ioTownTravelling \.ioTownStage/);
   // the fields used exist on the server's journey record and settlement view
   assert.match(read('exploration.js'), /journeys\[id\]=\{destination,origin:a\.regionId,due:w\.day\+route\.days,departed:w\.day,food:route\.food,route:storedRoute\(route\)\}/);
@@ -224,4 +226,114 @@ test('professions and service gates mirror their engines', () => {
   assert.match(read('service.js'), /case 'leave':\{const q=s\.ties\[id\];if\(!q\)throw Error\('no patron'\)/);
   assert.match(read('service.js'), /const q=s\.requests\[b\.other\];if\(q\?\.lord!==id\)throw Error\('request unavailable'\)/);
   assert.match(read('mobile.html'), /const building=await uiPrompt\('Building ID'\);if\(!building\)return;/, 'cancelling the workshop prompt sends nothing');
+});
+
+test('the location line names a personal journey instead of the town left behind', async () => {
+  const {statusLine} = await import('../nav-shell.js');
+  assert.equal(statusLine({actor: {}, army: {journey: {destinationName: 'Fernfieldgate', arrivalDay: 3}}}).duty, 'Travelling to Fernfieldgate · arrives day 3');
+});
+
+test('the travelling card reads the server journey view: names, heading, day N of M, reroute and turn back with the server words', () => {
+  const src = read('settlement-client.js');
+  for (const f of ['jv?.to?.name', 'jv?.from?.name', 'jv?.heading', 'jv?.via?.length', 'jv?.near?.name', 'jv?.totalDays', 'jv?.dayOfJourney', 'jv?.arrivalDay', 'jv?.progress', 'jv.reroute', 'jv.turnBack'])
+    assert.ok(src.includes(f), f);
+  assert.match(src, /api\('\/army', \{action\}\)/, 'reroute and turn back post the server actions');
+  assert.match(src, /if \(o && !o\.available\) \{ b\.disabled = true;/, 'an unavailable offer is disabled');
+  assert.match(src, /row\.append\(el\('p', \{className: 'ioWhy', textContent: o\.text \?\? fallbackWhy\}\)\)/, 'with its reason');
+  assert.match(src, /if \(b\.dataset\.ioLocked \|\| b\.getAttribute\('aria-busy'\) === 'true'\) return;/, 'no double submit');
+  assert.match(src, /showTrip\(\{error: true, title: label \+ ' \\u2014 not done'/, 'a refusal is shown on the card with the server reason');
+});
+
+test('every journeyView field the travelling card reads is produced by the server view model', () => {
+  const tv = read('travel-view.js'), srv = read('server.js');
+  for (const f of ['from: {id', 'to: {id', 'near: {id', 'via:', 'heading:', 'dayOfJourney:', 'totalDays:', 'daysRemaining:', 'arrivalDay:', 'arrivesAt:', 'progress', 'returning:', 'reroute:', 'turnBack:', 'kingdom:'])
+    assert.ok(tv.includes(f), 'journeyView has ' + f);
+  assert.match(srv, /exploration:\{[^}]*journeyView:journeyView\(w,id\)/, '/settlement carries exploration.journeyView');
+  assert.match(srv, /reroute:rerouteJourney/, '/army reroute is wired');
+});
+
+test('the conspiracy search sits under Sovereign decisions, not animal formations, and mirrors succession.js', async () => {
+  const html = read('mobile.html');
+  assert.doesNotMatch(html, /button\(formationPanel,"Investigate local conspiracies/);
+  assert.match(html, /const sovereignPanel=panel\(main,"Sovereign decisions"\);button\(sovereignPanel,"Investigate local conspiracies \(15 gold\)",\(\)=>api\("\/succession",\{action:"investigate"\}\)\)/);
+  assert.match(read('succession.js'), /case 'investigate':\{const r=w\.regions\[a\.regionId\];if\(r\?\.owner!==id\|\|a\.gold<15\|\|a\.lastPlotSearch===w\.day\)throw Error\('investigation unavailable'\)/);
+  const {plotSearchWhy} = await import('../integration-ui.js');
+  const base = {day: 5, actor: {id: 'p', gold: 40}, region: {name: 'Ashford', owner: 'p'}};
+  assert.equal(plotSearchWhy(base), null);
+  assert.match(plotSearchWhy({...base, region: {name: 'Ashford', owner: 'k'}}), /Only the ruler of Ashford/);
+  assert.match(plotSearchWhy({...base, actor: {id: 'p', gold: 40, lastPlotSearch: 5}}), /already searched/);
+  assert.match(plotSearchWhy({...base, actor: {id: 'p', gold: 3}}), /15 gold; you have 3/);
+});
+
+test('outcomes name skills trained, items repaired and requests now awaiting an answer (no generic "accepted")', async () => {
+  const {describeOutcome} = await import('../action-outcome.js');
+  const base = {day: 3, actor: {id: 'p', gold: 20, skills: {leadership: 1}, items: {s1: {id: 's1', name: 'iron_sword', durability: 40}}}, society: {mentorship: {bonds: []}}};
+  const trained = describeOutcome({label: 'Drill', before: base, after: {...base, actor: {...base.actor, gold: 15, skills: {leadership: 2}}}});
+  assert.ok(trained.changes.includes('Leadership +1 (now 2)'), trained.changes.join('|'));
+  const fixed = describeOutcome({label: 'Repair', before: base, after: {...base, actor: {...base.actor, items: {s1: {id: 's1', name: 'iron_sword', durability: 100}}}}});
+  assert.ok(fixed.changes.includes('Iron sword: condition 40 → 100'));
+  const asked = describeOutcome({label: 'Ask the smith', before: base, after: {...base, society: {mentorship: {bonds: [{id: '1', role: 'apprentice', mentorName: 'Hal Smith', status: 'proposed', profession: 'artisan'}]}}}});
+  assert.equal(asked.accepted, false);
+  assert.match(asked.changes[0], /Request sent to Hal Smith: to teach you Artisan\. It waits for their answer/);
+});
+
+test('realm cards: live where seen, last report for distant holdings, honest fog otherwise (never "unknown")', async () => {
+  const {realmLine} = await import('../integration-ui.js');
+  const s = {day: 12, actor: {id: 'p', regionId: 'a'}, region: {id: 'a'}};
+  assert.match(realmLine({id: 'a', name: 'Ashford', unrest: 5, loyalty: 60, fortification: 2}, s).text, /^Unrest 5 · Loyalty 60 · Fortification 2 — seen with your own eyes/);
+  assert.match(realmLine({id: 'b', name: 'Dunmere', owner: 'p', unrest: 10, loyalty: 50, fortification: 1, reportedDay: 10}, s).text, /last report from your stewards, day 10 \(2 days old\)/);
+  assert.match(realmLine({id: 'b', name: 'Dunmere', owner: 'p', reportedDay: null}, s).text, /No report yet from your stewards in Dunmere/);
+  const fog = realmLine({id: 'c', name: 'Westmark', owner: 'k'}, s).text;
+  assert.match(fog, /^No recent report\. You neither hold Westmark nor stand in it/); assert.doesNotMatch(fog, /unknown|undefined/);
+  assert.match(read('visibility.js'), /seen\.has\(id\)\?\{id,name,realm,owner,terrain,unrest:r\.unrest,loyalty:r\.loyalty/);
+});
+
+test('household: each family control names its feature and mirrors the server rule; the chronicle is said in words', async () => {
+  const {HOUSE_RULES, chronicleLine} = await import('../integration-ui.js');
+  const dyn = read('dynasty.js'), life = read('life.js');
+  assert.match(dyn, new RegExp('account\\.characters\\.length>=' + HOUSE_RULES.maxCharacters + '\\)throw Error\\(\'character limit\'\\)'));
+  assert.match(dyn, new RegExp('parent\\.age<' + HOUSE_RULES.adultAge + '\\)throw Error\\(\'adult parent required\'\\)'));
+  assert.match(life, new RegExp('expires:Date\\.now\\(\\)\\+' + HOUSE_RULES.inviteHours * 3600000));
+  assert.match(life, /check\(w\.houses\[old\]\.members\.length===1&&old!==invite\.house,'house already established'\)/);
+  const ui = read('integration-ui.js');
+  for (const label of ['Add a child to your line…', 'Invite a family member', 'Join a family member’s house…', 'Your characters', 'Your house']) assert.ok(ui.includes(label), label);
+  assert.deepEqual(chronicleLine({day: 4, type: 'birth', name: 'Alys Thornvale'}), {day: 4, kind: 'Birth', text: 'Alys Thornvale was born'});
+  assert.equal(chronicleLine({day: 9, type: 'death', name: 'Old Tom'}).text, 'Old Tom died');
+  assert.match(read('chronicles.js'), /record\('birth'.*record\('death'.*record\('coming-of-age'.*record\('marriage'/s);
+});
+
+test('the travelling card offers stop next to reroute and turn back, and lists what can be done on the road with reasons', () => {
+  const src = read('settlement-client.js'), tv = read('travel-view.js');
+  assert.match(src, /if \(jv\.stop\) offer\(jv\.stop,/);
+  assert.match(src, /'On the road you can…'/);
+  assert.match(src, /textContent: x\.why \?\? 'Not available on the road\.'/);
+  for (const k of ['letters', 'household', 'governance', 'reading', 'equipment']) assert.match(src, new RegExp(k + ": '"), k);
+  for (const k of ['letters', 'household', 'governance', 'reading', 'equipment', 'encounter', 'route', 'company', 'camp', 'presence']) assert.match(tv, new RegExp("item\\('" + k + "'"), k);
+  assert.match(tv, /stop: sp \? \{available: true, at: \{id: sp\.at, name: name\(sp\.at\)\}/);
+  assert.match(read('server.js'), /stop:stopAtNext|stop:[a-zA-Z]+/);
+});
+
+test('shorter-road notice: only when the server offers a reroute saving a day or more, once per journey, server words only', async () => {
+  const {rerouteBanner, dismissKey} = await import('../reroute-banner.js');
+  const jv = {departedDay: 4, to: {id: 'town-9', name: 'Fernfieldton'}, reroute: {available: true, savesDays: 5, food: -3, text: 'A shorter road runs from Castle Delmont: arrive on day 6 instead of day 11, 3 food to spare.'}};
+  const b = rerouteBanner(jv);
+  assert.equal(b.title, 'A shorter road now exists'); assert.equal(b.button, 'Reroute (saves 5 days)'); assert.equal(b.text, jv.reroute.text);
+  assert.equal(dismissKey(jv), 'io-reroute-dismissed:4:town-9');
+  assert.equal(rerouteBanner(jv, true), null, 'dismissed for this journey');
+  assert.equal(rerouteBanner({...jv, reroute: {available: true, savesDays: 0}}), null);
+  assert.equal(rerouteBanner({...jv, reroute: {available: false}}), null);
+  assert.equal(rerouteBanner(null), null);
+  assert.match(read('travel-view.js'), /savesDays: rr\.saves/);
+  assert.match(read('settlement-client.js'), /mountRerouteBanner\(card, jv, \{run: \(\) => rr\.click\(\)\}\)/);
+  assert.match(read('integration-ui.js'), /mountRerouteBanner\(holder, ex\.journeyView, \{run: \(\) => ctx\.api\('\/army', \{action: 'reroute'\}\), act: window\.ioAct\}\)/);
+});
+
+test('a reroute says the new arrival day, not the engine words', async () => {
+  const {describeOutcome} = await import('../action-outcome.js');
+  const before = {day: 1, actor: {id: 'p', food: 98}, army: {journey: {destinationName: 'Redwoodham', arrivalDay: 5}}, actionJournal: []};
+  const after = {...before, actor: {id: 'p', food: 100}, army: {journey: {destinationName: 'Redwoodham', arrivalDay: 3}}, actionJournal: [{id: 9, label: 'army', detail: 'reroute', day: 1}]};
+  const o = describeOutcome({label: 'Take the shorter road', before, after});
+  assert.ok(o.changes.includes('Now arrives at Redwoodham on day 3 (was day 5)'), o.changes.join('|'));
+  assert.ok(o.changes.includes('Provisions +2 (now 100)'));
+  assert.ok(!o.lines.some(l => /army: reroute/.test(l)), o.lines.join('|'));
 });

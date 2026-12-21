@@ -24,10 +24,16 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
   if (!chromePath) throw Error('No Chrome found; pass --chrome PATH');
   const dir = mkdtempSync(join(tmpdir(), 'iron-audit-world-'));
   const port = await freePort(), base = 'http://127.0.0.1:' + port, operator = 'audit-operator-' + Math.random().toString(36).slice(2) + '-0123456789abcdef';
-  const server = spawn(process.execPath, ['server.js'], {cwd: root, stdio: ['ignore', 'ignore', 'pipe'],
-    env: {...process.env, PORT: String(port), HOST: '127.0.0.1', WORLD_SECRET: 'audit-world-secret-0123456789abcd', OPERATOR_SECRET: operator, ALPHA_QA_CLOCK: 'yes', WORLD_FILE: join(dir, 'world.json'), WORLD_DB: '', NPC_COUNT: String(npcs), RUN_CLOCK: 'no', ALPHA_INVITE_ONLY: 'no'}});
-  let serverErr = ''; server.stderr.on('data', c => { serverErr = (serverErr + c).slice(-4000); });
-  for (let i = 0; i < 300; i++) { try { if ((await fetch(base)).ok) break; } catch {} await sleep(100); }
+  const worldFile = join(dir, 'world.json');
+  let serverErr = '';
+  const startServer = async () => {
+    const child = spawn(process.execPath, ['server.js'], {cwd: root, stdio: ['ignore', 'ignore', 'pipe'],
+      env: {...process.env, PORT: String(port), HOST: '127.0.0.1', WORLD_SECRET: 'audit-world-secret-0123456789abcd', OPERATOR_SECRET: operator, ALPHA_QA_CLOCK: 'yes', WORLD_FILE: worldFile, WORLD_DB: '', NPC_COUNT: String(npcs), RUN_CLOCK: 'no', ALPHA_INVITE_ONLY: 'no'}});
+    child.stderr.on('data', c => { serverErr = (serverErr + c).slice(-4000); });
+    for (let i = 0; i < 300; i++) { try { if ((await fetch(base)).ok) break; } catch {} await sleep(100); }
+    return child;
+  };
+  let server = await startServer();
   const cport = await freePort(), profile = mkdtempSync(join(tmpdir(), 'iron-audit-chrome-'));
   const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=' + cport, '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', ...(gpu ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), 'about:blank'], {stdio: 'ignore'});
   const reap = () => { try { chrome.kill('SIGKILL'); } catch {} try { server.kill(); } catch {} };
@@ -63,13 +69,21 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
     send('Runtime.releaseObject', {objectId: r.result.objectId}).catch(() => {});
     return l.listeners.map(x => x.type);
   };
+  // Test fixtures only: stop the isolated server, change its temporary world file, and start it again on the same port
+  // (sessions live in the world, so the browser stays signed in). Never used against any real world.
+  const restart = async mutate => {
+    const done = once(server, 'exit'); server.kill('SIGTERM'); await done;
+    const {readFileSync} = await import('node:fs');
+    const w = JSON.parse(readFileSync(worldFile, 'utf8')); const out = await mutate(w); writeFileSync(worldFile, JSON.stringify(w));
+    server = await startServer(); return out;
+  };
   const close = async () => {
     try { ws.close(); } catch {}
     reap(); await sleep(300);
     rmSync(dir, {recursive: true, force: true}); rmSync(profile, {recursive: true, force: true});
     return serverErr;
   };
-  return {base, send, evaluate, run, shot, advance, listeners, close, log};
+  return {base, send, evaluate, run, shot, advance, listeners, close, log, restart, worldFile};
 }
 
 // Creates a fresh adult character through the real join form and dismisses the recovery-key sheet.
