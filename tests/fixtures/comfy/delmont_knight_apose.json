@@ -1,0 +1,76 @@
+{
+ "1": {
+  "class_type": "CheckpointLoaderSimple",
+  "inputs": {
+   "ckpt_name": "flux1-schnell-fp8.safetensors"
+  }
+ },
+ "2": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "Photorealistic 3D reference sheet of an original fictional medieval knight of House Delmont, full body head to boots, standing in a neutral A-pose, arms held slightly away from the body, facing the camera, symmetrical, natural adult human proportions. Full Gothic plate armour over mail: closed bascinet helmet with visor down, articulated pauldrons, couters, gauntlets, cuisses, greaves and sabatons; a deep blue surcoat with a silver tower heraldic charge, leather sword belt with a sheathed longsword at the hip, kite shield slung on the back. Plain neutral light grey studio background, even soft lighting, no shadows on the background, no text, no logo, no other people, sharp detail, entire figure in frame.",
+   "clip": [
+    "1",
+    1
+   ]
+  }
+ },
+ "3": {
+  "class_type": "EmptySD3LatentImage",
+  "inputs": {
+   "width": 768,
+   "height": 1024,
+   "batch_size": 4
+  }
+ },
+ "4": {
+  "class_type": "KSampler",
+  "inputs": {
+   "seed": 410217,
+   "steps": 4,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "denoise": 1.0,
+   "model": [
+    "1",
+    0
+   ],
+   "positive": [
+    "2",
+    0
+   ],
+   "negative": [
+    "2",
+    0
+   ],
+   "latent_image": [
+    "3",
+    0
+   ]
+  }
+ },
+ "5": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "4",
+    0
+   ],
+   "vae": [
+    "1",
+    2
+   ]
+  }
+ },
+ "6": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "filename_prefix": "merlin/hyper3d_refs/delmont_knight_apose",
+   "images": [
+    "5",
+    0
+   ]
+  }
+ }
+}

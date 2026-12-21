@@ -8,6 +8,7 @@ INBOX=${INBOX:-/workspace/render-jobs/inbox}; WORK=${WORK:-/workspace/render-job
 OUT=${OUT:-/workspace/runpod-slim/ComfyUI/output/merlin_renders}; BLENDER=${BLENDER:-/workspace/blender/blender}
 SIGNERS=${SIGNERS:-/workspace/render-jobs/allowed_signers}   # one line: merlin-render-jobs ssh-ed25519 AAAA... (the Mac's render public key)
 DEVICE=${IRON_OATH_CYCLES_DEVICE:-OPTIX}
+COMFYJOB=${COMFYJOB:-/workspace/render-jobs/pod_comfy.py}   # installed copy of tools/blender/remote/pod_comfy.py (review first)
 mkdir -p "$INBOX" "$WORK" "$DONE" "$OUT"
 while true; do
   for m in "$INBOX"/*.tar.sha256; do
@@ -19,6 +20,19 @@ while true; do
       status refused "signature"; mv "$tarf" "$tarf.sig" "$m" "$DONE/" 2>/dev/null; continue; fi
     if [ "$(sha256sum "$tarf" | cut -d' ' -f1)" != "$(tr -d ' \n' < "$m")" ]; then status refused "checksum"; mv "$tarf" "$tarf.sig" "$m" "$DONE/"; continue; fi
     rm -rf "$WORK/$id"; tar -C "$WORK" -xf "$tarf" --no-same-owner
+    jtype=$(python3 -I -c "import json,sys;print(json.load(open(sys.argv[1])).get('type','blender'))" "$WORK/$id/JOB.json" 2>/dev/null)
+    if [ "$jtype" = comfy ]; then
+      # Narrow ComfyUI reference job (mailbox #14, 7901196217): always the INSTALLED validator/runner ($COMFYJOB),
+      # never code from the job; the job carries only JOB.json + workflow.json.
+      if ! python3 -I "$COMFYJOB" validate "$WORK/$id/workflow.json" > "$dst.validate.txt" 2>&1; then
+        status refused "workflow: $(tr -d '"\n' < "$dst.validate.txt" | cut -c1-160)"; rm -f "$dst.validate.txt"
+        mv "$tarf" "$tarf.sig" "$m" "$DONE/"; rm -rf "$WORK/$id"; continue; fi
+      rm -f "$dst.validate.txt"; status generating "comfyui"
+      if python3 -I "$COMFYJOB" run "$WORK/$id" "$dst" > "$dst/render.txt" 2>&1; then
+        cp "$WORK/$id/JOB.json" "$WORK/$id/workflow.json" "$dst/"; status done "$(ls "$dst/files" | wc -l) files"
+      else status failed "comfy: $(tail -1 "$dst/render.txt" | tr -d '"' | cut -c1-160)"; fi
+      mv "$tarf" "$tarf.sig" "$m" "$DONE/"; rm -rf "$WORK/$id"; continue
+    elif [ "$jtype" != blender ]; then status refused "type"; mv "$tarf" "$tarf.sig" "$m" "$DONE/"; rm -rf "$WORK/$id"; continue; fi
     mapfile -t args < <(python3 -c "import json,sys;print('\n'.join(json.load(open(sys.argv[1]))['args']))" "$WORK/$id/JOB.json")
     script=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('script','tools/blender/hd.py'))" "$WORK/$id/JOB.json")
     commit=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('commit',''))" "$WORK/$id/JOB.json")

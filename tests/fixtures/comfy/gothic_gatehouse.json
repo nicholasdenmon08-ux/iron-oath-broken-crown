@@ -1,0 +1,76 @@
+{
+ "1": {
+  "class_type": "CheckpointLoaderSimple",
+  "inputs": {
+   "ckpt_name": "flux1-schnell-fp8.safetensors"
+  }
+ },
+ "2": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "Photorealistic 3D reference of an original isolated Gothic stone gatehouse, a single standalone building, three-quarter view. Pointed Gothic arch gate passage with a raised iron portcullis and heavy oak doors, two flanking octagonal stone towers with crenellations and machicolations, buttresses, narrow lancet windows, weathered limestone ashlar masonry, slate conical roofs. Plain neutral light grey studio background, no landscape, no ground clutter, no other buildings, no people, even daylight, no text, entire building in frame, sharp detail.",
+   "clip": [
+    "1",
+    1
+   ]
+  }
+ },
+ "3": {
+  "class_type": "EmptySD3LatentImage",
+  "inputs": {
+   "width": 1024,
+   "height": 1024,
+   "batch_size": 4
+  }
+ },
+ "4": {
+  "class_type": "KSampler",
+  "inputs": {
+   "seed": 410218,
+   "steps": 4,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "denoise": 1.0,
+   "model": [
+    "1",
+    0
+   ],
+   "positive": [
+    "2",
+    0
+   ],
+   "negative": [
+    "2",
+    0
+   ],
+   "latent_image": [
+    "3",
+    0
+   ]
+  }
+ },
+ "5": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "4",
+    0
+   ],
+   "vae": [
+    "1",
+    2
+   ]
+  }
+ },
+ "6": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "filename_prefix": "merlin/hyper3d_refs/gothic_gatehouse",
+   "images": [
+    "5",
+    0
+   ]
+  }
+ }
+}
