@@ -125,3 +125,37 @@ Mounted-rider clips are the one place where acquisition changes the result, beca
   - Every purchase is baked-only, so live corridor geometry remains our work regardless.
   - Unreal-only packs (Barrel Bark, Hivemind) add export friction.
   - Atlas sprites gain nothing from any purchase.
+
+---
+
+## 4. Buildings (houses, taverns, town and village architecture)
+
+**Sources reused:** review #20 §1 (`docs/open-source-acquisition-2026-12.md`, commit a126e05): the architecture masters, the CODEMA and Town House baselines, and the `hd.py --export-master/--lod` plan.
+
+**At shipped size:**
+- **Settlement and atlas:** buildings are sprites from the Westmark kit (1,111 files, approved for atlas landmarks, summer, "not close-up"). At that size what reads is the roof form and material (thatch, slate, tile), wall value (limewash against timber), chimneys and the overall massing. Close-up texture does not read.
+- **Close range:** cinematic detail matters only in corridor close-ups, interiors, plates and TV.
+
+| Path | Candidate (preview) | Price and contents | (a) Baked | (b) Live | Fit (close-up / sprite size) | Customisation | Mobile live | Hours vs custom |
+|---|---|---|---|---|---|---|---|---|
+| Buy | **Anatolii Umanets, "Medieval Village"**: https://www.fab.com/listings/15337624-a56a-48db-9157-3fbdfbec1cb0 | $39.99 / $199.99. QUOTED: "A modular medieval castle and village environment built from photogrammetry-based assets … streets, towers, walls, roofs, platforms, interiors and props". **Blender**, Unreal, Unity; 830 MB; a playable Windows demo exists. ★3.67 from 3 ratings. | ✅ | ⚠️ written permission | Dark, photogrammetry look, close to the cinematic master's mood (demo named "Dark_Castle_Demo"). Unverified until previewed. | Modular; Blender-native | Counts not stated | 15–25 h to kitbash and re-grade for plates and close-up sprites. Live is blocked. |
+| Buy | Darek Dubiniec, "20 – Medieval Houses": https://www.fab.com/listings/69fd9b98-7147-4e31-8205-47f06b22dfec (and the free single "Medieval House", 7,338 polys: https://www.fab.com/listings/69623e2f-f444-4dfc-a76d-3c7f795152bc) | $11.99 (★5.0 from 6 ratings); Blender and FBX; 416 MB | ✅ | ⚠️ | Unverified; whole houses | Blender | ~7k polys each (free sample) is mobile-friendly, but live is blocked by the licence | 8–15 h for a variety pass on baked views |
+| Buy | Studio-Lab, "Medieval Houses: Modular / Tudor Buildings": https://www.fab.com/listings/92557c24-7aef-4528-8830-7383cc322907 | $9.99; Blender and FBX; 439 MB | ✅ | ⚠️ | Tudor, later than our period | Modular | ? | Not preferred |
+| Buy | Scans Factory, "Medieval Village – Slavic Huts environment": https://www.fab.com/listings/02fe849e-f57c-4c98-9cbb-b05d65614278 | $129.99 / $399.99; "990+ assets"; ★5.0 from 31 ratings; **Unreal only** | ✅ | ⚠️ | Top-rated photogrammetry village | Engine-bound (export +6–10 h) | Optimised for real time | Not preferred (price, engine) |
+| Buy | Hivemind town and village packs ($29.99–$139.99), GameAssetFactory, Leartes | Unreal only | ✅ | ⚠️ | — | Engine-bound | — | Not preferred |
+| Free | Fab $0 CC-BY: Animau "Medieval House 2": https://www.fab.com/listings/8375a13f-956b-4d1c-898a-5ccca0f76346 and "Medieval House 4": https://www.fab.com/listings/11199b02-5a33-4341-ad72-d4d21ece3290 | $0 | ✅ credit | ✅ credit | Unverified | — | ? | **Needs an Epic account** |
+| Free | CC0 heritage scans (doorways, arches) on Sketchfab | $0 | ✅ | ✅ | Hero detail references | — | Baked into textures | Needs a Sketchfab account |
+| Free | System G6 Medieval Buildings (CC0, downloaded) | $0; 52–600 tris, 256–1024 px (MEASURED) | ✅ | ✅ | Mobile filler only | — | ✅ | — |
+| Adapt | **`hd.py` / `kit.py` recipes + Poly Haven CC0 materials (thatch, slate, limewash, timber) + `building_tools` (MIT) + `--export-master` / `--lod`** | $0, ours | ✅ | ✅ | Already rendering per-slate roofs, edge-driven limewash and four light sets. Only master geometry and LOD export are missing. | Full control (House colours, regional styles) | ✅ (LOD1 15–30k + one 2K atlas) | **16–24 h** for the master/LOD pipeline, then per building type |
+| Adapt | **TurboSquid "Medieval Modular Town House"** (owned, $8) | 162 objects, 199,707 tris, timber-frame kit, Geometry Nodes, UVs; 25 textures, 381 MB (arrived) | ✅ | ❌ (TurboSquid II.7(b)) | **The best modular timber-frame geometry we hold** (review #20) | Modular | — | 6–12 h to bring it into `hd.py` renders for town houses. **Baked imagery only.** |
+| Adapt | CODEMA Medieval Village V3 (owned, $9.99) | 505k tris; 512² maps; README: "a reconstruction … Do not market this as reference-quality" | licence **unverified** | ❌ | Below our `hd.py` output | — | — | **Excluded** until its licence is on record; layout and scale reference only |
+| Adapt | Quaternius Medieval Village MegaKit, Kenney (CC0) | $0 | ✅ | ✅ | Stylised: **off-style** | — | ✅ | Rejected for masters |
+| Custom | Hand-model each building type | $0 | ✅ | ✅ | — | — | ✅ | ~8–15 h per building type at master quality, versus ~3–6 h per type through the `hd.py` recipes |
+
+**Recommendation: buildings.**
+- **Adapt:** the `hd.py` recipes with Poly Haven and the master/LOD export (16–24 h for the pipeline), plus the **owned Town House kit for baked town-house views**. That covers sprites, the live corridor and TV with clean rights, except for the Town House, which is baked-only.
+- **Optional purchase, baked views only:** Anatolii Umanets "Medieval Village" ($39.99), for photogrammetry hero props and plates, if Nicholas wants a darker photographic look in close-ups. Preview it first: it has only 3 ratings.
+- **Trade-offs:**
+  - Every purchase and the Town House are baked-only; the live corridor stays on our recipes.
+  - The Unreal-only packs, though better rated, add export friction.
+  - CODEMA stays excluded.
