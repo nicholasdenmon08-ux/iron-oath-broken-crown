@@ -160,7 +160,7 @@ function makeRouter(water) {
   const E = elevGrid(), g = new Float64Array(N), from = new Int32Array(N), stamp = new Uint32Array(N), closed = new Uint32Array(N), used = new Uint8Array(N);
   let gen = 0;
   const cellCost = k => { const h = E[k]; if (h === 0) return Infinity; return 1 + (h > 1500 ? 1.6 : 0) + (h > 2200 ? 4 : 0); };
-  function route(a, b, cls) {
+  function route(a, b, cls, {share = true} = {}) {
     const ax = clamp(Math.round(a[0]), 0, W), ay = clamp(Math.round(a[1]), 0, H), bx = clamp(Math.round(b[0]), 0, W), by = clamp(Math.round(b[1]), 0, H);
     const start = idx(ax, ay), goal = idx(bx, by), rank = RANK[cls];
     gen++; const heap = new Heap(); g[start] = 0; stamp[start] = gen; from[start] = -1; heap.push(start, 0);
@@ -179,9 +179,9 @@ function makeRouter(water) {
         let c = dist * (Math.min(base, 9) + slope * slope * (rank >= 2 ? 2.2 : 1.4));
         if (Math.abs(dx) === 2 || Math.abs(dy) === 2) { const mid = idx(x + Math.sign(dx), y + Math.sign(dy)); if (E[mid] === 0) continue; }
         const wv = water[q]; if (wv > 0 && water[k] === 0) c += wv >= 99 ? 400 : 3 + wv * (rank >= 2 ? 2.2 : 4); // crossing onto a river or lake
-        if (used[q] >= rank && used[q]) c *= reuse; else if (used[q]) c *= .7;
+        if (share) { if (used[q] >= rank && used[q]) c *= reuse; else if (used[q]) c *= .7; }
         const nd = g[k] + c;
-        if (stamp[q] !== gen || nd < g[q]) { stamp[q] = gen; g[q] = nd; from[q] = k; heap.push(q, nd + Math.hypot(bx - u, by - v) * reuse); }
+        if (stamp[q] !== gen || nd < g[q]) { stamp[q] = gen; g[q] = nd; from[q] = k; heap.push(q, nd + Math.hypot(bx - u, by - v) * (share ? reuse : 1)); }
       }
     }
     if (closed[goal] !== gen) return null;
@@ -204,14 +204,14 @@ export function materialAt(cls, x, y, h = elevation(x, y)) {
   return 'earth';
 }
 
-export function buildRoadNetwork(settlements, water = new Float32Array(N), {neighbourLinks = true} = {}) {
+export function buildRoadNetwork(settlements, water = new Float32Array(N), {neighbourLinks = true, localLinks = true} = {}) {
   const router = makeRouter(water), E = elevGrid();
   const byId = new Map(settlements.map(s => [s.id, s]));
   const cities = settlements.filter(s => s.type === 'city');
   const edges = [], segments = [], crossings = [], milestones = [], passes = [];
   const connected = new Set();
-  function add(a, b, cls, maxLength = Infinity) {
-    const cells = router.route([a.x, a.y], [b.x, b.y], cls); if (!cells) return false;
+  function add(a, b, cls, maxLength = Infinity, {share = true} = {}) {
+    const cells = router.route([a.x, a.y], [b.x, b.y], cls, {share}); if (!cells) return false;
     let pts = cells.map(k => { const x = k % (W + 1); return [x, (k - x) / (W + 1)]; });
     pts[0] = [a.x, a.y]; pts[pts.length - 1] = [b.x, b.y];
     // crossings where the route steps from land onto water
@@ -296,11 +296,17 @@ export function buildRoadNetwork(settlements, water = new Float32Array(N), {neig
   //    cities whose best existing road is far longer than the distance between them. Appended after every
   //    older edge, so edge indices stored on journeys already under way keep their meaning.
   if (neighbourLinks) linkNeighbours(settlements, edges, add);
+  // 6. local roads (increment 3): villages, castles and shrines were joined only to their own manor or hub, so
+  //    a village a mile from the next manor's castle went round by both manors. The same spanner, over every
+  //    settlement within a short reach, adds tracks (roads between castles, shrines and towns). Appended after
+  //    step 5, so routes stored on journeys keep their edges.
+  if (neighbourLinks && localLinks) linkNeighbours(settlements, edges, add, LOCAL_LINK);
   return {edges, segments, crossings, milestones, passes, sea: sea.filter(r => r.pts)};
 }
-export const NEIGHBOUR_LINK = Object.freeze({reach: 36, ratio: 1.8, slack: 8});
-function linkNeighbours(settlements, edges, add) {
-  const hubs = settlements.filter(s => s.type === 'city' || s.type === 'fiefdom'), adj = new Map(settlements.map(s => [s.id, []]));
+export const NEIGHBOUR_LINK = Object.freeze({reach: 36, ratio: 1.8, slack: 8, kinds: ['city', 'fiefdom']});
+export const LOCAL_LINK = Object.freeze({reach: 12, ratio: 2, slack: 4, kinds: ['city', 'fiefdom', 'fortress', 'religious', 'village']});
+function linkNeighbours(settlements, edges, add, {reach, ratio, slack, kinds} = NEIGHBOUR_LINK) {
+  const hubs = settlements.filter(s => kinds.includes(s.type)), adj = new Map(settlements.map(s => [s.id, []]));
   const link = e => { adj.get(e.a)?.push([e.b, e.length]); adj.get(e.b)?.push([e.a, e.length]); };
   edges.forEach(link);
   const roadDistance = (from, to, cap) => { // shortest road length, abandoned beyond cap
@@ -312,7 +318,7 @@ function linkNeighbours(settlements, edges, add) {
     }
     return Infinity;
   };
-  const {reach, ratio, slack} = NEIGHBOUR_LINK, pairs = [];
+  const pairs = [];
   for (let i = 0; i < hubs.length; i++) for (let j = i + 1; j < hubs.length; j++) {
     const a = hubs[i], b = hubs[j], d = Math.hypot(a.x - b.x, a.y - b.y);
     if (d <= reach) pairs.push([d, a, b]);
@@ -323,7 +329,10 @@ function linkNeighbours(settlements, edges, add) {
     if (roadDistance(a.id, b.id, limit) <= limit) continue;
     const mountain = elevation(a.x, a.y) > 1600 || elevation(b.x, b.y) > 1600;
     // no sensible direct line (sea, high ridge) leaves the old road as the way
-    if (add(a, b, a.type === 'city' && b.type === 'city' ? 'highway' : mountain ? 'trail' : 'road', limit * 1.5)) link(edges.at(-1));
+    const cls = a.type === 'city' && b.type === 'city' ? 'highway' : mountain ? 'trail' : a.type === 'village' || b.type === 'village' ? 'track' : 'road';
+    // trunk-sharing can bend a short local road along an older one; if so, try once more on its own line
+    const local = kinds.includes('village');
+    if (local ? add(a, b, cls, limit) || add(a, b, cls, limit * 1.5, {share: false}) : add(a, b, cls, limit * 1.5)) link(edges.at(-1));
   }
 }
 function landComponents() {

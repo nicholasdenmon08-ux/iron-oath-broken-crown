@@ -4,7 +4,7 @@
 //
 // Time model (game days), calibrated in lane #23 to the pacing canon approved by Nicholas on 2026-12-20
 // (scripts/travel-pacing.mjs, tests/travel-pacing.test.js). Speeds are map units per day on foot:
-//   highway 55 · road 45 · track 34 · trail 18 · sea crossing 80. Ground above 1,500 m slows a leg by a quarter.
+//   highway 50 · road 45 · track 34 · trail 18 · sea crossing 80. Ground above 1,500 m slows a leg by a quarter.
 //   Riding (a horse or camel of your own) is 1.5x; caravans 0.85x; armies 0.8x. Every journey starts with a
 //   quarter day of setting out; after three days on the road, a day of rest for every three more. The region's
 //   live weather factor (weather.travel, 100 = normal) divides speed on every leg inside that region.
@@ -21,7 +21,7 @@ import {initializeGeography} from './geography.js';
 import {atlasCoordinate} from './atlas-terrain.js';
 
 export const TRAVEL_MODEL_VERSION = 1;
-export const SPEED = {highway: 55, road: 45, track: 34, trail: 18, sea: 80};
+export const SPEED = {highway: 50, road: 45, track: 34, trail: 18, sea: 80};
 export const SETTING_OUT = .25; // a quarter day to load, take leave and reach the road, once per journey
 export const PACE = {foot: 1, mounted: 1.5, army: .8, caravan: .85};
 export const DAY_TOLERANCE = .25; // arriving in the first quarter of a day counts as arriving at that dawn

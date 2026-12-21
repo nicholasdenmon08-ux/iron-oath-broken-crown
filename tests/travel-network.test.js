@@ -50,7 +50,10 @@ test('journey time follows distance and road class: near places are quick, far o
 test('seasons and weather: spring floods fords, winter snow closes passes, storms slow every road', () => {
   const {w} = traveller(); clear(w, 'summer');
   const t = transport(w);
-  const fordEdge = t.edges.find(e => e.cross?.some(c => c.kind === 'ford' && c.w >= 1.2));
+  // a deep ford that is still the way in spring (since lane #23's local roads, many have a dry way round)
+  clear(w, 'spring');
+  const fordEdge = t.edges.find(e => e.cross?.some(c => c.kind === 'ford' && c.w >= 1.2) && planRoute(w, e.a, e.b).edges.includes(e.i));
+  clear(w, 'summer');
   const passEdge = t.edges.find(e => e.maxElevation > 1500 && e.cls !== 'track');
   assert.ok(fordEdge && passEdge, 'the network has deep fords and mountain passes');
   const summerFord = planRoute(w, fordEdge.a, fordEdge.b);
