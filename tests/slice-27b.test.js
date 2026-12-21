@@ -55,7 +55,9 @@ test('crowd bodies: from role or party, never from realm or ancestry; the figure
   assert.match(C.crowdPreset({key: 'traveller-a', kind: 'traveller'}).preset, /^villager_[ab]$/);
   assert.equal(C.crowdPreset({key: 'x', figure: 'feminine'}).gender, 'female');
   assert.equal(C.crowdPreset({key: 'x', figure: 'masculine'}).gender, 'male');
-  for (const k of ['a', 'b', 'c', 'd']) { assert.equal(C.crowdPreset({key: k, label: 'Traveller: Sir Thomas Humphreys'}).gender, 'male'); assert.equal(C.crowdPreset({key: k, label: 'Lady Maud Kestle, Ruler of X'}).gender, 'female'); }
+  // Rowan 7906410130: no title or name inference. A title changes nothing; without a seeded hint the body is neutral.
+  for (const k of ['a', 'b', 'c', 'd']) { assert.deepEqual(C.crowdPreset({key: k, label: 'Traveller: Sir Thomas Humphreys'}), C.crowdPreset({key: k, label: 'Traveller: Thomas Humphreys'})); assert.deepEqual(C.crowdPreset({key: k, label: 'Lady Maud Kestle, Ruler of X'}), C.crowdPreset({key: k, label: 'Maud Kestle, Ruler of X'})); assert.equal(C.crowdPreset({key: k, label: 'Sir Thomas Humphreys'}).figureSource, 'neutral'); }
+  assert.equal(C.crowdPreset({key: 'x', figure: 'feminine'}).figureSource, 'seeded');
   const p = {key: 'person-q', kind: 'person', role: null, figure: 'feminine'};
   for (const realm of ['Westmark', 'Yamamah', 'Northreach']) assert.deepEqual(C.crowdPreset({...p, realm, ancestry: realm}), C.crowdPreset(p), 'realm/ancestry never matters');
   assert.equal(C.crowdPreset(p).id, 'slice:g6-crowd:g6_female_' + C.crowdPreset(p).preset);
@@ -107,12 +109,16 @@ test('first frame: a cheap frame is drawn before models, and the shadow map is s
   assert.ok(SRC.indexOf('new THREE.WebGLRenderTarget') > first, 'MSAA target allocated after the first frame');
 });
 
-test('figure hint: registry people follow their derived name; named people only a bearded portrait; else none', async () => {
+test('figure hint: only the generator-seeded reading of registry people; everyone else neutral (no beard/title/name inference)', async () => {
   const {portraitParams} = await import('../settlement-art.js');
   const {feminine, isRegistryName} = await import('../npc-identity.js');
   const w = seedWorld(600), all = Object.values(w.actors).filter(a => a.kind === 'npc');
   for (const a of all.filter(a => isRegistryName(a.name)).slice(0, 50)) assert.equal(figureHint(a), feminine(a.id) ? 'feminine' : 'masculine');
-  for (const a of all.filter(a => !isRegistryName(a.name))) assert.equal(figureHint(a), portraitParams(a.id).beard >= 0 ? 'masculine' : null, a.name);
+  const named = all.filter(a => !isRegistryName(a.name));
+  assert.ok(named.some(a => portraitParams(a.id).beard >= 0), 'the seeded world has bearded named people to test against');
+  for (const a of named) assert.equal(figureHint(a), null, a.name);
+  // presentation only: the hint reads, never writes
+  const before = JSON.stringify(w.actors); for (const a of all) figureHint(a); assert.equal(JSON.stringify(w.actors), before);
   assert.equal(figureHint(null), null);
 });
 

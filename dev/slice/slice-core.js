@@ -203,17 +203,18 @@ export const CROWD_PRESETS = Object.freeze(['guard_heavy', 'soldier_medium', 'vi
 const keyHash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
 export function crowdPreset(person) {
   const h = keyHash(person?.key ?? person?.id ?? ''), role = String(person?.role ?? ''), kind = person?.kind;
-  // no hint: a title in the shown name (Sir, Lady...), else a stable hash of the entry key
-  const title = /(^|: )(Sir|Ser|Lord|King|Prince|Brother|Father)\b/.test(person?.label ?? '') ? 'male' : /(^|: )(Lady|Dame|Queen|Princess|Sister|Mother)\b/.test(person?.label ?? '') ? 'female' : null;
+  // no stored or seeded hint: neutral (Rowan 7906410130). The body is then picked by a stable hash of the entry key
+  // purely for crowd variety; it is not a claim about the person and is never read from a title, a name or looks.
   // round 4: a sourced canon entry (CANON_BODY_TYPES, PENDING ROWAN APPROVAL) comes first; without one, the current rule
   const canon = typeof canonBodyFor === 'function' ? canonBodyFor(person?.label) : null, cf = canon?.figure ?? null;
-  const gender = cf === 'feminine' ? 'female' : cf === 'masculine' ? 'male' : person?.figure === 'feminine' ? 'female' : person?.figure === 'masculine' ? 'male' : title ?? (h & 1 ? 'female' : 'male');
+  const gender = cf === 'feminine' ? 'female' : cf === 'masculine' ? 'male' : person?.figure === 'feminine' ? 'female' : person?.figure === 'masculine' ? 'male' : (h & 1 ? 'female' : 'male');
   let preset;
   if (/\b(Commander|Captain|Marshal|Garrison)\b/i.test(role)) preset = 'guard_heavy';
   else if (kind === 'army' || kind === 'column') preset = 'soldier_medium';
   else if (/\b(Ruler|Lord|Lady|Governor)\b/i.test(role)) preset = 'soldier_medium';
   else preset = (h >>> 1) & 1 ? 'villager_b' : 'villager_a';
-  return {gender, preset, id: `slice:g6-crowd:g6_${gender}_${preset}`, ...(canon ? {canon} : {})};
+  const known = !!(cf || person?.figure === 'feminine' || person?.figure === 'masculine');
+  return {gender, preset, id: `slice:g6-crowd:g6_${gender}_${preset}`, figureSource: known ? (cf ? 'canon' : 'seeded') : 'neutral', ...(canon ? {canon} : {})};
 }
 
 // Ground materials (Poly Haven CC0, 1K): cobbles at the gate approach, packed dirt on the open road; tiling in metres.
