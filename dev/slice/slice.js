@@ -306,7 +306,11 @@ async function build3d(loaded, corridor) {
       sh.fragmentShader = 'varying float vFade;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a *= vFade;'); };
     mat.customProgramCacheKey = () => 'town-square';
     const sq = new THREE.Mesh(geo, mat); sq.receiveShadow = true; sq.renderOrder = 1; world.add(sq);
-    slice.townSquare = {radius: TS.radius, surface: cobMat === M.road ? 'canvas' : 'polyhaven cobble'};
+    // the square is a destination: a well at its far side and two market stands flanking it (Quaternius village, CC0)
+    const ed = C.pointAlong(road0, L0 - 1).dir, put = async (piece, along, across, face) => { const x = town[0] + ed[0] * along - ed[1] * across, z = town[1] + ed[1] * along + ed[0] * across, o = await instance('slice:quaternius-village:' + piece);
+      if (!o) return 0; o.scale.setScalar(3.2); o.position.set(x, height(x, z) - .1, z); o.rotation.y = face; shadows(o); world.add(o); return 1; };
+    const anchors = (await put('well', 8, 0, Math.atan2(-ed[0], -ed[1]))) + (await put('marketstand-1', 2, 9, Math.atan2(ed[1], -ed[0]))) + (await put('marketstand-2', 2, -9, Math.atan2(-ed[1], ed[0])));
+    slice.townSquare = {radius: TS.radius, surface: cobMat === M.road ? 'canvas' : 'polyhaven cobble', anchors};
   }
   // ---------- hedgerows and trees (seeded decor, as #26) ----------
   const decoR = C.rng('decor:' + corridor.id), zones = [[castle, R + 18], [town, 140]], free = (x, z) => zones.every(([p, rad]) => Math.hypot(x - p[0], z - p[1]) > rad);
@@ -489,7 +493,7 @@ async function build3d(loaded, corridor) {
     if (dome.visible) { dome.material.uniforms.zenith.value.setHex(W.zenith); dome.material.uniforms.horizon.value.setHex(W.horizon); }
     sun.intensity = L.sunLux * (set === 'overcast' ? 1 : Math.min(1, .25 + lift * 2.2)) * W.sun; sun.userData.dir = d;
     hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.ground); hemi.intensity = L.fill;
-    bounce.color.setHex(L.ground).lerp(new THREE.Color(L.sun), .35); bounce.intensity = L.bounce ?? 0; bounce.userData.dir = new THREE.Vector3(-d.x, 0, -d.z).normalize().setY(.35).normalize();
+    bounce.color.setHex(L.ground).lerp(new THREE.Color(L.sun), .35); bounce.intensity = (L.bounce ?? 0) + (W.mode === 'flat' ? .5 * W.light : 0); // round 4: wet skies get a soft bounce (Rowan: the phone storm was near black) bounce.userData.dir = new THREE.Vector3(-d.x, 0, -d.z).normalize().setY(.35).normalize();
     partyKey.intensity = L.partyKey; partyRim.color.setHex(L.sun); partyRim.intensity = L.partyRim; passageLight.intensity = L.passage;
     world.fog = W.mode === 'flat' ? new THREE.FogExp2(W.fog, W.fogDensity) : new THREE.FogExp2(L.fog, L.fogDensity); world.background = W.mode === 'flat' ? new THREE.Color(W.horizon) : null; applyExposure();
     if (grade) Object.assign(grade.material.uniforms, {warm: {value: L.warm}, cool: {value: L.cool}, sat: {value: L.sat}});

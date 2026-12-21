@@ -256,19 +256,24 @@ export function roadDistance(pts, reach = 48) {
 // `light` scales the sky fill and the party lights, `sun` the directional sun; colours are display hex.
 export const WEATHER_SKY = Object.freeze({
   rain: {zenith: 0x7b838a, horizon: 0x9da3a8, fog: 0x9aa0a5, fogDensity: .0036, light: .62, sun: .35, exposure: .95},   // overcast grey
-  storm: {zenith: 0x29313a, horizon: 0x48525c, fog: 0x434c56, fogDensity: .0048, light: .4, sun: .12, exposure: .9, lightning: true}, // dark slate
+  // round 4 (#27d, Rowan): the phone storm was nearly black; ambient lifted (.4 -> .52) and exposure (.9 -> 1), still darker than rain
+  storm: {zenith: 0x29313a, horizon: 0x48525c, fog: 0x434c56, fogDensity: .0048, light: .52, sun: .12, exposure: 1, lightning: true}, // dark slate
   snow: {zenith: 0xc4c9ce, horizon: 0xe4e7ea, fog: 0xdde1e5, fogDensity: .0034, light: .95, sun: .4, exposure: 1},      // white-grey
   fog: {zenith: 0xaab0b4, horizon: 0xc2c6c8, fog: 0xbdc1c3, fogDensity: .0085, light: .78, sun: .2, exposure: 1},        // dense fog
 });
 // The game phase darkens the weather colours (a wet night is near black, a wet evening dimmer than noon).
 export const WEATHER_PHASE = Object.freeze({day: 1, morning: 1, midday: 1, afternoon: 1, dawn: .62, evening: .55, night: .16});
 const scaleHex = (hex, k) => [16, 8, 0].reduce((o, s) => o | (Math.max(0, Math.min(255, Math.round(((hex >> s) & 255) * k))) << s), 0);
+export const MOBILE_WET_LIFT = Object.freeze({light: 1.45, exposure: 1.15});
 export function skyFor(phase, condition, tierName = 'high') {
   const w = Object.hasOwn(WEATHER_SKY, condition ?? '') ? WEATHER_SKY[condition] : null;
   if (!w) return {mode: 'physical', condition: condition ?? 'clear', light: 1, sun: 1, lightning: false};
   const k = WEATHER_PHASE[phase] ?? 1;
+  // Mobile (round 4, Rowan): no grade, no shadows and a small screen, so wet weather gets a readability lift: more sky fill
+  // and party light, a touch more exposure. The sky colours and fog (the atmosphere) are unchanged.
+  const m = tierName === 'mobile' ? MOBILE_WET_LIFT : {light: 1, exposure: 1};
   return {mode: 'flat', condition, zenith: scaleHex(w.zenith, k), horizon: scaleHex(w.horizon, k), fog: scaleHex(w.fog, k), fogDensity: w.fogDensity,
-    light: w.light, sun: w.sun, exposure: w.exposure, lightning: !!w.lightning && tierName === 'high'};
+    light: Math.min(1, w.light * m.light), sun: w.sun, exposure: w.exposure * m.exposure, lightning: !!w.lightning && tierName === 'high'};
 }
 // A rare lightning flash (storm, High tier only): a deterministic schedule of short double flashes, one every
 // 14-32 s, so a capture is reproducible. Returns the flash strength 0..1 at time t (seconds).

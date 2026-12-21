@@ -131,3 +131,12 @@ test('equipment swap and lineup: G6 slot names map to the knight vocabulary; pre
   assert.ok(C.walkBodyId('slice:g6-crowd:g6_male_villager_a') === 'slice:g6-walk:g6_male_villager_a');
   assert.ok(C.WALK_CLIP.name.test('human_female_walk') && !C.WALK_CLIP.name.test('human_male_run'));
 });
+
+test('Rowan feedback: a readable storm on the phone, still darker than rain; the square is a destination', () => {
+  const m = C.skyFor('midday', 'storm', 'mobile'), h = C.skyFor('midday', 'storm', 'high'), rain = C.skyFor('midday', 'rain', 'mobile');
+  assert.ok(m.light > h.light && m.exposure > h.exposure, 'Mobile gets the wet readability lift');
+  assert.equal(m.zenith, h.zenith); assert.equal(m.fogDensity, h.fogDensity, 'same atmosphere');
+  assert.ok(m.light < rain.light, 'a storm stays darker than rain');
+  assert.ok(h.light >= .5, 'storm ambient lifted from round 3 (.4)');
+  assert.match(SRC, /put\('well', 8, 0/);
+});
