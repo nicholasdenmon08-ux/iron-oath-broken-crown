@@ -386,7 +386,7 @@ async function createInstance(host, ctx) {
     if (where) card.append(el('p', {className: 'ioNote ioTripWhere', textContent: where + '.'}));
     if (jv?.near?.name) card.append(el('p', {className: 'ioNote ioTripNear', textContent: (jv.near.name === jv.from?.name ? 'Just out of ' : 'Now near ') + jv.near.name + '.'}));
     // lane #12: stopped on the road (travel-view.js journeyView.paused); the stop itself is answered in its own card
-    if (jv?.paused) card.append(el('p', {className: 'ioTripPaused', role: 'status', textContent: 'Stopped on the road near ' + (jv.paused.at?.name ?? 'the road') + ': your party waits where it stands' + (jv.paused.held ? ' (held ' + jv.paused.held + (jv.paused.held === 1 ? ' day' : ' days') + ')' : '') + '. Answer whoever stopped you, or resume your journey.'}));
+    if (jv?.paused) card.append(el('p', {className: 'ioTripPaused', role: 'status', style: 'scroll-margin-top:8rem;font-weight:600', textContent: 'Stopped on the road near ' + (jv.paused.at?.name ?? 'the road') + ': your party waits where it stands' + (jv.paused.held ? ' (held ' + jv.paused.held + (jv.paused.held === 1 ? ' day' : ' days') + ')' : '') + '. Answer whoever stopped you, or resume your journey.'}));
     const bar = el('div', {className: 'ioTownTrip'}); for (const [k, x] of [['role', 'progressbar'], ['aria-valuemin', '0'], ['aria-valuemax', String(total)], ['aria-valuenow', String(dayN)], ['aria-label', 'Journey: day ' + dayN + ' of ' + total]]) bar.setAttribute(k, x);
     const fill = el('span'); fill.style.width = Math.round(100 * (jv?.progress ?? Math.max(0, dayN - 1) / total)) + '%'; bar.append(fill); card.append(bar);
     const at = jv?.arrivesAt ? new Date(jv.arrivesAt) : null;
