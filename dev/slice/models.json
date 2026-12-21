@@ -218,6 +218,249 @@
    }
   },
   {
+   "id": "slice:g6-walk:g6_female_guard_heavy",
+   "dir": "slice27d-g6-walk",
+   "file": "g6_female_guard_heavy.glb",
+   "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
+   "tier": "hero",
+   "sha256": "4c1767637673964b7fda370e754842640403b4e2c024e0a37622308521973d04",
+   "bytes": 1104084,
+   "triangles": 3702,
+   "textureBytes": 705094,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt; walk: Quaternius Universal Animation Library)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-walk:g6_female_soldier_medium",
+   "dir": "slice27d-g6-walk",
+   "file": "g6_female_soldier_medium.glb",
+   "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
+   "tier": "hero",
+   "sha256": "b4a49704366fba4f6ac491552227dc3b24b21bcc6d9316cf844ae853aba46345",
+   "bytes": 1096996,
+   "triangles": 3702,
+   "textureBytes": 705094,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt; walk: Quaternius Universal Animation Library)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-walk:g6_female_villager_a",
+   "dir": "slice27d-g6-walk",
+   "file": "g6_female_villager_a.glb",
+   "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
+   "tier": "hero",
+   "sha256": "a44ac5835d38d5b002472516081a97fcfb0e6414dcfbcf781f9d5eea9de96f61",
+   "bytes": 1049696,
+   "triangles": 2800,
+   "textureBytes": 705094,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt; walk: Quaternius Universal Animation Library)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-walk:g6_female_villager_b",
+   "dir": "slice27d-g6-walk",
+   "file": "g6_female_villager_b.glb",
+   "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
+   "tier": "hero",
+   "sha256": "d35822ebee5920564b0613dbffec1ab0bf4cee6e29e4e48a2e506b3cfdb044bd",
+   "bytes": 1064088,
+   "triangles": 3132,
+   "textureBytes": 705094,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt; walk: Quaternius Universal Animation Library)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-walk:g6_male_guard_heavy",
+   "dir": "slice27d-g6-walk",
+   "file": "g6_male_guard_heavy.glb",
+   "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
+   "tier": "hero",
+   "sha256": "f35ddeab3e028c0c2de9a78e6567939bdbdb1a8a2cff7cb2fe9e447b15ee098b",
+   "bytes": 1231024,
+   "triangles": 3702,
+   "textureBytes": 833171,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt; walk: Quaternius Universal Animation Library)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-walk:g6_male_loadout",
+   "dir": "slice27d-g6-walk",
+   "file": "g6_male_loadout.glb",
+   "use": "Equipment-swap preview body (heavy guard; helmet, shield and two right-hand weapons on io_slot sockets; idle/run/walk), dev slice",
+   "tier": "hero",
+   "sha256": "a6e1ba80d57fabfc8de35c7bd274cf50317ef868d710113a8f12c7f4950a638d",
+   "bytes": 1132344,
+   "triangles": 3776,
+   "textureBytes": 799050,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt; walk: Quaternius Universal Animation Library)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-walk:g6_male_soldier_medium",
+   "dir": "slice27d-g6-walk",
+   "file": "g6_male_soldier_medium.glb",
+   "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
+   "tier": "hero",
+   "sha256": "047502e691a60724f697e6dd33dece3099a42985e3d61229874537ffebfa83e7",
+   "bytes": 1223952,
+   "triangles": 3702,
+   "textureBytes": 833171,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt; walk: Quaternius Universal Animation Library)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-walk:g6_male_villager_a",
+   "dir": "slice27d-g6-walk",
+   "file": "g6_male_villager_a.glb",
+   "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
+   "tier": "hero",
+   "sha256": "da0b60e4941b57ddf19392690f1256e719eabb8d5f418eee9d19ac286882fd67",
+   "bytes": 1175224,
+   "triangles": 2794,
+   "textureBytes": 833171,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt; walk: Quaternius Universal Animation Library)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-walk:g6_male_villager_b",
+   "dir": "slice27d-g6-walk",
+   "file": "g6_male_villager_b.glb",
+   "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
+   "tier": "hero",
+   "sha256": "f713f26dd11ab253a07fdca1e1dd2b0cfaed21b0d4d3f834412db2fb7cd925e5",
+   "bytes": 1184564,
+   "triangles": 2898,
+   "textureBytes": 833171,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt; walk: Quaternius Universal Animation Library)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
    "id": "slice:kenney-castle:bridge-straight",
    "dir": "slice27-kenney-castle-kit",
    "file": "bridge-straight.glb",
@@ -1108,6 +1351,60 @@
     "url": "https://kenney.nl/assets/castle-kit",
     "registryKey": "kenney:castle-kit",
     "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:polyhaven:castle_wall_slates",
+   "dir": "slice27d-polyhaven-stone",
+   "file": "castle_wall_slates.glb",
+   "use": "Castle stone material carrier (1 m quad; the page maps its PBR maps triplanar onto the Kenney castle kit), dev slice",
+   "tier": "building",
+   "sha256": "24e2bd7d8479a88106276d7d55cf74692b274dc4cea5af7911cc081fb1aab130",
+   "bytes": 1998416,
+   "triangles": 2,
+   "textureBytes": 1996720,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Poly Haven)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download through the Poly Haven public API (1K JPG set, md5 verified; a 512 px Mobile derivative by sips); embedded into a quad by scripts/slice/material-glb.mjs",
+    "source": "Poly Haven (castle_wall_slates, Rob Tuytel)",
+    "url": "https://polyhaven.com/a/castle_wall_slates",
+    "registryKey": "polyhaven:castle_wall_slates"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:polyhaven:castle_wall_slates_512",
+   "dir": "slice27d-polyhaven-stone",
+   "file": "castle_wall_slates_512.glb",
+   "use": "Castle stone material carrier, Mobile tier (512 px derivative), dev slice",
+   "tier": "building",
+   "sha256": "a054883e022e7f7001e4295193aed89aa22a954fa0e17e4c0a6d6c1f3c28b70d",
+   "bytes": 395632,
+   "triangles": 2,
+   "textureBytes": 393944,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Poly Haven)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download through the Poly Haven public API (1K JPG set, md5 verified; a 512 px Mobile derivative by sips); embedded into a quad by scripts/slice/material-glb.mjs",
+    "source": "Poly Haven (castle_wall_slates, Rob Tuytel)",
+    "url": "https://polyhaven.com/a/castle_wall_slates",
+    "registryKey": "polyhaven:castle_wall_slates"
    },
    "approval": {
     "status": "pending"

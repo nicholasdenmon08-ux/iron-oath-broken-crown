@@ -80,7 +80,7 @@ test('the encounter carries a figure hint that matches the name; no minors or co
 
 test('ground materials: Poly Haven carriers pass every slice gate; cobbles at the gate, dirt beyond', () => {
   const recs = JSON.parse(readFileSync(new URL('../dev/slice/models.json', import.meta.url), 'utf8')).models.filter(m => m.id.startsWith('slice:polyhaven:'));
-  assert.deepEqual(recs.map(r => r.id).sort(), [C.GROUND_MATERIALS.cobble.set, C.GROUND_MATERIALS.dirt.set].sort());
+  assert.deepEqual(recs.map(r => r.id).sort(), [C.GROUND_MATERIALS.cobble.set, C.GROUND_MATERIALS.dirt.set, ...(C.CASTLE_STONE ? [C.CASTLE_STONE.set, C.CASTLE_STONE.mobileSet] : [])].sort()); // round 4 adds the castle stone carriers
   for (const r of recs) { assert.deepEqual(validateSliceModel(r), [], r.id); assert.equal(r.licence.id, 'CC0-1.0'); assert.match(r.provenance.url, /^https:\/\/polyhaven\.com\/a\//); assert.equal(r.approval.status, 'pending'); }
   // the carrier embeds the three JPEGs byte-for-byte into a 2-triangle quad
   const jpeg = n => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 4, 0, 4, 3]), Buffer.alloc(n)]);

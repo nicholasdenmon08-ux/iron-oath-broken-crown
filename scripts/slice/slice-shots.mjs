@@ -33,6 +33,8 @@ const dialogueWeather = lines => { const t = (lines ?? []).join(' '); return Obj
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const here = new URL('../..', import.meta.url).pathname, out = resolve(arg('out', join(tmpdir(), 'slice27'))), BUILD = arg('build', 'local');
 const RUNS = arg('runs', 'foot-day,mounted-golden,foot-overcast').split(','), WAIT_DAYS = Number(arg('wait-days', 30)), PRESET = arg('preset', null), PHONE = process.argv.includes('--phone'), UNCAPPED = process.argv.includes('--uncapped');
+// round 4 (#27d): --quick shoots only the third-person view and --stations (iteration runs; the full batch is the default)
+const SWAP = process.argv.includes('--swap'), ARRIVE = arg('arrive', '').split(',').filter(Boolean), QUICK = process.argv.includes('--quick'), STATIONS = arg('stations', 'S1,S2,S5,S6').split(',');
 const [W, H] = arg('viewport', PHONE ? '390x844' : '1600x900').split('x').map(Number), DPR = PHONE ? 3 : 1;
 if (!process.env.SLICE_ASSET_DIR) console.warn('SLICE_ASSET_DIR is not set: the page will use proxies and placeholders');
 Object.assign(process.env, {IRON_OATH_DEV_SLICE: '1', NODE_ENV: 'development'});
@@ -121,12 +123,35 @@ try {
       await fixture.clockAt(L.hour);
       r.open = await open(tierQ); await evaluate('window.__slice.frames(90)');
       r.walk = [await info()]; await shot(`${run}-third`);
+      // round 4 (#27d, Rowan's request): equipment swap on one G6 figure (same framing), the rank lineup, a swap mid-walk.
+      // All PROVISIONAL PRESET PREVIEWs: models beside the road, not people; nothing is sent to the server.
+      if (SWAP && run === RUNS[0]) { r.swap = {}; const sx = async (name, js) => { r.swap[name] = await evaluate(js); await evaluate('window.__slice.frames(30)'); r.swap[name + 'Gear'] = await evaluate('window.__slice.gearState()'); await shot(`${run}-${name}-PROVISIONAL`); };
+        if (!PHONE) {
+          r.swap.loadout = await evaluate(`window.__slice.previewPreset('loadout', 'male', 'idle')`);
+          if (r.swap.loadout) {
+            await sx('swap-a-helmet-weaponA', `(window.__slice.gear('head', 'human_male_heavy_helmet'), window.__slice.gear('weapon_r', 'wep_main_hand_sword_old'))`);
+            await sx('swap-b-helmet-off', `window.__slice.gear('head', null)`);
+            await sx('swap-c-weaponB', `(window.__slice.gear('head', 'human_male_heavy_helmet'), window.__slice.gear('weapon_r', 'wep_two_handed_sword'))`);
+            await evaluate(`window.__slice.previewPreset('loadout', 'male', 'walk')`); await evaluate(`(window.__slice.gear('head', 'human_male_heavy_helmet'), window.__slice.gear('weapon_r', 'wep_main_hand_sword_old'))`);
+            await sx('swapwalk-1', `window.__slice.frames(10)`); await sx('swapwalk-2-helmet-off', `window.__slice.gear('head')`); await sx('swapwalk-3-weaponB', `window.__slice.gear('weapon_r')`);
+          }
+          await evaluate('window.__slice.clearPreview()');
+        }
+        r.swap.lineup = await evaluate(`window.__slice.previewLineup()`); if (r.swap.lineup) { await evaluate('window.__slice.frames(30)'); await shot(`${run}-lineup-PROVISIONAL`); }
+        await evaluate('window.__slice.clearPreview()'); }
+      if (QUICK) { r.stations = {}; for (const s of STATIONS) { r.stations[s] = await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); } r.quick = await info(); continue; }
       await sleep(6000); r.walk.push(await info());
       await evaluate('window.__slice.toggleCamera()'); await evaluate('window.__slice.frames(60)'); await shot(`${run}-first`); r.walk.push(await info());
       await evaluate('window.__slice.toggleCamera()');
       if (run === RUNS[0]) { await evaluate('window.__slice.catchUpDemo(30)'); await evaluate('window.__slice.frames(20)'); r.catchUp = await info(); await shot(`${run}-catchup-run`); }
-      r.stations = {}; for (const s of ['S1', 'S2', 'S5', 'S6']) { r.stations[s] = await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); }
+      r.stations = {}; for (const s of STATIONS) { r.stations[s] = await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); }
       if (PRESET && run === RUNS[0]) { r.preset = await evaluate(`window.__slice.previewPreset(${JSON.stringify(PRESET)})`); if (r.preset) { await evaluate('window.__slice.frames(40)'); await shot(`${run}-preset-${PRESET}-PROVISIONAL`); } await evaluate('window.__slice.clearPreview()'); }
+      // round 4 (#27d): a walk close-up: a person the server shows walking, or (nobody walking) the preview walk cycle in place
+      if (run === RUNS[0]) { r.walker = await evaluate('window.__slice.viewWalker()'); if (r.walker) { await evaluate('window.__slice.frames(40)'); await shot(`${run}-walk-closeup`); }
+        else { r.walker = {preview: await evaluate(`window.__slice.previewPreset('villager_a', 'male', 'walk')`)}; if (r.walker.preview) { await evaluate('window.__slice.frames(40)'); await shot(`${run}-walk-closeup-PREVIEW`); } await evaluate('window.__slice.clearPreview()'); }
+        await evaluate('window.__slice.freeCamera()'); }
+      // round 4: approach someone seen on the road (the game's rule answers; nothing is sent) -> the dialogue two-shot
+      if (run === RUNS[0]) { const who = (await info()).people.find(p => p.kind !== 'encounter'); if (who) { await evaluate('window.__slice.freeCamera()'); r.approach = await evaluate(`window.__slice.choose(${JSON.stringify(who.key)}, 'approach')`); await evaluate('window.__slice.frames(120)'); r.approachInfo = await info(); await shot(`${run}-approach-dialogue`); await evaluate('window.__slice.closeDialogue()'); } }
       r.person = await evaluate('window.__slice.viewPerson(0)'); if (r.person) { await evaluate('window.__slice.frames(20)'); await shot(`${run}-person`); }
       await evaluate('window.__slice.freeCamera()');
       r.perf = await evaluate('window.__slice.measure(300)', 90000);
@@ -134,12 +159,13 @@ try {
       if (run === RUNS[0]) { await open('view=2d'); await sleep(1500); await shot(`${run}-fallback-2d`); r.fallback = await info(); }
       // arrival through the server's own day, with the page open: the view ends the walk when the server says so,
       // and the road encounter (if the day brings one) is answered through /road-encounter from the page.
-      if (run === RUNS[0]) {
+      if (run === RUNS[0] || ARRIVE.includes(run)) {
         r.arrival = {}; await open(tierQ); await evaluate('window.__slice.frames(30)');
         r.arrival.advances = []; for (let i = 0; i < 4; i++) { const ex = (await call('/exploration')).data; if (!ex.journey) break; const a = await advance(1); r.arrival.advances.push({status: a.status, error: a.data?.error ?? null, day: a.data?.day ?? null}); }
         r.arrival.exploration = (({location, journey, encounter}) => ({location, journey: !!journey, encounter}))((await call('/exploration')).data);
-        await evaluate('(async()=>{await window.__slice.frames(1);})()'); await sleep(16500);
-        r.arrival.info = await info(); await shot(`${run}-arrived`);
+        // round 4: the page is told to read the server now (instead of waiting for its 15 s poll), so the arrival moment is on screen
+        await evaluate('window.__slice.refresh()'); await evaluate('window.__slice.frames(150)');
+        r.arrival.info = await info(); r.arrival.moment = await evaluate('window.__slice.moment ?? null'); await shot(`${run}-arrived`);
         const enc = r.arrival.info.people.find(p => p.kind === 'encounter');
         if (enc) {
           // round 3 (#27c): bring the page to today's server truth first (a refresh reads /state after arrival), so the
