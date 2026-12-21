@@ -702,7 +702,7 @@ function mountTown(ctx, section, force = false) {
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
   const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=55');
+    townModule ??= await import('./settlement-client.js?v=56');
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
   };
@@ -739,7 +739,7 @@ function mountDefaultAtlas(ctx, section) {
   const status = document.createElement('p'); status.className = 'ioNote'; status.textContent = 'Loading the world atlas…'; holder.append(status);
   const start = async () => {
     try {
-      atlasModule ??= await import('/atlas-client.js?v=0.40.75');
+      atlasModule ??= await import('/atlas-client.js?v=0.40.76');
       await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, refresh: ctx.refresh, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place); else if (a.open === 'page' && a.page) ctx.navigate(a.page); else if (a.open === 'military') { window.dispatchEvent(new CustomEvent('io:military-encounter', {detail: {opponent: a.opponent ?? null, region: a.region ?? null, from: 'atlas'}})); ctx.navigate('Military'); } }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
       status.remove();
     } catch (e) {

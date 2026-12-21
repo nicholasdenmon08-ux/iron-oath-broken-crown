@@ -69,7 +69,13 @@ export const bearsArms = b => b?.kind === 'hall' || b?.kind === 'keep';
 
 // A small heater shield in the lord's tinctures (heraldryOf: colours.field / colours.other, division).
 const safeHex = c => /^#[0-9a-f]{3,8}$/i.test(String(c)) ? c : null;
+const shields = new Map(); // lane 39-QA: one shield per (tinctures, division, size): a selection re-uses it instead of rebuilding the string
 export function shieldSvg(arms, size = 28) {
+  const key = [arms?.colours?.field, arms?.colours?.other, arms?.division, size].join('|');
+  let svg = shields.get(key); if (svg === undefined) { svg = drawShield(arms, size); if (shields.size > 64) shields.clear(); shields.set(key, svg); }
+  return svg;
+}
+function drawShield(arms, size) {
   const f = safeHex(arms?.colours?.field) ?? '#6b5a44', o = safeHex(arms?.colours?.other) ?? '#e8e4d8', d = arms?.division ?? 'plain', w = 20, h = 26;
   const P = 'M2 2h20v13q0 7-10 10q-10-3-10-10Z';
   const part = {'per-pale': '<rect x="12" y="0" width="12" height="28"/>', 'per-fess': '<rect x="0" y="13" width="24" height="16"/>', 'per-bend': '<path d="M2 2L22 26H2Z"/>',

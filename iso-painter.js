@@ -3,7 +3,7 @@
 // Every function returns a transparent canvas plus anchors, so an approved Merlin asset with the same
 // manifest key can replace it without code changes (see asset-manifest.js).
 import {rng} from './settlement-art.js?v=3';
-import {HW, HH, ZU} from './iso-layout.js?v=4';
+import {HW, HH, ZU} from './iso-layout.js?v=5';
 
 const M = 1.5; // metres per cell
 const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };

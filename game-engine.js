@@ -14,7 +14,7 @@ export async function loadPhaser() { return PhaserLib ??= await import('/vendor/
 // the panel reflows or the phone rotates, so follow the element itself; otherwise the canvas keeps a stale
 // width (an empty band at the right, or a stretched picture).
 export function trackParentSize(game, parent) {
-  const apply = () => { const w = Math.round(parent.clientWidth), h = Math.round(parent.clientHeight); if (w > 0 && h > 0 && (w !== game.scale.width || h !== game.scale.height)) game.scale.resize(w, h); };
+  const apply = () => { const w = Math.round(parent.clientWidth), h = Math.round(parent.clientHeight); if (w > 0 && h > 0 && (w !== game.scale.width || h !== game.scale.height)) game.scale.resize(w, h); else refitIfCollapsed(game, parent); };
   if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(apply); ro.observe(parent); game.events.once('destroy', () => ro.disconnect()); }
   apply();
 }
@@ -24,9 +24,19 @@ export function trackParentSize(game, parent) {
 export function stageVisible(parent, doc = globalThis.document) {
   return !!parent?.isConnected && !doc?.hidden && parent.getClientRects().length > 0 && parent.clientWidth > 0 && parent.clientHeight > 0;
 }
+// Lane 39-QA: a visible stage whose game has collapsed to 0x0 (seen after leaving the Grand Library a second time:
+// the canvas stayed empty because the ResizeObserver never fires when the stage itself keeps its size, and apply()
+// refuses a 0 measure) is measured again. Only a degenerate game is touched, so a normal layout is never resized here.
+export function refitIfCollapsed(game, parent) {
+  const sc = game?.scale; if (!sc) return false;
+  const w = Math.round(parent?.clientWidth ?? 0), h = Math.round(parent?.clientHeight ?? 0);
+  if (!(w > 0 && h > 0) || (sc.width > 0 && sc.height > 0 && game.canvas?.width !== 0)) return false;
+  sc.resize(w, h); return true;
+}
 export function syncLoopToStage(game, parent, doc = globalThis.document) {
   const loop = game?.loop; if (!loop) return false;
   const show = stageVisible(parent, doc);
+  if (show) refitIfCollapsed(game, parent);
   if (!show && !loop.sleeping) loop.sleep(); else if (show && loop.sleeping) loop.wake();
   return show;
 }

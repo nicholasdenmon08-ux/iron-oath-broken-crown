@@ -4,17 +4,17 @@
 // transition, weather, chimney smoke and a hearth, and an equipment interface. Every fact comes from
 // GET /settlement, /exploration and /state; every action is an existing route. The DOM list beside the
 // canvas mirrors the scene for keyboards and screen readers, and is the whole UI if WebGL fails.
-import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=7';
+import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=8';
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=4';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
 import {mountRerouteBanner} from './reroute-banner.js?v=1';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=22';
-import {entryFor, roleOf, bearsArms, shieldSvg} from './town-selection.js?v=1';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=23';
+import {entryFor, roleOf, bearsArms, shieldSvg} from './town-selection.js?v=2';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
 import {styleFor} from './regional-styles.js?v=2';
-import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=1';
-import {paintFigure} from './iso-painter.js?v=4';
+import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=2';
+import {paintFigure} from './iso-painter.js?v=5';
 
 let instance = null, PH = null, refreshing = null;
 // Painted art outlives a settlement's scene: revisiting (or returning to the previous place) only re-uploads it.
@@ -246,7 +246,7 @@ async function createInstance(host, ctx) {
       peek.setAttribute('aria-expanded', String(root.classList.contains('ioTownPeek')));
       peek.onclick = () => { const on = root.classList.toggle('ioTownPeek'); peek.textContent = on ? 'Hide the view of ' + view.place.name : 'Look at ' + view.place.name + ' from afar'; peek.setAttribute('aria-expanded', String(on)); window.dispatchEvent(new Event('resize')); };
       head.append(peek);
-      if (t?.reachable && t.direct) { const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '') + (t.weatherSlowed ? ', slowed by weather' : '') + ') …'}); b.onclick = () => import('/travel-ui.js?v=2').then(m => m.confirmTravel({to: view.place.id, name: view.place.name, api, done: async () => { await load(); ctx.onChanged?.(); }})); head.append(b); }
+      if (t?.reachable && t.direct) { const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '') + (t.weatherSlowed ? ', slowed by weather' : '') + ') …'}); b.onclick = () => import('/travel-ui.js?v=4').then(m => m.confirmTravel({to: view.place.id, name: view.place.name, api, done: async () => { await load(); ctx.onChanged?.(); }})); head.append(b); }
       else if (t?.reachable) head.append(el('p', {className: 'ioNote', textContent: 'About ' + days(t.days) + ' away over ' + t.hops + ' borders. The road leads through ' + t.via + ' first.'}));
       else if (t?.reason) head.append(el('p', {className: 'ioNote', textContent: t.reason}));
     }
@@ -336,7 +336,7 @@ async function createInstance(host, ctx) {
     } else {
       note.textContent = 'The guest house: the community feeds and shelters travellers and pilgrims for an offering.' + (hosp?.nearestTavern ? ' The nearest tavern is ' + hosp.nearestTavern.name + ' in ' + hosp.nearestTavern.town + ', about ' + hosp.nearestTavern.days + (hosp.nearestTavern.days === 1 ? ' day' : ' days') + ' away.' : '');
       if (here) { actionButton(panel, 'Take a meal (2 gold offering)', () => api('/venue', {action: 'meal'})); actionButton(panel, 'Take a bed for the night (3 gold offering)', () => api('/venue', {action: 'lodging'})); }
-      if (hosp?.nearestTavern) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + hosp.nearestTavern.town + ' …', onclick: () => import('/travel-ui.js?v=2').then(m => m.confirmTravel({to: hosp.nearestTavern.townId, name: hosp.nearestTavern.town, api, done: async () => { await load(); ctx.onChanged?.(); }}))}));
+      if (hosp?.nearestTavern) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + hosp.nearestTavern.town + ' …', onclick: () => import('/travel-ui.js?v=4').then(m => m.confirmTravel({to: hosp.nearestTavern.townId, name: hosp.nearestTavern.town, api, done: async () => { await load(); ctx.onChanged?.(); }}))}));
     }
     if (!here && !v.present) panel.append(el('p', {className: 'ioNote', textContent: 'Travel here to use the community’s hospitality.'}));
   }

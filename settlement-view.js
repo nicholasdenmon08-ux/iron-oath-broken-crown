@@ -13,7 +13,17 @@ import {settlementProfile} from './settlement-profile.js';
 import {houseOf, heraldryOf} from './appearance.js';
 // The settlement lord's canonical arms (appearance.js heraldryOf), shown on its hall and keep in the town view (lane
 // 34d): the place's own lord, else the region's ruler who holds it. Public, like the names already in this view.
-const seatArms = (w, place) => { const lord = [place.owner, w.regions?.[place.region]?.owner].map(id => id && w.actors[id]).find(a => a?.alive); return lord ? {...heraldryOf(w, lord), of: lord.name} : null; };
+// Lane 39-QA: only the heraldry fields the arms drawing uses, and never a concealed heir (heir-privacy.js), whoever asks:
+// the same arms for every viewer, nothing else from the actor or the stored heraldry object rides along.
+const ARMS_FIELDS = ['house', 'field', 'other', 'division', 'charge'];
+const seatArms = (w, place) => {
+  const hidden = hiddenHeirs(w, null), lord = [place.owner, w.regions?.[place.region]?.owner].map(id => id && w.actors[id]).find(a => a?.alive && !hidden.has(a.id));
+  if (!lord) return null;
+  const h = heraldryOf(w, lord), arms = {};
+  for (const k of ARMS_FIELDS) if (h[k] != null) arms[k] = h[k];
+  arms.colours = {field: h.colours?.field ?? null, other: h.colours?.other ?? null}; arms.of = lord.name;
+  return arms;
+};
 import {publicEmployment} from './employment.js';
 import {publicRelationships} from './relationships.js';
 import {townSchedules, townBuildings, hourOf, phaseOf} from './npc-schedule.js';

@@ -947,7 +947,7 @@ export async function mountAtlas(ctx) {
     }};
   }
   async function openInspector(kind, id, title, actions) {
-    const m = await import('/inspect-ui.js?v=7');
+    const m = await import('/inspect-ui.js?v=8');
     return m.inspectSheet({kind, id, api: ctxRef.api, fallbackTitle: title, actions: actions.map(sheetAction), onDone: async () => { await ctxRef.refresh?.(); }});
   }
   async function openPopup(lngLat, title, lines, actions, kicker = '') {

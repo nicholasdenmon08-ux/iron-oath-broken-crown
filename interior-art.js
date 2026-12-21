@@ -10,7 +10,7 @@
 // canvas drawn over the people (the near edge of the table, stall partitions, pews) and named spots where people
 // stand or sit. Spots are positions, not people: the client places only the occupants the server lists
 // (settlement-interiors.js), so an empty room is drawn empty and says in words when and where to find people.
-import {shade, canvas} from './iso-painter.js?v=4';
+import {shade, canvas} from './iso-painter.js?v=5';
 import {rng} from './settlement-art.js?v=3';
 
 export const ROOM_W = 1200, ROOM_H = 760;
