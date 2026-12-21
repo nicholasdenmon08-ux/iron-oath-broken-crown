@@ -339,6 +339,8 @@ async function createInstance(host, ctx) {
   // #21 + #23: the travelling state, read from the server's journey view model (travel-view.js journeyView:
   // from/to/near/via names, heading, day N of M, arrival, reroute and turn-back offers with their own words). The raw
   // journey record is only a fallback for an older server; its route ids are road-network nodes and never shown.
+  // where each road activity is done (nav-shell page names); the journey's own choices are on this card
+  const ROAD_PAGES = {letters: 'People of the realm', household: 'Family', governance: 'Governance', reading: 'Guilds & contracts', equipment: 'Health & gear'};
   function travelCard(j, jv) {
     const named = window.__ioLastState?.army?.journey ?? ctx.state?.army?.journey ?? null;
     const to = jv?.to?.name ?? named?.destinationName ?? view.establishments.find(e => e.id === j.destination)?.name ?? (j.destination === view.place.id ? view.place.name : 'your destination');
@@ -350,7 +352,7 @@ async function createInstance(host, ctx) {
     const where = [jv?.from?.name ? 'From ' + jv.from.name : null, jv?.heading ? 'heading ' + jv.heading : null,
       jv?.via?.length ? 'by way of ' + jv.via.join(', ') : null].filter(Boolean).join(' \u00b7 ');
     if (where) card.append(el('p', {className: 'ioNote ioTripWhere', textContent: where + '.'}));
-    if (jv?.near?.name && jv.near.name !== jv.from?.name) card.append(el('p', {className: 'ioNote ioTripNear', textContent: 'Now near ' + jv.near.name + '.'}));
+    if (jv?.near?.name) card.append(el('p', {className: 'ioNote ioTripNear', textContent: (jv.near.name === jv.from?.name ? 'Just out of ' : 'Now near ') + jv.near.name + '.'}));
     const bar = el('div', {className: 'ioTownTrip'}); for (const [k, x] of [['role', 'progressbar'], ['aria-valuemin', '0'], ['aria-valuemax', String(total)], ['aria-valuenow', String(dayN)], ['aria-label', 'Journey: day ' + dayN + ' of ' + total]]) bar.setAttribute(k, x);
     const fill = el('span'); fill.style.width = Math.round(100 * (jv?.progress ?? Math.max(0, dayN - 1) / total)) + '%'; bar.append(fill); card.append(bar);
     const at = jv?.arrivesAt ? new Date(jv.arrivesAt) : null;
@@ -368,10 +370,28 @@ async function createInstance(host, ctx) {
     };
     if (jv) {
       offer(jv.reroute, jv.reroute?.available ? 'Take the shorter road (arrive day ' + jv.reroute.arrivalDay + ')' : 'Take a shorter road', 'reroute', 'No shorter road from here: this is already the best road.');
+      if (jv.stop) offer(jv.stop, jv.stop.available ? 'Stop at ' + (jv.stop.at?.name ?? 'the next place') + ' (arrive day ' + jv.stop.arrivalDay + ')' : 'Stop at the next place', 'stop', 'There is no place to stop before your destination.');
       const tb = jv.turnBack;
       offer(tb, tb?.kind === 'stay' ? 'Stay at ' + (tb.to?.name ?? 'where you are') : tb?.available ? 'Turn back to ' + (tb.to?.name ?? 'where you set out') : 'Turn back', 'turn-back', 'You cannot turn back now.');
     } else actionButton(acts, 'Turn back from the journey', () => api('/army', {action: 'turn-back'}));
     acts.append(nav('Follow the journey on the atlas', 'Map'));
+    // #23 roadActivities: what can be done on the road, each opening where it is done; the rest say why not
+    const can = (jv?.activities ?? []).filter(x => x.key !== 'route');
+    if (can.length) {
+      const box = el('details', {className: 'ioTripCan'}); box.open = !root.dataset.ioTripCanClosed;
+      box.ontoggle = () => { if (box.open) delete root.dataset.ioTripCanClosed; else root.dataset.ioTripCanClosed = '1'; };
+      box.append(el('summary', {textContent: 'On the road you can…'}));
+      const ul = el('ul', {className: 'ioTripCanList'}); box.append(ul);
+      for (const x of can) {
+        const li = el('li', {className: x.available ? 'ioCan' : 'ioCannot'}); ul.append(li);
+        const page = ROAD_PAGES[x.key];
+        if (x.available && page) { const b = nav(x.label, page); b.dataset.ioKey = 'road:' + x.key; li.append(b); }
+        else if (x.available && x.key === 'encounter') li.append(el('span', {textContent: x.label + ' (above).'}));
+        else if (x.available) li.append(el('span', {textContent: x.label}));
+        else { const b = el('button', {type: 'button', textContent: x.label, disabled: true}); b.setAttribute('aria-describedby', 'ioWhy-' + x.key); li.append(b, el('p', {className: 'ioWhy', id: 'ioWhy-' + x.key, textContent: x.why ?? 'Not available on the road.'})); }
+      }
+      card.append(box);
+    }
     return card;
   }
   function tripBox(o) {

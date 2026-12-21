@@ -241,8 +241,10 @@ function renderStatus() {
   add('', st.place); add('Day', st.day); if (st.season) { const e = h('span', 'ioStat ioSeason', nav.status); e.textContent = st.season; }
   add('Gold', fmt(st.gold)); add('Food', fmt(st.food), 'ioStat optional'); add('Soldiers', fmt(st.soldiers), 'ioStat optional');
   if (st.duty) { const d = h('span', 'ioDuty', nav.status); d.textContent = st.duty; }
-  nav.bell.innerHTML = icon('bell') + (pend ? `<span class="ioBadge">${pend}</span>` : '');
-  nav.bell.setAttribute('aria-label', pend ? pend + ' decisions await you' : 'No pending decisions');
+  // the bell's count belongs to the server decision inbox (#24 applyBadge); keep its badge and label once it has drawn one
+  const served = nav.bell.dataset.ioServed === '1';
+  if (!served) { nav.bell.innerHTML = icon('bell') + (pend ? `<span class="ioBadge">${pend}</span>` : ''); nav.bell.setAttribute('aria-label', pend ? pend + ' decisions await you' : 'No pending decisions'); }
+  else if (!nav.bell.querySelector('svg')) nav.bell.insertAdjacentHTML('afterbegin', icon('bell'));
   nav.pending = pend; nav.duty = st.duty;
 }
 

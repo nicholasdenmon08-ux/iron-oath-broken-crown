@@ -652,7 +652,9 @@ function mountTown(ctx, section, force = false) {
     try {
       const ex = await ctx.rawApi('/exploration');
       const towns = (ex.places ?? []).filter(p => TOWN_TYPES.includes(p.type));
-      const here = ex.places?.find(p => p.id === ex.location);
+      // #21/#23: on the road the reference point is the nearest place on the road (journeyView.near), not where you set out
+      const nearId = ex.journey ? ex.journeyView?.near?.id : null;
+      const here = ex.places?.find(p => p.id === (nearId && ex.places?.some(q => q.id === nearId) ? nearId : ex.location));
       const current = TOWN_TYPES.includes(here?.type) ? here : ex.places?.find(p => p.id === here?.parent);
       // A place picked to view is remembered only while you stay where you were when you picked it: once you
       // move (march, camp, travel), Current settlement shows where you actually are.
@@ -669,7 +671,7 @@ function mountTown(ctx, section, force = false) {
       const returnControl = id => {
         host.querySelector('.ioTownReturn')?.remove();
         const bar = host.querySelector('.ioTownPicker'); if (!bar || !current || id === current.id) return; const anchor = bar.closest('details') ?? bar;
-        const back = Object.assign(document.createElement('button'), {type: 'button', className: 'ioTownReturn', textContent: ex.journey ? 'Back to ' + current.name + ' (where you set out)' : 'Return to my location \u2014 ' + current.name});
+        const back = Object.assign(document.createElement('button'), {type: 'button', className: 'ioTownReturn', textContent: ex.journey ? 'Back to ' + current.name + ' (nearest on your road)' : 'Return to my location \u2014 ' + current.name});
         back.onclick = () => { try { sessionStorage.removeItem(SETTLEMENT_KEY); } catch {} back.remove(); bar.sync(current.id); render(current.id); };
         anchor.after(back);
       };
@@ -681,7 +683,7 @@ function mountTown(ctx, section, force = false) {
         const opt = (value, text) => Object.assign(document.createElement('option'), {value, textContent: text});
         for (const k of dir) kSel.append(opt(k.kingdom, k.kingdom));
         const fillCats = () => { const have = new Set(all.filter(p => p.kingdom === kSel.value).map(p => p.type)); cSel.replaceChildren(...CATEGORY_ORDER.filter(([t]) => have.has(t)).map(([t, l]) => opt(t, l))); };
-        const hereNote = ex.journey ? ' \u2014 where you set out' : ' \u2014 you are here'; // #21: never "you are here" while on the road
+        const hereNote = ex.journey ? ' \u2014 nearest on your road' : ' \u2014 you are here'; // #21: never "you are here" while on the road
         const fillPlaces = keep => { pick.replaceChildren(); if (current && current.id !== keep) pick.append(opt(current.id, current.name + hereNote));
           for (const p of all.filter(p => p.kingdom === kSel.value && p.type === cSel.value).sort((a, b) => a.name.localeCompare(b.name))) pick.append(opt(p.id, p.name + (p.port ? ' (port)' : '') + (p.id === current?.id ? hereNote : ''))); };
         bar.sync = id => { const p = byId.get(id); if (!p) return; kSel.value = p.kingdom; fillCats(); cSel.value = p.type; fillPlaces(id); pick.value = id; };
@@ -700,7 +702,7 @@ function mountTown(ctx, section, force = false) {
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
   const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=46');
+    townModule ??= await import('./settlement-client.js?v=47');
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
   };
@@ -1015,6 +1017,7 @@ const UX21_CSS = `.ioTownTravelling .ioTownStage,.ioTownTravelling .ioTownPanel,
 .ioTile.ioCurrent{border-color:var(--io-gold,#d6b15e)}.ioTile.ioGone{opacity:.6}.ioAvatar{flex:none;width:2.4rem;height:2.4rem;border-radius:50%;display:grid;place-items:center;background:rgba(214,177,94,.18);color:var(--io-gold,#d6b15e);font-weight:700}
 .ioTile>div{display:flex;flex-direction:column;min-width:0;flex:1}.ioTileLine{font-size:.85em;opacity:.85}.ioTile>button{flex-basis:100%}.ioHouseAct{margin:.6rem 0}.ioHouseAct .ioNote{margin:.25rem 0 0}
 .ioTimeline{list-style:none;padding:0;margin:.4rem 0}.ioTimelineItem{padding:.35rem 0 .35rem .8rem;border-left:2px solid rgba(214,177,94,.4)}.ioTimelineDay{display:inline-block;min-width:4.5rem;opacity:.8}.ioTimelineKind{color:var(--io-gold,#d6b15e)}
+.ioTripCan{margin-top:.6rem}.ioTripCan summary{cursor:pointer;font-weight:600}.ioTripCanList{list-style:none;padding:0;margin:.4rem 0;display:grid;gap:.35rem}.ioTripCanList button{width:100%;text-align:left}.ioCannot .ioWhy{margin:.15rem 0 0;font-size:.85em}
 .ioTripActs{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-start}.ioTripOffer{flex:1 1 15rem;min-width:0}.ioTripOffer>button{width:100%}.ioTripOffer .ioNote{margin:.3rem 0 0;font-size:.9em}.ioTripOutcome{margin:.6rem 0}
 .ioTownTravelling .ioTownHead>h3,.ioTownTravelling .ioCinematic,.ioTownTravelling .ioTownContext{display:none!important}`;
 export function enhance(ctx) {
@@ -1022,7 +1025,7 @@ export function enhance(ctx) {
   if (!s?.actor) return;
   if (!document.getElementById('ioUx21Css')) { const st = document.createElement('style'); st.id = 'ioUx21Css'; st.textContent = UX21_CSS; document.head.append(st); }
   const wrapped = {...ctx, rawApi: ctx.api};
-  mountDecisionInbox({api: ctx.api, main, navigate}).catch(() => {}); // #24 read-only decision inbox
+  mountDecisionInbox({api: ctx.api, main, navigate}).then(v => { const bell = document.querySelector('.ioBell'); if (v && bell) bell.dataset.ioServed = '1'; }).catch(() => {}); // #24 read-only decision inbox; the bell count is the server's from now on
   // Guide on the Overview page.
   const overview = sectionOf(main, 'Overview');
   if (overview) {

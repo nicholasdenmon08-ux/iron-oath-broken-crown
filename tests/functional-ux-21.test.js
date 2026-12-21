@@ -212,7 +212,8 @@ test('travelling is one explicit state in the settlement view; counts distinguis
   assert.match(src, /'notable person', 'notable people'\) \+ ' here now'/);
   assert.match(src, /'about ' \+ Number\(r\.population\)\.toLocaleString\(\) \+ ' people in ' \+ r\.name/);
   assert.doesNotMatch(src, /' named ' \+ \(view\.presentCount === 1/);
-  assert.match(ui, /ex\.journey \? ' \\u2014 where you set out' : ' \\u2014 you are here'/);
+  assert.match(ui, /ex\.journey \? ' \\u2014 nearest on your road' : ' \\u2014 you are here'/);
+  assert.match(ui, /const nearId = ex\.journey \? ex\.journeyView\?\.near\?\.id : null;/);
   assert.match(ui, /\.ioTownTravelling \.ioTownStage/);
   // the fields used exist on the server's journey record and settlement view
   assert.match(read('exploration.js'), /journeys\[id\]=\{destination,origin:a\.regionId,due:w\.day\+route\.days,departed:w\.day,food:route\.food,route:storedRoute\(route\)\}/);
@@ -299,4 +300,15 @@ test('household: each family control names its feature and mirrors the server ru
   assert.deepEqual(chronicleLine({day: 4, type: 'birth', name: 'Alys Thornvale'}), {day: 4, kind: 'Birth', text: 'Alys Thornvale was born'});
   assert.equal(chronicleLine({day: 9, type: 'death', name: 'Old Tom'}).text, 'Old Tom died');
   assert.match(read('chronicles.js'), /record\('birth'.*record\('death'.*record\('coming-of-age'.*record\('marriage'/s);
+});
+
+test('the travelling card offers stop next to reroute and turn back, and lists what can be done on the road with reasons', () => {
+  const src = read('settlement-client.js'), tv = read('travel-view.js');
+  assert.match(src, /if \(jv\.stop\) offer\(jv\.stop,/);
+  assert.match(src, /'On the road you can…'/);
+  assert.match(src, /textContent: x\.why \?\? 'Not available on the road\.'/);
+  for (const k of ['letters', 'household', 'governance', 'reading', 'equipment']) assert.match(src, new RegExp(k + ": '"), k);
+  for (const k of ['letters', 'household', 'governance', 'reading', 'equipment', 'encounter', 'route', 'company', 'camp', 'presence']) assert.match(tv, new RegExp("item\\('" + k + "'"), k);
+  assert.match(tv, /stop: sp \? \{available: true, at: \{id: sp\.at, name: name\(sp\.at\)\}/);
+  assert.match(read('server.js'), /stop:stopAtNext|stop:[a-zA-Z]+/);
 });
