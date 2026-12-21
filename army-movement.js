@@ -110,9 +110,10 @@ export function armyMovementTick(w) {
   }
 }
 
-export function armyAction(w, id, b, {travel, turnBack} = {}) {
+export function armyAction(w, id, b, {travel, turnBack, reroute} = {}) {
   switch (b?.action) {
     case 'turn-back': return turnBack(w, id);
+    case 'reroute': if (!reroute) throw Error('Unknown army action'); return reroute(w, id);
     case 'cancel': return cancelMarch(w, id);
     case 'encamp': return encamp(w, id);
     case 'explore': { const c = encamp(w, id); return {encamped: true, place: c.place, note: 'You may travel within ' + (w.regions[c.region]?.name ?? c.region) + ' while the army holds camp.'}; }
@@ -134,7 +135,7 @@ export function armyMovementView(w, id) {
   const officers = Object.values(w.battleCommand?.officers ?? {}).filter(o => o.lord === id && o.status === 'active' && w.actors[o.officer]?.alive && w.actors[o.officer].regionId === a.regionId)
     .map(o => ({id: o.officer, name: w.actors[o.officer].name}));
   const j = w.exploration?.journeys?.[id], journey = j ? {destination: j.destination, destinationName: w.geography?.places?.[j.destination]?.name ?? j.destination, arrivalDay: j.due, daysRemaining: Math.max(0, j.due - w.day), arrivesAt: realTimeOfDay(w, j.due)} : null;
-  return {march, camp, journey, canTurnBack: Boolean(j), soldiers: a.soldiers ?? 0, nextDayAt: w.clock?.nextTickAt ? new Date(w.clock.nextTickAt).toISOString() : null,
+  return {march, camp, journey, canTurnBack: Boolean(j) && !j.returning, soldiers: a.soldiers ?? 0, nextDayAt: w.clock?.nextTickAt ? new Date(w.clock.nextTickAt).toISOString() : null,
     canCancel: Boolean(t), canEncamp: !t && !c && a.soldiers > 0, canExplore: !t && a.soldiers > 0, canRejoin: Boolean(c && !w.exploration?.journeys?.[id] && (camp.commanderAway || c.delegate)),
     canDelegate: Boolean(c && !c.delegate && officers.length), officers, canResume: Boolean(!t && w.lastMarch?.[id] && (!c || (!c.delegate && !camp.commanderAway))),
     resumeTo: w.lastMarch?.[id] ? {id: w.lastMarch[id].destination, name: name(w.lastMarch[id].destination)} : null};

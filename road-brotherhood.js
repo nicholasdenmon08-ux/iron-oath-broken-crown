@@ -12,7 +12,8 @@ export function initializeRoadBrotherhood(w){
 }
 export function roadBrotherhoodTick(w,secret){
  initializeRoadBrotherhood(w);const c=w.roadBrotherhood;if(w.day<c.nextPatrol)return;
- const members=brotherhood.map(p=>w.actors[p.id]).filter(a=>a?.alive);
+ // Only autonomous NPC members patrol: a member claimed by a player is never moved or credited automatically.
+ const members=brotherhood.map(p=>w.actors[p.id]).filter(a=>a?.alive&&a.kind==='npc'&&!a.accountId);
  const free=a=>!w.travel?.[a.id]&&!w.exploration?.journeys?.[a.id]&&!w.warLedger?.captives?.[a.id]&&!Object.values(w.missions).some(m=>m.status==='active'&&m.assignment?.actorId===a.id);
  const leader=members[0];if(!leader||!members.every(free))return;
  const region=w.regions[leader.regionId];if(!region)return;

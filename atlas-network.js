@@ -204,13 +204,13 @@ export function materialAt(cls, x, y, h = elevation(x, y)) {
   return 'earth';
 }
 
-export function buildRoadNetwork(settlements, water = new Float32Array(N)) {
+export function buildRoadNetwork(settlements, water = new Float32Array(N), {neighbourLinks = true} = {}) {
   const router = makeRouter(water), E = elevGrid();
   const byId = new Map(settlements.map(s => [s.id, s]));
   const cities = settlements.filter(s => s.type === 'city');
   const edges = [], segments = [], crossings = [], milestones = [], passes = [];
   const connected = new Set();
-  function add(a, b, cls) {
+  function add(a, b, cls, maxLength = Infinity) {
     const cells = router.route([a.x, a.y], [b.x, b.y], cls); if (!cells) return false;
     let pts = cells.map(k => { const x = k % (W + 1); return [x, (k - x) / (W + 1)]; });
     pts[0] = [a.x, a.y]; pts[pts.length - 1] = [b.x, b.y];
@@ -222,6 +222,7 @@ export function buildRoadNetwork(settlements, water = new Float32Array(N)) {
       cross.push({kind, x, y, w: wv, bearing: Math.atan2(y - prev[1], x - prev[0]), cls});
     }
     pts = chaikin(simplify(pts, .12), 2);
+    if (lengthOf(pts) > maxLength) return false;
     let top = null;
     for (const p of pts) { const h = elevation(p[0], p[1]); if (!top || h > top.h) top = {h, p}; }
     if (top && top.h > 1500 && (cls === 'highway' || cls === 'road') && !passes.some(q => Math.hypot(q.x - top.p[0], q.y - top.p[1]) < 5)) passes.push({x: top.p[0], y: top.p[1], h: Math.round(top.h), cls});
@@ -289,7 +290,41 @@ export function buildRoadNetwork(settlements, water = new Float32Array(N)) {
     connected.add(seed.id);
     for (const v of group) if (v !== seed && add(v, seed, v.type === 'village' ? 'track' : 'road') === false) sea.push({stranded: v.id});
   }
+  // 5. neighbour links (travel lane #23, live bug 2026-12-20): steps 1-3 form a spanning tree, so two towns a
+  //    few miles apart could be joined only by a loop through distant hubs (Westmark's capital to Fernfieldton,
+  //    29 units east, routed 415 units west and around). A greedy spanner joins every pair of nearby towns and
+  //    cities whose best existing road is far longer than the distance between them. Appended after every
+  //    older edge, so edge indices stored on journeys already under way keep their meaning.
+  if (neighbourLinks) linkNeighbours(settlements, edges, add);
   return {edges, segments, crossings, milestones, passes, sea: sea.filter(r => r.pts)};
+}
+export const NEIGHBOUR_LINK = Object.freeze({reach: 36, ratio: 1.8, slack: 8});
+function linkNeighbours(settlements, edges, add) {
+  const hubs = settlements.filter(s => s.type === 'city' || s.type === 'fiefdom'), adj = new Map(settlements.map(s => [s.id, []]));
+  const link = e => { adj.get(e.a)?.push([e.b, e.length]); adj.get(e.b)?.push([e.a, e.length]); };
+  edges.forEach(link);
+  const roadDistance = (from, to, cap) => { // shortest road length, abandoned beyond cap
+    const dist = new Map([[from, 0]]), heap = new Heap(), done = new Set(); heap.push(from, 0);
+    while (heap.size) {
+      const n = heap.pop(); if (done.has(n)) continue; done.add(n);
+      const d = dist.get(n); if (n === to) return d; if (d > cap) return Infinity;
+      for (const [m, l] of adj.get(n) ?? []) if (!done.has(m) && d + l < (dist.get(m) ?? Infinity)) { dist.set(m, d + l); heap.push(m, d + l); }
+    }
+    return Infinity;
+  };
+  const {reach, ratio, slack} = NEIGHBOUR_LINK, pairs = [];
+  for (let i = 0; i < hubs.length; i++) for (let j = i + 1; j < hubs.length; j++) {
+    const a = hubs[i], b = hubs[j], d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d <= reach) pairs.push([d, a, b]);
+  }
+  pairs.sort((p, q) => p[0] - q[0] || (p[1].id + p[2].id < q[1].id + q[2].id ? -1 : 1));
+  for (const [d, a, b] of pairs) {
+    const limit = Math.max(d * ratio, d + slack);
+    if (roadDistance(a.id, b.id, limit) <= limit) continue;
+    const mountain = elevation(a.x, a.y) > 1600 || elevation(b.x, b.y) > 1600;
+    // no sensible direct line (sea, high ridge) leaves the old road as the way
+    if (add(a, b, a.type === 'city' && b.type === 'city' ? 'highway' : mountain ? 'trail' : 'road', limit * 1.5)) link(edges.at(-1));
+  }
 }
 function landComponents() {
   const E = elevGrid(), label = new Int32Array(N).fill(-1); let next = 0;

@@ -83,6 +83,15 @@ export function armySight(w, sight, actor) {
   return sight.seen.has(region) ? {relation: 'observed', region} : null;
 }
 
+// Caravan fog of war (Nicholas, 2026-12-20): another player's or house's caravan (trade shipment, merchant
+// caravan or reinforcement column) is seen only while its CURRENT position lies in a region the viewer observes,
+// i.e. close by. Alliance or fealty does not share caravan positions, and being at war never reveals them, so no
+// army can seek out a caravan by atlas coordinates. The viewer's own caravans stay visible everywhere (Rowan's
+// proposed exception, adopted pending owner confirmation).
+export function caravanVisible(sight, own, region) {
+  return !!own || (!!region && sight.seen.has(region));
+}
+
 // May this viewer learn the destination of a party it can see?
 export function destinationKnown(sight, relation, destinationRegion) {
   return relation === 'own' || relation === 'allied' || (!!destinationRegion && sight.seen.has(destinationRegion));
