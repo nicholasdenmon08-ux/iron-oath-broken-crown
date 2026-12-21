@@ -34,7 +34,7 @@ let server = null, chrome = null;
 const reap = () => { try { chrome?.kill('SIGKILL'); } catch {} try { server?.kill(); } catch {} };
 process.on('exit', reap); for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { reap(); process.exit(130); });
 async function startServer() {
-  server = spawn(process.execPath, ['server.js'], {cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'ignore', 'pipe'],
+  server = spawn(process.execPath, ['server.js'], {cwd: arg('root', new URL('..', import.meta.url).pathname), // --root: serve another build (identical-view before/after) stdio: ['ignore', 'ignore', 'pipe'],
     env: {...process.env, PORT: String(port), HOST: '127.0.0.1', WORLD_SECRET: 'atlas7-world-secret-0123456789', OPERATOR_SECRET: operator, ALPHA_QA_CLOCK: 'yes', WORLD_FILE: file, WORLD_DB: '', NPC_COUNT: '600', RUN_CLOCK: 'no', ALPHA_INVITE_ONLY: 'no'}});
   let err = ''; server.stderr.on('data', c => { err = (err + c).slice(-3000); });
   for (let i = 0; i < 300; i++) { if (server.exitCode !== null) throw Error('server exited: ' + err); try { if ((await fetch(base)).ok) return; } catch {} await sleep(100); }
@@ -138,6 +138,20 @@ try {
   await step('first view after sign-in', `const t0=performance.now();for(let i=0;i<80&&!window.IronNav?.current;i++)await sleep(250);dismiss();for(let i=0;i<60&&!$q('.ioRealmLabel');i++)await sleep(250);if(M())await settle();else await sleep(2000);
     const sec=$a('main > section').find(s=>!s.hidden),a=$q('.ioAtlas')?.getBoundingClientRect();return {coldStartMs:Math.round(performance.now()-t0),page:sec?.dataset.page,hash:location.hash,atlasShare:a&&a.width?Math.round(a.width*a.height/(innerWidth*innerHeight)*100):0,zoom:M()?.getZoom(),base:globalThis.__ioAtlasBaseZoom};`);
   await shot('1-first');
+  if (arg('only', null) === 'looks') {
+    // Identical views for before/after comparison (Rowan's atlas review): fixed centre, zoom (relative to the
+    // continent-fit zoom), pitch and bearing; the HUD and chips are hidden so only the map is compared.
+    await run(`for(const el of $a('.ioAtlasHud,.ioResume,.ioAtlasBrowse'))el.style.visibility='hidden';return 1;`);
+    const views = [['overview', [0, 0], 0, 0], ['ironspine-tilt', [.24, 3.6], 2.3, 50], ['homeland-tilt', null, 2.6, 50], ['local', null, 4.2, 40]];
+    for (const [name, centre, dz, pitch] of views) {
+      await step('looks: ' + name, `const m=M(),B=globalThis.__ioAtlasBaseZoom??2.3;const d=globalThis.__ioAtlasData;const own=(await api('/state')).actor.regionId;const seat=(d.settlements??[]).filter(q=>q.id.startsWith(own+'-')&&q.type==='city').sort((a,b)=>a.id<b.id?-1:1)[0];
+        const c=${JSON.stringify(centre)}??(seat?pt(seat):[0,0]);m.jumpTo({center:c,zoom:B+${dz},pitch:${pitch},bearing:0});await settle();await sleep(1500);return {center:c,zoom:+m.getZoom().toFixed(2),pitch:m.getPitch(),terrain:$q('.ioAtlas')?.dataset.terrain,landmarks:globalThis.__ioAtlasLandmarks?.sprites??null};`);
+      await shot('looks-' + name);
+    }
+    await step('looks: fps at the pitched regional camera (zoom and pan)', `const m=M(),B=globalThis.__ioAtlasBaseZoom??2.3;m.jumpTo({center:[.24,3.6],zoom:B+2.3,pitch:50,bearing:0});await settle();let n=0,on=true;const f=()=>{if(!on)return;n++;requestAnimationFrame(f)};requestAnimationFrame(f);const t0=performance.now();
+      for(let i=0;i<4;i++){m.easeTo({zoom:B+2.3+(i%2?-.6:.6),center:[.24+(i%2?1.2:-1.2),3.6],duration:900});await sleep(1000);}on=false;return {fps:Math.round(n*1000/(performance.now()-t0))};`, v => v.fps >= (phone ? 30 : 30));
+  }
+  if (arg('only', null) !== 'looks') {
   // 1b. map-first shell (#14a): how much of the view is map, the HUD, your own medallion, Continue, Browse, Return
   await step('map-first: the map fills the view; HUD from server data; your medallion; Continue offered', `for(let i=0;i<40&&!$q('.ioAtlasHud .ioHudWhere')?.textContent;i++)await sleep(250);
     const a=$q('.ioAtlasPage')?.getBoundingClientRect(),dbg=globalThis.__ioAtlasDebug?.(),me=$q('.ioSelf'),r=me?.getBoundingClientRect(),hud=$q('.ioAtlasHud'),chip=$q('.ioResume');
@@ -163,7 +177,8 @@ try {
     window.IronNav.go('Map');await sleep(600);let rail=null;if(innerWidth>=900){$q('.ioRailToggle').click();await sleep(300);rail={open:document.body.classList.contains('ioRailOpen'),w:Math.round($q('.ioRail').getBoundingClientRect().width)};}
     return {opened,mapFirstOnProfile:mf,rail,resumeAfterLeaving:!$q('.ioResume')||$q('.ioResume').hidden};`, v => v.opened === 'Overview' && !v.mapFirstOnProfile && (!v.rail || (v.rail.open && v.rail.w >= 240)) && v.resumeAfterLeaving);
   if (!phone) { await shot('1e-rail-open'); await run(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));await sleep(300);`); }
-  const mapfirstOnly = arg('only', null) === 'mapfirst';
+  }
+  const mapfirstOnly = ['mapfirst', 'looks'].includes(arg('only', null));
   if (!mapfirstOnly) {
   // 2. continent
   await step('continent', `if(!window.IronNav.go('Map'))throw Error('no Map');for(let i=0;i<120&&!(M()&&$q('.ioRealmLabel'));i++)await sleep(250);await sleep(1500);const m=M();const b0=globalThis.__ioAtlasBaseZoom??2.3;m.jumpTo({center:[0,0],zoom:b0});await settle();
