@@ -1269,15 +1269,17 @@ export async function mountAtlas(ctx) {
     const loadActive = async () => { if (!host.isConnected) return; try { const r = await ctxRef.api('/travel/routes'); const features = []; for (const t of r.routes ?? []) { if (!t.geometry) continue; features.push({...t.geometry, properties: {kind: t.kind}}); const c = t.geometry.geometry.coordinates, f = t.departed == null ? 0 : (t.day - t.departed) / Math.max(1, t.due - t.departed); features.push({type: 'Feature', properties: {kind: t.kind, to: t.to, due: t.due}, geometry: {type: 'Point', coordinates: along(c, f)}}); } map.getSource('io-route-active')?.setData({type: 'FeatureCollection', features}); globalThis.__ioActiveRoutes = r.routes?.length ?? 0; globalThis.__ioRoutesDay = r.day; } catch (e) { console.warn('Routes unavailable', e); } };
     window.addEventListener('io:route-preview', showPreview); window.addEventListener('io:travel-changed', loadActive);
     globalThis.__ioRoutesLoaded = loadActive();
+    let localNet = null;
     globalThis.__ioAtlasNetwork = (async () => {
     try {
-      const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=5')]);
+      const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=6')]);
       if (!net) return false; // the map lives on while detached, so add the network even mid-rebuild
       const ids = mod.addNetworkLayers(map, net, {riversBefore: 'provinceBorders', roadsBefore: 'flows', base: B});
       for (const id of ['rivers', 'roads']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
       layerMap.roads = ids.roads;
       if (!layerState.roads) for (const id of ids.roads) map.setLayoutProperty(id, 'visibility', 'none');
       mod.animateCurrent(map, host);
+      if (net.local) { const ln = mod.createLocalNetwork(map, net, {base: B}); map.on('moveend', ln.update); localNet = ln; await ln.update(); }
       return true;
     } catch (e) { console.warn('Road and river network unavailable', e); return false; }
   })();
@@ -1376,6 +1378,7 @@ export async function mountAtlas(ctx) {
     },
     refreshState(s) { state = s; renderHud(); },
     self: {setFigure, get marker() { return self.marker; }, position: () => selfPosition()},
+    localRoads: () => localNet?.loaded() ?? [],
     focusPlace(id) { const q = placeInfo(id); if (q) { flyTo(q); map.once('moveend', () => showSettlement(id)); } },
   };
   instance.attach(ctx);
