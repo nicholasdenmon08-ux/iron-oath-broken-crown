@@ -12,7 +12,7 @@ import {sampleShade, sampleCast, sampleOcclusion, SHADOW_DIR} from './atlas-reli
 import {initializeGeography} from './geography.js';
 import {visualPosition} from './atlas-cache.js';
 
-export const PAINT_VERSION = 4; // 4: strip fields in hedged furlongs, lobed closed canopy (lane #31)
+export const PAINT_VERSION = 5; // 4: strip fields in hedged furlongs, lobed closed canopy (lane #31); 5: broken, partial hedges (no honeycomb)
 // Open-ocean colour; the map background and the raster's feathered edge use the same value.
 export const DEEP_SEA = [22, 40, 46]; // dark slate (approved dark master, task #7)
 
@@ -183,9 +183,13 @@ export function paintAt(x, y, ps = .2) {
       const col = mix(main, alt, hash(P.strip * 7 + 1, P.id[1] - P.id[0]) < .35 ? .7 : .15);
       c = mix(c, col, .5 * near); // gone below local zoom (no tiling patchwork at the kingdom scale)
       if (ps < .06 && P.stripEdge < Math.max(.012, ps * .6)) c = mix(c, [98, 84, 52], .28 * near); // furrow lines between strips when close
-      const hw = Math.max(.045, ps * .8), hedge = P.edge < hw;
-      if (hedge) c = mix(c, [40, 58, 30], .5 * near); // hedgerows around each furlong, only when close
-      else if (P.edge < hw * 2.2) c = mix(c, [52, 66, 38], .22 * near); // their shade
+      // hedgerows (lane #31 follow-up): not a closed dark net. Only some furlongs are hedged (the rest meet at a
+      // grass balk), hedges are broken and uneven along their length and lighter, so the patchwork no longer reads
+      // as a honeycomb at kingdom and local zoom
+      const hw = Math.max(.04, ps * .7), along = noise(x * 2.3 + 11, y * 2.3 - 7), hedged = hash(P.id[0] * 3 - 1, P.id[1] * 5 + 2) < .55;
+      const k = hedged ? clamp((along - .3) * 2.5) : 0;
+      if (P.edge < hw && k > 0) c = mix(c, [44, 60, 32], .36 * k * near);
+      else if (P.edge < hw * 2) c = mix(c, hedged ? [58, 70, 40] : [118, 122, 70], (hedged ? .14 * k : .12) * near); // shade, or a pale balk
       field = true;
     }
   }
