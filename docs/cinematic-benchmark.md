@@ -79,17 +79,18 @@ The benchmark is **#25's travel view in a fixed place**. It is not a separate de
 - Locally, the client may only: interpolate inside the motion window, seed decor (trees, stones, micro-relief ≤ 1 m labelled as decor) from `hashString` of the map cell, animate gaits, and choose the light set.
 
 **Capture fixture.** A disposable local world is used, never the live world.
-- An adult benchmark account starts a real journey from Castle Delmont through `/personal-travel` (foot, then mounted with an equipped palfrey), and the clock is stopped at a chosen `nextTickAt`.
-- For weather, the fixture searches seeds and days for a Westmark day whose own `weatherCondition` is `clear` (for golden hour) or `fog`/`rain` (for overcast). It does not overwrite weather.
+- An adult benchmark character joins in Westmark, walks to Castle Delmont, and sets out on the corridor through `/personal-travel` (foot only this round; mounted comes later).
+- For weather, the fixture advances days until Westmark's own `weatherCondition` is `clear` (for golden hour) or `fog`/`rain` (for overcast). It never overwrites weather.
+- The world clock then runs, with its next day scheduled (`w.clock.nextTickAt` in the disposable world file) so that the server's own hour is the one wanted. Implemented in `scripts/lib/benchmark-fixture.mjs`.
 - Every capture is stamped with fixture id, world day, hour, phase, condition, journey progress and commit.
 
 **Time-of-day coupling: a real constraint (FACT plus ESTIMATE).** Party position and hour are coupled by the clock, because one game day lasts one real hour and progress is interpolated across the day.
 - On a **1-day trip**, edge 159 would be crossed over the whole day: 280 m per real hour, about **0.08 m/s**. Gaits would visibly slide or stall.
 - On a **multi-day journey** (castle → a destination several days away, via Juniperwatercross), day 1 covers about 45 road units on foot. At STAGE 200 that is ≈ **2.5 m/s**, a brisk human walk, and mounted (PACE 1.5) is ≈ 3.7 m/s, a trot. The benchmark journey should therefore be multi-day.
-- On that journey, the party crosses the corridor in the first ~45 game-minutes of travel after `SETTING_OUT`. If setting out takes the first quarter day, that is around **hour 6, phase `dawn`**, which `bakedLightSet` maps to the `evening` (golden) light set. **Golden hour on this corridor is then naturally a dawn departure.** This must be verified in Phase 2 against `timeline()`.
-- If it does not hold, captures frame the party wherever the server puts it, and golden-hour stations without the party in frame are labelled "environment only".
+- **Corrected in Phase 2 (FACT, `tests/travel-scene.test.js` parity test and the fixture run):** progress is interpolated linearly from the day boundary, with no setting-out offset. So the dawn guess above was wrong. A multi-day party crosses this 1.4-unit corridor in the first game hour after midnight (departing) or the last hour before it (arriving), which is night either way.
+- **What the fixture does instead:** it uses the real 1-day trip over edge 159 (castle ↔ Juniperwatercross). On that trip the party's server position moves along the corridor through the whole day, so any hour (golden at ≈ 18.5 h, overcast at ≈ 14.5 h) puts the party truthfully somewhere on the corridor.
+- **Owner decision 2026-12-21:** natural walking on short journeys, decoupled from the world clock, with no artificial waiting and the authoritative arrival unchanged. #25 will expose a presentation-pace hint in `/travel/scene`. Until it exists, the benchmark draws the party only at its server position. It does not walk the party, because that would invent a pace.
 - **Overcast** is not a weather condition (FACT, `weather.js`: clear, rain, fog, storm, snow, drought). It is the `overcast` light set that `bakedLightSet` picks for rain, storm, fog and snow. The benchmark uses **fog** for stills (no particles hiding the materials) and **rain** for one motion clip.
-- **Short trips are #25's concern, not a benchmark workaround.** I flag it as an owner decision: should a sub-day trip show the party walking at human pace and then waiting at a wayside, which is presentation rather than state? The benchmark must not hide this.
 
 ### 1.3 Real named people, through the privacy rules
 
@@ -357,14 +358,21 @@ The two gates are **independent**. Passing the engineering gate is a preconditio
 
 ---
 
-## 6. Phase 2 readiness and dependencies
+## 6. Owner decisions (2026-12-21) and Phase 2 status
 
-- **#25 status (FACT, its worktree's git log):** model3d gate, `/travel/scene` and three r187 vendoring are committed (d332f46, 66a6b81, 1082ef3). The `dev/travel-scene.*` capsule page is **uncommitted** (4/4 in progress).
-- **Phase 2 starts by building on #25's commits** (merge or cherry-pick into `benchmark-26`). Uncommitted files are never copied.
-- **Owner decisions this spec raises:**
-  1. Accept the corridor (§1.1), or choose the Winderwell-track alternative.
-  2. Accept B (WebGPU) for the Cinematic tier only. This needs #25 to vendor `three.webgpu.js`.
-  3. Sub-day trips: may the party walk at human pace and then wait (§1.2)? This is a #25 or travel-lane decision.
-  4. Add a `building` category, or larger architecture budgets, to the `model3d` gate (§2.4). #25 owns the gate.
-  5. Whether a real phone (iPhone, and a mid-range Android if one exists) can be used for Mobile and Performance traces.
-- **Blockers carried over:** the Quaternius Animals quota; the provenance of the Lyndon horse texture; the locs generator for Stevenson figures; gate contention.
+**Decided by Nicholas, relayed by the coordinator:**
+1. **Corridor:** the Castle Delmont gate road first. The location stays a parameter (`CORRIDORS` in `dev/benchmark/bench-core.js`; the Winderwell track is the alternative).
+2. **WebGPU** for the Cinematic tier only, with capability detection and a WebGL2 fallback. #25 vendors `three.webgpu.js` and adds a building/environment category to the `model3d` gate with the §2.4 budgets.
+3. **Natural walking on short journeys,** decoupled from the world clock, with no artificial waiting and the authoritative arrival unchanged. #25 adds a presentation-pace hint (§1.2).
+4. **Real-device QA on Nicholas's iPhone** when available: `docs/cinematic-benchmark-iphone-qa.md`. It runs over a private LAN only; nothing is deployed.
+5. **The 210 h estimate is challenged.** An acquisition-first investigation of the castle gate and walls and of the horse and rider is under way in another lane. §4.2 is revised when it reports, so G1 and G7 are **pending** until then.
+
+**Phase 2, round 1, built on #25 (merged fdf6cf6):**
+- The page is `/dev/benchmark/`, gated like #25's dev page.
+- **Tiers:** High and Standard on WebGL2.
+- **Scene content:** six named stations; corridor road, canonical ground and the server's light and weather; seeded hedges, trees and field strips; **castle and town massing proxies**; a **mannequin proxy**.
+- **High-tier grade pass:** our own code (ACES, split-tone, saturation, vignette).
+- **Not yet done** (waiting on #25 to vendor the addons): CSM, SMAA, GTAO and bloom.
+- **Captures:** `scripts/benchmark-shots.mjs`, one gated batch.
+- **Phone links:** `scripts/benchmark-serve.mjs`.
+- **Tests:** `tests/benchmark-dev.test.js`.
