@@ -168,3 +168,22 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
   A regression in software GL; not yet measured on a real GPU.
 - **Reported, not fixed (rules):** garrison missiles are blocked by their own wall and towers (lineOfSight treats wall
   cells as blocking), so the garrison never shoots at a ram at the gate; foot at fatigue ≥ 70 cannot enter rough ground.
+
+## Lane #11 perf and QA pass 2026-12-21 (Rowan: mechanical milestone only, not live)
+- **Commits:** 79aba0d (bake ground and light into one texture, one shadow per formation, `tactical-ui.js?v=4` cache key in
+  `mobile.html`, a #5 coordination note), bfcfdfb and the fix after it (two declaration slips that broke the field in the browser,
+  caught by the gated perf run), 5dbb1bb (whole-field centring), then this entry. Rollback is still `lane11-rollback-base`.
+- **Frame time, software GL (SwiftShader) in headless Chrome 160, identical fixture and backend.** These are not phone GPU
+  numbers; no real phone GPU was available. rAF intervals over 4 s, mean / p95 ms:
+  - 041137a: deploy 45.6/66.6, 33.5/50, 41.0/50.1; after one turn 37.2/50, 27.3/33.4, 34.9/50.
+  - 5dbb1bb (and bfcfdfb): deploy 18.2/33.3, 18.0/33.3, 18.0/33.3; after one turn 17.2/16.8, 16.8/16.8, 22.2/33.4.
+  - Full session at 5dbb1bb: at the gate 17.0/16.8; after the ram 20.7/33.4.
+- **Tests:** full suite 990/990 (gated, 5dbb1bb). Re-run of conservation, absence and save tests: 37/37.
+- **One gated capture batch** (2026-12-21 12:19–12:25Z; session 12:23:16–12:25:09Z, 5dbb1bb, isolated world, RUN_CLOCK=no):
+  - The ram took the gate from 63 to 59.
+  - A refused command (archers ordered to ram) got a 400. The SHA-256 of the battle view was the same before and after
+    (8a0c27d7…), and the turn stayed at 11.
+  - On the phone, by touch, the swordsmen went up the ladders onto the wall.
+  - The walls were carried (stormed).
+  - The strategic return shows 92 soldiers and the siege closed.
+  - Images: `lane11-shots/20261221T1217Z-5dbb1bb/`, outside the repo.
