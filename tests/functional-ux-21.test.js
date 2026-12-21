@@ -242,3 +242,11 @@ test('the travelling card reads the server journey view: names, heading, day N o
   assert.match(src, /if \(b\.dataset\.ioLocked \|\| b\.getAttribute\('aria-busy'\) === 'true'\) return;/, 'no double submit');
   assert.match(src, /showTrip\(\{error: true, title: label \+ ' \\u2014 not done'/, 'a refusal is shown on the card with the server reason');
 });
+
+test('every journeyView field the travelling card reads is produced by the server view model', () => {
+  const tv = read('travel-view.js'), srv = read('server.js');
+  for (const f of ['from: {id', 'to: {id', 'near: {id', 'via:', 'heading:', 'dayOfJourney:', 'totalDays:', 'daysRemaining:', 'arrivalDay:', 'arrivesAt:', 'progress', 'returning:', 'reroute:', 'turnBack:', 'kingdom:'])
+    assert.ok(tv.includes(f), 'journeyView has ' + f);
+  assert.match(srv, /exploration:\{[^}]*journeyView:journeyView\(w,id\)/, '/settlement carries exploration.journeyView');
+  assert.match(srv, /reroute:rerouteJourney/, '/army reroute is wired');
+});
