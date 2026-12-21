@@ -14,10 +14,11 @@
 // yet established), concealed heirs are unreachable exactly as if they did not exist, and players and Rowan
 // still have to consent (social-memory.js checks consent; their trust gate stays).
 //
-// Leaf module: imports only leaf modules, so settlement-view.js and social-memory.js can both use it without
+// Leaf module: imports only leaf modules (npc-identity.js included), so settlement-view.js and social-memory.js can both use it without
 // an import cycle. residenceOf is passed in by the caller (it lives in settlement-view.js).
 import {hiddenHeirs} from './heir-privacy.js';
 import {civilEnemies} from './rebellion.js';
+import {displayName} from './npc-identity.js';
 
 // Trust a FOREIGNER (or a player, or Rowan) must hold in you before they will talk. Unchanged value.
 export const TALK_TRUST = 25;
@@ -120,7 +121,8 @@ export function conversationAccess(w, viewerId, otherId, opts = {}) {
   if (hiddenHeirs(w, viewerId).has(otherId)) return {...unavailable};
   if (a.age < 18 || b.age < 18 || a.provisionalAge === true || b.provisionalAge === true)
     return {allowed: false, tier: 'refused', code: 'minor', reason: 'Conversations with minors are not available'};
-  const name = b.name, trust = Math.round(trustIn(b, viewerId)), rel = relationOf(w, a, b, opts), unrest = unrestFor(w, a, b, rel);
+  // the name every other view shows (npc-identity.js): registry labels ("Ashford inhabitant 95") are never shown
+  const name = displayName(w, b), trust = Math.round(trustIn(b, viewerId)), rel = relationOf(w, a, b, opts), unrest = unrestFor(w, a, b, rel);
   const base = {relation: rel.relation, lordship: rel.lordship.map(l => l.text), trust, unrest: {region: unrest.region, regionName: unrest.regionName, level: unrest.level, high: unrest.high, relevant: unrest.relevant, loyalty: unrest.loyalty}, ...registerOf(w, a, b, rel, unrest)};
   const rival = b.relationships?.[viewerId]?.bond === 'rival';
   // a sworn rival talks, but never more openly than guarded (owner, 2026-12-20)

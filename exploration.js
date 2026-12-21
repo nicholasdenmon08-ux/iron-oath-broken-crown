@@ -5,6 +5,7 @@ import {transferGold,canSpendTurn,spendTurn} from './integration.js';
 import {draw} from './variation.js';
 import {isMinor} from './society-common.js';
 import {hiddenHeirs} from './heir-privacy.js';
+import {displayName,humanize} from './npc-identity.js';
 import {planRoute,storedRoute,nodeFor,transport,routeLegs} from './travel-network.js';
 const innAdjectives=['Silver','Golden','Black','White','Red','Green','Grey','Copper','Iron','Ivory','Amber','Blue','Old','Royal','Wandering','Sleeping','Laughing','Dancing','Broken','Crooked','Quiet','Bold','Rusty','Lucky','Gentle','Wild','Humble','Gilded','Painted','Hollow','Hidden','Faithful'];
 const innSubjects=['Stag','Fox','Lion','Crown','Lantern','Harp','Oak','Raven','Hound','Swan','Pilgrim','Knight','Plough','Anchor','Falcon','Boar','Bear','Hare','Wolf','Ram','Bell','Shield','Spear','Rose','Thistle','Wren','Horse','Goose','Heron','Pike','Grail','Horseshoe','Sickle','Badger','Miller','Shepherd','Sailor','Archer','Abbott','Dragon','Wheel','Chalice','Cockerel','Owl','Hawk','Fisher','Merchant','Smith','Trout','Salmon','Apple','Pear','Acorn','Willow','Tower','Gate','Bridge','Barrel','Kettle','Anvil','Quill','Candle','Moon','Sun'];
@@ -22,8 +23,8 @@ export function explorationMap(w,id){
  w.exploration??={journeys:{},locations:{},encounters:{}};
  const e=w.exploration;
  const location=g.places[e.locations[id]]?.region===a.regionId?e.locations[id]:a.regionId;
- const here=g.places[location];const contacts=here?.type==='tavern'?Object.values(w.actors).filter(b=>b.id!==id&&b.alive&&b.age>=18&&a.age>=18&&b.regionId===a.regionId&&e.locations[b.id]===location&&!e.journeys[b.id]&&!w.travel?.[b.id]&&!w.warLedger?.captives?.[b.id]).map(b=>({id:b.id,name:b.name,requiresConsent:b.kind==='player'||!!b.accountId||b.id==='rowan'})):[];
- return {location,town:localTown(w,location),venue:here?.type??null,contacts,journey:e.journeys[id]??null,encounter:e.encounters[id]??null,places:Object.values(g.places).filter(p=>p.region===a.regionId&&['village','city','tavern','library','fortress','religious','fiefdom'].includes(p.type)),neighborPlaces:Object.values(g.places).filter(p=>(w.regions[a.regionId].neighbors??[]).includes(p.region)&&['city','village'].includes(p.type)).map(p=>({id:p.id,name:p.name,region:w.regions[p.region].name})),neighbors:w.regions[a.regionId].neighbors??[]};
+ const here=g.places[location];const contacts=here?.type==='tavern'?Object.values(w.actors).filter(b=>b.id!==id&&b.alive&&b.age>=18&&a.age>=18&&b.regionId===a.regionId&&e.locations[b.id]===location&&!e.journeys[b.id]&&!w.travel?.[b.id]&&!w.warLedger?.captives?.[b.id]).map(b=>({id:b.id,name:displayName(w,b),requiresConsent:b.kind==='player'||!!b.accountId||b.id==='rowan'})):[];
+ return {location,town:localTown(w,location),venue:here?.type??null,contacts,journey:e.journeys[id]??null,encounter:e.encounters[id]?{...e.encounters[id],name:humanize(w,e.encounters[id].name)}:null,places:Object.values(g.places).filter(p=>p.region===a.regionId&&['village','city','tavern','library','fortress','religious','fiefdom'].includes(p.type)),neighborPlaces:Object.values(g.places).filter(p=>(w.regions[a.regionId].neighbors??[]).includes(p.region)&&['city','village'].includes(p.type)).map(p=>({id:p.id,name:p.name,region:w.regions[p.region].name})),neighbors:w.regions[a.regionId].neighbors??[]};
 }
 // Why a journey cannot start, or null. Shared by the journey itself and the route preview so the player is
 // told exactly what blocks them (a pending road encounter no longer does: setting out again moves on from it).
@@ -200,14 +201,14 @@ export function explorationTick(w,secret){
 export function resolveEncounter(w,id,choice){
  const a=w.actors[id],e=w.exploration,event=e?.encounters[id];
  if(!a?.alive||!event||!['listen','continue'].includes(choice))throw Error('No available encounter');
- const out={choice,contact:event.contact,name:event.name,kind:event.kind,place:event.place,placeName:w.geography?.places?.[event.place]?.name??null,dialogue:[]};
+ const out={choice,contact:event.contact,name:humanize(w,event.name),kind:event.kind,place:event.place,placeName:w.geography?.places?.[event.place]?.name??null,dialogue:[]};
  if(choice==='listen'){const b=w.actors[event.contact];if(b?.alive&&b.regionId===a.regionId){rememberMeeting(w,id,b.id,'road encounter');
    // what they actually say: the same conversation voice as the streets and taverns, opened by their errand on the road
    const opener={'traveling merchant':'Prices are up on the roads. Buy where the harvest was good, sell where it failed.','wandering scholar':'I go from library to library. Every town keeps a different memory of the old crown.','roadside pilgrim':'I walk to the shrines. Pray with me a moment, if you have the time.','local storyteller':'Sit a moment and I will tell you how this place got its name.'}[event.kind];
    const region=w.regions?.[a.regionId],place=w.geography?.places?.[event.place];
-   const lines=renderConversation({name:b.name,day:w.day,news:[]},{first:!a.conversations?.some(c=>c.other===b.id),trust:socialTrust(b,id),professions:Object.entries(b.professions??{}).filter(([,v])=>v?.active).map(([k])=>k),personality:b.personality??{},where:place?.type??'town',placeName:place?.name,weather:region?.weather?.condition??null,day:w.day,hostRank:a.rank??0,speakerRank:b.rank??0});out.dialogue=[lines[0],...(opener?[b.name+': '+opener]:[]),...lines.slice(1)];
+   const shown=displayName(w,b),lines=renderConversation({name:shown,day:w.day,news:[]},{first:!a.conversations?.some(c=>c.other===b.id),trust:socialTrust(b,id),professions:Object.entries(b.professions??{}).filter(([,v])=>v?.active).map(([k])=>k),personality:b.personality??{},where:place?.type??'town',placeName:place?.name,weather:region?.weather?.condition??null,day:w.day,hostRank:a.rank??0,speakerRank:b.rank??0});out.dialogue=[lines[0],...(opener?[shown+': '+opener]:[]),...lines.slice(1)];
    out.present=true;out.age=b.age;}
-  else out.dialogue=[event.name+' has already gone on their way.'];
+  else out.dialogue=[out.name+' has already gone on their way.'];
   a.insight=Math.min(100,(a.insight??50)+1);a.travelJournal??=[];a.travelJournal.push({...event,choice});if(a.travelJournal.length>100)a.travelJournal.shift();}
  delete e.encounters[id];
  return out;

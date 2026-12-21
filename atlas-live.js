@@ -15,6 +15,7 @@ export {visualPosition, roadPath};
 import {initializeGeography} from './geography.js';
 import {atlasSight, relationTo, armySight, dayProgress, travelRegion, destinationKnown, nameable, reportedArmies, homeRegion, caravanVisible, reportedCaravans} from './atlas-sight.js';
 import {heraldryOf} from './appearance.js';
+import {displayName} from './npc-identity.js';
 import {seaLane, distanceToSea, anchorage} from './atlas-sea.js';
 import {withRelief} from './atlas-relief.js';
 import {paintExtent, DEEP_SEA} from './atlas-paint.js';
@@ -324,7 +325,7 @@ export function peopleInSight(w, viewerId, sight = atlasSight(w, viewerId), {lim
     const at = where(a); if (!at) continue;
     const key = at.place ?? a.regionId, n = perAt.get(key) ?? 0; if (n >= perPlace) continue; perAt.set(key, n + 1);
     const rel = relationTo(w, sight, a.id) ?? (a.regionId === me?.regionId ? 'realm' : 'foreign');
-    people.push({id: 'person-' + hashString(a.id).toString(36), actorId: a.id, own: false, name: a.name, role, tier, relation: rel, region: a.regionId, regionName: w.regions[a.regionId]?.name ?? null, ...at});
+    people.push({id: 'person-' + hashString(a.id).toString(36), actorId: a.id, own: false, name: displayName(w, a), role, tier, relation: rel, region: a.regionId, regionName: w.regions[a.regionId]?.name ?? null, ...at});
   }
   const townsfolk = [...crowd].map(([region, count]) => { const seat = regionSeat(w, region); return seat && {region, regionName: w.regions[region]?.name ?? null, count, ...staticAt(seat)}; }).filter(Boolean);
   return {people, townsfolk};
@@ -338,7 +339,7 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
   const colorOfRegion = new Map();
   for (const realm of political.realms) for (const r of realm.regions) colorOfRegion.set(r, realm.color);
   const colorOf = a => colorOfRegion.get(homeRegion(w, a)) ?? '#6b5a44';
-  const named = a => nameable(sight, a) ? a.name : null;
+  const named = a => nameable(sight, a) ? displayName(w, a) : null;
   const items = [], flows = new Map(), shownArmies = new Set();
   // Trade shipments (layers.js openRoute): a fixed three-day passage.
   for (const [key, t] of Object.entries(w.routes ?? {})) {
