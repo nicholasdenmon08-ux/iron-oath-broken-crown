@@ -120,3 +120,14 @@ test('canon body types: PENDING ROWAN APPROVAL, sourced fields only, everyone el
   assert.equal(C.crowdPreset({key: 'k', label: 'Lord Delmont'}).canon, undefined);
   for (const minor of ['Elswyth Delmont', 'Lyanne Delmont', 'Korben McCray', 'Zen McCray']) assert.equal(Object.hasOwn(C.CANON_BODY_TYPES, minor), false);
 });
+
+test('equipment swap and lineup: G6 slot names map to the knight vocabulary; previews are labelled and send nothing', () => {
+  assert.match(SRC, /\{helmet: 'head', weapon_R: 'weapon_r', weapon_L: 'weapon_l'\}/);
+  assert.match(SRC, /OPTIONAL = new Set\(\['head'\]\)/, 'a helmet can be taken off');
+  assert.match(SRC, /slice\.gear = \(slot, name\) => \{ const pick = swapGear\(preview\?\.gear \?\? gear/);
+  const pv = SRC.slice(SRC.indexOf('slice.previewLineup = async'), SRC.indexOf('function clearPreviews()'));
+  assert.match(pv, /PROVISIONAL PRESET PREVIEW/); assert.doesNotMatch(pv, /api\(|fetch\(|S\.people/, 'models only, never people');
+  assert.match(SRC, /'PROVISIONAL PRESET PREVIEW: G6 lineup '/);
+  assert.ok(C.walkBodyId('slice:g6-crowd:g6_male_villager_a') === 'slice:g6-walk:g6_male_villager_a');
+  assert.ok(C.WALK_CLIP.name.test('human_female_walk') && !C.WALK_CLIP.name.test('human_male_run'));
+});
