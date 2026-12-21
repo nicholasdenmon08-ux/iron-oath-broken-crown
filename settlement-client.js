@@ -8,6 +8,7 @@ import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, ch
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=4';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
+import {mountRerouteBanner} from './reroute-banner.js?v=1';
 import {buildIsoTown, prepaintTown} from './iso-town.js?v=18';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
 import {styleFor} from './regional-styles.js?v=2';
@@ -369,7 +370,8 @@ async function createInstance(host, ctx) {
       return b;
     };
     if (jv) {
-      offer(jv.reroute, jv.reroute?.available ? 'Take the shorter road (arrive day ' + jv.reroute.arrivalDay + ')' : 'Take a shorter road', 'reroute', 'No shorter road from here: this is already the best road.');
+      const rr = offer(jv.reroute, jv.reroute?.available ? 'Take the shorter road (arrive day ' + jv.reroute.arrivalDay + ')' : 'Take a shorter road', 'reroute', 'No shorter road from here: this is already the best road.');
+      mountRerouteBanner(card, jv, {run: () => rr.click()}); // one-time notice, the same server offer
       if (jv.stop) offer(jv.stop, jv.stop.available ? 'Stop at ' + (jv.stop.at?.name ?? 'the next place') + ' (arrive day ' + jv.stop.arrivalDay + ')' : 'Stop at the next place', 'stop', 'There is no place to stop before your destination.');
       const tb = jv.turnBack;
       offer(tb, tb?.kind === 'stay' ? 'Stay at ' + (tb.to?.name ?? 'where you are') : tb?.available ? 'Turn back to ' + (tb.to?.name ?? 'where you set out') : 'Turn back', 'turn-back', 'You cannot turn back now.');

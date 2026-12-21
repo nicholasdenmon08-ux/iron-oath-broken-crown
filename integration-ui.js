@@ -702,7 +702,7 @@ function mountTown(ctx, section, force = false) {
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
   const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=47');
+    townModule ??= await import('./settlement-client.js?v=48');
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
   };
@@ -853,6 +853,17 @@ function realmReports(main, s) {
     const p = [...card.querySelectorAll('p')].find(x => /^Unrest /.test(x.textContent)); if (!p) continue;
     const line = realmLine(r, s); p.textContent = line.text; p.classList.add('ioRealmReport', line.live ? 'ioLive' : 'ioReported');
   }
+}
+// The shorter-road notice on the atlas page (reroute-banner.js): only while on a journey, from the server's view.
+function atlasRerouteNotice(ctx, section) {
+  if (!section || !ctx.s?.army?.journey) return;
+  ctx.api('/exploration').then(async ex => {
+    if (!section.isConnected || !ex?.journeyView) return;
+    const {mountRerouteBanner} = await import('./reroute-banner.js?v=1');
+    let holder = section.querySelector(':scope > .ioRerouteHolder');
+    if (!holder) { holder = document.createElement('div'); holder.className = 'ioRerouteHolder'; (section.querySelector(':scope > .pageHero') ?? section.firstChild)?.after?.(holder) ?? section.prepend(holder); }
+    mountRerouteBanner(holder, ex.journeyView, {run: () => ctx.api('/army', {action: 'reroute'}), act: window.ioAct});
+  }).catch(() => {});
 }
 export function plotSearchWhy(s) {
   const a = s.actor ?? {}, r = s.region ?? {};
@@ -1017,6 +1028,7 @@ const UX21_CSS = `.ioTownTravelling .ioTownStage,.ioTownTravelling .ioTownPanel,
 .ioTile.ioCurrent{border-color:var(--io-gold,#d6b15e)}.ioTile.ioGone{opacity:.6}.ioAvatar{flex:none;width:2.4rem;height:2.4rem;border-radius:50%;display:grid;place-items:center;background:rgba(214,177,94,.18);color:var(--io-gold,#d6b15e);font-weight:700}
 .ioTile>div{display:flex;flex-direction:column;min-width:0;flex:1}.ioTileLine{font-size:.85em;opacity:.85}.ioTile>button{flex-basis:100%}.ioHouseAct{margin:.6rem 0}.ioHouseAct .ioNote{margin:.25rem 0 0}
 .ioTimeline{list-style:none;padding:0;margin:.4rem 0}.ioTimelineItem{padding:.35rem 0 .35rem .8rem;border-left:2px solid rgba(214,177,94,.4)}.ioTimelineDay{display:inline-block;min-width:4.5rem;opacity:.8}.ioTimelineKind{color:var(--io-gold,#d6b15e)}
+.ioRerouteBanner{border-color:var(--io-gold,#d6b15e);margin:.5rem 0}.ioRerouteBanner .ioRow{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.4rem}
 .ioTripCan{margin-top:.6rem}.ioTripCan summary{cursor:pointer;font-weight:600}.ioTripCanList{list-style:none;padding:0;margin:.4rem 0;display:grid;gap:.35rem}.ioTripCanList button{width:100%;text-align:left}.ioCannot .ioWhy{margin:.15rem 0 0;font-size:.85em}
 .ioTripActs{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-start}.ioTripOffer{flex:1 1 15rem;min-width:0}.ioTripOffer>button{width:100%}.ioTripOffer .ioNote{margin:.3rem 0 0;font-size:.9em}.ioTripOutcome{margin:.6rem 0}
 .ioTownTravelling .ioTownHead>h3,.ioTownTravelling .ioCinematic,.ioTownTravelling .ioTownContext{display:none!important}`;
@@ -1068,6 +1080,7 @@ export function enhance(ctx) {
   }
   whereAmI(ctx, s);
   mountDefaultAtlas(wrapped, sectionOf(main, 'Map'));
+  atlasRerouteNotice(wrapped, sectionOf(main, 'Map'));
   mountWardrobePage(wrapped, sectionOf(main, 'Health & gear'));
   setTimeout(() => { const d = sectionOf(main, 'Daily life'); if (d?.isConnected) mountTown(wrapped, d); }, 0);
 }

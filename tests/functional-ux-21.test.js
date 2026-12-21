@@ -312,3 +312,18 @@ test('the travelling card offers stop next to reroute and turn back, and lists w
   assert.match(tv, /stop: sp \? \{available: true, at: \{id: sp\.at, name: name\(sp\.at\)\}/);
   assert.match(read('server.js'), /stop:stopAtNext|stop:[a-zA-Z]+/);
 });
+
+test('shorter-road notice: only when the server offers a reroute saving a day or more, once per journey, server words only', async () => {
+  const {rerouteBanner, dismissKey} = await import('../reroute-banner.js');
+  const jv = {departedDay: 4, to: {id: 'town-9', name: 'Fernfieldton'}, reroute: {available: true, savesDays: 5, food: -3, text: 'A shorter road runs from Castle Delmont: arrive on day 6 instead of day 11, 3 food to spare.'}};
+  const b = rerouteBanner(jv);
+  assert.equal(b.title, 'A shorter road now exists'); assert.equal(b.button, 'Reroute (saves 5 days)'); assert.equal(b.text, jv.reroute.text);
+  assert.equal(dismissKey(jv), 'io-reroute-dismissed:4:town-9');
+  assert.equal(rerouteBanner(jv, true), null, 'dismissed for this journey');
+  assert.equal(rerouteBanner({...jv, reroute: {available: true, savesDays: 0}}), null);
+  assert.equal(rerouteBanner({...jv, reroute: {available: false}}), null);
+  assert.equal(rerouteBanner(null), null);
+  assert.match(read('travel-view.js'), /savesDays: rr\.saves/);
+  assert.match(read('settlement-client.js'), /mountRerouteBanner\(card, jv, \{run: \(\) => rr\.click\(\)\}\)/);
+  assert.match(read('integration-ui.js'), /mountRerouteBanner\(holder, ex\.journeyView, \{run: \(\) => ctx\.api\('\/army', \{action: 'reroute'\}\), act: window\.ioAct\}\)/);
+});
