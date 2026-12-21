@@ -111,10 +111,11 @@ async function build3d(loaded, corridor) {
   const canon = (x, y) => { const u = Math.max(0, Math.min(g.cols - 1.001, (x - g.origin[0]) / g.step)), v = Math.max(0, Math.min(g.rows - 1.001, (y - g.origin[1]) / g.step)), i = Math.floor(u), k = Math.floor(v), fu = u - i, fv = v - k, e = (a, b) => g.elevation[b * g.cols + a]; return (e(i, k) * (1 - fu) + e(i + 1, k) * fu) * (1 - fv) + (e(i, k + 1) * (1 - fu) + e(i + 1, k + 1) * fu) * fv; };
   const base = canon(anchor[0], anchor[1]), smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const micro = (x, z) => .45 * Math.sin(x * .021 + Math.cos(z * .017) * 2.1) + .25 * Math.sin(z * .043 - x * .011) + .1 * Math.sin(x * .13 + z * .11);
+  const dRoad0 = C.roadDistance(road0), dRoadAll = C.roadDistance(roadAll); // round 2: bucketed, exact within 48 m
   const castleFlat = (canon(corridor.castle.x, corridor.castle.y) - base) * C.RELIEF;
   function height(x, z) {
     const h = (canon(anchor[0] + x / STAGE, anchor[1] + z / STAGE) - base) * C.RELIEF, k = smooth(R + 4, R + 40, Math.hypot(x - castle[0], z - castle[1]));
-    return h * k + castleFlat * (1 - k) + micro(x, z) * C.roadReliefFade(C.nearestOnPoly(road0, [x, z]).d, CELL) * k;
+    return h * k + castleFlat * (1 - k) + micro(x, z) * C.roadReliefFade(dRoad0(x, z), CELL) * k;
   }
   // ---------- renderer ----------
   const canvas = $('view');
@@ -143,7 +144,7 @@ async function build3d(loaded, corridor) {
     for (let i = 0; i < tp.count; i++) {
       const x = tp.getX(i), z = tp.getZ(i); tp.setY(i, height(x, z));
       const along = x * roadDir[0] + z * roadDir[1], across = -x * roadDir[1] + z * roadDir[0], si = (Math.floor((along + 5000) / 38) + 7 * Math.floor((across + 5000) / 160)) % strips.length, strip = strips[(si + strips.length) % strips.length];
-      const dR = C.nearestOnPoly(road0, [x, z]).d, verge = 1 - smooth(3, 9, dR), inCastle = 1 - smooth(R - 6, R + 2, Math.hypot(x - castle[0], z - castle[1])), n = .9 + .1 * Math.sin(x * .07) * Math.cos(z * .05);
+      const dR = dRoad0(x, z), verge = 1 - smooth(3, 9, dR), inCastle = 1 - smooth(R - 6, R + 2, Math.hypot(x - castle[0], z - castle[1])), n = .9 + .1 * Math.sin(x * .07) * Math.cos(z * .05);
       for (let k = 0; k < 3; k++) cols[3 * i + k] = ((strip[k] * (1 - verge * .5) + [.36, .3, .2][k] * verge * .5) * (1 - inCastle) + [.42, .38, .3][k] * inCastle) * n;
       uvT[2 * i] = x / 6; uvT[2 * i + 1] = z / 6;
     }
@@ -205,7 +206,7 @@ async function build3d(loaded, corridor) {
     for (let i = 0; i < T.townProps; i++) { const s = L0 - 8 - r() * 160; const {p, dir} = C.pointAlong(road0, s), side = r() < .5 ? 1 : -1, off = 5 + r() * 3; spots.push({x: p[0] - dir[1] * off * side, z: p[1] + dir[0] * off * side, face: r() * 6.3, piece: C.TOWN_PROPS[i % C.TOWN_PROPS.length], prop: true}); }
     const placed = [];
     for (const s of spots) {
-      if (!s.prop && (placed.some(p => Math.hypot(p[0] - s.x, p[1] - s.z) < 18) || C.nearestOnPoly(roadAll, [s.x, s.z]).d < 11)) continue;
+      if (!s.prop && (placed.some(p => Math.hypot(p[0] - s.x, p[1] - s.z) < 18) || dRoadAll(s.x, s.z) < 11)) continue;
       const o = await instance('slice:quaternius-village:' + s.piece); if (!o) continue;
       o.scale.setScalar(VS); o.position.set(s.x, height(s.x, s.z) - .15, s.z); o.rotation.y = s.face; townGroup.add(o); if (!s.prop) placed.push([s.x, s.z]); townCount++;
     }
@@ -228,7 +229,7 @@ async function build3d(loaded, corridor) {
     const hedge = [], trees = [], o = new THREE.Object3D(), col = new THREE.Color();
     for (let s = R + 14; s < L0 - 10; s += 2.6) { const {p, dir} = C.pointAlong(road0, s); for (const side of [-1, 1]) { if (decoR() > T.hedge || decoR() < .08) continue; const off = 6.5 + decoR() * .8, x = p[0] - dir[1] * off * side, z = p[1] + dir[0] * off * side; if (!free(x, z)) continue; hedge.push([x, z, Math.atan2(-dir[1], dir[0]), .8 + decoR() * .5]); if (decoR() < .07) trees.push([x + -dir[1] * side * 1.5, z + dir[0] * side * 1.5, 'broad']); } }
     const N = Math.round(520 * T.trees * size / 1600);
-    for (let i = 0, t = 0; i < N && t < N * 6; t++) { const x = (decoR() - .5) * size * .95, z = (decoR() - .5) * size * .95; if (!free(x, z) || C.nearestOnPoly(roadAll, [x, z]).d < 14) continue; const cl = Math.sin(x * .008 + 1.3) * Math.cos(z * .011) > .15; if (!cl && decoR() > .25) continue; trees.push([x, z, decoR() < .3 ? 'pine' : 'broad']); i++; }
+    for (let i = 0, t = 0; i < N && t < N * 6; t++) { const x = (decoR() - .5) * size * .95, z = (decoR() - .5) * size * .95; if (!free(x, z) || dRoadAll(x, z) < 14) continue; const cl = Math.sin(x * .008 + 1.3) * Math.cos(z * .011) > .15; if (!cl && decoR() > .25) continue; trees.push([x, z, decoR() < .3 ? 'pine' : 'broad']); i++; }
     const hm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), M.leaf, hedge.length);
     hedge.forEach(([x, z, ry, s], i) => { o.position.set(x, height(x, z) + .7 * s, z); o.rotation.set(0, ry, 0); o.scale.set(1.9, 1.25 * s, 1.15); o.updateMatrix(); hm.setMatrixAt(i, o.matrix); hm.setColorAt(i, col.setRGB(.17 + decoR() * .05, .27 + decoR() * .06, .11)); });
     const broad = trees.filter(t => t[2] === 'broad'), pine = trees.filter(t => t[2] === 'pine');

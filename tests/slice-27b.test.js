@@ -114,3 +114,13 @@ test('figure hint: registry people follow their derived name; named people only 
   for (const a of all.filter(a => !isRegistryName(a.name))) assert.equal(figureHint(a), portraitParams(a.id).beard >= 0 ? 'masculine' : null, a.name);
   assert.equal(figureHint(null), null);
 });
+
+test('roadDistance: the bucketed distance equals nearestOnPoly within reach, and is capped beyond it', () => {
+  const r = C.rng('road-test'), pts = [[0, 0]]; for (let i = 0; i < 300; i++) { const p = pts.at(-1); pts.push([p[0] + 5 + r() * 10, p[1] + (r() - .5) * 14]); }
+  const d = C.roadDistance(pts, 48);
+  for (let i = 0; i < 4000; i++) {
+    const x = -100 + r() * 3500, z = (r() - .5) * 400, exact = C.nearestOnPoly(pts, [x, z]).d, fast = d(x, z);
+    if (exact < 48) assert.ok(Math.abs(fast - exact) < 1e-9, `${x},${z}: ${fast} vs ${exact}`); else assert.ok(fast >= 48 - 1e-9 || Math.abs(fast - exact) < 1e-9);
+  }
+  assert.match(SRC, /C\.roadDistance\(road0\)/);
+});

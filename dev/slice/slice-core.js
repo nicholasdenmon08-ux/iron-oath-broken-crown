@@ -225,3 +225,24 @@ export function stoneGrade([r, g, b], amount = STONE_GRADE) {
   const l = .2126 * r + .7152 * g + .0722 * b, grey = [l * .97, l * .99, l * 1.04];
   return [r, g, b].map((v, i) => v * (1 - amount) + grey[i] * amount);
 }
+
+// Distance to a polyline, fast (round 2: the High terrain build called nearestOnPoly over the whole road for every
+// vertex, twice, which put the first frame ~14 s after three.js loaded). Segments are bucketed on a grid of `reach`
+// metres; a query looks at its 3x3 neighbourhood. Exact below `reach`; anything farther returns `reach`.
+export function roadDistance(pts, reach = 48) {
+  const grid = new Map(), key = (i, j) => i * 73856093 ^ j * 19349663;
+  for (let k = 1; k < pts.length; k++) {
+    const a = pts[k - 1], b = pts[k];
+    for (let i = Math.floor(Math.min(a[0], b[0]) / reach); i <= Math.floor(Math.max(a[0], b[0]) / reach); i++)
+      for (let j = Math.floor(Math.min(a[1], b[1]) / reach); j <= Math.floor(Math.max(a[1], b[1]) / reach); j++) { const c = key(i, j); (grid.get(c) ?? grid.set(c, []).get(c)).push(k); }
+  }
+  return (x, z) => {
+    const i0 = Math.floor(x / reach), j0 = Math.floor(z / reach); let best = reach;
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const k of grid.get(key(i, j)) ?? []) {
+      const a = pts[k - 1], b = pts[k], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1e-18;
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2)), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+      if (d < best) best = d;
+    }
+    return best;
+  };
+}
