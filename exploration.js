@@ -93,7 +93,8 @@ export function personalTravel(w,id,destination,{mode}={}){
  const a=w.actors[id],e=w.exploration,route=plan.route;
  if(e.encounters[id])resolveEncounter(w,id,'continue');
  a.food-=route.food;if(route.toll)transferGold(w,'actor:'+id,'region:'+a.regionId,route.toll,'ferry toll');
- e.journeys[id]={destination,origin:a.regionId,from:e.locations[id]??null,due:w.day+route.days,departed:w.day,food:route.food,route:storedRoute(route)};
+ e.journeys[id]={destination,origin:a.regionId,due:w.day+route.days,departed:w.day,food:route.food,route:storedRoute(route)};
+ e.journeys[id].from=e.locations[id]??null; // the place left (journeyOrigin)
  return e.journeys[id];
 }
 // Turning back (lane #23). Before the first day on the road has passed the party has not left: the journey is
