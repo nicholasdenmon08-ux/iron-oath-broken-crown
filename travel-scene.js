@@ -27,7 +27,9 @@ export const GROUND_STEP = 1;        // canonical height samples every map unit 
 // Presentation pace (owner approval 2026-12-21, short journeys): the party is staged walking at a natural human pace,
 // decoupled from the world clock's rate, by choosing how many stage metres one map unit is drawn as. Only the picture's
 // scale changes: progress, position and arrival stay exactly the server's, and nothing ever waits for the animation.
-export const WALK_SPEED = Object.freeze({traveller: 1.4, caravan: 1.2, army: 1.3}); // m/s on screen (foot, cart, column)
+export const WALK_SPEED = Object.freeze({traveller: 1.4, caravan: 1.2, army: 1.3, mounted: 2.1}); // m/s on screen (foot, cart, column, rider)
+// mounted: a traveller riding their own horse (journey.mode 'mounted', exploration.js travelMode) is staged at foot pace x
+// PACE.mounted (travel-network.js: 1.5), so a rider visibly covers the road faster than a walker (lane #27 slice).
 export const STAGE_DEFAULT = 200, STAGE_MIN = 20, STAGE_MAX = 2000;                 // stage metres per map unit
 const MOVERS = new Set(['traveller', 'caravan', 'army', 'column', 'fleet', 'ship']);
 const ITEM_FIELDS = ['id', 'kind', 'own', 'relation', 'traveller', 'merchant', 'shipper', 'commander', 'sender', 'admiral', 'owner', 'arms', 'strength', 'marching', 'sailing',
@@ -74,8 +76,9 @@ export function travelScene(w, viewerId, {now = Date.now(), clockRunning = false
   const region = own.region ?? viewer.regionId, wx = w.regions?.[region]?.weather ?? {}, hour = hourOf(w, now);
   const journey = {kind: own.kind, progress: own.progress, heading: own.heading, x: own.x, y: own.y, position: own.position, motion: own.motion,
     from: own.from ?? null, to: own.to ?? own.destination ?? null, destinationName: own.destinationName ?? null, eta: own.eta ?? null, region,
-    regionName: w.regions?.[region]?.name ?? null, roadClass: roadClassAt(w, trip?.route, own.progress), road};
-  return {...base, travelling: true, radius, journey, presentation: presentationPace(own, !!base.clock.running),
+    regionName: w.regions?.[region]?.name ?? null, roadClass: roadClassAt(w, trip?.route, own.progress), road,
+    mode: own.kind === 'traveller' && ['foot', 'mounted'].includes(trip?.route?.mode) ? trip.route.mode : null};
+  return {...base, travelling: true, radius, journey, presentation: presentationPace(own, !!base.clock.running, journey.mode),
     light: {hour, phase: phaseOf(hour)},
     weather: {condition: wx.condition ?? 'clear', season: wx.season ?? null, visibility: wx.visibility ?? null},
     ground: groundSamples(own.x, own.y, radius),
@@ -87,14 +90,14 @@ export function travelScene(w, viewerId, {now = Date.now(), clockRunning = false
 // on-screen ground speed over walkSpeed (1 unless clamped), so the client scales the gait cycle and feet never slide.
 // arrivesAt: the server time of the world day the journey is due (null when the clock is stopped): the client ends
 // the walk when the server says the journey is over, never later and never by its own timer.
-export function presentationPace(own, running = true) {
-  const walkSpeed = WALK_SPEED[own.kind] ?? WALK_SPEED.traveller, m = own.motion;
+export function presentationPace(own, running = true, mode = null) {
+  const walkSpeed = mode === 'mounted' && own.kind === 'traveller' ? WALK_SPEED.mounted : WALK_SPEED[own.kind] ?? WALK_SPEED.traveller, m = own.motion;
   const toCanon = ([lng, lat]) => [lng / .12 + 150, 100 - lat / .12];
   const seg = m?.segment?.map(toCanon) ?? [], legUnits = seg.length > 1 ? pathLength(seg) : 0;
   const unitsPerSecond = running && m && m.t1 > m.t0 && legUnits > 0 ? legUnits / ((m.t1 - m.t0) / 1000) : 0;
   const moving = unitsPerSecond > 0;
   const stage = moving ? Math.min(STAGE_MAX, Math.max(STAGE_MIN, walkSpeed / unitsPerSecond)) : STAGE_DEFAULT;
-  return {moving, gait: moving ? 'walk' : 'idle', walkSpeed, stageMetresPerUnit: Math.round(stage * 100) / 100,
+  return {moving, gait: moving ? (mode === 'mounted' && own.kind === 'traveller' ? 'ride' : 'walk') : 'idle', walkSpeed, stageMetresPerUnit: Math.round(stage * 100) / 100,
     animationRate: moving ? Math.round(unitsPerSecond * stage / walkSpeed * 1000) / 1000 : 0,
     trueUnitsPerHour: Math.round(unitsPerSecond * 3600 * 1000) / 1000,
     arrivesAt: moving && Number.isFinite(own.eta) ? m.t1 + Math.max(0, own.eta - 1) * DAY_MS : null};

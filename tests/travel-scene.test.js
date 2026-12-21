@@ -165,3 +165,19 @@ test('presentation pace: a natural walk on screen, decoupled from the clock rate
   const stopped = travelScene(w, viewer.id, {now: next - DAY_MS * .7, clockRunning: false}).presentation;
   assert.deepEqual([stopped.moving, stopped.gait, stopped.stageMetresPerUnit, stopped.arrivesAt, stopped.animationRate], [false, 'idle', STAGE_DEFAULT, null, 0], 'a stopped clock: the party rests, no invented motion');
 });
+
+test('mounted (lane #27 slice): journey.mode is the stored route mode, and a rider is staged faster than a walker on the same road; progress is the server\u2019s', () => {
+  const {w, viewer, travel, town} = world(); travel(viewer);
+  const next = 1_000_000_000_000; w.clock = {nextTickAt: next}; const now = next - DAY_MS * .7;
+  const foot = travelScene(w, viewer.id, {now, clockRunning: true});
+  assert.equal(foot.journey.mode, 'foot'); assert.equal(foot.presentation.gait, 'walk'); assert.equal(foot.presentation.walkSpeed, WALK_SPEED.traveller);
+  const j = w.exploration.journeys[viewer.id]; j.route = {...j.route, mode: 'mounted'};
+  const ride = travelScene(w, viewer.id, {now, clockRunning: true});
+  assert.equal(ride.journey.mode, 'mounted'); assert.equal(ride.presentation.gait, 'ride'); assert.equal(ride.presentation.walkSpeed, WALK_SPEED.mounted);
+  assert.ok(WALK_SPEED.mounted > WALK_SPEED.traveller, 'mounted is faster on screen');
+  assert.equal(ride.journey.progress, foot.journey.progress, 'the stage pace never changes progress');
+  const pace = s => s.presentation.trueUnitsPerHour / 3600 * s.presentation.stageMetresPerUnit;
+  assert.ok(pace(ride) > pace(foot), `rider ${pace(ride)} m/s vs walker ${pace(foot)} m/s`);
+  j.route = {...j.route, mode: 'army'}; assert.equal(travelScene(w, viewer.id, {now, clockRunning: true}).journey.mode, null, 'only foot or mounted are named');
+  void town;
+});

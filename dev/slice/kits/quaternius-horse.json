@@ -1,0 +1,5 @@
+{"kit": "quaternius-horse", "dir": "free-quaternius-farm-animals-horse", "tier": "mount",
+ "use": {"quaternius_horse": "The mounted traveller's horse (rigged; Idle, Walk, WalkSlow, Run)"},
+ "licence": {"id": "CC0-1.0", "name": "Creative Commons Zero 1.0 (OpenGameArt page)", "commercialUse": true, "webglDelivery": true},
+ "provenance": {"method": "free download (OpenGameArt zip); optimised by lane #28 (Blender, palette texture; manifest.json beside the file)", "source": "Quaternius, LowPoly Animated Farm Animal Pack (Horse)", "url": "https://opengameart.org/content/lowpoly-animated-farm-animal-pack", "registryKey": "free:quaternius-farm-animals", "zipSha256": "9ff42b7e2445eaf259e4734c08172637db92e4b59a6145909ac56d946152c39b"},
+ "pieces": ["quaternius_horse"]}
