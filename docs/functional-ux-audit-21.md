@@ -158,3 +158,52 @@ Most "works" in the base build were a **toast in the corner**, away from the con
 * Text-heavy building buttons in the settlement list (#4's renderer). Professions as cards (19 "join X" words). Military "March to X …" as destination cards.
 * Atlas Find toggle on desktop does nothing (#7).
 * #5's remaining items owned elsewhere: generic NPC names (#4), wardrobe pose affordance, and #0 conversation persistence. #4 and #22 now own the conversation view; #21 left conversation access alone.
+
+## Increment 2: the journey and the owner's live-recording feedback
+
+### Journey (#23 `journeyView`)
+
+The travelling card now reads the server's journey view model:
+
+* destination and kingdom;
+* where you came from, the heading, the towns on the way and the nearest place;
+* "Day N of M · arrives on day D (about hh:mm)", with a progress bar.
+
+It also offers the server's actions:
+
+* **Take the shorter road** (reroute);
+* **Stop at the next place**;
+* **Turn back** or **Stay at …**.
+
+Each offer uses the server's own words. When an offer is unavailable, its button is disabled and the reason is shown. Results stay on the card. A one-time "A shorter road now exists — Reroute (saves N days)" notice appears on the card and on the atlas page, but only when the server offers a reroute that saves at least one day. Dismissing it is remembered per journey.
+
+"On the road you can…" lists `journeyView.activities`. Available ones open the page where they are done. Unavailable ones are disabled and show the server's `why`.
+
+The location line (nav-shell) names the journey. The settlement picker now uses `journeyView.near` instead of the place you set out from.
+
+### Owner feedback (Nicholas's recording), checked against the deployed build `fb23f7e`
+
+Before and after screenshots: `docs/screenshots/ux-21/feedback/{before,after}-desktop-*.png`.
+
+| # | Report | Verified on fb23f7e | Fix |
+|---|---|---|---|
+| 1 | A settlement activity said "the world accepted it" while nothing changed | Yes: the outcome only compared gold, provisions, soldiers, renown, holdings and pack. A mentorship request, a drill (skill) or a repair (item condition) showed the generic line. | Outcomes now report the changes in: skills trained, item condition, health, morale, piety and prestige, and requests now awaiting someone's answer ("Request sent to X: to teach you Artisan. It waits for their answer."). When truly nothing changed, it says so plainly. |
+| 2 | Family: generic "Create descendant", "invitation", "join" | Yes: bare buttons and a comma list of names | "Your characters" tiles (age, playing now, Play as), with **Add a child to your line…** (dynasty.js: adult parent, 5 characters at most). "Your house" tiles, with **Invite a family member** (one-time code, 24 h) and **Join a family member's house…** (life.js: only while your house has no other member). Each is gated with its rule. |
+| 3 | Animal formations offered "Investigate local conspiracies (15 gold)" | Yes: the button was drawn into the formations panel by mistake. It calls `/succession investigate`, which needs you to rule the region you stand in, have 15 gold and not have searched today. | Moved to **Sovereign decisions** as "Search <region> for plots against you (15 gold)", gated with the succession rule. |
+| 4 | Realm cards: unrest, loyalty and fortification "unknown" everywhere | Partly: canonical fog of war (visibility.js shows live values only for the region you stand in and the regions you hold). Your own region was correct; the others printed "undefined", which was then rewritten to "unknown". | A seen region shows its values ("seen with your own eyes"). A distant holding shows the stewards' last report with its day and age (lane #19 `reportedDay`), or "No report yet". Elsewhere: "No recent report. You neither hold X nor stand in it…". |
+| 5 | Family chronicles: empty, with generic text | Yes | A dated timeline of births, deaths, marriages and comings of age (chronicles.js), newest first. When empty, it says what will appear and for whom. |
+| 6 | Close map zoom looks sparse | — | #7's visual lane; not touched. |
+
+### Rowan's acceptance journey
+
+`scripts/ux21-acceptance.mjs` runs on desktop and phone in an isolated world:
+
+1. A nearby destination is chosen by the server's preview.
+2. Set out from the dialog: one order, and the result's arrival day equals the canonical `journeyView.arrivalDay`.
+3. The travelling card matches the server, and Reroute is disabled with its reason on a fresh journey.
+4. **Fixture:** the isolated server is stopped and the same journey is stored on a longer road, as journeys planned on the old network were, then the server is restarted. The journey is then rerouted, with pending, one order, and the result kept on the card with the new canonical arrival.
+5. Buy provisions on the road; the result persists.
+6. Arrival on the canonical day, standing in the settlement.
+7. Speak with a named person (or the traveller who stops you).
+
+Screenshots, with timestamp and commit in the file name, are kept outside the repository for Rowan's bundle.
