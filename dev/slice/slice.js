@@ -24,6 +24,8 @@ const TIER_NAME = TIER_PICK.name;
 const CORRIDOR = q.get('corridor') ?? C.DEFAULT_CORRIDOR, FREEZE = q.get('freeze') === '1', BUILD = q.get('build') ?? 'local', HEADLESS = q.get('uncapped') === '1';
 if (location.hash.startsWith('#t=')) { localStorage.setItem('token', decodeURIComponent(location.hash.slice(3))); history.replaceState(null, '', location.pathname + location.search); }
 const token = localStorage.getItem('token');
+// Round 4 (#27d): Mobile (or a narrow window) gets the one-line stamp (slice.css body.compact).
+const compact = () => document.body.classList.toggle('compact', TIER_NAME === 'mobile' || innerWidth <= 640); compact(); addEventListener('resize', compact);
 const note = t => { $('note').hidden = false; $('note').textContent = t; };
 const api = async (path, body) => { const r = await fetch(path, {method: body ? 'POST' : 'GET', headers: {'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store'}); const d = await r.json().catch(() => null); if (!r.ok) throw Error(d?.error ?? path.split('?')[0] + ' ' + r.status); return d; };
 let T0 = 0;
@@ -34,24 +36,37 @@ const S = {snap: null, receivedAt: 0, exploration: null, people: [], dismissed: 
 async function refresh() {
   const [scene, ex] = await Promise.all([api('/travel/scene'), api('/exploration').catch(() => null)]);
   S.receivedAt = Date.now(); S.exploration = ex;
+  // Round 4 (#27d): on arrival the scene no longer reports anyone on the road, so the last travelling snapshot's
+  // `nearby` is dropped (round 3 kept it: the panel still offered "Traveller: Sir Thomas Humphreys" in town), and a
+  // dialogue from the road is cleared. Only the caller's own pending encounter (/exploration) can remain.
+  const was = S.ended;
   if (!scene.travelling) { if (S.snap && !S.ended) S.snap = {...S.snap, presentation: {...S.snap.presentation, moving: false}, journey: {...S.snap.journey, motion: undefined, progress: 1}}; S.ended = !!S.snap;
+    if (S.snap) S.snap = {...S.snap, nearby: null};
+    if (S.ended && !was) { S.arrivedAt = Date.now(); if (S.dialogue && Date.now() - (S.dialogue.at ?? 0) > 2000) S.dialogue = null; }
     // Round 3 (#27c): after arrival the scene carries no weather, and round 2 kept the last travelling day's sky (a
     // storm over a dry day's dialogue). The player's own /state gives today's day and the weather of the region they
     // are in now: the same region and day the road-encounter dialogue reads.
     if (S.snap) { const st = await api('/state').catch(() => null), wx = st?.region?.weather ?? st?.weather; if (wx?.condition) S.snap = {...S.snap, day: st.day ?? S.snap.day, weather: {...S.snap.weather, condition: wx.condition, season: wx.season ?? S.snap.weather.season}, journey: {...S.snap.journey, region: st.region?.id ?? S.snap.journey.region}, weatherSource: 'state'}; } }
   else { S.snap = {...scene, weatherSource: 'scene'}; S.ended = false; }
   S.people = C.visiblePeople(S.snap, ex).filter(p => !S.dismissed.has(p.key));
+  if (S.dialogue && !S.dialogue.pending && C.dialogueStale(S.dialogue, S.people, Date.now())) S.dialogue = null;
   slice.onRefresh?.();
 }
 async function choose(person, choice) {
-  const a = C.actionFor(person, choice);
-  if (!a.route) { S.dialogue = {who: person.label, lines: [a.note]}; if (choice === 'ignore') S.dismissed.add(person.key); }
-  else {
-    try { const out = await api(a.route, a.body), res = out?.result ?? out; S.dialogue = {who: person.label, lines: res?.dialogue?.length ? res.dialogue : [choice === 'ignore' ? 'You go on your way.' : 'They have nothing to say.']}; }
-    catch (e) { S.dialogue = {who: person.label, lines: ['The game refused: ' + e.message]}; }
-    S.dismissed.add(person.key); await refresh().catch(() => {});
-  }
-  S.people = S.people.filter(p => !S.dismissed.has(p.key)); renderPanel(); slice.onRefresh?.();
+  // Round 4 (#27d): one choice at a time (a second tap while the request is out does nothing), a "…" card while the game
+  // answers, and the card remembers who spoke and when (C.dialogueStale clears it later). The routes are unchanged.
+  if (S.busy) return S.dialogue; S.busy = person.key;
+  const a = C.actionFor(person, choice), base = {who: person.label, key: person.key, kind: person.kind, choice};
+  try {
+    if (!a.route) { S.dialogue = {...base, lines: [a.note], at: Date.now()}; if (choice === 'ignore') S.dismissed.add(person.key); }
+    else {
+      S.dialogue = {...base, lines: ['\u2026'], at: Date.now(), pending: true}; renderPanel();
+      try { const out = await api(a.route, a.body), res = out?.result ?? out; S.dialogue = {...base, lines: res?.dialogue?.length ? res.dialogue : [choice === 'ignore' ? 'You go on your way.' : 'They have nothing to say.'], at: Date.now()}; }
+      catch (e) { S.dialogue = {...base, lines: ['The game refused: ' + e.message], at: Date.now()}; }
+      S.dismissed.add(person.key); await refresh().catch(() => {});
+    }
+  } finally { S.busy = null; }
+  S.people = S.people.filter(p => !S.dismissed.has(p.key)); S.focus = null; renderPanel(); slice.onRefresh?.(); slice.onDialogue?.(S.dialogue);
   slice.log.push({choice, key: person.key, route: a.route});
   return S.dialogue;
 }
@@ -60,17 +75,23 @@ slice.people = () => S.people.map(p => ({key: p.key, kind: p.kind, label: p.labe
 slice.refresh = async () => { await refresh(); renderPanel(); return {day: S.snap?.day ?? null, region: S.snap?.journey?.region ?? null, condition: S.snap?.weather?.condition ?? null, source: S.snap?.weatherSource ?? null}; };
 
 // The people panel: everyone the server lets this player see, each with Approach / Ignore.
+// Round 4 (#27d): the heading says when the journey has ended; the person tapped in the 3D view (S.focus) or the one who
+// stopped you is marked; buttons are disabled while a choice is out; the dialogue card can be closed (x or Escape).
 function renderPanel() {
   const box = $('people'); box.replaceChildren();
-  const h = document.createElement('b'); h.textContent = S.people.length ? 'On the road' : 'Nobody in sight'; box.append(h);
-  for (const p of S.people) {
-    const row = document.createElement('div'); row.className = 'person';
+  const h = document.createElement('b'); h.textContent = C.panelHeading({people: S.people, ended: S.ended, destination: S.snap?.journey?.destinationName}); box.append(h);
+  S.people.forEach((p, i) => {
+    const row = document.createElement('div'); row.className = 'person' + (p.kind === 'encounter' ? ' stopped' : '') + (S.focus === p.key ? ' focus' : ''); row.dataset.key = p.key;
     const t = document.createElement('span'); t.textContent = p.label + (p.kind === 'encounter' ? ' \u2014 has stopped you' : ''); row.append(t);
-    for (const c of ['approach', 'ignore']) { const b = document.createElement('button'); b.textContent = c === 'approach' ? 'Approach' : 'Ignore'; b.onclick = () => choose(p, c); row.append(b); }
+    for (const c of ['approach', 'ignore']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c === 'approach' ? 'Approach' + (i === 0 && !coarse ? ' (E)' : '') : 'Ignore'; b.disabled = !!S.busy; b.onclick = () => choose(p, c); row.append(b); }
     box.append(row);
-  }
-  if (S.dialogue) { const d = document.createElement('div'); d.className = 'dialogue'; const w = document.createElement('i'); w.textContent = S.dialogue.who; d.append(w); for (const l of S.dialogue.lines) { const p = document.createElement('p'); p.textContent = l; d.append(p); } box.append(d); }
+  });
+  if (S.dialogue) { const d = document.createElement('div'); d.className = 'dialogue' + (S.dialogue.pending ? ' pending' : ''); const w = document.createElement('i'); w.textContent = S.dialogue.who; d.append(w);
+    if (!S.dialogue.pending) { const x = document.createElement('button'); x.type = 'button'; x.className = 'close'; x.textContent = '\u00d7'; x.setAttribute('aria-label', 'Close'); x.onclick = closeDialogue; d.append(x); }
+    for (const l of S.dialogue.lines) { const p = document.createElement('p'); p.textContent = l; d.append(p); } box.append(d); }
 }
+function closeDialogue() { S.dialogue = null; renderPanel(); slice.onDialogue?.(null); }
+slice.closeDialogue = closeDialogue;
 function toggleCamera() { S.camera = C.nextCameraMode(S.camera); $('cam').textContent = S.camera === 'first' ? 'Third person (V)' : 'First person (V)'; slice.onCamera?.(); }
 slice.toggleCamera = () => { toggleCamera(); return S.camera; };
 
@@ -88,7 +109,7 @@ async function main() {
   $('credits').textContent = (credits.length ? 'Credits: ' + credits.join(' \u00b7 ') + ' \u00b7 ' : '') + 'CC0: Kenney Castle Kit; Quaternius village; System G6 crowd; Poly Haven ground' + ([...S.models.keys()].some(k => /knight/.test(k)) ? ', knight' : '') + ([...S.models.keys()].some(k => /horse/.test(k)) ? ', horse' : '');
   renderPanel();
   if (!FREEZE) setInterval(() => refresh().then(renderPanel).catch(() => {}), 15000);
-  addEventListener('keydown', e => { if (e.key === 'v' || e.key === 'V') toggleCamera(); if ((e.key === 'e' || e.key === 'E') && S.people[0]) choose(S.people[0], 'approach'); });
+  addEventListener('keydown', e => { if (e.key === 'v' || e.key === 'V') toggleCamera(); if ((e.key === 'e' || e.key === 'E') && S.people[0]) choose(S.people.find(p => p.key === S.focus) ?? S.people[0], 'approach'); if (e.key === 'Escape' && S.dialogue && !S.dialogue.pending) closeDialogue(); });
   $('cam').onclick = toggleCamera;
   const loaded = threeP ? await threeP : {tier: 'diorama', reason: 'requested'}; slice.timings.three = Math.round(performance.now() - T0);
   const v = C.viewFor(loaded, location.search); slice.view = v.view;
@@ -163,8 +184,8 @@ async function build3d(loaded, corridor) {
     for (let i = 0; i < tp.count; i++) {
       const x = tp.getX(i), z = tp.getZ(i); tp.setY(i, height(x, z));
       const along = x * roadDir[0] + z * roadDir[1], across = -x * roadDir[1] + z * roadDir[0], si = (Math.floor((along + 5000) / 38) + 7 * Math.floor((across + 5000) / 160)) % strips.length, strip = strips[(si + strips.length) % strips.length];
-      const dR = dRoad0(x, z), verge = 1 - smooth(3, 9, dR), inCastle = 1 - smooth(R - 6, R + 2, Math.hypot(x - castle[0], z - castle[1])), n = .9 + .1 * Math.sin(x * .07) * Math.cos(z * .05);
-      for (let k = 0; k < 3; k++) cols[3 * i + k] = ((strip[k] * (1 - verge * .5) + [.36, .3, .2][k] * verge * .5) * (1 - inCastle) + [.42, .38, .3][k] * inCastle) * n;
+      const dR = dRoad0(x, z), verge = 1 - smooth(3, 9, dR), inCastle = 1 - smooth(R - 6, R + 2, Math.hypot(x - castle[0], z - castle[1])), n = .9 + .1 * Math.sin(x * .07) * Math.cos(z * .05), earth = C.townEarth(Math.hypot(x - town[0], z - town[1]));
+      for (let k = 0; k < 3; k++) cols[3 * i + k] = (((strip[k] * (1 - verge * .5) + [.36, .3, .2][k] * verge * .5) * (1 - earth) + [.37, .31, .22][k] * earth) * (1 - inCastle) + [.42, .38, .3][k] * inCastle) * n;
       uvT[2 * i] = x / 6; uvT[2 * i + 1] = z / 6;
     }
     tg.setAttribute('color', new THREE.BufferAttribute(cols, 3)); tg.setAttribute('uv', new THREE.BufferAttribute(uvT, 2)); tg.computeVertexNormals();
@@ -176,7 +197,7 @@ async function build3d(loaded, corridor) {
     const keep = pts.filter(p => Math.abs(p[0]) < size / 2 && Math.abs(p[1]) < size / 2), v = [], uv = [], idx = [], idxC = []; let run = 0;
     keep.forEach((p, k) => { const nx = keep[Math.min(k + 1, keep.length - 1)], pv = keep[Math.max(k - 1, 0)], dx = nx[0] - pv[0], dz = nx[1] - pv[1], l = Math.hypot(dx, dz) || 1, sx = -dz / l * 2.6, sz = dx / l * 2.6; if (k) run += Math.hypot(p[0] - keep[k - 1][0], p[1] - keep[k - 1][1]);
       for (const s of [-1, 1]) { v.push(p[0] + sx * s, height(p[0] + sx * s, p[1] + sz * s) + .1, p[1] + sz * s); uv.push(s < 0 ? 0 : 5.2, run); }
-      if (k) (C.roadSurface(Math.hypot(p[0] - gate0[0], p[1] - gate0[1])) === 'cobble' ? idxC : idx).push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k); });
+      if (k) (C.surfaceAt(Math.hypot(p[0] - gate0[0], p[1] - gate0[1]), Math.hypot(p[0] - town[0], p[1] - town[1])) === 'cobble' ? idxC : idx).push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k); });
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex([...idxC, ...idx]); rg.computeVertexNormals();
     rg.addGroup(0, idxC.length, 0); rg.addGroup(idxC.length, idx.length, 1); M.road.map.repeat.set(1 / 5.2, 1 / 5);
     roadMesh = new THREE.Mesh(rg, [M.road, M.road]); roadMesh.receiveShadow = true; world.add(roadMesh);
@@ -201,12 +222,41 @@ async function build3d(loaded, corridor) {
   // Round 2: a neutral stone grade on the castle kit (not its flags): after the palette texture is sampled, the colour
   // is pulled towards a cool grey of the same lightness (C.stoneGrade, same constants) and roughened. Kit palette kept.
   const gradedMats = new Map();
+  // Round 4 (#27d): Poly Haven stone (C.CASTLE_STONE) mapped triplanar over the graded kit where the palette is plaster
+  // (C.stoneWeight, same formula). Mobile takes the 512 px carrier. Without the carrier the round 2 grade stays.
+  const stoneTex = await (async () => {
+    const o = await instance(TIER_NAME === 'mobile' ? C.CASTLE_STONE.mobileSet : C.CASTLE_STONE.set); let src = null; o?.traverse(m => { if (m.isMesh && !src) src = m.material; }); if (!src?.map) return null;
+    const arm = src.roughnessMap ?? src.aoMap; for (const t of [src.map, src.normalMap, arm].filter(Boolean)) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; texList.push(t); }
+    return src.normalMap && arm ? {map: src.map, normal: src.normalMap, arm} : null; })();
+  slice.stone = stoneTex ? (TIER_NAME === 'mobile' ? 'polyhaven castle_wall_slates 512 triplanar' : 'polyhaven castle_wall_slates 1k triplanar') : 'grade only (stone carrier unavailable)';
+  const CS = C.CASTLE_STONE, f3 = v => v.toFixed(3), stoneUniforms = stoneTex ? {tStone: {value: stoneTex.map}, tStoneN: {value: stoneTex.normal}, tStoneArm: {value: stoneTex.arm}} : null;
+  // The plaster test runs on the sampled palette colour before anything else; the stone keeps its own colour (the
+  // round 2 grey grade is applied only to what is not stone).
+  const stoneGlsl = !stoneUniforms ? '' : `
+        vec3 sn0 = normalize(vSN), sbw = pow(abs(sn0), vec3(4.)); sbw /= sbw.x + sbw.y + sbw.z; vec3 suv = vSW / ${f3(CS.tile)};
+        { vec3 p = pow(max(diffuseColor.rgb, vec3(0.)), vec3(1. / 2.2)); float mx = max(p.r, max(p.g, p.b)), sat = mx > 0. ? (mx - min(p.r, min(p.g, p.b))) / mx : 0.;
+          wS = smoothstep(.05, .15, p.r - p.b) * (1. - smoothstep(.6, .75, sat)) * smoothstep(.25, .4, mx);
+          vec3 sc = texture2D(tStone, suv.zy).rgb * sbw.x + texture2D(tStone, suv.xz).rgb * sbw.y + texture2D(tStone, suv.xy).rgb * sbw.z;
+          sArm = texture2D(tStoneArm, suv.zy) * sbw.x + texture2D(tStoneArm, suv.xz) * sbw.y + texture2D(tStoneArm, suv.xy) * sbw.z;
+          float k = clamp(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) / ${f3(Math.pow(CS.ref, 2.2))}, ${f3(CS.shade[0])}, ${f3(CS.shade[1])});
+          diffuseColor.rgb = mix(diffuseColor.rgb, sc * vec3(${CS.tint.map(f3).join(', ')}) * k * mix(1., sArm.r, .8), wS); }`;
   function stoneGrade(o) {
     o.traverse(m => { if (!m.isMesh) return; m.material = gradedMats.get(m.material.uuid) ?? (() => {
       const g = m.material.clone(); g.roughness = Math.max(g.roughness ?? 1, .92); g.metalness = 0;
       g.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        { float l = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l * .97, l * .99, l * 1.04), ${C.STONE_GRADE.toFixed(3)}); }`); };
-      g.customProgramCacheKey = () => 'stone-grade'; gradedMats.set(m.material.uuid, g); return g; })(); });
+        float wS = 0.; vec4 sArm = vec4(1.);${stoneGlsl}
+        { float l = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l * .97, l * .99, l * 1.04), ${C.STONE_GRADE.toFixed(3)} * (1. - wS)); }`);
+        if (!stoneUniforms) return;
+        Object.assign(sh.uniforms, stoneUniforms);
+        sh.vertexShader = 'varying vec3 vSW; varying vec3 vSN;\n' + sh.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>
+          vSW = (modelMatrix * vec4(transformed, 1.)).xyz; vSN = normalize(mat3(modelMatrix) * objectNormal);`);
+        sh.fragmentShader = 'uniform sampler2D tStone, tStoneN, tStoneArm; varying vec3 vSW; varying vec3 vSN;\n' + sh.fragmentShader
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n          roughnessFactor = mix(roughnessFactor, clamp(sArm.g, .55, 1.), wS);')
+          .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          { vec3 tx = (texture2D(tStoneN, suv.zy).xyz * 2. - 1.) * ${f3(CS.normal)}, ty = (texture2D(tStoneN, suv.xz).xyz * 2. - 1.) * ${f3(CS.normal)}, tz = (texture2D(tStoneN, suv.xy).xyz * 2. - 1.) * ${f3(CS.normal)};
+            vec3 wN = normalize(vec3(tx.xy + sn0.zy, sn0.x).zyx * sbw.x + vec3(ty.xy + sn0.xz, sn0.y).xzy * sbw.y + vec3(tz.xy + sn0.xy, sn0.z) * sbw.z);
+            normal = normalize(mix(normal, (viewMatrix * vec4(wN, 0.)).xyz, wS)); }`); };
+      g.customProgramCacheKey = () => stoneUniforms ? 'stone-pbr' : 'stone-grade'; gradedMats.set(m.material.uuid, g); return g; })(); });
   }
   // Castle Delmont: Kenney Castle Kit pieces placed by C.castleLayout (nothing modelled). Local +x = out of the gate.
   const gd = C.pointAlong(road0, R + 2).dir, castleGroup = new THREE.Group(); castleGroup.position.set(castle[0], castleFlat - .3, castle[1]); castleGroup.rotation.y = Math.atan2(-gd[1], gd[0]); world.add(castleGroup);
@@ -242,6 +292,20 @@ async function build3d(loaded, corridor) {
     };
     const [cob, dirt] = await Promise.all([surface('cobble'), surface('dirt')]);
     if (cob || dirt) { roadMesh.material = [cob ?? M.road, dirt ?? M.road]; slice.road.surface = (cob ? 'polyhaven cobble' : 'canvas') + ' + ' + (dirt ? 'polyhaven dirt' : 'canvas'); }
+  }
+  // ---------- round 4 (#27d): the road runs into a cobbled town square whose edge fades into trodden earth ----------
+  {
+    const TS = C.TOWN_SQUARE, cobMat = [roadMesh.material].flat()[0], geo = new THREE.CircleGeometry(TS.radius, 56, 0, Math.PI * 2); geo.rotateX(-Math.PI / 2);
+    const pa = geo.attributes.position, fade = new Float32Array(pa.count), uvP = new Float32Array(pa.count * 2), jr = C.rng('square:' + corridor.town.id);
+    for (let i = 0; i < pa.count; i++) { let x = pa.getX(i), z = pa.getZ(i); const d = Math.hypot(x, z); if (d > TS.radius - .01) { const k = .82 + jr() * .18; x *= k; z *= k; } // a ragged edge
+      const wx = town[0] + x, wz = town[1] + z; pa.setXYZ(i, wx, height(wx, wz) + .06, wz); fade[i] = C.townSquareFade(Math.hypot(x, z)); uvP[2 * i] = wx; uvP[2 * i + 1] = wz; } // metres, as the road ribbon
+    geo.setAttribute('aFade', new THREE.BufferAttribute(fade, 1)); geo.setAttribute('uv', new THREE.BufferAttribute(uvP, 2)); geo.computeVertexNormals();
+    const mat = cobMat.clone(); mat.transparent = true; mat.depthWrite = false; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -1;
+    mat.onBeforeCompile = sh => { sh.vertexShader = 'attribute float aFade; varying float vFade;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFade = aFade;');
+      sh.fragmentShader = 'varying float vFade;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a *= vFade;'); };
+    mat.customProgramCacheKey = () => 'town-square';
+    const sq = new THREE.Mesh(geo, mat); sq.receiveShadow = true; sq.renderOrder = 1; world.add(sq);
+    slice.townSquare = {radius: TS.radius, surface: cobMat === M.road ? 'canvas' : 'polyhaven cobble'};
   }
   // ---------- hedgerows and trees (seeded decor, as #26) ----------
   const decoR = C.rng('decor:' + corridor.id), zones = [[castle, R + 18], [town, 140]], free = (x, z) => zones.every(([p, rad]) => Math.hypot(x - p[0], z - p[1]) > rad);
@@ -334,6 +398,7 @@ async function build3d(loaded, corridor) {
       // a traveller, not a duplicate of the player: unarmed, one of the kit's helmets or none, by a stable hash of the entry
       if (body === KNIGHT) { let h = 0; for (const c of p.key) h = (h * 31 + c.charCodeAt(0)) >>> 0; const heads = []; f.root.traverse(o => { if (o.userData?.io_slot === 'weapon_r') o.visible = false; if (o.userData?.io_slot === 'head') heads.push(o); }); heads.forEach((o, i) => { o.visible = i === h % (heads.length + 1); }); }
     }
+    if (S.dialogue?.key && figures.has(S.dialogue.key)) keep.add(S.dialogue.key); // round 4: the speaker stays while the card is open
     for (const [k, f] of figures) if (!keep.has(k)) { others.remove(f.root); figures.delete(k); }
     placePeople();
   }
@@ -437,9 +502,11 @@ async function build3d(loaded, corridor) {
   // Round 3 (#27c): a station that frames a target (S1 the gate mouth, S5 the castle front, S4 and S6 the party) is
   // fitted to the current aspect (C.fitShot): wider FOV first, then straight back, so a portrait phone keeps the gate.
   let fitted = null;
+  // Round 4 (#27d): the overlays that cover the view (stamp, people panel, HUD) shrink the frame a station must fit in.
+  const overlays = () => C.overlayInsets(['stamp', 'people', 'hud'].map($).filter(e => e && !e.hidden && e.offsetParent !== null).map(e => e.getBoundingClientRect()), innerWidth, innerHeight);
   const fitStation = (id, s) => { const pp = [party.position.x, party.position.z], pd = [Math.sin(party.rotation.y), Math.cos(party.rotation.y)];
     const corners = C.stationTarget(id, {castle, gateDir: gd, party: pp, partyDir: pd, mounted, base: castleFlat - .3, partyBase: height(pp[0], pp[1])});
-    const f = C.fitShot(s, {aspect: camera.aspect, corners, ground: height}); fitted = f.fit ? {id, ...f.fit} : null; return f; };
+    const f = C.fitShot(s, {aspect: camera.aspect, corners, ground: height, insets: overlays()}); fitted = f.fit ? {id, ...f.fit} : null; return f; };
   slice.setStation = async id => { const s0 = C.riderStation(C.stations({road: route, castle, town, party: [party.position.x, party.position.z], castleRadius: R})[id], id, mounted, [party.position.x, party.position.z]); if (!s0) throw Error('unknown station ' + id); const s = fitStation(id, s0); station = id; stationOffset = ['S3', 'S4', 'S6'].includes(id) ? {...s, pos: [s.pos[0] - party.position.x, s.pos[1] - party.position.z], look: [s.look[0] - party.position.x, s.look[1] - party.position.z]} : null; hero.root.visible = true; setCamera(s, true); focusShadow(id === 'S1' ? C.pointAlong(route, R + 25).p : [party.position.x, party.position.z]); stamp(); await frames(4); return {id, name: s.name, fit: fitted}; };
   slice.freeCamera = () => { station = null; stationOffset = null; camInit = false; stamp(); };
   // round 2 (captures): a fixed close view of the i-th drawn person, 3 m off their shoulder; null when nobody is drawn
@@ -469,7 +536,7 @@ async function build3d(loaded, corridor) {
   let last = 0, n = 0;
   function step(t, dt) {
     // The server says the journey is over: the walk ends at once at the destination (never held for an animation).
-    if (!S.ended) targetAt = arcOf(S.snap); else if (!S.endedSnapped) { targetAt = drawnAt = C.nearestOnPoly(route, toTownEnd ? town : castle).at; S.endedSnapped = true; }
+    if (!S.ended) targetAt = arcOf(S.snap); else if (!S.endedSnapped) { targetAt = drawnAt = C.nearestOnPoly(route, toTownEnd ? town : gate).at; S.endedSnapped = true; } // round 4: a castle-bound party ends AT THE GATE
     const gap = targetAt - drawnAt; gaitNow = C.gaitFor(S.snap, Math.abs(gap), mounted); if (S.ended && Math.abs(gap) < .05) gaitNow = {gait: 'idle', speed: 0};
     drawnAt = C.follow(drawnAt, targetAt, gaitNow.speed, dt); if (Math.abs(gap) > .05) facing = Math.sign(gap);
     const a = C.pointAlong(route, drawnAt), dir = [a.dir[0] * facing, a.dir[1] * facing];
@@ -482,12 +549,63 @@ async function build3d(loaded, corridor) {
     placePeople();
     for (const f of figures.values()) { const sp = f.speed ?? 0; play(f, sp > .2 ? (sp > 3 ? 'run' : 'walk') : 'idle', sp, t); f.mixer?.update(dt); }
     if (station && stationOffset) { const o = stationOffset, px = party.position.x, pz = party.position.z; setCamera({...o, pos: [px + o.pos[0], pz + o.pos[1]], look: [px + o.look[0], pz + o.look[1]]}, true); }
-    if (!station) { setCamera(C.cameraFor(S.camera, a.p, dir, {mounted})); hero.root.visible = S.camera !== 'first'; if (horse) horse.root.visible = true; if (n % 30 === 0) focusShadow(a.p); }
+    moment(a.p);
+    const talk = !station && S.camera === 'third' ? talkShot() : null; if (talk) setCamera(talk);
+    else if (!station && gateCam && S.camera === 'third') setCamera(gateCam);
+    if (!station && !talk && !gateCam) { setCamera(C.cameraFor(S.camera, a.p, dir, {mounted})); hero.root.visible = S.camera !== 'first'; if (horse) horse.root.visible = true; if (n % 30 === 0) focusShadow(a.p); }
+    else if (!station) { hero.root.visible = true; if (n % 30 === 0) focusShadow(a.p); }
+    placeTag();
     _v.subVectors(camera.position, party.position).setY(0); if (_v.lengthSq() < 1e-6) _v.set(1, 0, 0); _v.normalize();
     if (precip) { precip.mat.uniforms.uTime.value = t; precip.mat.uniforms.uCam.value.copy(camera.position); }
     if (dome.visible) { dome.position.copy(camera.position); const fl = W.lightning && !FREEZE ? C.lightningFlash(t, corridor.id.length) : 0; dome.material.uniforms.flash.value = fl; hemi.intensity = (hemi.userData.base ?? hemi.intensity) * (1 + 2.5 * fl); slice.lastFlash = fl > 0 ? t : slice.lastFlash; }
     if (station !== 'preset') partyKey.position.copy(party.position).addScaledVector(_v, 2.5).setY(party.position.y + 1.8); partyRim.position.copy(party.position).addScaledVector(_v, -2.2).setY(party.position.y + 2.6);
   }
+  // ---------- round 4 (#27d): moments and interaction ----------
+  // Arrival: a title card, and (third person, free camera) a held framing of the gate (castle-bound) or the square.
+  // Triggered by the server's own state: the journey has ended, or the drawn party is within GATE_MOMENT.near of the
+  // gate on its way in. Presentation only; nothing is sent.
+  let momentShown = null, gateCam = null, momentUntil = 0;
+  function banner(title, sub, ms = C.GATE_MOMENT.hold) { $('bannerTitle').textContent = title; $('bannerSub').textContent = sub; $('banner').classList.add('on'); clearTimeout(banner.t); banner.t = setTimeout(() => $('banner').classList.remove('on'), ms); }
+  function momentCamera(at) {
+    if (at === 'gate') { const out = [gate[0] + gd[0] * 26, gate[1] + gd[1] * 26], side = [-gd[1], gd[0]]; const pos = [out[0] + side[0] * 7, out[1] + side[1] * 7];
+      return C.fitShot({pos, h: 3.2, look: [gate[0], gate[1]], lookH: 6, fov: 50}, {aspect: camera.aspect, corners: C.stationTarget('S5', {castle, gateDir: gd, base: castleFlat - .3}), ground: height, insets: overlays()}); }
+    const pp = [party.position.x, party.position.z], d = [Math.sin(party.rotation.y), Math.cos(party.rotation.y)];
+    return {pos: [pp[0] - d[0] * 9 + d[1] * 5, pp[1] - d[1] * 9 - d[0] * 5], h: 4, look: [town[0], town[1]], lookH: 2, fov: 55};
+  }
+  function moment(p) {
+    const nearGate = !toTownEnd && Math.hypot(p[0] - gate[0], p[1] - gate[1]) < C.GATE_MOMENT.near, which = S.ended ? (toTownEnd ? 'town' : 'gate') : nearGate ? 'gate' : null;
+    if (which && momentShown !== which) { momentShown = which; const m = C.arrivalMoment({toTown: which === 'town', townName: corridor.town.name ?? 'Juniperwatercross'}); banner(m.title, m.sub); momentUntil = performance.now() + C.GATE_MOMENT.hold; slice.moment = {...m, at: which, t: Date.now()}; }
+    gateCam = momentShown && performance.now() < momentUntil && !S.dialogue ? momentCamera(momentShown) : null;
+  }
+  slice.showMoment = () => { momentShown = null; momentUntil = 0; return slice.moment ?? null; };
+  // The two-shot while a dialogue card is open: the party and the speaker side by side, seen across the road.
+  function talkShot() {
+    const f = S.dialogue?.key ? figures.get(S.dialogue.key) : null; if (!f || !f.root.visible) return null;
+    const a = party.position, b = f.root.position, m = [(a.x + b.x) / 2, (a.z + b.z) / 2], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, side = [-dz / l, dx / l];
+    const back = Math.max(4.5, l * 1.1 + 2), base = {pos: [m[0] + side[0] * back, m[1] + side[1] * back], h: 1.75, look: m, lookH: 1.15, fov: 42};
+    const yb = Math.min(a.y, b.y), corners = C.boxCorners(m, [dx / l, dz / l], l / 2 + .6, .6, yb, yb + 1.95);
+    return C.fitShot(base, {aspect: camera.aspect, corners, ground: height, insets: overlays()});
+  }
+  slice.onDialogue = () => stamp();
+  // A name tag over the person in focus (tapped in the 3D view) or, failing that, the one who stopped you.
+  const tagV = new THREE.Vector3();
+  function placeTag() {
+    const key = S.focus ?? S.dialogue?.key ?? S.people.find(p => p.kind === 'encounter')?.key, f = key ? figures.get(key) : null, el = $('tag');
+    if (!f || !f.root.visible) { el.hidden = true; return; }
+    tagV.copy(f.root.position).setY(f.root.position.y + 2.05).project(camera);
+    if (tagV.z > 1 || Math.abs(tagV.x) > 1 || Math.abs(tagV.y) > 1) { el.hidden = true; return; }
+    el.hidden = false; el.textContent = f.person.label; el.style.left = ((tagV.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - tagV.y) / 2 * innerHeight) + 'px';
+  }
+  // Tap or click a figure: it is marked in the panel and gets the tag; Approach / E then speaks to them. Nothing is sent.
+  {
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
+    canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+    canvas.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return; down = null;
+      ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+      let hit = null; for (const [k, f] of figures) { const box = new THREE.Box3().setFromObject(f.root).expandByScalar(.35); if (ray.ray.intersectsBox(box)) { const d = box.getCenter(tagV).distanceTo(camera.position); if (!hit || d < hit.d) hit = {k, d}; } }
+      S.focus = hit && S.people.some(p => p.key === hit.k) ? hit.k : null; renderPanel(); slice.log.push({focus: S.focus}); });
+  }
+  slice.focus = key => { S.focus = S.people.some(p => p.key === key) ? key : null; renderPanel(); return S.focus; };
   function frame(t) {
     const dt = Math.min(.1, clock.getDelta()); step(t / 1000, dt); render();
     if (last) { times.push(t - last); if (times.length > 600) times.shift(); }
@@ -500,7 +618,8 @@ async function build3d(loaded, corridor) {
   }
   function stamp() {
     const snap = S.snap, j = snap.journey, hour = C.fractionalHour(snap), p = snap.presentation ?? {};
-    $('what').textContent = `Lane #27 vertical slice \u00b7 ${corridor.label} \u00b7 ${tier.name} [${TIER_PICK.reason}] (WebGL2) \u00b7 ${station === 'preset' && preview ? 'PROVISIONAL PRESET PREVIEW: G6 ' + preview.preset + ' (a model, not a person in the world)' : station ? station + ' ' + (C.STATION_NAMES[station] ?? 'close view') + (fitted?.id === station && (fitted.back > 0 || fitted.fov > 0) ? ` (fitted to ${fitted.aspect}: fov ${fitted.fov.toFixed(0)}\u00b0, back ${fitted.back} m)` : '') : S.camera === 'first' ? 'first person' : 'third person'} \u00b7 ${mounted ? 'mounted' : 'on foot'}`;
+    $('short').hidden = false; $('short').textContent = `\u00b7 ${station ?? (S.camera === 'first' ? 'first person' : 'third person')} \u00b7 ${tier.name}${S.ended ? ' \u00b7 arrived' : ''}`;
+    $('what').textContent = `Lane #27 vertical slice \u00b7 ${corridor.label} \u00b7 ${tier.name} [${TIER_PICK.reason}] (WebGL2) \u00b7 ${gateCam && !station ? 'ARRIVAL MOMENT (' + momentShown + ') \u00b7 ' : ''}${S.dialogue?.key && !station && figures.has(S.dialogue.key) && S.camera === 'third' ? 'dialogue two-shot \u00b7 ' : ''}${station === 'preset' && preview ? 'PROVISIONAL PRESET PREVIEW: G6 ' + preview.preset + ' (a model, not a person in the world)' : station ? station + ' ' + (C.STATION_NAMES[station] ?? 'close view') + (fitted?.id === station && (fitted.back > 0 || fitted.fov > 0) ? ` (fitted to ${fitted.aspect}: fov ${fitted.fov.toFixed(0)}\u00b0, back ${fitted.back} m)` : '') : S.camera === 'first' ? 'first person' : 'third person'} \u00b7 ${mounted ? 'mounted' : 'on foot'}`;
     $('truth').textContent = `server: day ${snap.day} \u00b7 ${hour.toFixed(2)} h ${snap.light.phase} \u00b7 ${snap.weather.condition}/${snap.weather.season}${snap.weatherSource === 'state' ? ' (today, from /state)' : ''} \u00b7 sky ${W.mode === 'flat' ? W.condition + ' dome' : 'physical'} \u00b7 light ${set} \u00b7 sun ${sunInfo.elevation.toFixed(1)}\u00b0 \u00b7 progress ${(j.progress * 100).toFixed(1)}% \u2192 ${j.destinationName ?? '?'}${S.ended ? ' (journey ended)' : ''} \u00b7 pace ${p.moving ? (p.walkSpeed * (p.animationRate || 1)).toFixed(2) + ' m/s' : 'resting'} \u00b7 stage ${STAGE.toFixed(0)} m/unit${onCorridor ? '' : ' \u00b7 NOT ON CORRIDOR'} \u00b7 castle ${castleProxy ? 'PROXY (kit models unavailable)' : 'Kenney kit'} \u00b7 town ${townCount} Quaternius pieces \u00b7 figure ${hero.glb ? 'GLB' : 'MANNEQUIN placeholder'} \u00b7 crowd ${figures.size}${crowdCapped ? ' (+' + crowdCapped + ' in panel only)' : ''} \u00b7 ${precip ? precip.kind + ' ' + precip.drops + ' streaks' : 'no precipitation drawn'} \u00b7 road ${slice.road?.surface ?? '?'}${mounted ? ' \u00b7 horse ' + (horse.mixer ? 'GLB' : 'PROXY placeholder') : ''} \u00b7 ${FREEZE ? 'frozen snapshot' : 'live'} \u00b7 build ${BUILD}`;
   }
   // ---------- warm-up behind the veil (as #26 round 3) ----------
@@ -515,7 +634,7 @@ async function build3d(loaded, corridor) {
   if (q.get('station')) await slice.setStation(q.get('station'));
   slice.info = () => ({view: '3d', tier: tier.name, stage: STAGE, mounted, camera: S.camera, station, onCorridor, routeLen: Math.round(routeLen), drawnAt: Math.round(drawnAt * 10) / 10, targetAt: Math.round(targetAt * 10) / 10, gait: gaitNow.gait, speed: gaitNow.speed,
     set, phase: S.snap.light.phase, condition: S.snap.weather.condition, sky: {mode: W.mode, condition: W.condition, fogDensity: W.fogDensity ?? null, lightning: W.lightning}, scene: {day: S.snap.day, region: S.snap.journey?.region ?? null, condition: S.snap.weather.condition, source: S.snap.weatherSource ?? 'scene'}, fit: fitted, aspect: Math.round(camera.aspect * 1000) / 1000, hour: C.fractionalHour(S.snap), progress: S.snap.journey.progress, ended: S.ended, castleProxy, townCount, figure: hero.glb ?? 'mannequin', clips: hero.clips ?? null, horse: horse ? (horse.mixer ? 'glb' : 'proxy') : null,
-    people: slice.people(), figures: figures.size, crowd: [...figures.values()].map(f => f.preset), crowdCapped, tierReason: TIER_PICK.reason, precipitation: precip ? {kind: precip.kind, drops: precip.drops} : null, road: slice.road, stoneGraded: gradedMats.size, firstFrameMs: slice.firstFrameMs, merged: slice.merged, timings: slice.timings, shadows: renderer.shadowMap.enabled, missingModels: [...missing], inPassage, gpu, decor: slice.decor, cameraPos: camera.position.toArray().map(v => Math.round(v * 10) / 10), partyPos: party.position.toArray().map(v => Math.round(v * 10) / 10)});
+    people: slice.people(), figures: figures.size, crowd: [...figures.values()].map(f => f.preset), crowdCapped, tierReason: TIER_PICK.reason, precipitation: precip ? {kind: precip.kind, drops: precip.drops} : null, road: slice.road, stoneGraded: gradedMats.size, stone: slice.stone, firstFrameMs: slice.firstFrameMs, merged: slice.merged, timings: slice.timings, shadows: renderer.shadowMap.enabled, missingModels: [...missing], inPassage, gpu, decor: slice.decor, cameraPos: camera.position.toArray().map(v => Math.round(v * 10) / 10), partyPos: party.position.toArray().map(v => Math.round(v * 10) / 10)});
   slice.measure = async (n0 = 300) => { times.length = 0; await frames(n0); return {...C.frameStats(times, tier.fps), headless: HEADLESS, gpu, tier: tier.name}; };
   slice.frames = frames;
   // Demonstration of the catch-up gait: the drawn party is set back along the road (presentation only; the server's

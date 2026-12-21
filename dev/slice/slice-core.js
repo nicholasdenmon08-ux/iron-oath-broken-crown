@@ -202,13 +202,15 @@ export function crowdPreset(person) {
   const h = keyHash(person?.key ?? person?.id ?? ''), role = String(person?.role ?? ''), kind = person?.kind;
   // no hint: a title in the shown name (Sir, Lady...), else a stable hash of the entry key
   const title = /(^|: )(Sir|Ser|Lord|King|Prince|Brother|Father)\b/.test(person?.label ?? '') ? 'male' : /(^|: )(Lady|Dame|Queen|Princess|Sister|Mother)\b/.test(person?.label ?? '') ? 'female' : null;
-  const gender = person?.figure === 'feminine' ? 'female' : person?.figure === 'masculine' ? 'male' : title ?? (h & 1 ? 'female' : 'male');
+  // round 4: a sourced canon entry (CANON_BODY_TYPES, PENDING ROWAN APPROVAL) comes first; without one, the current rule
+  const canon = typeof canonBodyFor === 'function' ? canonBodyFor(person?.label) : null, cf = canon?.figure ?? null;
+  const gender = cf === 'feminine' ? 'female' : cf === 'masculine' ? 'male' : person?.figure === 'feminine' ? 'female' : person?.figure === 'masculine' ? 'male' : title ?? (h & 1 ? 'female' : 'male');
   let preset;
   if (/\b(Commander|Captain|Marshal|Garrison)\b/i.test(role)) preset = 'guard_heavy';
   else if (kind === 'army' || kind === 'column') preset = 'soldier_medium';
   else if (/\b(Ruler|Lord|Lady|Governor)\b/i.test(role)) preset = 'soldier_medium';
   else preset = (h >>> 1) & 1 ? 'villager_b' : 'villager_a';
-  return {gender, preset, id: `slice:g6-crowd:g6_${gender}_${preset}`};
+  return {gender, preset, id: `slice:g6-crowd:g6_${gender}_${preset}`, ...(canon ? {canon} : {})};
 }
 
 // Ground materials (Poly Haven CC0, 1K): cobbles at the gate approach, packed dirt on the open road; tiling in metres.
@@ -284,20 +286,34 @@ export function lightningFlash(t, seed = 1) {
 // is inside the frustum (with a margin). A landscape shot that already fits is returned unchanged.
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export function frustumNeed(eye, at, corners, aspect) {
-  const f = norm(sub(at, eye)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f); let need = 0;
-  for (const c of corners) { const v = sub(c, eye), z = dot(v, f); if (z <= .2) return Infinity; need = Math.max(need, Math.abs(dot(v, u)) / z, Math.abs(dot(v, r)) / z / aspect); }
+// Round 4 (#27d): `insets` {top, bottom, left, right} are the fractions of the viewport covered by overlays (the stamp
+// at the top, the people panel at the bottom on a phone). A corner must then land inside the free rectangle, so the
+// FOV needed on each side is scaled by the free fraction on that side (no insets: exactly round 3's result).
+export function frustumNeed(eye, at, corners, aspect, insets = null) {
+  const f = norm(sub(at, eye)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f), I = insetsOf(insets); let need = 0;
+  for (const c of corners) { const v = sub(c, eye), z = dot(v, f); if (z <= .2) return Infinity; const y = dot(v, u) / z, x = dot(v, r) / z / aspect;
+    need = Math.max(need, y / (y >= 0 ? 1 - 2 * I.top : 1 - 2 * I.bottom), -y / (y >= 0 ? 1 - 2 * I.top : 1 - 2 * I.bottom), x / (x >= 0 ? 1 - 2 * I.right : 1 - 2 * I.left), -x / (x >= 0 ? 1 - 2 * I.right : 1 - 2 * I.left)); }
   return 2 * Math.atan(need) * 180 / Math.PI; // the vertical FOV (degrees) that just contains every corner
 }
-export function fitShot(s, {aspect, corners, ground = () => 0, maxFov = 65, margin = 1.06, maxBack = 120, step = .5}) {
+// Overlay insets, each clamped to [0, .3] so a tall panel can never make a shot impossible.
+export function insetsOf(i) { const k = v => Math.max(0, Math.min(.3, Number.isFinite(v) ? v : 0)); return {top: k(i?.top), bottom: k(i?.bottom), left: k(i?.left), right: k(i?.right)}; }
+// From overlay rectangles (CSS px) to insets: a box wider than half the viewport covers a band at the top or the
+// bottom (by which half its centre is in); narrower boxes are side panels and are ignored (the shot keeps its width).
+export function overlayInsets(rects, w, h) {
+  const out = {top: 0, bottom: 0, left: 0, right: 0};
+  for (const b of rects ?? []) { if (!b || !(b.width > 0) || !(b.height > 0) || b.width < w * .5) continue;
+    if ((b.top + b.bottom) / 2 < h / 2) out.top = Math.max(out.top, b.bottom / h); else out.bottom = Math.max(out.bottom, (h - b.top) / h); }
+  return insetsOf(out);
+}
+export function fitShot(s, {aspect, corners, ground = () => 0, maxFov = 65, margin = 1.06, maxBack = 120, step = .5, insets = null}) {
   if (!corners?.length || !(aspect > 0)) return {...s, fit: null};
   const eyeOf = (p, h) => [p[0], ground(p[0], p[1]) + h, p[1]], dx = s.look[0] - s.pos[0], dz = s.look[1] - s.pos[1], l = Math.hypot(dx, dz) || 1, back = [-dx / l, -dz / l];
   const need = b => { const p = [s.pos[0] + back[0] * b, s.pos[1] + back[1] * b], q = [s.look[0] + back[0] * b, s.look[1] + back[1] * b]; const eye = eyeOf(p, s.h), at = [q[0], ground(s.look[0], s.look[1]) + s.lookH, q[1]];
-    const v = frustumNeed(eye, at, corners, aspect); return {p, q, fov: v < 180 ? 2 * Math.atan(Math.tan(v * Math.PI / 360) * margin) * 180 / Math.PI : Infinity}; };
+    const v = frustumNeed(eye, at, corners, aspect, insets); return {p, q, fov: v < 180 ? 2 * Math.atan(Math.tan(v * Math.PI / 360) * margin) * 180 / Math.PI : Infinity}; };
   let b = 0, n = need(0);
   while (n.fov > maxFov && b < maxBack) { b += step; n = need(b); }
-  const fov = Math.max(s.fov, Math.min(maxFov, n.fov));
-  return {...s, pos: n.p, look: n.q, fov, fit: {back: b, fov, need: Math.round(n.fov * 10) / 10, fits: n.fov <= maxFov, aspect: Math.round(aspect * 1000) / 1000}};
+  const fov = Math.max(s.fov, Math.min(maxFov, n.fov)), I = insetsOf(insets);
+  return {...s, pos: n.p, look: n.q, fov, fit: {back: b, fov, need: Math.round(n.fov * 10) / 10, fits: n.fov <= maxFov, aspect: Math.round(aspect * 1000) / 1000, ...(insets ? {insets: Object.fromEntries(Object.entries(I).map(([k, v]) => [k, Math.round(v * 1000) / 1000]))} : {})}};
 }
 // The corners of an upright box: centre [x, z], `along` unit [x, z], half sizes along and across, y from y0 to y1.
 export function boxCorners(centre, along, halfAlong, halfAcross, y0, y1) {
@@ -314,4 +330,72 @@ export function stationTarget(id, {castle, gateDir, party, partyDir = gateDir, m
   if (id === 'S5') return boxCorners([castle[0] + gateDir[0] * 4.5 * TILE, castle[1] + gateDir[1] * 4.5 * TILE], gateDir, .5, 2 * TILE, base, base + 3 * TILE);
   if ((id === 'S4' || id === 'S6') && party) return boxCorners(party, partyDir, mounted ? 1.3 : .35, mounted ? .55 : .45, partyBase, partyBase + (mounted ? 3.0 : 1.9));
   return null;
+}
+
+// ---------- round 4 (lane #27d): Poly Haven stone on the castle kit ----------
+// Owner: the Kenney castle still read as pinkish plaster. A CC0 Poly Haven stone set (castle_wall_slates, Rob Tuytel,
+// 2.5 m) is carried by the verified model route (a 1 m quad, as round 2's ground carriers) and mapped TRIPLANAR in the
+// shader (world position / tile, blended by the world normal), so the kit's UVs (a palette) are not needed. Only the
+// kit's warm plaster swatches become stone (r clearly above b, not a saturated paint colour): blue roofs, dark window
+// voids and flags keep their palette. The palette lightness still shades the stone (trims read darker).
+export const CASTLE_STONE = Object.freeze({set: 'slice:polyhaven:castle_wall_slates', mobileSet: 'slice:polyhaven:castle_wall_slates_512', tile: 2.5, normal: .85,
+  ref: .55, shade: [.55, 1.25], tint: [1.04, 1.0, .96]});
+// How much of a palette colour (sRGB 0..1) becomes stone; the same formula runs in the page's shader.
+const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function stoneWeight([r, g, b]) {
+  const mx = Math.max(r, g, b), sat = mx > 0 ? (mx - Math.min(r, g, b)) / mx : 0;
+  return sstep(.05, .15, r - b) * (1 - sstep(.6, .75, sat)) * sstep(.25, .4, mx);
+}
+
+// ---------- round 4 (#27d): a seamless arrival ----------
+// A dialogue card stays while its speaker is still visible, and for DIALOGUE_HOLD ms after they are gone (so the answer
+// to an approach can be read); after that, or once the journey has ended and the speaker was someone met on the road,
+// it is cleared. `at` is when the card was shown.
+export const DIALOGUE_HOLD = 30000;
+export function dialogueStale(d, people, now) {
+  if (!d) return false;
+  if (people?.some(p => p.key === d.key)) return false;
+  return !(now - (d.at ?? 0) < DIALOGUE_HOLD);
+}
+// The panel heading: who is on the road, or where the journey ended.
+export function panelHeading({people = [], ended = false, destination = null} = {}) {
+  if (ended) return people.length ? `Arrived at ${destination ?? 'your destination'} \u2014 someone is waiting` : `Arrived at ${destination ?? 'your destination'}`;
+  return people.length ? 'On the road' : 'Nobody in sight';
+}
+// Where the road meets Juniperwatercross (stage metres around the town point): the ribbon turns to cobbles for the last
+// `cobbleReach`, a cobbled square of `radius` whose edge fades out over `fade`, and trodden earth in the grass out to
+// `earth`, so the road runs into the town instead of stopping in a field.
+export const TOWN_SQUARE = Object.freeze({radius: 17, fade: 6, earth: 36, cobbleReach: 45});
+export const townSquareFade = d => 1 - sstep(TOWN_SQUARE.radius - TOWN_SQUARE.fade, TOWN_SQUARE.radius, d);
+export const townEarth = d => 1 - sstep(TOWN_SQUARE.radius - 4, TOWN_SQUARE.earth, d);
+export const surfaceAt = (distFromGate, distFromTown = Infinity) => (distFromTown <= TOWN_SQUARE.cobbleReach ? 'cobble' : roadSurface(distFromGate));
+// Arrival moments (presentation): where the party ends up and what the title card says. A journey to the castle ends at
+// the GATE (round 3 snapped the party to the middle of the keep's courtyard); a journey to the town, in its square.
+export function arrivalMoment({toTown, castleName = 'Castle Delmont', townName = 'Juniperwatercross'} = {}) {
+  return toTown ? {at: 'town', title: townName, sub: 'You arrive in the town square'} : {at: 'gate', title: castleName, sub: 'You arrive at the gate'};
+}
+export const GATE_MOMENT = Object.freeze({near: 45, hold: 7000});
+
+// ---------- round 4 (#27d): canon body types for named characters ----------
+// PENDING ROWAN APPROVAL. DEV SLICE ONLY, presentation only. Each field may be filled ONLY from existing canon text in
+// this repository, quoted with its file and line; a field with no source is null and that character stays on the
+// current rule (crowdPreset). Searched 2026-12-21 (docs/, canon-characters.js, README.md, the house modules,
+// coordination/): NO canon text gives any named character's build or height. docs/founding-alpha/portrait-canon.json
+// lists every one as "awaiting approved source" and canon-npc-requirements.md:5 says "Unknown facts remain unknown".
+// appearance.js's build/height come from a hash of the actor id, not from canon, and are NOT used here. The scene does
+// not carry canon ids (nearby people arrive with a hashed id), so entries match the exact shown name.
+// Minors (Elswyth, Lyanne, Korben, Zen McCray) are never drawn and have no entry.
+export const CANON_BODY_STATUS = 'PENDING ROWAN APPROVAL';
+export const CANON_BODY_TYPES = Object.freeze({
+  'Lord Delmont': Object.freeze({build: null, height: null, figure: null, sources: [], note: 'no canon text on build, height or pronoun (courtship.js:3 gives only the name and age 42)'}),
+  'Ser Aldric McCray': Object.freeze({build: null, height: null, figure: 'masculine',
+    sources: ['mccray.js:4 "McCray seeks help arranging tutors and supplies for his sons."', 'README.md:79 "Adds Sir McCray and his sons Korben and Zen"'], note: 'pronoun only; build and height not stated'}),
+  'Halvar Skold': Object.freeze({build: null, height: null, figure: null, sources: [], note: 'no canon text on build, height or pronoun (README.md:82 says only "Halvar\'s sons")'}),
+});
+// The canon entry for a shown name (or a "Traveller: <name>" label), or null. Only sourced fields are returned.
+export function canonBodyFor(label) {
+  const name = String(label ?? '').replace(/^[A-Za-z]+: /, '').replace(/,.*$/, '').replace(/ \(.*\)$/, '').trim();
+  const e = Object.hasOwn(CANON_BODY_TYPES, name) ? CANON_BODY_TYPES[name] : null;
+  if (!e || !e.sources.length) return null;
+  return {name, status: CANON_BODY_STATUS, build: e.build, height: e.height, figure: e.figure, sources: e.sources};
 }

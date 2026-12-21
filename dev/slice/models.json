@@ -1114,6 +1114,60 @@
    }
   },
   {
+   "id": "slice:polyhaven:castle_wall_slates",
+   "dir": "slice27d-polyhaven-stone",
+   "file": "castle_wall_slates.glb",
+   "use": "Castle stone material carrier (1 m quad; the page maps its PBR maps triplanar onto the Kenney castle kit), dev slice",
+   "tier": "building",
+   "sha256": "24e2bd7d8479a88106276d7d55cf74692b274dc4cea5af7911cc081fb1aab130",
+   "bytes": 1998416,
+   "triangles": 2,
+   "textureBytes": 1996720,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Poly Haven)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download through the Poly Haven public API (1K JPG set, md5 verified; a 512 px Mobile derivative by sips); embedded into a quad by scripts/slice/material-glb.mjs",
+    "source": "Poly Haven (castle_wall_slates, Rob Tuytel)",
+    "url": "https://polyhaven.com/a/castle_wall_slates",
+    "registryKey": "polyhaven:castle_wall_slates"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:polyhaven:castle_wall_slates_512",
+   "dir": "slice27d-polyhaven-stone",
+   "file": "castle_wall_slates_512.glb",
+   "use": "Castle stone material carrier, Mobile tier (512 px derivative), dev slice",
+   "tier": "building",
+   "sha256": "a054883e022e7f7001e4295193aed89aa22a954fa0e17e4c0a6d6c1f3c28b70d",
+   "bytes": 395632,
+   "triangles": 2,
+   "textureBytes": 393944,
+   "maxTextureEdge": 512,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Poly Haven)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download through the Poly Haven public API (1K JPG set, md5 verified; a 512 px Mobile derivative by sips); embedded into a quad by scripts/slice/material-glb.mjs",
+    "source": "Poly Haven (castle_wall_slates, Rob Tuytel)",
+    "url": "https://polyhaven.com/a/castle_wall_slates",
+    "registryKey": "polyhaven:castle_wall_slates"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
    "id": "slice:polyhaven:cobblestone_floor_08",
    "dir": "slice27b-polyhaven-materials",
    "file": "cobblestone_floor_08.glb",

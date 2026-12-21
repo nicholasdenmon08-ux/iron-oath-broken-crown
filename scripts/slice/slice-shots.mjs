@@ -33,6 +33,8 @@ const dialogueWeather = lines => { const t = (lines ?? []).join(' '); return Obj
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const here = new URL('../..', import.meta.url).pathname, out = resolve(arg('out', join(tmpdir(), 'slice27'))), BUILD = arg('build', 'local');
 const RUNS = arg('runs', 'foot-day,mounted-golden,foot-overcast').split(','), WAIT_DAYS = Number(arg('wait-days', 30)), PRESET = arg('preset', null), PHONE = process.argv.includes('--phone'), UNCAPPED = process.argv.includes('--uncapped');
+// round 4 (#27d): --quick shoots only the third-person view and --stations (iteration runs; the full batch is the default)
+const QUICK = process.argv.includes('--quick'), STATIONS = arg('stations', 'S1,S2,S5,S6').split(',');
 const [W, H] = arg('viewport', PHONE ? '390x844' : '1600x900').split('x').map(Number), DPR = PHONE ? 3 : 1;
 if (!process.env.SLICE_ASSET_DIR) console.warn('SLICE_ASSET_DIR is not set: the page will use proxies and placeholders');
 Object.assign(process.env, {IRON_OATH_DEV_SLICE: '1', NODE_ENV: 'development'});
@@ -121,11 +123,12 @@ try {
       await fixture.clockAt(L.hour);
       r.open = await open(tierQ); await evaluate('window.__slice.frames(90)');
       r.walk = [await info()]; await shot(`${run}-third`);
+      if (QUICK) { r.stations = {}; for (const s of STATIONS) { r.stations[s] = await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); } r.quick = await info(); continue; }
       await sleep(6000); r.walk.push(await info());
       await evaluate('window.__slice.toggleCamera()'); await evaluate('window.__slice.frames(60)'); await shot(`${run}-first`); r.walk.push(await info());
       await evaluate('window.__slice.toggleCamera()');
       if (run === RUNS[0]) { await evaluate('window.__slice.catchUpDemo(30)'); await evaluate('window.__slice.frames(20)'); r.catchUp = await info(); await shot(`${run}-catchup-run`); }
-      r.stations = {}; for (const s of ['S1', 'S2', 'S5', 'S6']) { r.stations[s] = await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); }
+      r.stations = {}; for (const s of STATIONS) { r.stations[s] = await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); }
       if (PRESET && run === RUNS[0]) { r.preset = await evaluate(`window.__slice.previewPreset(${JSON.stringify(PRESET)})`); if (r.preset) { await evaluate('window.__slice.frames(40)'); await shot(`${run}-preset-${PRESET}-PROVISIONAL`); } await evaluate('window.__slice.clearPreview()'); }
       r.person = await evaluate('window.__slice.viewPerson(0)'); if (r.person) { await evaluate('window.__slice.frames(20)'); await shot(`${run}-person`); }
       await evaluate('window.__slice.freeCamera()');
