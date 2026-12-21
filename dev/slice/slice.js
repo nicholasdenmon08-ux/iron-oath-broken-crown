@@ -351,7 +351,10 @@ async function build3d(loaded, corridor) {
     const box = new THREE.Box3().setFromObject(o), h = box.max.y - box.min.y; if (h > 0) o.scale.multiplyScalar(height / h);
     // System G6 has idle and run but no walk: a walker plays the run clip slowed to the true pace (no foot slide).
     const natural = {walk: 1.4, run: 3.8}; if (!actions.walk && actions.run) { actions.walk = actions.run; natural.walk = natural.run; }
-    const root = new THREE.Group(); root.add(o); return {root, mixer, actions, natural, glb: id, clips: o.userData.clips.map(c => c.name)};
+    // Round 4 (#27d): a body carrying the retargeted UAL walk plays it at true pace: the clip's own measured ground speed
+    // (body heights per second, scripts/slice/g6-walk.py) times the drawn height, so the feet do not slide.
+    const wc = o.userData.clips.find(c => C.WALK_CLIP.name.test(c.name)); if (wc) { actions.walk = mixer.clipAction(wc); natural.walk = C.WALK_CLIP.heightsPerSecond * height; }
+    const root = new THREE.Group(); root.add(o); return {root, mixer, actions, natural, glb: id, clips: o.userData.clips.map(c => c.name), walkClip: wc?.name ?? null};
   }
   function play(f, gait, speed, t) {
     if (f.mixer) {
@@ -393,8 +396,8 @@ async function build3d(loaded, corridor) {
       keep.add(p.key); if (figures.has(p.key)) continue;
       if (figures.size >= T.crowd) { crowdCapped++; continue; } // tier cap: the rest stay in the people panel
       // Round 2: a System G6 crowd body chosen from the person's role or party (C.crowdPreset: never realm or ancestry)
-      const cp = C.crowdPreset(p), body = S.models.has(cp.id) ? cp.id : KNIGHT;
-      const f = await figure(body, p.kind === 'encounter' ? 0x6f7c8a : p.kind === 'caravan' ? 0x8a7a5a : 0x7a6f8a, body === KNIGHT ? 1.8 : 1.72); f.person = p; f.preset = body === cp.id ? cp.gender + ' ' + cp.preset : body ? 'knight (G6 crowd model unavailable)' : 'mannequin'; figures.set(p.key, f); others.add(f.root);
+      const cp = C.crowdPreset(p), wid = C.walkBodyId(cp.id), body = S.models.has(wid) ? wid : S.models.has(cp.id) ? cp.id : KNIGHT; // round 4: the walk-retargeted body first
+      const f = await figure(body, p.kind === 'encounter' ? 0x6f7c8a : p.kind === 'caravan' ? 0x8a7a5a : 0x7a6f8a, body === KNIGHT ? 1.8 : 1.72); f.person = p; f.preset = body === wid || body === cp.id ? cp.gender + ' ' + cp.preset + (body === wid ? ' (UAL walk)' : '') : body ? 'knight (G6 crowd model unavailable)' : 'mannequin'; figures.set(p.key, f); others.add(f.root);
       // a traveller, not a duplicate of the player: unarmed, one of the kit's helmets or none, by a stable hash of the entry
       if (body === KNIGHT) { let h = 0; for (const c of p.key) h = (h * 31 + c.charCodeAt(0)) >>> 0; const heads = []; f.root.traverse(o => { if (o.userData?.io_slot === 'weapon_r') o.visible = false; if (o.userData?.io_slot === 'head') heads.push(o); }); heads.forEach((o, i) => { o.visible = i === h % (heads.length + 1); }); }
     }
@@ -516,16 +519,21 @@ async function build3d(loaded, corridor) {
   // PROVISIONAL. It is a model preview placed beside the road, not a person: nothing is sent to the server, it has no
   // name and never enters the people panel, and the stamp says so. Live-world figures still come only from the server.
   let preview = null;
-  slice.previewPreset = async (preset = 'guard_heavy', gender = 'male') => {
-    const id = `slice:g6-crowd:g6_${gender}_${preset}`; if (!C.CROWD_PRESETS.includes(preset) || !S.models.has(id)) return null;
+  slice.previewPreset = async (preset = 'guard_heavy', gender = 'male', gait = 'idle') => {
+    const id0 = `slice:g6-crowd:g6_${gender}_${preset}`, id = S.models.has(C.walkBodyId(id0)) ? C.walkBodyId(id0) : id0; if (!C.CROWD_PRESETS.includes(preset) || !S.models.has(id)) return null;
     if (preview) world.remove(preview.root);
-    preview = await figure(id, 0x888888, 1.8); preview.preset = gender + ' ' + preset; world.add(preview.root);
+    preview = await figure(id, 0x888888, 1.8); preview.preset = gender + ' ' + preset + (gait === 'walk' ? ' walk cycle in place' : ''); world.add(preview.root);
     const a = C.pointAlong(route, Math.min(routeLen, drawnAt + 9 * facing)), side = [-a.dir[1], a.dir[0]], x = a.p[0] + side[0] * 3.2, z = a.p[1] + side[1] * 3.2;
-    preview.root.position.set(x, height(x, z), z); preview.root.rotation.y = Math.atan2(-side[0], -side[1]) + .45; play(preview, 'idle', 0, 0); focusShadow([x, z]);
+    preview.root.position.set(x, height(x, z), z); preview.root.rotation.y = Math.atan2(-side[0], -side[1]) + (gait === 'walk' ? Math.PI / 2 : .45); preview.gait = gait; play(preview, gait, gait === 'walk' ? preview.natural.walk : 0, 0); // round 4: 'walk' cycles the clip IN PLACE, side-on focusShadow([x, z]);
     const cx = x - side[0] * 2.6 + a.dir[0] * -.9 * facing, cz = z - side[1] * 2.6 + a.dir[1] * -.9 * facing;
     station = 'preset'; stationOffset = null; camera.position.set(cx, height(cx, cz) + 1.55, cz); camera.fov = 34; camera.updateProjectionMatrix(); camera.lookAt(x, height(x, z) + 1.05, z);
-    partyKey.position.set(cx, height(cx, cz) + 2.2, cz); stamp(); await frames(6); return {preset: preview.preset, glb: preview.glb, clips: preview.clips};
+    partyKey.position.set(cx, height(cx, cz) + 2.2, cz); stamp(); await frames(6); return {preset: preview.preset, glb: preview.glb, clips: preview.clips, walkClip: preview.walkClip ?? null, natural: preview.natural};
   };
+  // Round 4 (#27d): a close look at a person the server shows WALKING on the road (the retargeted walk clip at true
+  // pace), the camera travelling beside them. Null when nobody drawn is walking (captures then use the preview walk).
+  let walker = null;
+  slice.viewWalker = async () => { const f = [...figures.values()].find(x => x.moving && (x.speed ?? 0) > .2 && x.root.visible); if (!f) return null; walker = f; station = 'walker'; stationOffset = null; stamp(); await frames(30);
+    return {key: f.person.key, preset: f.preset, speed: Math.round((f.speed ?? 0) * 100) / 100, clip: f.current?.getClip().name ?? null, walkClip: f.walkClip ?? null, natural: f.natural.walk}; };
   slice.clearPreview = () => { if (preview) world.remove(preview.root); preview = null; slice.freeCamera(); };
   // ---------- loop ----------
   function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (rt) { const pr = renderer.getPixelRatio(); rt.setSize(Math.round(w * pr), Math.round(h * pr)); } if (station && C.STATION_IDS.includes(station)) slice.setStation(station); }
@@ -548,6 +556,8 @@ async function build3d(loaded, corridor) {
     for (const f of figures.values()) f.dt = dt;
     placePeople();
     for (const f of figures.values()) { const sp = f.speed ?? 0; play(f, sp > .2 ? (sp > 3 ? 'run' : 'walk') : 'idle', sp, t); f.mixer?.update(dt); }
+    if (station === 'walker' && walker) { const f = walker, d = [Math.sin(f.root.rotation.y), Math.cos(f.root.rotation.y)], sd = [d[1], -d[0]], p = f.root.position;
+      setCamera({pos: [p.x + sd[0] * 3.4 + d[0] * 1.2, p.z + sd[1] * 3.4 + d[1] * 1.2], h: 1.35, look: [p.x + d[0] * .4, p.z + d[1] * .4], lookH: .95, fov: 38}, true); partyKey.position.set(p.x + sd[0] * 2.5, p.y + 2.2, p.z + sd[1] * 2.5); }
     if (station && stationOffset) { const o = stationOffset, px = party.position.x, pz = party.position.z; setCamera({...o, pos: [px + o.pos[0], pz + o.pos[1]], look: [px + o.look[0], pz + o.look[1]]}, true); }
     moment(a.p);
     const talk = !station && S.camera === 'third' ? talkShot() : null; if (talk) setCamera(talk);
