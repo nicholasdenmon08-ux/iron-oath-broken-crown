@@ -61,7 +61,7 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 
 **Request:** signed in (Bearer). It describes only the caller's own journey or march. A query that names another actor (`actor`, `actorId`, `id`, `viewer`, `journey` or `account`) gets a 403.
 
-**Exports:** `travelScene(w, viewerId, {now, clockRunning, radius})`, `nearbySubset(w, viewerId, live, at, radius)`, `groundSamples(x, y, radius, step)`, `SCENE_VERSION`, `SCENE_RADIUS` (4) and `GROUND_STEP` (1).
+**Exports:** `travelScene(w, viewerId, {now, clockRunning, radius})`, `nearbySubset(w, viewerId, live, at, radius)`, `groundSamples(x, y, radius, step)`, `presentationPace(own, running)`, `SCENE_VERSION`, `SCENE_RADIUS` (4), `GROUND_STEP` (1), `WALK_SPEED`, `STAGE_DEFAULT` (200), `STAGE_MIN` (20) and `STAGE_MAX` (2000).
 
 **Payload (v1):**
 
@@ -70,6 +70,7 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 {v: 1, day, serverNow, clock, travelling: true, radius: 4,
  journey: {kind: 'traveller'|'caravan'|'army', progress, heading, x, y, position: [lng, lat], motion?: {t0, t1, segment: [[lng, lat]…≤24]},
            from, to, destinationName, eta, region, regionName, roadClass: 'highway'|'road'|'trail'|…|null, road: [[x, y]…]},
+ presentation: {moving, gait: 'walk'|'idle', walkSpeed: m/s, stageMetresPerUnit, animationRate, trueUnitsPerHour, arrivesAt: ms|null},
  light: {hour, phase: 'night'|'dawn'|'morning'|'midday'|'afternoon'|'evening'},
  weather: {condition, season, visibility},
  ground: {origin: [x0, y0], step, cols, rows, elevation: [m…], relief: [atlas-dem relief…], terrain},
@@ -85,6 +86,14 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 - **Stopped clock:** when the clock is stopped, `motion` is absent and the position does not move.
 - **Subset:** `nearby` is a subset of the atlas payload for this viewer, within `radius`. It adds no field and drops `actorId`.
 - **Exclusions:** minors, provisional ages, minor or unknown accounts, concealed heirs, Rowan and other players' journeys never appear. Any entry the scene cannot resolve fails closed.
+
+**Presentation pace** (owner approval, 2026-12-21, short journeys): the party walks naturally, decoupled from the world clock.
+- `walkSpeed` is the on-screen pace: foot 1.4, caravan 1.2 and army 1.3 m/s.
+- `stageMetresPerUnit` is how many stage metres one map unit is drawn as. It is chosen so the true rate along the road (`trueUnitsPerHour`, from the server's own leg) appears as `walkSpeed`, clamped to 20–2000 m. Only the picture's scale changes.
+- `animationRate` is the on-screen ground speed divided by `walkSpeed`. It is 1 unless the scale is clamped; scale the gait cycle by it so feet never slide.
+- When the clock is stopped, or there is no leg today: `moving: false`, `gait: 'idle'`, `stageMetresPerUnit: 200`, `arrivesAt: null`. The party rests and no motion is invented.
+- `arrivesAt` is the server time of the world day the journey is due. Progress and arrival are always the server's; there is no artificial waiting.
+- When the server reports the journey has ended (`travelling: false` on a poll or the day-tick notification), end the walk at once. Never hold it for an animation, and never end it on a client timer.
 
 **Client rules (design §3):**
 - The client may interpolate inside `[t0, t1]` and must snap to the server on every poll.

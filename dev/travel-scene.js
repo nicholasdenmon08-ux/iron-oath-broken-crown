@@ -6,7 +6,7 @@
 // motion segment implies, then snaps to the server on every poll. No state is invented and nothing is sent back.
 import {loadThree} from '/dev/three-loader.js';
 
-const STAGE = 200, RELIEF = .12, POLL_MS = 15000, ROAD_COLOURS = {highway: 0x9c8a6a, road: 0x8f7d5e, trail: 0x7a6a4f, track: 0x6d5f47};
+let STAGE = 200; const RELIEF = .12, POLL_MS = 15000, ROAD_COLOURS = {highway: 0x9c8a6a, road: 0x8f7d5e, trail: 0x7a6a4f, track: 0x6d5f47};
 const $ = id => document.getElementById(id);
 const note = text => { $('note').hidden = false; $('note').textContent = text; };
 const token = localStorage.getItem('token');
@@ -39,6 +39,7 @@ async function main() {
 
   // Canonical grid -> a sampler in stage metres (bilinear over the server's samples, small seeded detail on top).
   function buildStage(s) {
+    STAGE = s.presentation?.stageMetresPerUnit ?? 200; // presentation pace: a natural walk on screen (travel-scene.js)
     const g = s.ground, j = s.journey, cx = j.x, cy = j.y;
     const at = (x, y) => { const u = Math.max(0, Math.min(g.cols - 1.001, (x - g.origin[0]) / g.step)), v = Math.max(0, Math.min(g.rows - 1.001, (y - g.origin[1]) / g.step)); const i = Math.floor(u), k = Math.floor(v), fu = u - i, fv = v - k, e = (a, b) => g.elevation[b * g.cols + a]; return (e(i, k) * (1 - fu) + e(i + 1, k) * fu) * (1 - fv) + (e(i, k + 1) * (1 - fu) + e(i + 1, k + 1) * fu) * fv; };
     const base = at(cx, cy), detail = (x, y) => Math.sin(x * 2.1 + Math.cos(y * 1.7) * 2) * .6 + Math.sin(y * 3.3 - x * .7) * .4;
@@ -87,7 +88,7 @@ async function main() {
 
   function refreshStrip() { const s = snap.scene, j = s.journey; $('where').textContent = (j.regionName ?? '') + (j.destinationName ? ' → ' + j.destinationName : ''); $('progress').textContent = 'Progress ' + (j.progress * 100).toFixed(1) + '% (server) · ' + s.light.phase + ' · ' + s.weather.condition + ' · ' + (j.roadClass ?? 'road'); }
   buildStage(snap.scene); applyLight(snap.scene); refreshStrip();
-  setInterval(async () => { try { const next = await fetchScene(); if (!next.scene.travelling) { note('Journey ended.'); return; } snap = next; stats.scene = next.scene; const j = next.scene.journey; if (Math.hypot(j.x - stage.cx, j.y - stage.cy) > 1.5) buildStage(next.scene); applyLight(next.scene); refreshStrip(); } catch {} }, POLL_MS);
+  setInterval(async () => { try { const next = await fetchScene(); if (!next.scene.travelling) { note('Journey ended.'); return; } snap = next; stats.scene = next.scene; const j = next.scene.journey; const sc = next.scene.presentation?.stageMetresPerUnit ?? 200; if (Math.hypot(j.x - stage.cx, j.y - stage.cy) > 1.5 || Math.abs(sc / STAGE - 1) > .25) buildStage(next.scene); applyLight(next.scene); refreshStrip(); } catch {} }, POLL_MS);
 
   const camPos = new THREE.Vector3(), look = new THREE.Vector3(); let running = !document.hidden, frames = 0, since = performance.now(), first = true;
   document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) requestAnimationFrame(frame); });
@@ -96,7 +97,8 @@ async function main() {
   function frame(t) {
     if (!running) return;
     const p = partyNow(), y = stage.height(p.wx, p.wz), a = p.heading * Math.PI / 180;
-    party.position.set(p.wx, y + 1.15, p.wz);
+    const pres = snap.scene.presentation, bob = pres?.moving ? Math.abs(Math.sin(t / 1000 * Math.PI * 1.8 * (pres.animationRate || 1))) * .08 : 0; // stand-in gait cadence
+    party.position.set(p.wx, y + 1.15 + bob, p.wz);
     const want = new THREE.Vector3(p.wx - Math.cos(a) * 16, 0, p.wz - Math.sin(a) * 16); want.y = Math.max(stage.height(want.x, want.z), y) + 6.5;
     if (first) { camPos.copy(want); first = false; } else camPos.lerp(want, .06);
     camera.position.copy(camPos); look.set(p.wx, y + 1.6, p.wz); camera.lookAt(look);
