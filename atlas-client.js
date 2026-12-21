@@ -966,7 +966,7 @@ export async function mountAtlas(ctx) {
     const p = selfPosition();
     if (!p) { self.marker?.getElement().setAttribute('hidden', ''); return; }
     if (!self.marker) {
-      const node = document.createElement('button'); node.type = 'button'; node.className = 'ioSelf';
+      const node = document.createElement('button'); node.type = 'button'; node.classList.add('ioSelf');
       node.innerHTML = '<span class="ioSelfFace"></span><span class="ioSelfTail" aria-hidden="true"></span>';
       node.onclick = e => { e.stopPropagation(); openSelf(); };
       self.marker = opaqueOnTerrain(new maplibregl.Marker({element: node, anchor: 'bottom', opacityWhenCovered: '1'})).setLngLat(p).addTo(map);
