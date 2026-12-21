@@ -127,6 +127,9 @@ export const ON_ROAD_RULE = 'You cannot stop to talk while travelling: find them
 export function actionFor(person, choice) {
   if (!['approach', 'ignore'].includes(choice)) throw Error('approach or ignore');
   if (person?.kind === 'encounter') return {route: '/road-encounter', body: {choice: choice === 'approach' ? 'listen' : 'continue'}};
+  // round 5: someone the settlement view lists as present in town: the game's own local conversation (tavernConversation:
+  // its access rules, minors, consent and once-a-day limits are the server's); ignoring sends nothing
+  if (person?.kind === 'resident') return choice === 'approach' ? {route: '/tavern-conversation', body: {other: person.id}} : {route: null, note: 'You leave them to their day.'};
   return {route: null, note: choice === 'approach' ? ON_ROAD_RULE : 'You pass them by.'};
 }
 
@@ -257,7 +260,9 @@ export function roadDistance(pts, reach = 48) {
 export const WEATHER_SKY = Object.freeze({
   rain: {zenith: 0x7b838a, horizon: 0x9da3a8, fog: 0x9aa0a5, fogDensity: .0036, light: .62, sun: .35, exposure: .95},   // overcast grey
   // round 4 (#27d, Rowan): the phone storm was nearly black; ambient lifted (.4 -> .52) and exposure (.9 -> 1), still darker than rain
-  storm: {zenith: 0x29313a, horizon: 0x48525c, fog: 0x434c56, fogDensity: .0048, light: .52, sun: .12, exposure: 1, lightning: true}, // dark slate
+  // round 5 (#27d, Rowan: "the sky is still too dark"): the dome lifted (zenith 0x29313a -> 0x46505b, horizon 0x48525c ->
+  // 0x6e7882, fog 0x434c56 -> 0x636c76), still clearly darker and bluer than rain
+  storm: {zenith: 0x46505b, horizon: 0x6e7882, fog: 0x636c76, fogDensity: .0048, light: .52, sun: .12, exposure: 1, lightning: true}, // slate
   snow: {zenith: 0xc4c9ce, horizon: 0xe4e7ea, fog: 0xdde1e5, fogDensity: .0034, light: .95, sun: .4, exposure: 1},      // white-grey
   fog: {zenith: 0xaab0b4, horizon: 0xc2c6c8, fog: 0xbdc1c3, fogDensity: .0085, light: .78, sun: .2, exposure: 1},        // dense fog
 });
@@ -303,11 +308,20 @@ export function frustumNeed(eye, at, corners, aspect, insets = null) {
 // Overlay insets, each clamped to [0, .3] so a tall panel can never make a shot impossible.
 export function insetsOf(i) { const k = v => Math.max(0, Math.min(.3, Number.isFinite(v) ? v : 0)); return {top: k(i?.top), bottom: k(i?.bottom), left: k(i?.left), right: k(i?.right)}; }
 // From overlay rectangles (CSS px) to insets: a box wider than half the viewport covers a band at the top or the
-// bottom (by which half its centre is in); narrower boxes are side panels and are ignored (the shot keeps its width).
+// bottom (by which half its centre is in). Round 5 (#27d, Rowan: "the desktop stamp inset must count"): a narrower box
+// that sits against an edge (within 12% of it) also counts, as the cheapest band that clears it: the top or bottom band
+// of its height, or the left or right band of its width, whichever is the smaller share of the frame. A box floating
+// away from every edge is ignored.
 export function overlayInsets(rects, w, h) {
-  const out = {top: 0, bottom: 0, left: 0, right: 0};
-  for (const b of rects ?? []) { if (!b || !(b.width > 0) || !(b.height > 0) || b.width < w * .5) continue;
-    if ((b.top + b.bottom) / 2 < h / 2) out.top = Math.max(out.top, b.bottom / h); else out.bottom = Math.max(out.bottom, (h - b.top) / h); }
+  const out = {top: 0, bottom: 0, left: 0, right: 0}, put = (k, v) => { out[k] = Math.max(out[k], v); };
+  for (const b of rects ?? []) { if (!b || !(b.width > 0) || !(b.height > 0)) continue;
+    if (b.width >= w * .5) { if ((b.top + b.bottom) / 2 < h / 2) put('top', b.bottom / h); else put('bottom', (h - b.top) / h); continue; }
+    const c = [];
+    if (b.top < h * .12) c.push(['top', b.bottom / h]);
+    if (b.bottom > h * .88) c.push(['bottom', (h - b.top) / h]);
+    if (b.left < w * .12) c.push(['left', b.right / w]);
+    if (b.right > w * .88) c.push(['right', (w - b.left) / w]);
+    if (c.length) put(...c.sort((x, y) => x[1] - y[1])[0]); }
   return insetsOf(out);
 }
 export function fitShot(s, {aspect, corners, ground = () => 0, maxFov = 65, margin = 1.06, maxBack = 120, step = .5, insets = null}) {
@@ -364,16 +378,33 @@ export function dialogueStale(d, people, now) {
 }
 // The panel heading: who is on the road, or where the journey ended.
 export function panelHeading({people = [], ended = false, destination = null} = {}) {
-  if (ended) return people.length ? `Arrived at ${destination ?? 'your destination'} \u2014 someone is waiting` : `Arrived at ${destination ?? 'your destination'}`;
+  if (ended) { const at = `Arrived at ${destination ?? 'your destination'}`, res = people.filter(p => p.kind === 'resident').length; // round 5: residents in the square
+    return people.length > res ? at + ' \u2014 someone is waiting' : res ? `${at} \u2014 ${res} in the square` : at; }
   return people.length ? 'On the road' : 'Nobody in sight';
 }
-// Where the road meets Juniperwatercross (stage metres around the town point): the ribbon turns to cobbles for the last
-// `cobbleReach`, a cobbled square of `radius` whose edge fades out over `fade`, and trodden earth in the grass out to
-// `earth`, so the road runs into the town instead of stopping in a field.
-export const TOWN_SQUARE = Object.freeze({radius: 17, fade: 6, earth: 36, cobbleReach: 45});
+// Where the road meets Juniperwatercross (stage metres around the town point). Round 5 (#27d, Rowan: "compact the square
+// around the actual anchors, no vast empty disc; no hard seam"): the square is sized from its anchors (the well and the
+// two market stands, `along` the road's last direction and `across` it, metres) plus a walking margin, its edge fades
+// over `fade`, trodden earth reaches `earth`, and the road ribbon stays dirt to the end while a cobble overlay on it
+// fades in from `cobbleReach` to the square (townCobble): one contiguous ground, no material switch at a quad edge.
+const SQUARE_ANCHORS = Object.freeze([Object.freeze({piece: 'well', along: 5, across: 0}), Object.freeze({piece: 'marketstand-1', along: .5, across: 6}), Object.freeze({piece: 'marketstand-2', along: .5, across: -6})]);
+export const squareRadius = (anchors, margin = 4.5) => Math.max(...anchors.map(a => Math.hypot(a.along, a.across))) + margin;
+export const TOWN_SQUARE = Object.freeze({radius: squareRadius(SQUARE_ANCHORS), fade: 3.5, earth: 24, cobbleReach: 26, anchors: SQUARE_ANCHORS});
 export const townSquareFade = d => 1 - sstep(TOWN_SQUARE.radius - TOWN_SQUARE.fade, TOWN_SQUARE.radius, d);
-export const townEarth = d => 1 - sstep(TOWN_SQUARE.radius - 4, TOWN_SQUARE.earth, d);
-export const surfaceAt = (distFromGate, distFromTown = Infinity) => (distFromTown <= TOWN_SQUARE.cobbleReach ? 'cobble' : roadSurface(distFromGate));
+export const townEarth = d => 1 - sstep(TOWN_SQUARE.radius - 3, TOWN_SQUARE.earth, d);
+export const townCobble = d => 1 - sstep(TOWN_SQUARE.radius - 3, TOWN_SQUARE.cobbleReach, d);
+// The road ribbon's own material: cobbles at the castle gate, dirt elsewhere (the town end is the overlay above).
+export const surfaceAt = distFromGate => roadSurface(distFromGate);
+// Where residents stand in the square (along, across): beside the well and the stands, never on the road's centre line.
+export const SQUARE_SLOTS = Object.freeze([[3.2, 2.4], [3.4, -2.3], [.6, 3.6], [.8, -3.7], [6.9, 2.2], [7, -2.4], [-2.2, 2.6], [-2.4, -2.8]]);
+// The people the square may show: ONLY who the game's own settlement view (GET /settlement) lists as present now,
+// non-player characters, adults (age 18 or more: minors are never drawn), at most `max`, in a stable order. Nobody is
+// invented and nobody is placed from a guess: if the game lists no one, the square is empty.
+export function squarePeople(view, max = 6) {
+  const list = (view?.people ?? []).filter(p => p && p.present === true && p.kind === 'npc' && Number.isFinite(p.age) && p.age >= 18 && p.id && p.name);
+  return list.sort((a, b) => String(a.id).localeCompare(String(b.id))).slice(0, Math.min(max, SQUARE_SLOTS.length))
+    .map((p, i) => ({key: 'resident:' + p.id, id: p.id, kind: 'resident', source: 'settlement', label: p.name + (p.resident ? ', resident' : ', visiting'), slot: i, x: null, y: null}));
+}
 // Arrival moments (presentation): where the party ends up and what the title card says. A journey to the castle ends at
 // the GATE (round 3 snapped the party to the middle of the keep's courtyard); a journey to the town, in its square.
 export function arrivalMoment({toTown, castleName = 'Castle Delmont', townName = 'Juniperwatercross'} = {}) {
@@ -382,7 +413,7 @@ export function arrivalMoment({toTown, castleName = 'Castle Delmont', townName =
 export const GATE_MOMENT = Object.freeze({near: 45, hold: 7000});
 
 // ---------- round 4 (#27d): canon body types for named characters ----------
-// PENDING ROWAN APPROVAL. DEV SLICE ONLY, presentation only. Each field may be filled ONLY from existing canon text in
+// PENDING ROWAN APPROVAL (round 4; schema approved in round 5, below). DEV SLICE ONLY, presentation only. Each field may be filled ONLY from existing canon text in
 // this repository, quoted with its file and line; a field with no source is null and that character stays on the
 // current rule (crowdPreset). Searched 2026-12-21 (docs/, canon-characters.js, README.md, the house modules,
 // coordination/): NO canon text gives any named character's build or height. docs/founding-alpha/portrait-canon.json
@@ -390,19 +421,22 @@ export const GATE_MOMENT = Object.freeze({near: 45, hold: 7000});
 // appearance.js's build/height come from a hash of the actor id, not from canon, and are NOT used here. The scene does
 // not carry canon ids (nearby people arrive with a hashed id), so entries match the exact shown name.
 // Minors (Elswyth, Lyanne, Korben, Zen McCray) are never drawn and have no entry.
-export const CANON_BODY_STATUS = 'PENDING ROWAN APPROVAL';
+// Round 5: Rowan approved the table as a conservative SCHEMA (mailbox 7905164347); the values stay provisional. Ancestry and
+// pronouns join it, null unless explicit canon text says so.
+export const CANON_BODY_STATUS = 'SCHEMA APPROVED BY ROWAN (CONSERVATIVE); VALUES PROVISIONAL';
+export const CANON_BODY_FIELDS = Object.freeze(['build', 'height', 'figure', 'ancestry', 'pronouns']);
 export const CANON_BODY_TYPES = Object.freeze({
-  'Lord Delmont': Object.freeze({build: null, height: null, figure: null, sources: [], note: 'no canon text on build, height or pronoun (courtship.js:3 gives only the name and age 42)'}),
-  'Ser Aldric McCray': Object.freeze({build: null, height: null, figure: 'masculine',
-    sources: ['mccray.js:4 "McCray seeks help arranging tutors and supplies for his sons."', 'README.md:79 "Adds Sir McCray and his sons Korben and Zen"'], note: 'pronoun only; build and height not stated'}),
-  'Halvar Skold': Object.freeze({build: null, height: null, figure: null, sources: [], note: 'no canon text on build, height or pronoun (README.md:82 says only "Halvar\'s sons")'}),
+  'Lord Delmont': Object.freeze({build: null, height: null, figure: null, ancestry: null, pronouns: null, sources: [], note: 'no canon text on build, height or pronoun (courtship.js:3 gives only the name and age 42)'}),
+  'Ser Aldric McCray': Object.freeze({build: null, height: null, figure: 'masculine', ancestry: null, pronouns: 'he/him',
+    sources: ['mccray.js:4 "McCray seeks help arranging tutors and supplies for his sons."', 'README.md:79 "Adds Sir McCray and his sons Korben and Zen"'], note: 'pronoun only ("his sons"); build, height and ancestry not stated'}),
+  'Halvar Skold': Object.freeze({build: null, height: null, figure: null, ancestry: null, pronouns: null, sources: [], note: 'no canon text on build, height or pronoun (README.md:82 says only "Halvar\'s sons")'}),
 });
 // The canon entry for a shown name (or a "Traveller: <name>" label), or null. Only sourced fields are returned.
 export function canonBodyFor(label) {
   const name = String(label ?? '').replace(/^[A-Za-z]+: /, '').replace(/,.*$/, '').replace(/ \(.*\)$/, '').trim();
   const e = Object.hasOwn(CANON_BODY_TYPES, name) ? CANON_BODY_TYPES[name] : null;
   if (!e || !e.sources.length) return null;
-  return {name, status: CANON_BODY_STATUS, build: e.build, height: e.height, figure: e.figure, sources: e.sources};
+  return {name, status: CANON_BODY_STATUS, build: e.build, height: e.height, figure: e.figure, ancestry: e.ancestry, pronouns: e.pronouns, sources: e.sources};
 }
 
 // ---------- round 4 (#27d): the retargeted walk ----------
@@ -413,3 +447,40 @@ export const WALK_CLIP = Object.freeze({name: /^human_(male|female)_walk$/, sour
 export const walkBodyId = id => String(id).replace(/^slice:g6-crowd:/, 'slice:g6-walk:');
 // The dialogue two-shot only frames a speaker this close (stage metres); farther away the chase camera stays.
 export const TALK_SHOT_MAX = 14;
+
+// ---------- round 5 (#27d): Delmont heraldry on the castle banners ----------
+// The stored arms of House Delmont, exactly as appearance.js heraldryOf(w, {name: 'Lord Delmont'}) derives them (the
+// test compares the two): argent, a fess sable, a crescent. They replace the Castle Kit's palette flags (Rowan: no
+// crosses). The page paints them with bannerPlan: the field, the fess at paperdoll.js's proportions (.38 to .62 of the
+// height) and the crescent in the tincture paperdoll.js gives a charge on a fess field (sable), set in chief above the
+// fess so it does not vanish into it. A division or charge that is a cross is refused.
+export const DELMONT_ARMS = Object.freeze({house: 'delmont', field: 'argent', other: 'sable', division: 'fess', charge: 'crescent', colours: Object.freeze({field: '#e8e4d8', other: '#23201d'})});
+export function bannerPlan(arms, w = 1, h = 1) {
+  if (/cross|saltire/.test(arms?.division ?? '') || /cross/.test(arms?.charge ?? '')) throw Error('no crosses on the slice banners');
+  const f = arms.colours.field, o = arms.colours.other;
+  return {field: f, fess: arms.division === 'fess' ? {y: h * .38, h: h * .24, colour: o} : null, charge: arms.charge && arms.charge !== 'none' ? {kind: arms.charge, cx: w / 2, cy: h * .19, r: Math.min(w * .26, h * .17), colour: o} : null, tail: h * .1};
+}
+
+// ---------- round 5 (#27d): equipment grips on the G6 sockets ----------
+const RELAXED_GRIPS = {wep_shield_old: [0.04756, 0.41064, 0.5595, 0.71838], wep_main_hand_sword_old: [-0.62354, -0.66892, -0.35922, -0.18628]}; // grip-fit.mjs output (PLACEHOLDER)
+// System G6 authored its palm sockets (wep_pos_R / wep_pos_L) for its combat idles. In the relaxed idle, the walk and
+// the run the same socket points the one-handed sword straight ahead like a lance and lays the shield flat like a
+// plank (Rowan: "edge-on like a plank"). scripts/slice/grip-fit.mjs derives a RELAXED socket-local rotation per item,
+// turning it about its own grip point (the hand still holds it: no drift): the shield takes the exact orientation G6
+// authored for it in idle_combat_main_hand_melee (upright, face out), the sword hangs blade-down beside the leg. The
+// script also counts body vertices inside each item over the idle and every walk frame (clipping).
+// The two-handed sword is held two-handed ONLY in G6's own two-hand stance (idle_combat_two_handed_melee: both palms
+// on the hilt, authored socket), with the shield put away. There is no two-handed walk clip, so a walking figure
+// cannot take it: the honest fallback is the one-handed sword (loadoutRule), and the stamp says so.
+export const GRIP = Object.freeze({
+  status: 'PROVISIONAL',
+  relaxedClips: /^human_(male|female)_(idle|walk|run)$/,
+  relaxed: Object.freeze(RELAXED_GRIPS),
+  twoHand: Object.freeze({item: 'wep_two_handed_sword', stance: /^human_(male|female)_idle_combat_two_handed_melee$/, fallback: 'wep_main_hand_sword_old'}),
+});
+export function loadoutRule({weaponR = null, gait = 'idle', stance = false} = {}) {
+  const T = GRIP.twoHand;
+  if (weaponR !== T.item) return {weaponR, offHand: true, clip: gait === 'walk' ? 'walk' : 'idle', grip: 'relaxed', note: null};
+  if (gait !== 'walk' && stance) return {weaponR, offHand: false, clip: 'stance', grip: 'authored', note: 'two-handed sword: G6 two-hand stance (both hands on the hilt), shield put away'};
+  return {weaponR: T.fallback, offHand: true, clip: gait === 'walk' ? 'walk' : 'idle', grip: 'relaxed', note: gait === 'walk' ? 'two-handed sword omitted while walking (no two-handed walk clip): one-handed sword instead' : 'two-handed sword omitted (no two-hand stance clip on this body)'};
+}

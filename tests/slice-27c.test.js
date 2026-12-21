@@ -20,7 +20,8 @@ test('weather sky mapping: clear keeps the physical sky; rain grey, storm dark s
     assert.ok(w.light < 1 && w.sun < 1, 'less light than a clear day');
   }
   assert.ok(lum(rain.zenith) > 100 && lum(rain.zenith) < 170, 'rain: overcast grey');
-  assert.ok(lum(storm.zenith) < 60 && lum(storm.zenith) < lum(rain.zenith) / 2, 'storm: dark slate');
+  // round 5 (#27d, Rowan: the storm sky was still too dark): lifted, but still well below the rain overcast
+  assert.ok(lum(storm.zenith) > 60 && lum(storm.zenith) < lum(rain.zenith) * .7, 'storm: slate, darker than rain, not black');
   assert.ok(rgb(storm.zenith)[2] > rgb(storm.zenith)[0], 'slate: a little blue in the grey');
   assert.ok(lum(snow.horizon) > 210 && lum(snow.zenith) > lum(rain.zenith), 'snow: white-grey');
   assert.ok(fog.fogDensity > 2 * Math.max(rain.fogDensity, snow.fogDensity) * .8 && fog.fogDensity >= .008, 'fog: dense');
