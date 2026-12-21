@@ -4,6 +4,7 @@ import {composeDialogue,remember,SAID,HEARD} from './dialogue-grammar.js';
 import {hourOf,phaseOf} from './npc-schedule.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {createHash} from 'node:crypto';
+import {recallFor,bondOf,shareOptions,shareWith,respondTo} from './conversation-bonds.js';
 import {canSpendTurn,spendTurn} from './integration.js';
 import {displayName} from './npc-identity.js';
 export {TALK_TRUST};
@@ -17,12 +18,16 @@ export function rememberMeeting(w,id,other,kind='conversation'){
  x.travelContacts??={};const m=x.travelContacts[y.id]??={meetings:0};m.meetings++;m.trust=trust;m.lastDay=w.day;m.kind=kind;
  }
 }
-function news(w,a,since){
- const family=new Set([a.id,...(a.parentIds??[]),a.spouse].filter(Boolean));
- const personal=(w.chronicles?.events??[]).filter(e=>e.day>since&&(family.has(e.actor)||(e.related??[]).includes(a.id))).map(e=>({day:e.day,type:e.type,name:e.name,source:'personal chronicle'}));
+// Life news: real events only. Never a concealed heir's, and never a name (a newborn is a minor): the kind and day.
+function news(w,a,since,listener){
+ const family=new Set([a.id,...(a.parentIds??[]),a.spouse].filter(Boolean)),hidden=hiddenHeirs(w,listener);
+ const personal=(w.chronicles?.events??[]).filter(e=>e.day>since&&(family.has(e.actor)||(e.related??[]).includes(a.id))&&![e.actor,...(e.related??[])].some(x=>hidden.has(x))).map(e=>({day:e.day,type:e.type,source:'personal chronicle'}));
  const travel=(a.travelJournal??[]).filter(e=>e.day>since).map(e=>({day:e.day,type:e.kind??'journey',place:e.place,source:'personal experience'}));
  return [...personal,...travel].sort((x,y)=>y.day-x.day).slice(0,5);
 }
+// Canon D: an NPC who trusts you (60) and is fond of you (affection 30) tells you their own family milestones
+// since you last met, without being asked; players keep their explicit shareLifeNews choice.
+const confides=(w,b,id)=>isNpc(b)&&socialTrust(b,id)>=60&&bondOf(b,id).affection>=30;
 export function tavernConversation(w,id,other,opts={}){
  const a=w.actors[id],b=w.actors[other],e=w.exploration,p=w.geography?.places[e?.locations[id]];
  // Anyone physically in the same settlement can be approached (owner-approved local rule, 2026-12-20): in a
@@ -38,12 +43,13 @@ export function tavernConversation(w,id,other,opts={}){
  const previous=a.travelContacts?.[other]?.lastDay??w.day-30;
  if(a.travelContacts?.[other]?.conversationDay===w.day)throw Error('You have already caught up with '+b.name+' today');
  if(!access.allowed)throw Error(access.reason);
- const result={day:w.day,place:p.id,other,name:displayName(w,b),access:{tier:access.tier,code:access.code,reason:access.reason,relation:access.relation,address:access.address},since:previous,news:b.shareLifeNews===true?news(w,b,previous):[],shared:a.shareLifeNews===true?news(w,a,previous):[]};
+ const result={day:w.day,place:p.id,other,name:displayName(w,b),access:{tier:access.tier,code:access.code,reason:access.reason,relation:access.relation,address:access.address},since:previous,news:b.shareLifeNews===true||confides(w,b,id)?news(w,b,previous,id):[],shared:a.shareLifeNews===true?news(w,a,previous,other):[]};
  const met={...(a.travelContacts?.[other]??{})},first=previous===w.day-30&&!a.conversations?.some(c=>c.other===other),lastTalk=a.conversations?.findLast?.(c=>c.other===other);
  rememberMeeting(w,id,other,'tavern conversation');a.travelContacts[other].conversationDay=w.day;
  if(e.consent)delete e.consent[id+':'+other];
  result.dialogue=speak(w,a,b,{access,first,daysSince:met.lastDay!=null?w.day-met.lastDay:null,meeting:met.meetings??0,lastPlace:lastTalk?w.geography?.places?.[townOf(w,lastTalk.place)]?.name:null,news:result.news,place:p,town,hour:opts.hour});
- a.conversations??=[];a.conversations.push(result);a.conversations=a.conversations.slice(-100);
+ result.share=shareOptions(w,id,other,{residence:residenceOf});result.bond=isNpc(b)?bondOf(b,id):null;
+ a.conversations??=[];a.conversations.push({...result,share:undefined});a.conversations=a.conversations.slice(-100);
  return result;
 }
 
@@ -67,10 +73,11 @@ export function dialogueContext(w,a,b,o={}){
   weather:weather.condition??null,season:weather.season??region?.season??null,phase:phaseOf(hour),trade:(weather.trade??100)>=90?'good':'plain',harvestPoor:(weather.harvest??100)<80,
   war:Object.entries(w.treaties??{}).some(([k,v])=>v==='war'&&k.split(':').some(r=>realmRegions.has(r))),unrest:Number.isFinite(region?.unrest)?region.unrest:0,
   bandits:(region?.banditStrength??0)>=30,food:region&&region.foodSupply<region.foodDemand?'shortage':region&&region.foodSupply>=3*region.foodDemand?'plenty':null,
-  lord,news:o.news??[]};
+  lord,news:o.news??[],recall:o.recall??null};
 }
+const isNpc=b=>b?.kind==='npc'&&!b.accountId&&b.id!=='rowan';
 export function speak(w,a,b,o={}){
- const ctx=dialogueContext(w,a,b,o),said=b.dialogueMemory?.said??[],heard=a.dialogueMemory?.heard??[];
+ const ctx=dialogueContext(w,a,b,{...o,recall:o.recall??(isNpc(b)?recallFor(w,a,b):null)}),said=b.dialogueMemory?.said??[],heard=a.dialogueMemory?.heard??[];
  const {lines,used}=composeDialogue(ctx,{said,heard});
  b.dialogueMemory={...(b.dialogueMemory??{}),said:remember(said,used,SAID)};a.dialogueMemory={...(a.dialogueMemory??{}),heard:remember(heard,used,HEARD)};
  return lines;
@@ -91,3 +98,7 @@ export function renderConversation(result,c={}){
   profession:c.professions?.[0]??null,realm:c.realm??null,where:c.where??'town',placeName:c.placeName??null,weather:c.weather??null,season:c.season??null,phase:c.phase??'morning',
   war:!!c.war,unrest:c.unrest??0,news:result.news??[]}).lines;
 }
+
+// Canon D routes (choice-based): share something true of your life, and answer what they tell you.
+export const shareInConversation=(w,id,body={})=>shareWith(w,id,body.other,{intent:body.intent,about:body.about},{residence:residenceOf});
+export const respondInConversation=(w,id,body={})=>respondTo(w,id,body.other,{response:body.response},{residence:residenceOf});

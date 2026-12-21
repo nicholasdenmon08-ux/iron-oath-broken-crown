@@ -192,27 +192,64 @@ Before the hour-of-day greetings, the same run measured a lower bound of 455,613
   Each is reported with suppression on and off.
 - **Performance:** composing happens on the server. The phone receives only the finished lines (well under 1.2 KB) and renders them.
 
-## 4. Increment 3: reciprocal sharing and bonds (D). Proposed.
+## 4. Increment 3: reciprocal sharing and bonds (D). Implemented.
 
-- **Choice-based intents** on the same route: `/tavern-conversation {other, intent, about?}`.
-  - **Intents:** share-family, share-history, share-grief, share-achievement, ask-after, listen.
-  - **Responses** to what they share: empathise, ask-more, change-subject, make-light.
-  - **`about`** is an id of a REAL fact: a chronicle event, a family member or a journey. It is never text. Free text stays locked.
-- **Bond dimensions,** kept where existing data allows:
-  - trust: the existing three stores, via `adjustTrust`;
-  - familiarity: `travelContacts.meetings`;
-  - affection and respect: new numeric fields on the existing `relationships[other]` record. There is no parallel store, and old saves default to absent, which reads as neutral.
-- **Gains:** they depend on context and personality. For example, a compassionate listener values grief shared with care. Gains have diminishing returns per (pair, fact) and per day. A fact already shared yields nothing, which is the novelty gate. Daily caps stop farming. Nothing grants intimacy, courtship or loyalty automatically.
-- **Insensitive responses** cost affection and trust. An example is making light of grief.
-- **Memory:** `relationships[other].remembered` is capped. NPCs open later conversations by recalling:
-  - prior topics;
-  - family milestones: a birth or a marriage seen in the chronicle since you last met;
-  - shared experiences.
-- **Privacy:** only actual, known, permitted facts.
-  - `shareLifeNews` stays an opt-in.
-  - `redactLineage` and `hiddenHeirs` are applied.
-  - Minors are never named. A minor appears at most as "your child", and only between kin.
-  - There is no adult–minor conversation at all.
+`conversation-bonds.js` adds two choice-based routes. Neither accepts free text.
+
+- **`/conversation-share {other, intent, about}`**: share something true of your life. It is available after you have spoken with that person today.
+  - Choices come from `result.share` on `/tavern-conversation`, which lists only real records:
+    - chronicle family events: a birth, marriage or coming of age, or a death (which counts as grief);
+    - travel-journal journeys (history);
+    - missions you completed successfully (achievement).
+  - Anything involving a concealed heir is never offered. Labels give the kind and day, never names.
+- **`/conversation-respond {other, response}`**: answer something true they told you in return.
+  - Their reciprocal fact needs trust 45 for family, history or achievement, and 60 for grief.
+  - Responses are: sympathise or congratulate, ask more, change the subject, make light of it.
+  - Making light of a loss hurts: affection −6, trust −4, respect −2, and the status is `hurt`.
+
+**Bond dimensions** (the NPC's view of you, kept on existing records):
+
+| Dimension | Where it lives |
+|---|---|
+| trust | the existing stores, via `adjustTrust` |
+| familiarity | meetings, plus what they remember of you |
+| affection | a new field on `relationships[you]`; absent reads as 20 |
+| respect | a new field on `relationships[you]`; absent reads as 20 |
+
+**How gains vary with context:**
+- **By intent:** family mostly builds affection, grief builds affection and trust, history builds respect, achievement builds respect.
+- **By personality:** a compassionate listener values grief more, a curious one values history more, a proud one is less impressed by achievements.
+- **By tier:** guarded listeners give half.
+
+**Memory and recall:**
+- They remember up to 24 things you told them.
+- The dialogue grammar gains a `recall` slot: on a later day, at most once a fortnight per item, they bring the topic up themselves. Recall lines carry kinds and places only.
+- An NPC who trusts you (60) and is fond of you (affection 30) tells you their own family milestones since you last met, without being asked. Players keep their explicit `shareLifeNews` choice.
+- Life news no longer carries names, and never includes concealed heirs.
+
+**Anti-farming:**
+- Each fact counts once per person.
+- At most 2 shares per person per day.
+- Gains are divided by (1 + 0.5 × the shares in the last 7 days).
+- Sharing never lifts affection or respect above 60, and never adds more than 15 trust in total.
+- Nothing grants friendship, courtship, intimacy or loyalty. Those systems keep their own gates; a test checks that friendship still refuses.
+
+**Measured** over 90 days with the same NPC (seeded world, local run):
+
+| Sharing pattern | Shares | Affection reached |
+|---|---|---|
+| Once a week | 12 | 56 |
+| Every 3 days | 30 | 53 |
+| Daily | 90 | 28 |
+| Twice daily (farming) | 180 | 28 |
+
+Trust rose to 100 in every pattern. That comes from the existing +2 trust per daily conversation, not from sharing; sharing's own trust stayed within its cap of 15.
+
+**UI:** settlement-client.js shows "Share something of your life with …" after a conversation. It lists the server's choices, shows their reply, and offers response buttons when they share back. A bond note reads, for example, "seems friendly and respectful towards you".
+
+**Not done, pending the owner:**
+- Rowan's agent is NOT allowed the two new routes. Sharing family or grief on Rowan's behalf touches Rowan's autonomy, so the owner should decide.
+- No integration-ui.js changes.
 
 ## 5. Phases and reports
 

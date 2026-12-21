@@ -341,11 +341,37 @@ async function createInstance(host, ctx) {
       try { const r = await api('/tavern-conversation', {other: p.id}); out.replaceChildren(...(r.result?.access?.reason ? [el('p', {className: 'ioNote', textContent: r.result.access.reason})] : []), ...(r.result?.dialogue ?? [p.name + ' nods to you.']).map(t => el('p', {textContent: t})));
         // the persistent outcome: their memory of you (social-memory.js) and your journal entry (action-journal.js)
         try { const v2 = await api('/settlement?place=' + encodeURIComponent(view.place.id)), q = v2.people.find(x => x.id === p.id); if (q) { const k = q.acquaintance; out.append(el('p', {className: 'ioTownOutcome', textContent: p.name + ' will remember this. ' + regard(q.trust) + (k ? ' You have now spoken ' + (k.meetings === 1 ? 'once' : k.meetings + ' times') + '.' : '') + ' Recorded in your journal: Conversation with ' + p.name + ', day ' + v2.day + '.'})); } } catch {}
+        shareChoices(out, p, r.result?.share ?? []);
         ctx.onChanged?.(); }
       catch (e) { out.replaceChildren(el('p', {className: 'ioTownAway', textContent: e.message})); }
       b.disabled = false;
     };
     parent.append(b, out);
+  }
+  // Canon D (conversation-bonds.js): after talking, share something true of your life, chosen from what the
+  // server lists (no free text); they may tell you something of theirs, and how you answer matters.
+  const BOND_WORD = {affection: ['distant', 'friendly', 'fond'], respect: ['unimpressed', 'respectful', 'admiring']};
+  const bondWord = (k, n) => BOND_WORD[k][n >= 50 ? 2 : n >= 30 ? 1 : 0];
+  function shareChoices(out, p, options) {
+    if (!options.length) return;
+    const box = el('div', {className: 'ioTownShare'}), log = el('div', {role: 'log', 'aria-live': 'polite'});
+    box.append(el('p', {className: 'ioNote', textContent: 'Share something of your life with ' + shortName(p.name) + ':'}));
+    const say = (lines, cls) => log.append(...lines.map(t => el('p', cls ? {className: cls, textContent: t} : {textContent: t})));
+    const bondNote = k => k ? el('p', {className: 'ioTownOutcome', textContent: shortName(p.name) + ' seems ' + bondWord('affection', k.affection) + ' and ' + bondWord('respect', k.respect) + ' towards you.'}) : null;
+    for (const o of options) box.append(el('button', {type: 'button', className: 'ioTownAct', textContent: o.label, onclick: async ev => {
+      ev.currentTarget.disabled = true;
+      try { const r = (await api('/conversation-share', {other: p.id, intent: o.intent, about: o.about})).result ?? {};
+        say(r.lines ?? []); const n = bondNote(r.bond); if (n) log.append(n);
+        if (r.reciprocal) { const row = el('div', {className: 'ioTownShare'});
+          for (const c of r.reciprocal.responses) row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: c.label, onclick: async () => {
+            row.querySelectorAll('button').forEach(x => { x.disabled = true; });
+            try { const q = (await api('/conversation-respond', {other: p.id, response: c.response})).result ?? {}; say(q.lines ?? [], q.status === 'hurt' ? 'ioTownAway' : null); const m = bondNote(q.bond); if (m) log.append(m); ctx.onChanged?.(); }
+            catch (e) { say([e.message], 'ioTownAway'); } }}));
+          log.append(row); }
+        ctx.onChanged?.(); }
+      catch (e) { say([e.message], 'ioTownAway'); }
+    }}));
+    out.append(box, log);
   }
   function regardWord(t) { return t >= 75 ? 'devoted' : t >= 60 ? 'warm' : t >= 45 ? 'cordial' : t >= 25 ? 'reserved' : 'wary'; }
   function regard(t) { if (t == null) return ''; const w = regardWord(t); return {devoted: 'They hold you in deep regard.', warm: 'They are warm towards you.', cordial: 'They are cordial with you.', reserved: 'They are reserved with you.', wary: 'They are wary of you.'}[w]; }
