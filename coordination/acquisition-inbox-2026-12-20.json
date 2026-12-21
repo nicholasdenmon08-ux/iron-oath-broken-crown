@@ -1,0 +1,208 @@
+{
+ "schema": "iron-oath-acquisition-inbox/1",
+ "review": "docs/open-source-acquisition-2026-12.md",
+ "retrieved": "2026-12-20",
+ "root": "~/Movies/Merlin Studios/Inbox/acquisition-2026-12-20 (outside the repository; binaries are never committed)",
+ "note": "Metadata only. Listing a file here is not an approval and does not make it eligible for the game; the asset manifests and Rowan/Merlin approval are the gates.",
+ "totalBytes": 76337189,
+ "items": [
+  {
+   "folder": "opengameart/cemkalyoncu-carts",
+   "asset": "Carts (cemkalyoncu)",
+   "sourcePage": "https://opengameart.org/content/carts",
+   "author": "cemkalyoncu",
+   "licence": "CC-BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+   "attributionRequired": "yes: 'Carts' by cemkalyoncu, https://opengameart.org/content/carts, CC-BY 3.0; indicate changes",
+   "tvFilmBroadcastReuse": "yes (CC-BY 3.0 permits any medium incl. broadcast, with attribution in credits)",
+   "provenanceCheck": "Author = submitter. CC-BY: requires credit 'Carts by cemkalyoncu (opengameart.org/content/carts), CC-BY 3.0' in docs/asset-licenses.md and the in-game credits.",
+   "files": [
+    {
+     "file": "cart.blend",
+     "url": "https://opengameart.org/sites/default/files/cart_0.blend",
+     "bytes": 2881380,
+     "sha256": "b018917b0497a9b67fa29312f64b6eb6d75e2b2d530f566c9ea851d5f70f2b4e"
+    }
+   ],
+   "status": "pending visual approval (Rowan/Merlin); not integrated"
+  },
+  {
+   "folder": "opengameart/horse-drawn-carriage",
+   "asset": "horse drawn carriage (WOZ.blend)",
+   "sourcePage": "https://opengameart.org/content/horse-drawn-carriage",
+   "author": "Lotnik",
+   "licence": "CC0 1.0",
+   "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attributionRequired": "no (CC0); credit optional",
+   "tvFilmBroadcastReuse": "yes (CC0 waives all copyright; no medium restriction)",
+   "provenanceCheck": "Author = submitter. Body text is one word, so authorship rests on the upload alone (moderate confidence). The same account's 'Anglo-Saxons helmets and spears' uses a third party's texture, so inspect this .blend for packed third-party textures before any use. Opened only in Blender with scripts disabled (--factory-startup).",
+   "files": [
+    {
+     "file": "WOZ.blend",
+     "url": "https://opengameart.org/sites/default/files/WOZ_0.blend",
+     "bytes": 767132,
+     "sha256": "abef9d7e1161dd29d47d43772b7ae00f0814b1716a3fdc42c07483e80d6fe8a4"
+    }
+   ],
+   "status": "pending visual approval (Rowan/Merlin); not integrated"
+  },
+  {
+   "folder": "opengameart/quaternius-farm-animals",
+   "asset": "LowPoly Animated Farm Animal Pack (Quaternius)",
+   "sourcePage": "https://opengameart.org/content/lowpoly-animated-farm-animal-pack",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attributionRequired": "no (CC0); credit optional",
+   "tvFilmBroadcastReuse": "yes (CC0 waives all copyright; no medium restriction)",
+   "provenanceCheck": "Uploaded by the author's own OGA account; matches quaternius.com Farm Animal Pack (June 2018). Official Google Drive mirror returned 'Quota exceeded', so the OGA copy was used.",
+   "files": [
+    {
+     "file": "Farm_Animals_by_Quaternius.zip",
+     "url": "https://opengameart.org/sites/default/files/Farm%20Animals%20by%20%40Quaternius.zip",
+     "bytes": 6965696,
+     "sha256": "9ff42b7e2445eaf259e4734c08172637db92e4b59a6145909ac56d946152c39b"
+    }
+   ],
+   "status": "pending visual approval (Rowan/Merlin); not integrated"
+  },
+  {
+   "folder": "opengameart/realtime-ranchers-horse",
+   "asset": "Realtime Rancher's 3D Model Pack: horse (Lyndon Daniels)",
+   "sourcePage": "https://opengameart.org/content/realtime-ranchers-3d-model-pack",
+   "author": "Lyndon Daniels",
+   "licence": "CC0 1.0",
+   "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attributionRequired": "no (CC0); credit optional",
+   "tvFilmBroadcastReuse": "yes (CC0 waives all copyright; no medium restriction)",
+   "provenanceCheck": "Author's own upload. The author's mirror (download.lyndondaniels.com/ranchers) returned an empty page. A rigged derivative by ChadM (https://opengameart.org/content/rigged-horse, CC0, 'The model itself is exactly how Lyndon created it, however I have added a skeleton') exists but was not downloaded (20 MB).",
+   "files": [
+    {
+     "file": "horse.zip",
+     "url": "https://opengameart.org/sites/default/files/horse.zip",
+     "bytes": 18130019,
+     "sha256": "469704f523c97b18627c14d47dcda69271357f2bb2787309f461b310a0043d27"
+    }
+   ],
+   "status": "pending visual approval (Rowan/Merlin); not integrated"
+  },
+  {
+   "folder": "opengameart/short-dreads",
+   "asset": "Short Dreads",
+   "sourcePage": "https://opengameart.org/content/short-dreads",
+   "author": "tiko479",
+   "licence": "CC0 1.0",
+   "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attributionRequired": "no (CC0); credit optional",
+   "tvFilmBroadcastReuse": "yes (CC0 waives all copyright; no medium restriction)",
+   "provenanceCheck": "Author = submitter (tiko479, also publishes on Sketchfab/Gumroad as tikoavp/tiko479). No sign of redistribution. Contents not yet inspected.",
+   "files": [
+    {
+     "file": "low_poly_dreads.zip",
+     "url": "https://opengameart.org/sites/default/files/low_poly_dreads.zip",
+     "bytes": 835724,
+     "sha256": "3b2fd7b8914d2f512143a71ada3431b638bae3daba5abc577169b443e3ba03e4"
+    }
+   ],
+   "status": "pending visual approval (Rowan/Merlin); not integrated"
+  },
+  {
+   "folder": "opengameart/system-g6-medieval-buildings",
+   "asset": "Medieval Buildings Pack (System G6)",
+   "sourcePage": "https://opengameart.org/content/medieval-buildings-pack",
+   "author": "System G6",
+   "licence": "CC0 1.0",
+   "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attributionRequired": "no (CC0); credit optional",
+   "tvFilmBroadcastReuse": "yes (CC0 waives all copyright; no medium restriction)",
+   "provenanceCheck": "Author = submitter; author states they made them.",
+   "files": [
+    {
+     "file": "medieval_buildings_pack.7z",
+     "url": "https://opengameart.org/sites/default/files/medieval_buildings_pack.7z",
+     "bytes": 8442065,
+     "sha256": "2beca9b13c2dab3350e36a8dad4dccc458f5a5f6b67c1e7ae74a0b5689b0b816"
+    }
+   ],
+   "status": "pending visual approval (Rowan/Merlin); not integrated"
+  },
+  {
+   "folder": "opengameart/system-g6-medieval-props",
+   "asset": "Medieval Props Pack (System G6)",
+   "sourcePage": "https://opengameart.org/content/medieval-props-pack",
+   "author": "System G6",
+   "licence": "CC0 1.0",
+   "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attributionRequired": "no (CC0); credit optional",
+   "tvFilmBroadcastReuse": "yes (CC0 waives all copyright; no medium restriction)",
+   "provenanceCheck": "Author = submitter; author states they made them.",
+   "files": [
+    {
+     "file": "medieval_props_pack.7z",
+     "url": "https://opengameart.org/sites/default/files/medieval_props_pack.7z",
+     "bytes": 6276114,
+     "sha256": "5d6abb7e9d3f55f204272b93e1f9efacafe404e3227789f8b09d7e1d2df470d3"
+    }
+   ],
+   "status": "pending visual approval (Rowan/Merlin); not integrated"
+  },
+  {
+   "folder": "opengameart/toon-dread-ponytail",
+   "asset": "Toon/Low Poly Dread Ponytail",
+   "sourcePage": "https://opengameart.org/content/toonlow-poly-dread-ponytail",
+   "author": "tiko479",
+   "licence": "CC0 1.0",
+   "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attributionRequired": "no (CC0); credit optional",
+   "tvFilmBroadcastReuse": "yes (CC0 waives all copyright; no medium restriction)",
+   "provenanceCheck": "Author = submitter; author states 'Made from scratch in Blender'. Contents not yet inspected.",
+   "files": [
+    {
+     "file": "toon_dread_ponytail.zip",
+     "url": "https://opengameart.org/sites/default/files/toon_dread_ponytail.zip",
+     "bytes": 20172867,
+     "sha256": "fd0006cf880bcbf632cf51957173e9138f653dbf69536cec60318e9afbfb5444"
+    }
+   ],
+   "status": "pending visual approval (Rowan/Merlin); not integrated"
+  },
+  {
+   "folder": "polyhaven/thatch_roof_angled",
+   "asset": "Thatch Roof Angled (2k JPG: diffuse, OpenGL normal, roughness, displacement)",
+   "sourcePage": "https://polyhaven.com/a/thatch_roof_angled",
+   "author": "Rob Tuytel (processing), Dimitrios Savva (photography)",
+   "licence": "CC0 1.0",
+   "licenceUrl": "https://polyhaven.com/license",
+   "attributionRequired": "no (credit optional)",
+   "tvFilmBroadcastReuse": "yes (CC0)",
+   "provenanceCheck": "First-party Poly Haven photoscan; authors named by the API. Same source already pinned by the character bake (tools/blender/character/sources.json).",
+   "files": [
+    {
+     "file": "thatch_roof_angled_diff_2k.jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/thatch_roof_angled/thatch_roof_angled_diff_2k.jpg",
+     "bytes": 3225496,
+     "sha256": "dd544436986e9be6ae80996fbd132c67b38c81e8ed1b7c4384a961efe87460b7"
+    },
+    {
+     "file": "thatch_roof_angled_nor_gl_2k.jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/thatch_roof_angled/thatch_roof_angled_nor_gl_2k.jpg",
+     "bytes": 5097746,
+     "sha256": "e7b71772b830fb1a45f82cb796ace9233e5c331f4c3410aba142d8c69a8710e0"
+    },
+    {
+     "file": "thatch_roof_angled_rough_2k.jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/thatch_roof_angled/thatch_roof_angled_rough_2k.jpg",
+     "bytes": 2202771,
+     "sha256": "511d4d0369fe1676bc31587390a3d5823664ef516efd5bef7d9a4f809bd55382"
+    },
+    {
+     "file": "thatch_roof_angled_disp_2k.jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/thatch_roof_angled/thatch_roof_angled_disp_2k.jpg",
+     "bytes": 1340179,
+     "sha256": "c1c3faa0c8d87c0aa88b96e223a12f17fe2e76eebcc9d2724aa17246d26b85f5"
+    }
+   ],
+   "status": "pending visual approval (Rowan/Merlin); not integrated"
+  }
+ ]
+}
