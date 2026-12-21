@@ -194,7 +194,7 @@ body.ioMapFirst .ioCrumb .ioIconBtn{border:0;min-height:28px}
 /* Lane 34: #status (join story, errors) sits in flow before #main; under the shell it hid beneath the fixed bar and pushed
    every page down. Show it as a fixed, dismissible card below the bar/breadcrumb instead; empty, it takes no space. */
 body.ioShell #status:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0;padding:0}
-body.ioShell #status:not(:empty){position:fixed;z-index:47;top:110px;left:268px;right:20px;bottom:auto;margin:0;max-height:40vh;overflow:auto;box-sizing:border-box;padding:12px 52px 12px 16px;border:1px solid #8d7142;border-radius:8px;background:#1b1711f2;color:var(--io-parch);box-shadow:0 8px 24px #000a;white-space:pre-line}
+body.ioShell #status:not(:empty){position:fixed;z-index:47;top:110px;left:268px;right:20px;bottom:auto;margin:0;max-height:40vh;overflow:auto;box-sizing:border-box;padding:12px 52px 12px 16px;border:1px solid #8d7142;border-radius:8px;background:#1b1711;color:var(--io-parch);box-shadow:0 8px 24px #000a;white-space:pre-line}
 body.ioMapFirst #status:not(:empty){top:116px;left:76px}
 .ioStatusX{position:fixed;z-index:48;top:116px;right:26px;background:none;border:0;color:var(--io-mute);cursor:pointer;min-width:36px;min-height:36px;margin:0;padding:0;display:grid;place-items:center;box-shadow:none}
 body.ioMapFirst .ioStatusX{top:122px}
