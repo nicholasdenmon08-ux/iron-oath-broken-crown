@@ -9,7 +9,8 @@ const ON = {OPERATOR_SECRET: OPERATOR, ALPHA_QA_CLOCK: 'yes', ROAD_ENCOUNTERS_V2
 
 // Economical with requests (the server allows 60 a minute): one read a day, a long trip across a border, one advance.
 async function stoppedOnTheRoad(srv, t) {
-  for (let tries = 0; tries < 14; tries++) {
+  for (let tries = 0; tries < 36; tries++) {
+    if (tries >= 12) await new Promise(r => setTimeout(r, 1100)); // stay under 60 requests a minute on long searches
     const r = await srv.call('/exploration', {token: t}), v = r.data;
     if (!v?.places) throw Error('exploration ' + r.status + ': ' + JSON.stringify(v).slice(0, 200));
     if (v.encounter?.road) return v;
@@ -50,9 +51,10 @@ test('HTTP: pause, choices, refresh and restart, resume; the atlas marks the par
     if (enc.access.allowed) { assert.equal(talk.status, 200, JSON.stringify(talk.data)); assert.ok(talk.data.result.dialogue.length >= 1); }
     else { assert.equal(talk.status, 400); assert.equal(talk.data.error, enc.access.reason); }
     const gold0 = (await srv.call('/state', {token: t})).data.actor.gold;
+    const offer = enc.choices.find(c => c.choice === 'help');
     const help = await srv.call('/road-encounter', {token: t, body: {choice: 'help', gold: 1}});
-    assert.equal(help.status, 200, JSON.stringify(help.data)); assert.equal(help.data.result.spent, 1);
-    assert.equal((await srv.call('/state', {token: t})).data.actor.gold, gold0 - 1);
+    if (offer.available) { assert.equal(help.status, 200, JSON.stringify(help.data)); assert.equal(help.data.result.spent, 1); assert.equal((await srv.call('/state', {token: t})).data.actor.gold, gold0 - 1); }
+    else { assert.equal(help.status, 400, 'the gift rule refuses, as the offer said'); assert.equal((await srv.call('/state', {token: t})).data.actor.gold, gold0, 'nothing charged'); }
     assert.equal((await srv.call('/road-encounter', {token: t, body: {choice: 'toll'}})).status, 400);
     const go = await srv.call('/road-encounter', {token: t, body: {choice: 'continue'}});
     assert.equal(go.status, 200); assert.equal(go.data.result.resumed, true);

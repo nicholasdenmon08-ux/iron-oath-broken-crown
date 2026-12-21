@@ -321,7 +321,7 @@ function roadContacts(w, id, regionId) {
 // conversation-access.js's decision, made at the moment of talking.
 function contactPresent(w, id, enc) {
   const a = w.actors[id], b = w.actors[enc?.contact], e = w.exploration;
-  return a?.alive && b?.alive && b.id !== id && b.regionId === a.regionId && !w.travel?.[b.id] && !e?.journeys?.[b.id] && !w.warLedger?.captives?.[b.id] ? b : null;
+  return a?.alive && b?.alive && b.id !== id && b.regionId === (enc.region ?? a.regionId) && !w.travel?.[b.id] && !e?.journeys?.[b.id] && !w.warLedger?.captives?.[b.id] ? b : null;
 }
 // Shown by name: present, and never a concealed heir or a minor (by age, provisional age or account band).
 function contactShown(w, id, enc) {
@@ -337,6 +337,13 @@ export function roadPlace(w, j) {
   let k = 0, run = 0; while (k < lens.length && run + lens[k] <= walked + 1e-6) { run += lens[k]; k++; }
   return {passed: r.via[k], next: r.via[Math.min(k + 1, r.via.length - 1)], road: transport(w).edges[r.edges[Math.min(k, r.edges.length - 1)]]?.cls ?? null};
 }
+// The region under the party: the region of the last place on its own road it has actually reached (roadPlace, by
+// length walked). Reached means seen: the traveller stands in it. Before the first place (or with no stored road) it
+// is the traveller's own region. Nobody from any other region, and no region not yet reached, is ever drawn.
+export function roadRegion(w, id, j = w.exploration?.journeys?.[id]) {
+  const a = w.actors[id], p = w.geography?.places?.[roadPlace(w, j)?.passed];
+  return p?.region && w.regions?.[p.region] ? p.region : a?.regionId ?? null;
+}
 // The day's chance of a stop for this traveller, and why (approved rule 1). Seeded only through draw() at the caller.
 export function roadRate(w, id, j = w.exploration?.journeys?.[id]) {
   const a = w.actors[id]; if (!a || !j) return {rate: 0, factors: null};
@@ -346,12 +353,12 @@ export function roadRate(w, id, j = w.exploration?.journeys?.[id]) {
   const territory = R.wildTerrain.includes(place?.terrain) ? R.wilderness : 1;
   const adults = {}; for (const x of Object.values(w.actors)) if (x.alive && x.kind === 'npc' && !x.accountId && x.age >= 18) adults[x.regionId] = (adults[x.regionId] ?? 0) + 1;
   const counts = Object.keys(w.regions ?? {}).map(r => adults[r] ?? 0), mean = counts.reduce((x, y) => x + y, 0) / Math.max(1, counts.length);
-  const population = (adults[a.regionId] ?? 0) ? Math.min(R.populationMax, Math.max(R.populationMin, Math.sqrt((adults[a.regionId] ?? 0) / Math.max(1, mean)))) : 0;
+  const here = roadRegion(w, id, j), population = (adults[here] ?? 0) ? Math.min(R.populationMax, Math.max(R.populationMin, Math.sqrt((adults[here] ?? 0) / Math.max(1, mean)))) : 0;
   // live trade: merchant caravans on the march (army-movement / enterprise commercial journeys) to or from this region
-  const caravans = Object.entries(w.travel ?? {}).filter(([cid, t]) => t?.commercial && (w.actors[cid]?.regionId === a.regionId || t.destination === a.regionId || w.geography?.places?.[t.destination]?.region === a.regionId)).length;
+  const caravans = Object.entries(w.travel ?? {}).filter(([cid, t]) => t?.commercial && (w.actors[cid]?.regionId === here || t.destination === here || w.geography?.places?.[t.destination]?.region === here)).length;
   const trade = 1 + Math.min(R.tradeMax, caravans * R.tradeStep);
   const rate = Math.min(R.cap, roadConfig.base * road * territory * population * trade);
-  return {rate: Math.round(rate * 1e4) / 1e4, factors: {base: roadConfig.base, road: at?.road ?? null, roadFactor: road, terrain: place?.terrain ?? null, territory, population: Math.round(population * 1e3) / 1e3, caravans, trade}};
+  return {rate: Math.round(rate * 1e4) / 1e4, factors: {region: here, base: roadConfig.base, road: at?.road ?? null, roadFactor: road, terrain: place?.terrain ?? null, territory, population: Math.round(population * 1e3) / 1e3, caravans, trade}};
 }
 // Present: a player-controlled character whose player is active right now (absence.js, server-recorded presence).
 function roadPresent(w, id) { return !!controllingAccount(w, id) && !characterAbsent(w, id, roadConfig.now ? {now: roadConfig.now()} : {}); }
@@ -368,7 +375,8 @@ function roadEncounterTick(w, secret) {
   //    move on by that day, so no progress is lost and none is gained, for at most holdDays days; after that the
   //    meeting lapses and the journey goes on, uncharged for that day. RIGHT OF ABSENCE: an absent player's party is
   //    never held: at the first day tick after the stop the meeting lapses and the journey goes on as if it had never
-  //    stopped (that day is not charged). Nothing is taken or given either way.
+  //    stopped (that day is not charged). Nothing is taken or given either way. An absent player is not stopped in the
+//    first place (step 2); this release covers a player who was present at the stop and has gone since.
   for (const [id, j] of Object.entries(e.journeys)) {
     if (!j?.paused) continue;
     if (!e.encounters[id]?.road) { resumeRoad(w, id, 'lapsed'); resumed.add(id); continue; }
@@ -388,6 +396,7 @@ function roadEncounterTick(w, secret) {
     const departed = j.departed ?? j.due - 1; if (!(w.day > departed && w.day < j.due)) continue;
     const a = w.actors[id];
     if (!a?.alive || isMinor(w, a) || !controllingAccount(w, id) || w.warLedger?.captives?.[id] || w.travel?.[id]) continue;
+    if (!roadPresent(w, id)) continue; // RIGHT OF ABSENCE: an absent player is never stopped at all (no roll is spent)
     // a checkpoint is a whole day of progress on this journey (days walked, which a hold does not change), so a party
     // held and sent on again is never rolled twice for the same stretch of road
     const at = roadPlace(w, j)?.passed ?? journeyOrigin(w, id, j), step = w.day - departed, checks = j.roadChecks ??= {day: null, steps: []};
@@ -395,10 +404,10 @@ function roadEncounterTick(w, secret) {
     checks.day = w.day; checks.steps.push(step); if (checks.steps.length > 64) checks.steps.shift();
     const {rate} = roadRate(w, id, j);
     if (draw(secret, id, w.day, 'road-checkpoint') >= rate) continue;
-    const locals = roadContacts(w, id, a.regionId); if (!locals.length) continue;
+    const region = roadRegion(w, id, j), locals = roadContacts(w, id, region); if (!locals.length) continue; // nobody there: no stop
     const b = locals[Math.floor(draw(secret, id, w.day, 'road-checkpoint-contact') * locals.length) % locals.length];
     j.setOut ??= departed; // the real day of setting out stays put while the party is held
-    e.encounters[id] = {day: w.day, place: at, contact: b.id, name: b.name, kind: roadKind(b), road: true};
+    e.encounters[id] = {day: w.day, place: at, region, contact: b.id, name: b.name, kind: roadKind(b), road: true};
     j.paused = {day: w.day, at, held: 0};
   }
 }
@@ -414,7 +423,10 @@ export const HELP_AMOUNTS = Object.freeze([1, 5, 10]);
 const giftTrust = gold => Math.min(10, 1 + Math.floor(gold / 10)); // relationships.js gift(): disclosed before, checked by test
 function roadHelpOffer(w, id, b) {
   const a = w.actors[id], gifts = w.society?.relationships?.gifts ?? {};
-  const why = b.relationships?.[id]?.bond === 'rival' ? displayName(w, b) + ' will not accept gifts from a rival'
+  // the gift's own rule: both in the same kingdom (relationships.js pair). A traveller counts as in the kingdom they set
+  // out from until they arrive, so across a border the gift system refuses, and so does this offer, saying why.
+  const why = b.regionId !== a.regionId ? displayName(w, b) + ' is not nearby for a gift: you count as in ' + (w.regions?.[a.regionId]?.name ?? 'your own kingdom') + ' until you arrive'
+    : b.relationships?.[id]?.bond === 'rival' ? displayName(w, b) + ' will not accept gifts from a rival'
     : gifts[id + '>' + b.id] === w.day ? 'You have already given ' + displayName(w, b) + ' a gift today'
     : isMinor(w, a) ? 'Gifts involving minors are only possible within the family' : (a.gold ?? 0) < 1 ? 'You have no gold to give' : null;
   const options = why ? [] : HELP_AMOUNTS.filter(g => g <= (a.gold ?? 0)).map(gold => ({gold, cost: gold + ' gold from your purse to theirs', trustGain: giftTrust(gold)}));
@@ -439,7 +451,7 @@ export function roadEncounterView(w, id) {
       goods: Object.keys(r?.market ?? {}).sort().map(good => ({good, stock: r.market[good], buy: r.market[good] > 0 ? marketQuote(r, good, 1, true) : null, sell: marketQuote(r, good, 1, false), carried: a?.inventory?.[good] ?? 0}))});
   }
   const help = roadHelpOffer(w, id, b); if (help) choices.push(help);
-  return {...base, contact: b.id, name, figure: figureHint(b), access: {allowed: access.allowed, code: access.code, reason: access.reason}, choices: [...choices, ...GO_ON]};
+  return {...base, contact: b.id, name, figure: figureHint(b), access: {allowed: access.allowed, code: access.code, reason: access.reason, trust: access.trust}, choices: [...choices, ...GO_ON]};
 }
 
 // What they say: the same conversation voice as the arrival encounter. A messenger's word and a patrol's word carry

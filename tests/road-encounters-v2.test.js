@@ -50,7 +50,8 @@ function stopped({present = true} = {}) {
   assert.ok(w.exploration.encounters[a.id]?.road, 'stopped on the first day on the road');
   return {w, a, j: w.exploration.journeys[a.id], due0: j.due};
 }
-const findContact = (w, pred) => Object.values(w.actors).filter(x => x.alive && x.kind === 'npc' && !x.accountId && x.id !== 'rowan' && x.age >= 25 && x.regionId === 'region-5' && !w.exploration.journeys[x.id] && pred(x)).sort((p, q) => p.id < q.id ? -1 : 1)[0];
+// someone of the region the party stands in (where the current stop drew its contact from)
+const findContact = (w, pred, region = Object.values(w.exploration.encounters).find(e => e.road)?.region ?? 'region-5') => Object.values(w.actors).filter(x => x.alive && x.kind === 'npc' && !x.accountId && x.id !== 'rowan' && x.age >= 25 && x.regionId === region && !w.exploration.journeys[x.id] && pred(x)).sort((p, q) => p.id < q.id ? -1 : 1)[0];
 // Swap who stopped the traveller (to test a given kind or a refusal) without touching anything else.
 function contact(w, a, b, kind = X.roadKind(b)) { Object.assign(w.exploration.encounters[a.id], {contact: b.id, name: b.name, kind}); return b; }
 
@@ -119,13 +120,15 @@ test('save/load and restart: a stopped journey survives JSON and a reloaded modu
   assert.equal(released.exploration.journeys[a.id].due, due0);
 });
 
-test('Right of Absence: an absent player is never held; the stop lapses at the next day with no day charged, nothing taken', () => {
-  const {w, a, j, due0} = stopped({present: false});
+test('Right of Absence: an absent player is never stopped (no roll spent); one who leaves while held is released uncharged', () => {
+  const w = world(), a = player(w); on(1); // base 1: a present player would be stopped on the first day
+  const j = X.personalTravel(w, a.id, far(w).id), due0 = j.due;
   const before = {gold: a.gold, food: a.food, health: a.health, inventory: JSON.stringify(a.inventory ?? {})};
-  day(w);
-  assert.equal(j.paused, undefined); assert.equal(j.lastPause.how, 'absent'); assert.equal(w.exploration.encounters[a.id], undefined);
+  for (let d = 0; d < 3; d++) { day(w); assert.equal(w.exploration.encounters[a.id], undefined); assert.equal(j.paused, undefined); }
+  assert.equal(j.roadChecks, undefined, 'no checkpoint roll is spent on an absent player');
   assert.equal(j.due, due0, 'the arrival day is unchanged');
   assert.deepEqual({gold: a.gold, food: a.food, health: a.health, inventory: JSON.stringify(a.inventory ?? {})}, before);
+  recordPresence(w, a.accountId, NOW); day(w); assert.ok(w.exploration.encounters[a.id]?.road, 'and the same player, present, is stopped');
   // present when stopped, absent the next day: released then, only the day they were present is held
   const s = stopped();
   day(s.w); assert.equal(s.j.paused.held, 1);
@@ -157,7 +160,7 @@ test('only player-controlled adults are stopped; minors and NPC travellers never
 test('who stops you: a real adult NPC of the region, by display name and the neutral figure hint; the kind follows their own work', () => {
   const {w, a} = stopped();
   const enc = w.exploration.encounters[a.id], b = w.actors[enc.contact], view = X.explorationMap(w, a.id).encounter;
-  assert.equal(b.kind, 'npc'); assert.ok(b.age >= 18); assert.ok(!b.accountId); assert.equal(b.regionId, a.regionId);
+  assert.equal(b.kind, 'npc'); assert.ok(b.age >= 18); assert.ok(!b.accountId); assert.equal(b.regionId, enc.region); assert.equal(enc.region, X.roadRegion(w, a.id));
   assert.equal(enc.kind, X.roadKind(b));
   assert.equal(view.name, X.explorationMap(w, a.id).encounter.name); assert.doesNotMatch(view.name, /inhabitant \d+/, 'never a registry label');
   assert.ok([null, 'feminine', 'masculine'].includes(view.figure));
@@ -283,7 +286,7 @@ test('no world-clock movement: answering never changes the day or the clock, and
 });
 
 test('desktop card and phone page render the server\'s choices; the decision inbox lists the stop', () => {
-  const {w, a} = stopped();
+  const {w, a} = stoppedAtHome();
   const enc = X.explorationMap(w, a.id).encounter, m = roadStopModel(enc);
   assert.match(m.title, /Stopped on the road/); assert.deepEqual([...new Set(m.buttons.map(b => b.body.choice))], ['talk', 'help', 'continue', 'ignore']);
   assert.equal(roadStopModel({...enc, road: false}), null);
@@ -298,14 +301,25 @@ test('desktop card and phone page render the server\'s choices; the decision inb
   assert.match(phone, /choice:'help',gold:o\.gold/);
 });
 
+// A stop inside the traveller's own kingdom (the gift needs both in the same kingdom): a long road within region-5.
+function stoppedAtHome() {
+  const w = world(), a = player(w); on(1); recordPresence(w, a.accountId, NOW);
+  const to = Object.values(w.geography.places).filter(p => p.region === 'region-5' && ['city', 'village'].includes(p.type)).sort((p, q) => p.id < q.id ? -1 : 1)
+    .find(p => { const r = planRoute(w, CASTLE, p.id); return r?.days >= 2 && r.via.every(v => w.geography.places[v]?.region === 'region-5'); });
+  X.personalTravel(w, a.id, to.id); day(w);
+  const enc = w.exploration.encounters[a.id]; assert.ok(enc?.road); assert.equal(enc.region, a.regionId);
+  return {w, a, j: w.exploration.journeys[a.id]};
+}
 test('help (approved rule 2): gold through the existing gift, cost and trust shown first, conserved, optional, once a day', () => {
-  const {w, a} = stopped();
+  const {w, a} = stoppedAtHome();
   const enc = w.exploration.encounters[a.id], b = w.actors[enc.contact], h = X.explorationMap(w, a.id).encounter.choices.find(c => c.choice === 'help');
   assert.equal(h.available, true); assert.deepEqual(h.options.map(o => o.gold), [1, 5, 10]); assert.match(h.terms, /your own gold/); assert.doesNotMatch(h.terms, /\.js/, 'no file names in player text');
   assert.deepEqual(h.unsupported, ['food', 'protection']);
   const total = () => Object.values(w.actors).reduce((n, x) => n + (x.gold ?? 0), 0) + Object.values(w.regions).reduce((n, r) => n + (r.treasury ?? 0), 0);
   const sum0 = total(), mine = a.gold, theirs = b.gold ?? 0;
+  const trustBefore = X.explorationMap(w, a.id).encounter.access.trust;
   const r = X.roadEncounterAction(w, a.id, {choice: 'help', gold: 5});
+  assert.ok(X.explorationMap(w, a.id).encounter.access.trust >= trustBefore, 'their trust, shown on the card, does not fall');
   const offered = h.options.find(o => o.gold === 5);
   assert.equal(r.trustGain, offered.trustGain, 'the trust gain shown is the one applied'); assert.equal(r.spent, 5);
   assert.equal(a.gold, mine - 5); assert.equal(b.gold, theirs + 5); assert.equal(total(), sum0, 'conserved: no gold created or destroyed');
@@ -320,11 +334,11 @@ test('help (approved rule 2): gold through the existing gift, cost and trust sho
   X.roadEncounterAction(s2.w, s2.a.id, {choice: 'ignore'});
   assert.equal(s2.a.gold, g); assert.equal(s2.a.food, f);
   // refused by the gift rules: a rival, too little gold
-  const s3 = stopped(), c3 = s3.w.actors[s3.w.exploration.encounters[s3.a.id].contact];
+  const s3 = stoppedAtHome(), c3 = s3.w.actors[s3.w.exploration.encounters[s3.a.id].contact];
   (c3.relationships ??= {})[s3.a.id] = {...(c3.relationships[s3.a.id] ?? {}), bond: 'rival'};
   assert.equal(X.explorationMap(s3.w, s3.a.id).encounter.choices.find(c => c.choice === 'help').available, false);
   assert.throws(() => X.roadEncounterAction(s3.w, s3.a.id, {choice: 'help', gold: 1}), /rival/);
-  const s4 = stopped(); s4.a.gold = 0;
+  const s4 = stoppedAtHome(); s4.a.gold = 0;
   assert.equal(X.explorationMap(s4.w, s4.a.id).encounter.choices.find(c => c.choice === 'help').available, false);
   assert.throws(() => X.roadEncounterAction(s4.w, s4.a.id, {choice: 'help', gold: 1}), /do not have/);
   assert.throws(() => X.roadEncounterAction(s4.w, s4.a.id, {choice: 'help', gold: -3}), /must be 1/);
@@ -366,7 +380,7 @@ test('frequency (approved rule 1): seeded 30% base adjusted by population, road 
   const place = w.geography.places[X.roadPlace(w, j).passed], terrain = place.terrain;
   place.terrain = 'forest'; const wild = X.roadRate(w, a.id).rate; place.terrain = 'farmland'; const settled = X.roadRate(w, a.id).rate; place.terrain = terrain;
   assert.ok(wild < settled, 'fewer in wilderness');
-  (w.travel ??= {})['caravan-test'] = {commercial: true, destination: a.regionId, due: w.day + 2}; const trade = X.roadRate(w, a.id).rate; delete w.travel['caravan-test'];
+  (w.travel ??= {})['caravan-test'] = {commercial: true, destination: X.roadRegion(w, a.id), due: w.day + 2}; const trade = X.roadRate(w, a.id).rate; delete w.travel['caravan-test'];
   assert.ok(trade > settled || trade === X.ROAD_RATE.cap, 'more along live trade routes');
   w.day--; delete w.exploration.journeys[a.id];
 });
@@ -400,4 +414,37 @@ test('observed rates from a seeded simulation stay near the adjusted rate (repor
   assert.ok(Math.abs(r.observed - r.expected) < 0.06, 'observed ' + r.observed + ' vs expected ' + r.expected);
   assert.ok(r.expected > 0.15 && r.expected < 0.45, 'about the approved 30% base: ' + r.expected);
   assert.equal(r.doubleRolls, 0); assert.equal(r.arrivalDayStops, 0); assert.ok(r.maxActive <= 1);
+});
+
+test('who stops you comes from the region under the party (the place it has reached), never from the origin across the border', () => {
+  const cross = () => {
+    const w = world(), a = player(w); recordPresence(w, a.accountId, NOW); on(0);
+    const j = X.personalTravel(w, a.id, far(w).id);
+    for (let k = 0; k < 10 && w.geography.places[X.roadPlace(w, j).passed].region === a.regionId; k++) day(w);
+    return {w, a, j, region: X.roadRegion(w, a.id)};
+  };
+  const {w, a, region} = cross();
+  assert.notEqual(region, a.regionId, 'the party has crossed into another kingdom');
+  on(1); day(w);
+  const enc = w.exploration.encounters[a.id]; assert.ok(enc?.road);
+  assert.equal(enc.region, X.roadRegion(w, a.id)); assert.equal(w.actors[enc.contact].regionId, enc.region, 'someone of the region the party stands in');
+  assert.notEqual(w.actors[enc.contact].regionId, a.regionId, 'not someone from home carried across the border');
+  assert.equal(w.geography.places[enc.place].region, enc.region);
+  assert.equal(X.explorationMap(w, a.id).encounter.contact, enc.contact, 'shown: they are where the party is');
+  X.configureRoadEncounters({enabled: true, now: () => NOW}); assert.equal(X.roadRate(w, a.id).factors.region, enc.region, 'the population that sets the rate is that region\'s too');
+  const gift = X.explorationMap(w, a.id).encounter.choices.find(c => c.choice === 'help');
+  assert.equal(gift.available, false); assert.match(gift.why, /not nearby for a gift/, 'the existing gift rule (same kingdom) still decides, and says why');
+  // nobody eligible in that region: no stop at all (no one is brought in from elsewhere)
+  const c = cross(); on(1);
+  const there = X.roadRegion(c.w, c.a.id);
+  for (const x of Object.values(c.w.actors)) if (x.regionId === there && x.kind === 'npc') x.alive = false;
+  day(c.w); assert.equal(c.w.exploration.encounters[c.a.id], undefined);
+});
+
+test('the paused state shows in the journey card and on the atlas marker itself, and the card clears the top bar', () => {
+  const src = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  assert.match(src('settlement-client.js'), /if \(jv\?\.paused\) card\.append\(el\('p', \{className: 'ioTripPaused'/);
+  assert.match(src('atlas-client.js'), /item\.paused && 'ioPaused'/); assert.match(src('atlas-client.js'), /\.ioActivity\.ioPaused::after\{content:'Stopped'/);
+  assert.match(src('road-encounter-card.js'), /scrollMarginTop = '8rem'/);
+  assert.match(src('mobile.html'), /stopped on the road near/);
 });
