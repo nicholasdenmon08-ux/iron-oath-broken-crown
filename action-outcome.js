@@ -41,6 +41,7 @@ export function stateChanges(before, after) {
   const march = s => s.army?.march?.destinationName ?? null, journey = s => s.army?.journey?.destinationName ?? null;
   if (march(after) && march(after) !== march(before)) out.push({key: 'march', text: 'Marching to ' + march(after) + ' · arrives on day ' + after.army.march.arrivalDay});
   if (journey(after) && journey(after) !== journey(before)) out.push({key: 'journey', text: 'On the road to ' + journey(after) + ' · arrives on day ' + after.army.journey.arrivalDay});
+  else if (journey(after) && after.army.journey.arrivalDay !== before.army?.journey?.arrivalDay) out.push({key: 'journey', text: 'Now arrives at ' + journey(after) + ' on day ' + after.army.journey.arrivalDay + (before.army?.journey?.arrivalDay != null ? ' (was day ' + before.army.journey.arrivalDay + ')' : '')});
   // skills, health, morale and faith the action trained or spent
   const sk = x => x?.actor?.skills ?? {};
   for (const k of new Set([...Object.keys(sk(before)), ...Object.keys(sk(after))])) {
@@ -74,7 +75,9 @@ export function describeOutcome({label, before, after, responses = []}) {
     const e = after.actionJournal[0];
     const detail = String(e.detail ?? '').trim();
     // journal entries that only record the route (e.g. "/economy") are not words a player should read
-    if (!/^\//.test(e.label ?? '') && !(/\//.test(detail) && !/\s/.test(detail))) lines.push(e.label + (detail ? ': ' + detail : ''));
+    // nor are bare engine words ("army: reroute"): the state changes below say what happened
+    const technical = /^[a-z-]+$/.test(e.label ?? '') && /^[a-z-]*$/.test(detail);
+    if (!technical && !/^\//.test(e.label ?? '') && !(/\//.test(detail) && !/\s/.test(detail))) lines.push(e.label + (detail ? ': ' + detail : ''));
   }
   const accepted = !lines.length && !changes.length;
   return {tone: 'ok', title, lines: accepted ? ['The server recorded it, but it changed none of your gold, provisions, soldiers, skills, items or holdings, and reported no other result.'] : lines, changes: changes.map(c => c.text), accepted};

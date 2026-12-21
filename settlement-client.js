@@ -396,12 +396,16 @@ async function createInstance(host, ctx) {
     }
     return card;
   }
-  function tripBox(o) {
+  function tripBox(o) { // same markup as action-outcome.js results (mark, body, changes, dismiss)
     const box = el('div', {className: 'ioOutcome ioTripOutcome ' + (o.error ? 'err' : 'ok')}); box.setAttribute('role', o.error ? 'alert' : 'status');
-    box.append(el('strong', {textContent: o.title}));
-    for (const line of o.lines) box.append(el('p', {textContent: line}));
+    const mark = el('span', {className: 'ioOutcomeMark', textContent: o.error ? '!' : '\u2713'}); mark.setAttribute('aria-hidden', 'true');
+    const body = el('div', {className: 'ioOutcomeBody'}); body.append(el('strong', {textContent: o.title}));
+    for (const line of o.lines ?? []) body.append(el('p', {textContent: line}));
+    if (o.changes?.length) { const c = el('p', {className: 'ioOutcomeChanges'}); for (const x of o.changes) c.append(el('span', {textContent: x})); body.append(c); }
+    const tools = el('div', {className: 'ioOutcomeTools'});
     const x = el('button', {type: 'button', className: 'ioOutcomeX', textContent: '\u00d7'}); x.setAttribute('aria-label', 'Dismiss this result');
-    x.onclick = () => { tripOutcome = null; box.remove(); }; box.append(x);
+    x.onclick = () => { tripOutcome = null; box.remove(); }; tools.append(x);
+    box.append(mark, body, tools);
     return box;
   }
   function showTrip(o) { tripOutcome = {...o, at: Date.now()}; const card = root.querySelector('.ioTownTravel'); if (!card) return false; card.querySelector('.ioTripOutcome')?.remove(); card.querySelector('.ioTripActs')?.before(tripBox(tripOutcome)); return true; }
@@ -418,7 +422,7 @@ async function createInstance(host, ctx) {
         await run(); if (status) status.textContent = ''; await load(); await ctx.onChanged?.();
         const m = await window.ioOutcomeUi?.().catch(() => null);
         const o = m?.describeOutcome({label, before, after: window.__ioLastState, responses: (window.__ioPostLog ?? []).slice(log0).map(x => x.d)});
-        if (trip) showTrip({title: o?.title ?? label, lines: o ? [...o.lines, ...o.changes] : []});
+        if (trip) showTrip({title: o?.title ?? label, lines: o?.lines ?? [], changes: o?.changes ?? []});
         if (!trip || !root.querySelector('.ioTownTravel')) flash(o ? [o.title, ...o.lines, ...o.changes].join(' \u00b7 ') : label + ' \u2014 done.');
       }
       catch (e) { if (status) status.textContent = trip ? '' : e.message; if (!(trip && showTrip({error: true, title: label + ' \u2014 not done', lines: [e.message.charAt(0).toUpperCase() + e.message.slice(1)]}))) flash(e.message, true); }

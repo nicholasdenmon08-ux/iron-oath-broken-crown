@@ -327,3 +327,13 @@ test('shorter-road notice: only when the server offers a reroute saving a day or
   assert.match(read('settlement-client.js'), /mountRerouteBanner\(card, jv, \{run: \(\) => rr\.click\(\)\}\)/);
   assert.match(read('integration-ui.js'), /mountRerouteBanner\(holder, ex\.journeyView, \{run: \(\) => ctx\.api\('\/army', \{action: 'reroute'\}\), act: window\.ioAct\}\)/);
 });
+
+test('a reroute says the new arrival day, not the engine words', async () => {
+  const {describeOutcome} = await import('../action-outcome.js');
+  const before = {day: 1, actor: {id: 'p', food: 98}, army: {journey: {destinationName: 'Redwoodham', arrivalDay: 5}}, actionJournal: []};
+  const after = {...before, actor: {id: 'p', food: 100}, army: {journey: {destinationName: 'Redwoodham', arrivalDay: 3}}, actionJournal: [{id: 9, label: 'army', detail: 'reroute', day: 1}]};
+  const o = describeOutcome({label: 'Take the shorter road', before, after});
+  assert.ok(o.changes.includes('Now arrives at Redwoodham on day 3 (was day 5)'), o.changes.join('|'));
+  assert.ok(o.changes.includes('Provisions +2 (now 100)'));
+  assert.ok(!o.lines.some(l => /army: reroute/.test(l)), o.lines.join('|'));
+});
