@@ -133,7 +133,7 @@ function safePath(root, file) {
 
 const publicEntry = (e, cap) => ({
   id: e.id, category: e.category, tags: e.tags ?? {}, width: e.dimensions.width, height: e.dimensions.height,
-  placeholder: e.placeholder ?? null, alt: e.title ?? '',
+  placeholder: e.placeholder ?? null, alt: e.title ?? '', ...(e.approval?.scope ? {note: e.approval.scope} : {}),
   src: fileUrl(e.derivatives?.length ? e.derivatives.at(-1).file : e.original.file, cap),
   srcset: (e.derivatives ?? []).map(d => ({width: d.width, url: fileUrl(d.file, cap)}))
 });
