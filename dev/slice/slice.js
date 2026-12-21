@@ -105,7 +105,8 @@ async function build3d(loaded, corridor) {
     group.traverse(m => { if (!m.isMesh || m.isSkinnedMesh || Array.isArray(m.material)) return;
       const g = m.geometry.clone().applyMatrix4(m.matrixWorld.clone().premultiply(inv)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
       if (m.matrixWorld.determinant() < 0 && g.index) { const a = g.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i]; a[i] = a[i + 2]; a[i + 2] = t; } }
-      const key = m.material.uuid + '|' + Object.keys(g.attributes).sort().join(',') + '|' + !!g.index; (buckets.get(key) ?? buckets.set(key, {mat: m.material, list: []}).get(key)).list.push(g); olds.push(m); });
+      const mt = m.material, look = mt.map || mt.onBeforeCompile?.length ? mt.uuid : [mt.type, mt.color?.getHexString(), mt.emissive?.getHexString(), mt.roughness, mt.metalness, mt.side, mt.transparent, mt.opacity, mt.vertexColors].join(); // equal-looking flat materials share a bucket
+      const key = look + '|' + Object.keys(g.attributes).sort().join(',') + '|' + !!g.index; (buckets.get(key) ?? buckets.set(key, {mat: m.material, list: []}).get(key)).list.push(g); olds.push(m); });
     if (!olds.length) return {before: 0, after: 0};
     const merged = []; for (const {mat, list} of buckets.values()) { const g = mergeGeometries(list, false); if (!g) return {before: olds.length, after: olds.length, failed: true}; merged.push(new THREE.Mesh(g, mat)); }
     for (const m of olds) m.parent.remove(m); for (const c of [...group.children]) group.remove(c);
