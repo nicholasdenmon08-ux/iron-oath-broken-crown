@@ -301,7 +301,7 @@ test('desktop card and phone page render the server\'s choices; the decision inb
 test('help (approved rule 2): gold through the existing gift, cost and trust shown first, conserved, optional, once a day', () => {
   const {w, a} = stopped();
   const enc = w.exploration.encounters[a.id], b = w.actors[enc.contact], h = X.explorationMap(w, a.id).encounter.choices.find(c => c.choice === 'help');
-  assert.equal(h.available, true); assert.deepEqual(h.options.map(o => o.gold), [1, 5, 10]); assert.match(h.terms, /your own gold/);
+  assert.equal(h.available, true); assert.deepEqual(h.options.map(o => o.gold), [1, 5, 10]); assert.match(h.terms, /your own gold/); assert.doesNotMatch(h.terms, /\.js/, 'no file names in player text');
   assert.deepEqual(h.unsupported, ['food', 'protection']);
   const total = () => Object.values(w.actors).reduce((n, x) => n + (x.gold ?? 0), 0) + Object.values(w.regions).reduce((n, r) => n + (r.treasury ?? 0), 0);
   const sum0 = total(), mine = a.gold, theirs = b.gold ?? 0;

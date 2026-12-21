@@ -64,7 +64,7 @@ try {
     await send('Page.navigate', {url: srv.base + '/'}); await sleep(3500); };
   const showStop = () => run(`await page('Daily life');const e=stop();if(e){e.scrollIntoView({block:'start'});window.scrollBy(0,-40);}await sleep(600);return {shown:!!e,text:e?.textContent?.slice(0,160)??null,buttons:$a('button').filter(b=>b.offsetParent&&/^(Talk with|Answer the patrol|Give \\d|Resume your journey|Pass by)/.test(b.textContent.trim())).map(b=>b.textContent.trim())};`);
   const showAtlas = m => run(`await page('Map');for(let i=0;i<80&&!globalThis.__ioAtlasMap;i++)await sleep(250);const M=globalThis.__ioAtlasMap;if(M&&${JSON.stringify(!!m)}){M.jumpTo({center:[(${m?.x ?? 0}-150)*.12,(100-${m?.y ?? 0})*.12],zoom:(globalThis.__ioAtlasBaseZoom??2.3)+3});await sleep(4000);}document.querySelector('.ioAtlas')?.scrollIntoView();return {map:!!M};`);
-  const click = re => run(`const b=$a('button').find(b=>b.offsetParent&&${re}.test(b.textContent.trim()));if(!b)return null;b.click();await sleep(2500);return b.textContent.trim();`);
+  const click = re => run(`const b=$a('.ioRoadStop button, button').find(b=>b.offsetParent&&!b.disabled&&!/people travelling with you/.test(b.textContent)&&${re}.test(b.textContent.trim()));if(!b)return null;b.click();await sleep(2500);return b.textContent.trim();`);
 
   // DESKTOP: pause -> choice -> refresh
   await setDevice(false); await open();

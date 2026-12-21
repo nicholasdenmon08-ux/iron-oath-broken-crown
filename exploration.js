@@ -419,7 +419,7 @@ function roadHelpOffer(w, id, b) {
     : isMinor(w, a) ? 'Gifts involving minors are only possible within the family' : (a.gold ?? 0) < 1 ? 'You have no gold to give' : null;
   const options = why ? [] : HELP_AMOUNTS.filter(g => g <= (a.gold ?? 0)).map(gold => ({gold, cost: gold + ' gold from your purse to theirs', trustGain: giftTrust(gold)}));
   return {choice: 'help', kind: 'gold', label: 'Help ' + displayName(w, b) + ' with gold', available: !why, ...(why ? {why} : {}), options,
-    terms: 'A gift of your own gold (relationships.js): it leaves your purse for theirs; they trust you a little more (shown per amount). Optional; one gift to a person a day.',
+    terms: 'A gift of your own gold: it leaves your purse for theirs, and they trust you a little more (shown per amount). Optional; one gift to a person a day.',
     unsupported: ['food', 'protection']};
 }
 const GO_ON = [{choice: 'continue', label: 'Resume your journey', available: true}, {choice: 'ignore', label: 'Pass by without stopping', available: true}];
