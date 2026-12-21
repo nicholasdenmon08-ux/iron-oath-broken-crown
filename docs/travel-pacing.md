@@ -60,13 +60,24 @@ build, and used by every planner (journeys, marches, caravans, couriers). Steps:
 
 Steps 5 and 6 are appended after every older edge, so routes stored on journeys under way keep their edges.
 
-### Village placements far from their manor
+### Village placements far from their manor (fixed 2026-12-20, approved)
 
-55 of 1,728 villages are drawn 15–40 units from their manor (3 beyond 40). Their canonical positions are
-within 1.5 units of the manor, but on water or low coast (elevation ≤ 100). `visualSettlement` moves each
-such place to land independently, by its own hash, so a manor and its village can land far apart. This is
-generator behaviour, not canon; coordinates are not changed. Step 6 gives them local roads to whatever
-settlements are now near them.
+Before: 55 of 1,728 villages (37 manors) were drawn 15–46 units from their manor. Their canonical positions
+are within 1.5 units of the manor, but on water or low coast (elevation <= 100), and `visualSettlement` moved
+each place to land on its own by a random jump of up to 35 units.
+
+Now (`atlas-terrain.js`, cluster rule): a manor and its three villages are drawn as one cluster. Each keeps
+its usual jitter, a village is drawn at most 6 units from its manor, and if any member would draw on water or
+low coast the whole cluster moves by one shared displacement, the smallest (by distance, then bearing) that
+puts every member on land. Canonical `x/y` are unchanged (sha256 pinned in the test). Seed 600: villages more
+than 15 units from their manor 55 -> 0, more than 6 units 224 -> 0, farthest 46.3 -> 5.99; 158 manors and 480
+villages draw somewhere new; no manor or village draws on water or low coast.
+
+The road graph is built from drawn positions, so it is rebuilt (5,690 -> 5,532 edges; neighbour-pair detour
+median 1.18 -> 1.19, p99 3.81 -> 4.04, excessive 124 -> 115, longest extra 13.3 -> 13.3, max 2 days, one
+component). Stored edge indices of journeys under way no longer fit the new list, so `routeLegs` follows each
+leg by its two places instead (the direct road, else the shortest road between them). The places, their
+order and the arrival day of a journey never change; only the drawn line follows the map.
 
 ## Atlas delivery (increment 4)
 

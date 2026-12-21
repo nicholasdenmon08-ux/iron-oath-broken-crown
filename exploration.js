@@ -5,7 +5,7 @@ import {transferGold,canSpendTurn,spendTurn} from './integration.js';
 import {draw} from './variation.js';
 import {isMinor} from './society-common.js';
 import {hiddenHeirs} from './heir-privacy.js';
-import {planRoute,storedRoute,nodeFor,transport} from './travel-network.js';
+import {planRoute,storedRoute,nodeFor,transport,routeLegs} from './travel-network.js';
 const innAdjectives=['Silver','Golden','Black','White','Red','Green','Grey','Copper','Iron','Ivory','Amber','Blue','Old','Royal','Wandering','Sleeping','Laughing','Dancing','Broken','Crooked','Quiet','Bold','Rusty','Lucky','Gentle','Wild','Humble','Gilded','Painted','Hollow','Hidden','Faithful'];
 const innSubjects=['Stag','Fox','Lion','Crown','Lantern','Harp','Oak','Raven','Hound','Swan','Pilgrim','Knight','Plough','Anchor','Falcon','Boar','Bear','Hare','Wolf','Ram','Bell','Shield','Spear','Rose','Thistle','Wren','Horse','Goose','Heron','Pike','Grail','Horseshoe','Sickle','Badger','Miller','Shepherd','Sailor','Archer','Abbott','Dragon','Wheel','Chalice','Cockerel','Owl','Hawk','Fisher','Merchant','Smith','Trout','Salmon','Apple','Pear','Acorn','Willow','Tower','Gate','Bridge','Barrel','Kettle','Anvil','Quill','Candle','Moon','Sun'];
 function venueName(p,type,used){if(type==='library')return p.name+' Library';let h=2166136261;for(const c of p.id)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;for(let i=0;i<2048;i++){const n=(h+i)%2048;const regional={yamamah:['Date Palm','Desert Rose','Falcon','Caravan','Oasis','Crescent','Jasmine','Acacia','Water Jar','Gazelle','Dune','Frankincense','Saffron','Sand Grouse','Fig Tree','Mountain Spring'],northreach:['Elk','Snow Hare','Pine','Mountain Goat','Wolf','Fir','Icefall','Raven','Frost','Bear','Peak','Hearth','Antler','Owl','Spruce','Ram'],valewood:['Oak','Fern','Hind','Hazel','Wren','Acorn','Fox','Willow','Ash','Thorn','Badger','Woodpecker','Ivy','Brook','Rowan','Beech'],dunmere:['Heron','Reed','Pike','Eel','Otter','Marsh','Rush','Swan','Kingfisher','Moor','Crane','Frog','Sedge','Watermill','Duck','Fen'],westmark:['Anchor','Gull','Sail','Harbor','Lighthouse','Dolphin','Tern','Herring','Cod','Compass','Ship','Oar','Cliff','Tide','Shell','Seahorse'],ashford:['Stag','Plough','Crown','Horseshoe','Wheat','Anvil','Miller','Shepherd','Harp','Knight','Bell','Rose','Hound','Barrel','Apple','Shield']};const pool=regional[String(p.region).toLowerCase()]??innSubjects;const name='The '+innAdjectives[n%32]+' '+pool[Math.floor(n/32)%pool.length]+(n>=32*pool.length?' of '+p.name:'');if(!used.has(name)){used.add(name);return name;}}return 'The '+p.name+' Lantern';}
@@ -118,7 +118,7 @@ export function turnBackPlan(w,id){
 export function reroutePlan(w,id){
  const a=w.actors[id],e=w.exploration,j=e?.journeys?.[id],r=j?.route;
  if(!a?.alive||!j||j.returning||!r?.edges?.length||!Array.isArray(r.via)||r.via.length!==r.edges.length+1)return null;
- const t=transport(w),lens=r.edges.map(i=>t.edges[i]?.length??0),sum=lens.reduce((x,y)=>x+y,0)||1;
+ const lens=routeLegs(w,r).map(l=>l.length),sum=lens.reduce((x,y)=>x+y,0)||1;
  const departed=j.departed??j.due-1,total=Math.max(1,j.due-departed),elapsed=Math.max(0,Math.min(total,w.day-departed)),walked=elapsed/total*sum;
  let k=0,run=0;while(k<lens.length&&run+1e-6<walked){run+=lens[k];k++;} // via[k]: the first place not yet passed
  const here=r.via[k],rest=planRoute(w,here,j.destination,{mode:r.mode??'foot'});if(!rest)return null;
@@ -135,7 +135,7 @@ export function reroutePlan(w,id){
 export function stopPlan(w,id){
  const a=w.actors[id],j=w.exploration?.journeys?.[id],r=j?.route;
  if(!a?.alive||!j||!r?.edges?.length||!Array.isArray(r.via)||r.via.length!==r.edges.length+1)return null;
- const t=transport(w),lens=r.edges.map(i=>t.edges[i]?.length??0),sum=lens.reduce((x,y)=>x+y,0)||1;
+ const lens=routeLegs(w,r).map(l=>l.length),sum=lens.reduce((x,y)=>x+y,0)||1;
  const departed=j.departed??j.due-1,total=Math.max(1,j.due-departed),elapsed=Math.max(0,Math.min(total,w.day-departed)),walked=elapsed/total*sum;
  if(!elapsed)return null;
  let k=0,run=0;while(k<lens.length&&run+1e-6<walked){run+=lens[k];k++;}

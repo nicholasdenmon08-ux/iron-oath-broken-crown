@@ -27,6 +27,30 @@ export function terrainRaster(width=900,height=600){
  }return pixels;
 }
 
-export function visualSettlement(x,y,id=''){let seed=0;for(const c of id)seed=Math.imul(seed,31)+c.charCodeAt(0)|0;const jx=(hash(seed,11)-.5)*5,jy=(hash(seed,23)-.5)*5;let a=Math.max(0,Math.min(300,x+jx)),b=Math.max(0,Math.min(200,y+jy));if(elevation(a,b)>100)return [a,b];let best=null,score=Infinity;for(let k=0;k<160;k++){const r=3+hash(seed,k+100)*32,t=hash(seed,k+400)*Math.PI*2,u=a+r*Math.cos(t),v=b+r*Math.sin(t);if(u<0||u>300||v<0||v>200||elevation(u,v)<150)continue;const cost=r+hash(seed,k+800)*18;if(cost<score){score=cost;best=[u,v];}}if(best)return best;return [x,y];}
+// Manor clusters (lane #23, approved 2026-12-20): a fiefdom (manor) and its three villages are drawn together.
+// Village v of manor F is generated at F + (v*.4, v*.6) (geography.js), so the cluster is known from the id and
+// canonical x/y alone; canonical coordinates are never changed. Each member keeps its usual jitter; a village
+// is drawn at most CLUSTER_SPREAD from its manor. If any member would draw on water or low coast (elevation
+// <= 100), the whole cluster moves by ONE shared displacement: the smallest (by distance, then bearing) that
+// puts every member on land. No random-angle jumps.
+const CLUSTER=/^(.*-c\d+-f\d+)(?:-v(\d+))?$/,CLUSTER_SPREAD=6,CLUSTER_VILLAGES=3,ON_LAND=100;
+const r6=v=>Math.round(v*1e6)/1e6;
+function jitterOf(id){let seed=0;for(const c of id)seed=Math.imul(seed,31)+c.charCodeAt(0)|0;return [(hash(seed,11)-.5)*5,(hash(seed,23)-.5)*5];}
+const clusterCache=new Map();
+function clusterLayout(manorId,ax,ay){
+  const key=manorId+'|'+ax+'|'+ay;let c=clusterCache.get(key);if(c)return c;
+  const jm=jitterOf(manorId),members=[[0,0]];
+  for(let v=0;v<CLUSTER_VILLAGES;v++){const jv=jitterOf(manorId+'-v'+v);let ox=r6(ax+v*.4)-ax+jv[0]-jm[0],oy=r6(ay+v*.6)-ay+jv[1]-jm[1];const d=Math.hypot(ox,oy),capped=d>CLUSTER_SPREAD-.01;if(capped){const k=(CLUSTER_SPREAD-.01)/d;ox*=k;oy*=k;}members.push([ox,oy,capped]);}
+  members[0].push(false);const mx=ax+jm[0],my=ay+jm[1],fits=(dx,dy)=>members.every(([ox,oy])=>{const u=mx+dx+ox,v=my+dy+oy;return u>=0&&u<=300&&v>=0&&v<=200&&elevation(u,v)>ON_LAND;});
+  let shift=null;if(fits(0,0))shift=[0,0];else for(let r=.5;r<=60&&!shift;r+=.5){const n=Math.max(8,Math.ceil(2*Math.PI*r/.5));for(let i=0;i<n;i++){const t=i/n*2*Math.PI,dx=r*Math.cos(t),dy=r*Math.sin(t);if(fits(dx,dy)){shift=[dx,dy];break;}}}
+  c={jm,members,shift:shift??[0,0]};clusterCache.set(key,c);return c;
+}
+function clusterPosition(x,y,id){
+  const m=CLUSTER.exec(id);if(!m)return null;const v=m[2]==null?-1:+m[2];if(v>=CLUSTER_VILLAGES)return null;
+  const ax=v<0?r6(x):r6(x-v*.4),ay=v<0?r6(y):r6(y-v*.6),c=clusterLayout(m[1],ax,ay),o=c.members[v+1];
+  if(c.shift[0]===0&&c.shift[1]===0&&!o[2]){const j=jitterOf(id);return [x+j[0],y+j[1]];} // unmoved: exactly the usual jitter
+  return [ax+c.jm[0]+c.shift[0]+o[0],ay+c.jm[1]+c.shift[1]+o[1]];
+}
+export function visualSettlement(x,y,id=''){const cl=clusterPosition(x,y,id);if(cl)return cl;let seed=0;for(const c of id)seed=Math.imul(seed,31)+c.charCodeAt(0)|0;const jx=(hash(seed,11)-.5)*5,jy=(hash(seed,23)-.5)*5;let a=Math.max(0,Math.min(300,x+jx)),b=Math.max(0,Math.min(200,y+jy));if(elevation(a,b)>100)return [a,b];let best=null,score=Infinity;for(let k=0;k<160;k++){const r=3+hash(seed,k+100)*32,t=hash(seed,k+400)*Math.PI*2,u=a+r*Math.cos(t),v=b+r*Math.sin(t);if(u<0||u>300||v<0||v>200||elevation(u,v)<150)continue;const cost=r+hash(seed,k+800)*18;if(cost<score){score=cost;best=[u,v];}}if(best)return best;return [x,y];}
 
 export function routeTerrain(a,b){const points=[a];const n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3));for(let i=1;i<n;i++){const t=i/n,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;let best=[x,y],cost=Infinity;for(let dx=-6;dx<=6;dx+=2)for(let dy=-6;dy<=6;dy+=2){const u=x+dx,v=y+dy;if(u<0||u>300||v<0||v>200)continue;const h=elevation(u,v),score=(h<35?10000:0)+h/180+Math.hypot(dx,dy)*1.5+Math.hypot(u-points.at(-1)[0],v-points.at(-1)[1])*.5;if(score<cost){cost=score;best=[u,v];}}points.push(best);}points.push(b);return points;}

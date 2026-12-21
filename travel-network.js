@@ -156,13 +156,37 @@ export function routeGeometry(w, route) {
 }
 // The same route in world (visual) coordinates, for positions along it.
 export function routePoints(w, route) {
-  const t = transport(w), coords = [];
-  (route?.edges ?? []).forEach((i, k) => {
-    const e = t.edges[i]; if (!e) return;
-    const pts = e.a === route.via?.[k] ? e.pts : [...e.pts].reverse();
-    for (const p of pts) if (!coords.length || coords.at(-1)[0] !== p[0] || coords.at(-1)[1] !== p[1]) coords.push(p);
-  });
+  const coords = [];
+  for (const {pts} of routeLegs(w, route)) for (const p of pts) if (!coords.length || coords.at(-1)[0] !== p[0] || coords.at(-1)[1] !== p[1]) coords.push(p);
   return coords;
+}
+// A stored route's legs on the current network, each {pts, length} oriented along the journey. A stored edge
+// index is used while it still joins via[k] and via[k+1]. If the network has been rebuilt since departure
+// (indices shift when settlements are drawn elsewhere), the leg follows today's road between the same two
+// places: the direct edge, else the shortest road between them. The places, the order and the arrival day of
+// a journey under way never change; only the drawn line follows the map.
+export function routeLegs(w, route) {
+  const t = transport(w), via = Array.isArray(route?.via) && route.via.length === (route?.edges?.length ?? 0) + 1 ? route.via : null, out = [];
+  (route?.edges ?? []).forEach((i, k) => {
+    const e = t.edges[i];
+    if (e && (!via || (e.a === via[k] && e.b === via[k + 1]) || (e.b === via[k] && e.a === via[k + 1]))) { out.push({pts: e.a === route.via?.[k] ? e.pts : [...e.pts].reverse(), length: e.length}); return; }
+    if (!via || !t.byId.has(via[k]) || !t.byId.has(via[k + 1])) return;
+    const path = shortestRoad(t, via[k], via[k + 1]);
+    if (path) { const pts = []; for (const {e: x, forward} of path) for (const p of forward ? x.pts : [...x.pts].reverse()) if (!pts.length || pts.at(-1)[0] !== p[0] || pts.at(-1)[1] !== p[1]) pts.push(p); out.push({pts, length: path.reduce((s, q) => s + q.e.length, 0)}); return; }
+    const a = t.byId.get(via[k]), b = t.byId.get(via[k + 1]); out.push({pts: [[a.x, a.y], [b.x, b.y]], length: Math.hypot(a.x - b.x, a.y - b.y)});
+  });
+  return out;
+}
+// Shortest road (by length) between two nodes: a list of {e, forward} steps, or null.
+function shortestRoad(t, from, to) {
+  const dist = new Map([[from, 0]]), back = new Map(), done = new Set(), open = [[0, from]];
+  while (open.length) {
+    let m = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[m][0]) m = i;
+    const [d, n] = open.splice(m, 1)[0]; if (done.has(n)) continue; done.add(n);
+    if (n === to) { const steps = []; for (let c = to; c !== from; c = back.get(c).prev) steps.unshift(back.get(c).step); return steps; }
+    for (const step of t.adj.get(n) ?? []) { if (step.e.cls === 'sea' && !(n === from || step.to === to)) continue; const nd = d + step.e.length; if (nd < (dist.get(step.to) ?? Infinity)) { dist.set(step.to, nd); back.set(step.to, {prev: n, step}); open.push([nd, step.to]); } }
+  }
+  return null;
 }
 // Share of a stored journey or march completed today (0 at departure, 1 on arrival).
 export const routeProgress = (w, t) => t?.departed == null ? null : Math.max(0, Math.min(1, (w.day - t.departed) / Math.max(1, t.due - t.departed)));
@@ -170,7 +194,7 @@ export const routeProgress = (w, t) => t?.departed == null ? null : Math.max(0, 
 // journeys without a stored road. Used for "near X" and to post letters from where the traveller is.
 export function journeyPlace(w, j) {
   const r = j?.route, via = r?.via; if (!r?.edges?.length || !Array.isArray(via) || via.length !== r.edges.length + 1) return null;
-  const t = transport(w), lens = r.edges.map(i => t.edges[i]?.length ?? 0), sum = lens.reduce((x, y) => x + y, 0) || 1, f = routeProgress(w, j) ?? 0;
+  const lens = routeLegs(w, r).map(l => l.length), sum = lens.reduce((x, y) => x + y, 0) || 1, f = routeProgress(w, j) ?? 0;
   let run = 0, near = via[0];
   for (let k = 0; k < lens.length; k++) { run += lens[k]; if (run / sum <= f + 1e-9) near = via[k + 1]; else break; }
   return near;
