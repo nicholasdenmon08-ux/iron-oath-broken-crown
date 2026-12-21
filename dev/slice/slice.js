@@ -237,6 +237,7 @@ async function build3d(loaded, corridor) {
         { vec3 p = pow(max(diffuseColor.rgb, vec3(0.)), vec3(1. / 2.2)); float mx = max(p.r, max(p.g, p.b)), sat = mx > 0. ? (mx - min(p.r, min(p.g, p.b))) / mx : 0.;
           wS = smoothstep(.05, .15, p.r - p.b) * (1. - smoothstep(.6, .75, sat)) * smoothstep(.25, .4, mx);
           vec3 sc = texture2D(tStone, suv.zy).rgb * sbw.x + texture2D(tStone, suv.xz).rgb * sbw.y + texture2D(tStone, suv.xy).rgb * sbw.z;
+          sc = mix(vec3(dot(sc, vec3(.2126, .7152, .0722))), sc, ${f3(CS.sat)});
           sArm = texture2D(tStoneArm, suv.zy) * sbw.x + texture2D(tStoneArm, suv.xz) * sbw.y + texture2D(tStoneArm, suv.xy) * sbw.z;
           float k = clamp(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) / ${f3(CS.ref)}, ${f3(CS.shade[0])}, ${f3(CS.shade[1])});
           diffuseColor.rgb = mix(diffuseColor.rgb, sc * vec3(${CS.tint.map(f3).join(', ')}) * k * mix(1., sArm.r, .8), wS); }`;
