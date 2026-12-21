@@ -246,3 +246,72 @@ export function roadDistance(pts, reach = 48) {
     return best;
   };
 }
+
+// ---------- round 3 (lane #27c): the sky, fog and light follow the server's weather ----------
+// Round 2 drew rain and storm streaks under a clear blue Sky shader. Under any falling or obscuring weather the
+// physical sky is replaced by a flat two-tone dome (zenith -> horizon, the horizon equal to the fog colour so the land
+// melts into it), the fog thickens, and the sun and fill are scaled down. Clear and drought keep the physical sky.
+// `light` scales the sky fill and the party lights, `sun` the directional sun; colours are display hex.
+export const WEATHER_SKY = Object.freeze({
+  rain: {zenith: 0x7b838a, horizon: 0x9da3a8, fog: 0x9aa0a5, fogDensity: .0036, light: .62, sun: .35, exposure: .95},   // overcast grey
+  storm: {zenith: 0x29313a, horizon: 0x48525c, fog: 0x434c56, fogDensity: .0048, light: .4, sun: .12, exposure: .9, lightning: true}, // dark slate
+  snow: {zenith: 0xc4c9ce, horizon: 0xe4e7ea, fog: 0xdde1e5, fogDensity: .0034, light: .95, sun: .4, exposure: 1},      // white-grey
+  fog: {zenith: 0xaab0b4, horizon: 0xc2c6c8, fog: 0xbdc1c3, fogDensity: .0085, light: .78, sun: .2, exposure: 1},        // dense fog
+});
+// The game phase darkens the weather colours (a wet night is near black, a wet evening dimmer than noon).
+export const WEATHER_PHASE = Object.freeze({day: 1, morning: 1, midday: 1, afternoon: 1, dawn: .62, evening: .55, night: .16});
+const scaleHex = (hex, k) => [16, 8, 0].reduce((o, s) => o | (Math.max(0, Math.min(255, Math.round(((hex >> s) & 255) * k))) << s), 0);
+export function skyFor(phase, condition, tierName = 'high') {
+  const w = Object.hasOwn(WEATHER_SKY, condition ?? '') ? WEATHER_SKY[condition] : null;
+  if (!w) return {mode: 'physical', condition: condition ?? 'clear', light: 1, sun: 1, lightning: false};
+  const k = WEATHER_PHASE[phase] ?? 1;
+  return {mode: 'flat', condition, zenith: scaleHex(w.zenith, k), horizon: scaleHex(w.horizon, k), fog: scaleHex(w.fog, k), fogDensity: w.fogDensity,
+    light: w.light, sun: w.sun, exposure: w.exposure, lightning: !!w.lightning && tierName === 'high'};
+}
+// A rare lightning flash (storm, High tier only): a deterministic schedule of short double flashes, one every
+// 14-32 s, so a capture is reproducible. Returns the flash strength 0..1 at time t (seconds).
+export function lightningFlash(t, seed = 1) {
+  if (!(t >= 0)) return 0;
+  let start = 6, i = 0; const r = rng('lightning:' + seed);
+  while (start + 1 < t && i++ < 10000) start += 14 + r() * 18;
+  const d = t - start; if (d < 0 || d > .45) return 0;
+  return d < .08 ? 1 : d < .16 ? .15 : d < .24 ? .75 : Math.max(0, .75 * (1 - (d - .24) / .21));
+}
+
+// ---------- round 3: shots defined by a target keep it inside the frustum at any aspect ----------
+// A station names what it frames (corners in stage metres, y absolute). fitShot keeps the station's direction, then
+// widens the vertical FOV up to maxFov (65: wider reads as a fisheye), and if that is not enough pulls the camera straight back until every corner
+// is inside the frustum (with a margin). A landscape shot that already fits is returned unchanged.
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export function frustumNeed(eye, at, corners, aspect) {
+  const f = norm(sub(at, eye)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f); let need = 0;
+  for (const c of corners) { const v = sub(c, eye), z = dot(v, f); if (z <= .2) return Infinity; need = Math.max(need, Math.abs(dot(v, u)) / z, Math.abs(dot(v, r)) / z / aspect); }
+  return 2 * Math.atan(need) * 180 / Math.PI; // the vertical FOV (degrees) that just contains every corner
+}
+export function fitShot(s, {aspect, corners, ground = () => 0, maxFov = 65, margin = 1.06, maxBack = 120, step = .5}) {
+  if (!corners?.length || !(aspect > 0)) return {...s, fit: null};
+  const eyeOf = (p, h) => [p[0], ground(p[0], p[1]) + h, p[1]], dx = s.look[0] - s.pos[0], dz = s.look[1] - s.pos[1], l = Math.hypot(dx, dz) || 1, back = [-dx / l, -dz / l];
+  const need = b => { const p = [s.pos[0] + back[0] * b, s.pos[1] + back[1] * b], q = [s.look[0] + back[0] * b, s.look[1] + back[1] * b]; const eye = eyeOf(p, s.h), at = [q[0], ground(s.look[0], s.look[1]) + s.lookH, q[1]];
+    const v = frustumNeed(eye, at, corners, aspect); return {p, q, fov: v < 180 ? 2 * Math.atan(Math.tan(v * Math.PI / 360) * margin) * 180 / Math.PI : Infinity}; };
+  let b = 0, n = need(0);
+  while (n.fov > maxFov && b < maxBack) { b += step; n = need(b); }
+  const fov = Math.max(s.fov, Math.min(maxFov, n.fov));
+  return {...s, pos: n.p, look: n.q, fov, fit: {back: b, fov, need: Math.round(n.fov * 10) / 10, fits: n.fov <= maxFov, aspect: Math.round(aspect * 1000) / 1000}};
+}
+// The corners of an upright box: centre [x, z], `along` unit [x, z], half sizes along and across, y from y0 to y1.
+export function boxCorners(centre, along, halfAlong, halfAcross, y0, y1) {
+  const a = along, c = [-along[1], along[0]], out = [];
+  for (const sa of [-1, 1]) for (const sc of [-1, 1]) for (const y of [y0, y1]) out.push([centre[0] + a[0] * halfAlong * sa + c[0] * halfAcross * sc, y, centre[1] + a[1] * halfAlong * sa + c[1] * halfAcross * sc]);
+  return out;
+}
+// What each station frames. The gate: the inner mouth of the Kenney tower-square-arch (0.93 x 1.01 tiles; opening
+// +-0.255 tile, apex 0.80 tile), jambs included and the arch to just above its apex, so S1 looks out THROUGH the gate.
+// S5: the castle front (gatehouse and the wall either side). S4 and S6: the party (rider and horse when mounted).
+export const GATE_ARCH = Object.freeze({mouth: .465, halfWidth: .465, top: .9});
+export function stationTarget(id, {castle, gateDir, party, partyDir = gateDir, mounted = false, base = 0, partyBase = base}) {
+  if (id === 'S1') { const x = 4.5 * TILE - GATE_ARCH.mouth * TILE; return boxCorners([castle[0] + gateDir[0] * x, castle[1] + gateDir[1] * x], gateDir, .01, GATE_ARCH.halfWidth * TILE, base, base + GATE_ARCH.top * TILE); }
+  if (id === 'S5') return boxCorners([castle[0] + gateDir[0] * 4.5 * TILE, castle[1] + gateDir[1] * 4.5 * TILE], gateDir, .5, 2 * TILE, base, base + 3 * TILE);
+  if ((id === 'S4' || id === 'S6') && party) return boxCorners(party, partyDir, mounted ? 1.3 : .35, mounted ? .55 : .45, partyBase, partyBase + (mounted ? 3.0 : 1.9));
+  return null;
+}

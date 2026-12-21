@@ -34,8 +34,12 @@ const S = {snap: null, receivedAt: 0, exploration: null, people: [], dismissed: 
 async function refresh() {
   const [scene, ex] = await Promise.all([api('/travel/scene'), api('/exploration').catch(() => null)]);
   S.receivedAt = Date.now(); S.exploration = ex;
-  if (!scene.travelling) { if (S.snap && !S.ended) S.snap = {...S.snap, presentation: {...S.snap.presentation, moving: false}, journey: {...S.snap.journey, motion: undefined, progress: 1}}; S.ended = !!S.snap; }
-  else { S.snap = scene; S.ended = false; }
+  if (!scene.travelling) { if (S.snap && !S.ended) S.snap = {...S.snap, presentation: {...S.snap.presentation, moving: false}, journey: {...S.snap.journey, motion: undefined, progress: 1}}; S.ended = !!S.snap;
+    // Round 3 (#27c): after arrival the scene carries no weather, and round 2 kept the last travelling day's sky (a
+    // storm over a dry day's dialogue). The player's own /state gives today's day and the weather of the region they
+    // are in now: the same region and day the road-encounter dialogue reads.
+    if (S.snap) { const st = await api('/state').catch(() => null); if (st?.weather?.condition) S.snap = {...S.snap, day: st.day ?? S.snap.day, weather: {...S.snap.weather, condition: st.weather.condition, season: st.weather.season ?? S.snap.weather.season}, journey: {...S.snap.journey, region: st.region?.id ?? S.snap.journey.region}, weatherSource: 'state'}; } }
+  else { S.snap = {...scene, weatherSource: 'scene'}; S.ended = false; }
   S.people = C.visiblePeople(S.snap, ex).filter(p => !S.dismissed.has(p.key));
   slice.onRefresh?.();
 }
@@ -182,7 +186,8 @@ async function build3d(loaded, corridor) {
     const L = C.LOOKS[C.lightSet(snap0.light.phase, snap0.weather.condition)] ?? C.LOOKS.day, tmp = new THREE.HemisphereLight(L.sky, L.ground, 2.4);
     const sp = C.serverPoint(snap0, C.serverNow(snap0, S.receivedAt, Date.now())), a = C.pointAlong(route, C.nearestOnPoly(route, st([sp.x, sp.y])).at);
     const c = C.cameraFor(S.camera, a.p, a.dir, {mounted: snap0.journey.mode === 'mounted'});
-    world.add(tmp); world.background = new THREE.Color(L.fog); world.fog = new THREE.FogExp2(L.fog, L.fogDensity);
+    const W0 = C.skyFor(snap0.light.phase, snap0.weather.condition, TIER_NAME);
+    world.add(tmp); world.background = new THREE.Color(W0.mode === 'flat' ? W0.horizon : L.fog); world.fog = new THREE.FogExp2(W0.mode === 'flat' ? W0.fog : L.fog, W0.mode === 'flat' ? W0.fogDensity : L.fogDensity);
     renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = c.fov; camera.updateProjectionMatrix();
     camera.position.set(c.pos[0], height(c.pos[0], c.pos[1]) + c.h, c.pos[1]); camera.lookAt(c.look[0], height(c.look[0], c.look[1]) + c.lookH, c.look[1]);
     renderer.render(world, camera); world.remove(tmp); world.background = null;
@@ -346,6 +351,14 @@ async function build3d(loaded, corridor) {
   }
   // ---------- sky, sun, fill, fog (round 4 looks) ----------
   const sky = new Sky(); sky.scale.setScalar(T.far * 2.2); world.add(sky);
+  // Round 3 (#27c): under rain, storm, snow and fog the physical sky is hidden and this flat two-tone dome (C.skyFor)
+  // follows the camera; its horizon is the fog colour. `flash` brightens it for a lightning stroke (storm, High only).
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(T.far * 2, 32, 16), new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: {zenith: {value: new THREE.Color()}, horizon: {value: new THREE.Color()}, flash: {value: 0}},
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform vec3 zenith, horizon; uniform float flash; varying vec3 vP; void main(){ vec3 c = mix(horizon, zenith, smoothstep(-.02, .55, vP.y)); gl_FragColor = vec4(c + flash * vec3(.55, .58, .66) * smoothstep(-.05, .4, vP.y), 1.); }'}));
+  dome.renderOrder = -1; dome.frustumCulled = false; dome.visible = false; world.add(dome);
+  let W = C.skyFor('day', 'clear', TIER_NAME);
   const sun = new THREE.DirectionalLight(0xffffff, 2), hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1), bounce = new THREE.DirectionalLight(0xffffff, 0); world.add(sun, sun.target, hemi, bounce, bounce.target);
   const partyKey = new THREE.PointLight(0xfff0e0, 0, 9, 2), partyRim = new THREE.PointLight(0xffffff, 0, 9, 2); world.add(partyKey, partyRim);
   sun.castShadow = T.shadow > 0; if (T.shadow > 0) sun.shadow.mapSize.set(T.shadow, T.shadow); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04;
@@ -393,15 +406,17 @@ async function build3d(loaded, corridor) {
     sunInfo = C.sunAt(hour, snap.weather.season ?? 'spring'); const d = new THREE.Vector3(...sunInfo.dir);
     const u = sky.material.uniforms; u.sunPosition.value.copy(d); u.turbidity.value = L.turbidity; u.rayleigh.value = L.rayleigh;
     const lift = Math.max(0, Math.sin(Math.max(0, sunInfo.elevation) * Math.PI / 180));
-    sun.color.setHex(L.sun); sun.intensity = L.sunLux * (set === 'overcast' ? 1 : Math.min(1, .25 + lift * 2.2)); sun.userData.dir = d;
+    sun.color.setHex(L.sun); W = C.skyFor(snap.light.phase, snap.weather.condition, TIER_NAME); sky.visible = W.mode === 'physical'; dome.visible = !sky.visible;
+    if (dome.visible) { dome.material.uniforms.zenith.value.setHex(W.zenith); dome.material.uniforms.horizon.value.setHex(W.horizon); }
+    sun.intensity = L.sunLux * (set === 'overcast' ? 1 : Math.min(1, .25 + lift * 2.2)) * W.sun; sun.userData.dir = d;
     hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.ground); hemi.intensity = L.fill;
     bounce.color.setHex(L.ground).lerp(new THREE.Color(L.sun), .35); bounce.intensity = L.bounce ?? 0; bounce.userData.dir = new THREE.Vector3(-d.x, 0, -d.z).normalize().setY(.35).normalize();
     partyKey.intensity = L.partyKey; partyRim.color.setHex(L.sun); partyRim.intensity = L.partyRim; passageLight.intensity = L.passage;
-    world.fog = new THREE.FogExp2(L.fog, L.fogDensity); applyExposure();
+    world.fog = W.mode === 'flat' ? new THREE.FogExp2(W.fog, W.fogDensity) : new THREE.FogExp2(L.fog, L.fogDensity); world.background = W.mode === 'flat' ? new THREE.Color(W.horizon) : null; applyExposure();
     if (grade) Object.assign(grade.material.uniforms, {warm: {value: L.warm}, cool: {value: L.cool}, sat: {value: L.sat}});
     buildPrecip(); if (precip) precip.mat.uniforms.uOpacity.value = C.PRECIP[precip.kind].opacity * (set === 'night' ? .45 : 1);
   }
-  function applyExposure() { const e = C.exposureFor(set, inPassage); renderer.toneMappingExposure = e; if (grade) grade.material.uniforms.exposure.value = e; const q = C.passageLights(C.LOOKS[set] ?? C.LOOKS.day, inPassage); partyKey.intensity = q.partyKey; partyRim.intensity = q.partyRim; hemi.intensity = q.fill; }
+  function applyExposure() { const e = C.exposureFor(set, inPassage) * (W.exposure ?? 1); renderer.toneMappingExposure = e; if (grade) grade.material.uniforms.exposure.value = e; const q = C.passageLights(C.LOOKS[set] ?? C.LOOKS.day, inPassage); partyKey.intensity = q.partyKey * W.light; partyRim.intensity = q.partyRim * W.light; hemi.intensity = q.fill * W.light; hemi.userData.base = hemi.intensity; }
   function focusShadow(p) { const d = sun.userData.dir; sun.target.position.set(p[0], height(p[0], p[1]), p[1]); sun.position.copy(sun.target.position).addScaledVector(d, 600); const c = sun.shadow.camera, h = T.shadowBox / 2; Object.assign(c, {left: -h, right: h, top: h, bottom: -h, near: 10, far: 1400}); c.updateProjectionMatrix(); bounce.target.position.copy(sun.target.position); bounce.position.copy(sun.target.position).addScaledVector(bounce.userData.dir, 300); }
   applyLight();
   // ---------- the path follower: the drawn party eases towards the server's point on the real road ----------
@@ -418,13 +433,19 @@ async function build3d(loaded, corridor) {
     const was = inPassage; inPassage = Math.hypot(camera.position.x - gate[0], camera.position.z - gate[1]) < 6; if (was !== inPassage) applyExposure();
   }
   slice.onCamera = () => { camInit = false; stamp(); };
-  slice.setStation = async id => { const s = C.riderStation(C.stations({road: route, castle, town, party: [party.position.x, party.position.z], castleRadius: R})[id], id, mounted, [party.position.x, party.position.z]); if (!s) throw Error('unknown station ' + id); station = id; stationOffset = ['S3', 'S4', 'S6'].includes(id) ? {...s, pos: [s.pos[0] - party.position.x, s.pos[1] - party.position.z], look: [s.look[0] - party.position.x, s.look[1] - party.position.z]} : null; hero.root.visible = true; setCamera(s, true); focusShadow(id === 'S1' ? C.pointAlong(route, R + 25).p : [party.position.x, party.position.z]); stamp(); await frames(4); return {id, name: s.name}; };
+  // Round 3 (#27c): a station that frames a target (S1 the gate mouth, S5 the castle front, S4 and S6 the party) is
+  // fitted to the current aspect (C.fitShot): wider FOV first, then straight back, so a portrait phone keeps the gate.
+  let fitted = null;
+  const fitStation = (id, s) => { const pp = [party.position.x, party.position.z], pd = [Math.sin(party.rotation.y), Math.cos(party.rotation.y)];
+    const corners = C.stationTarget(id, {castle, gateDir: gd, party: pp, partyDir: pd, mounted, base: castleFlat - .3, partyBase: height(pp[0], pp[1])});
+    const f = C.fitShot(s, {aspect: camera.aspect, corners, ground: height}); fitted = f.fit ? {id, ...f.fit} : null; return f; };
+  slice.setStation = async id => { const s0 = C.riderStation(C.stations({road: route, castle, town, party: [party.position.x, party.position.z], castleRadius: R})[id], id, mounted, [party.position.x, party.position.z]); if (!s0) throw Error('unknown station ' + id); const s = fitStation(id, s0); station = id; stationOffset = ['S3', 'S4', 'S6'].includes(id) ? {...s, pos: [s.pos[0] - party.position.x, s.pos[1] - party.position.z], look: [s.look[0] - party.position.x, s.look[1] - party.position.z]} : null; hero.root.visible = true; setCamera(s, true); focusShadow(id === 'S1' ? C.pointAlong(route, R + 25).p : [party.position.x, party.position.z]); stamp(); await frames(4); return {id, name: s.name, fit: fitted}; };
   slice.freeCamera = () => { station = null; stationOffset = null; camInit = false; stamp(); };
   // round 2 (captures): a fixed close view of the i-th drawn person, 3 m off their shoulder; null when nobody is drawn
   slice.viewPerson = async (i = 0) => { const f = [...figures.values()][i]; if (!f) return null; const p = f.root.position; station = 'person'; stationOffset = null;
     camera.position.set(p.x + 2.2, p.y + 1.7, p.z + 2.2); camera.fov = 45; camera.updateProjectionMatrix(); camera.lookAt(p.x, p.y + 1.1, p.z); stamp(); await frames(4); return {key: f.person.key, preset: f.preset}; };
   // ---------- loop ----------
-  function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (rt) { const pr = renderer.getPixelRatio(); rt.setSize(Math.round(w * pr), Math.round(h * pr)); } }
+  function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (rt) { const pr = renderer.getPixelRatio(); rt.setSize(Math.round(w * pr), Math.round(h * pr)); } if (station && C.STATION_IDS.includes(station)) slice.setStation(station); }
   addEventListener('resize', resize); resize();
   const frames = n => new Promise(r => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
   function render() { renderer.info.reset(); if (rt) { renderer.setRenderTarget(rt); renderer.render(world, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam); } else renderer.render(world, camera); }
@@ -447,6 +468,7 @@ async function build3d(loaded, corridor) {
     if (!station) { setCamera(C.cameraFor(S.camera, a.p, dir, {mounted})); hero.root.visible = S.camera !== 'first'; if (horse) horse.root.visible = true; if (n % 30 === 0) focusShadow(a.p); }
     _v.subVectors(camera.position, party.position).setY(0); if (_v.lengthSq() < 1e-6) _v.set(1, 0, 0); _v.normalize();
     if (precip) { precip.mat.uniforms.uTime.value = t; precip.mat.uniforms.uCam.value.copy(camera.position); }
+    if (dome.visible) { dome.position.copy(camera.position); const fl = W.lightning && !FREEZE ? C.lightningFlash(t, corridor.id.length) : 0; dome.material.uniforms.flash.value = fl; hemi.intensity = (hemi.userData.base ?? hemi.intensity) * (1 + 2.5 * fl); slice.lastFlash = fl > 0 ? t : slice.lastFlash; }
     partyKey.position.copy(party.position).addScaledVector(_v, 2.5).setY(party.position.y + 1.8); partyRim.position.copy(party.position).addScaledVector(_v, -2.2).setY(party.position.y + 2.6);
   }
   function frame(t) {
@@ -461,8 +483,8 @@ async function build3d(loaded, corridor) {
   }
   function stamp() {
     const snap = S.snap, j = snap.journey, hour = C.fractionalHour(snap), p = snap.presentation ?? {};
-    $('what').textContent = `Lane #27 vertical slice \u00b7 ${corridor.label} \u00b7 ${tier.name} [${TIER_PICK.reason}] (WebGL2) \u00b7 ${station ? station + ' ' + (C.STATION_NAMES[station] ?? 'close view') : S.camera === 'first' ? 'first person' : 'third person'} \u00b7 ${mounted ? 'mounted' : 'on foot'}`;
-    $('truth').textContent = `server: day ${snap.day} \u00b7 ${hour.toFixed(2)} h ${snap.light.phase} \u00b7 ${snap.weather.condition}/${snap.weather.season} \u00b7 light ${set} \u00b7 sun ${sunInfo.elevation.toFixed(1)}\u00b0 \u00b7 progress ${(j.progress * 100).toFixed(1)}% \u2192 ${j.destinationName ?? '?'}${S.ended ? ' (journey ended)' : ''} \u00b7 pace ${p.moving ? (p.walkSpeed * (p.animationRate || 1)).toFixed(2) + ' m/s' : 'resting'} \u00b7 stage ${STAGE.toFixed(0)} m/unit${onCorridor ? '' : ' \u00b7 NOT ON CORRIDOR'} \u00b7 castle ${castleProxy ? 'PROXY (kit models unavailable)' : 'Kenney kit'} \u00b7 town ${townCount} Quaternius pieces \u00b7 figure ${hero.glb ? 'GLB' : 'MANNEQUIN placeholder'} \u00b7 crowd ${figures.size}${crowdCapped ? ' (+' + crowdCapped + ' in panel only)' : ''} \u00b7 ${precip ? precip.kind + ' ' + precip.drops + ' streaks' : 'no precipitation drawn'} \u00b7 road ${slice.road?.surface ?? '?'}${mounted ? ' \u00b7 horse ' + (horse.mixer ? 'GLB' : 'PROXY placeholder') : ''} \u00b7 ${FREEZE ? 'frozen snapshot' : 'live'} \u00b7 build ${BUILD}`;
+    $('what').textContent = `Lane #27 vertical slice \u00b7 ${corridor.label} \u00b7 ${tier.name} [${TIER_PICK.reason}] (WebGL2) \u00b7 ${station ? station + ' ' + (C.STATION_NAMES[station] ?? 'close view') + (fitted?.id === station && (fitted.back > 0 || fitted.fov > 0) ? ` (fitted to ${fitted.aspect}: fov ${fitted.fov.toFixed(0)}\u00b0, back ${fitted.back} m)` : '') : S.camera === 'first' ? 'first person' : 'third person'} \u00b7 ${mounted ? 'mounted' : 'on foot'}`;
+    $('truth').textContent = `server: day ${snap.day} \u00b7 ${hour.toFixed(2)} h ${snap.light.phase} \u00b7 ${snap.weather.condition}/${snap.weather.season}${snap.weatherSource === 'state' ? ' (today, from /state)' : ''} \u00b7 sky ${W.mode === 'flat' ? W.condition + ' dome' : 'physical'} \u00b7 light ${set} \u00b7 sun ${sunInfo.elevation.toFixed(1)}\u00b0 \u00b7 progress ${(j.progress * 100).toFixed(1)}% \u2192 ${j.destinationName ?? '?'}${S.ended ? ' (journey ended)' : ''} \u00b7 pace ${p.moving ? (p.walkSpeed * (p.animationRate || 1)).toFixed(2) + ' m/s' : 'resting'} \u00b7 stage ${STAGE.toFixed(0)} m/unit${onCorridor ? '' : ' \u00b7 NOT ON CORRIDOR'} \u00b7 castle ${castleProxy ? 'PROXY (kit models unavailable)' : 'Kenney kit'} \u00b7 town ${townCount} Quaternius pieces \u00b7 figure ${hero.glb ? 'GLB' : 'MANNEQUIN placeholder'} \u00b7 crowd ${figures.size}${crowdCapped ? ' (+' + crowdCapped + ' in panel only)' : ''} \u00b7 ${precip ? precip.kind + ' ' + precip.drops + ' streaks' : 'no precipitation drawn'} \u00b7 road ${slice.road?.surface ?? '?'}${mounted ? ' \u00b7 horse ' + (horse.mixer ? 'GLB' : 'PROXY placeholder') : ''} \u00b7 ${FREEZE ? 'frozen snapshot' : 'live'} \u00b7 build ${BUILD}`;
   }
   // ---------- warm-up behind the veil (as #26 round 3) ----------
   await syncPeople(); focusShadow([party.position.x, party.position.z]);
@@ -475,7 +497,7 @@ async function build3d(loaded, corridor) {
   $('veil').hidden = true; stamp(); requestAnimationFrame(frame); slice.timings.ready = Math.round(performance.now() - T0);
   if (q.get('station')) await slice.setStation(q.get('station'));
   slice.info = () => ({view: '3d', tier: tier.name, stage: STAGE, mounted, camera: S.camera, station, onCorridor, routeLen: Math.round(routeLen), drawnAt: Math.round(drawnAt * 10) / 10, targetAt: Math.round(targetAt * 10) / 10, gait: gaitNow.gait, speed: gaitNow.speed,
-    set, phase: S.snap.light.phase, condition: S.snap.weather.condition, hour: C.fractionalHour(S.snap), progress: S.snap.journey.progress, ended: S.ended, castleProxy, townCount, figure: hero.glb ?? 'mannequin', clips: hero.clips ?? null, horse: horse ? (horse.mixer ? 'glb' : 'proxy') : null,
+    set, phase: S.snap.light.phase, condition: S.snap.weather.condition, sky: {mode: W.mode, condition: W.condition, fogDensity: W.fogDensity ?? null, lightning: W.lightning}, scene: {day: S.snap.day, region: S.snap.journey?.region ?? null, condition: S.snap.weather.condition, source: S.snap.weatherSource ?? 'scene'}, fit: fitted, aspect: Math.round(camera.aspect * 1000) / 1000, hour: C.fractionalHour(S.snap), progress: S.snap.journey.progress, ended: S.ended, castleProxy, townCount, figure: hero.glb ?? 'mannequin', clips: hero.clips ?? null, horse: horse ? (horse.mixer ? 'glb' : 'proxy') : null,
     people: slice.people(), figures: figures.size, crowd: [...figures.values()].map(f => f.preset), crowdCapped, tierReason: TIER_PICK.reason, precipitation: precip ? {kind: precip.kind, drops: precip.drops} : null, road: slice.road, stoneGraded: gradedMats.size, firstFrameMs: slice.firstFrameMs, merged: slice.merged, timings: slice.timings, shadows: renderer.shadowMap.enabled, missingModels: [...missing], inPassage, gpu, decor: slice.decor, cameraPos: camera.position.toArray().map(v => Math.round(v * 10) / 10), partyPos: party.position.toArray().map(v => Math.round(v * 10) / 10)});
   slice.measure = async (n0 = 300) => { times.length = 0; await frames(n0); return {...C.frameStats(times, tier.fps), headless: HEADLESS, gpu, tier: tier.name}; };
   slice.frames = frames;
