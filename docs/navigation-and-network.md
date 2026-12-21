@@ -128,3 +128,9 @@ Rowan approved this reversible visual follow-up (mailbox 7905164347). It is disp
   - All other names follow by priority and collision, avoiding the key names, kingdom names, movers and glyphs.
   - On a phone continent view, names are 11 px with a heavier ink edge, and glyph keep-outs and padding are wider. No type of place is hidden outright.
 - **Yamamah glyphs.** Parapets, crenels and doorways use Yamamah's own timber colour (`regional-styles.js`). Every glyph has a dark outer edge under the parchment halo.
+- **Honeycomb.** The capture batch showed that the honeycomb at kingdom and local zoom is the painted furlong hedgerows (`atlas-paint.js`, a closed dark Voronoi net), not the realm tint. In paint v5:
+  - only about half of the furlongs are hedged; the rest meet at a pale balk;
+  - hedges are broken and uneven along their length, and lighter.
+
+  The cache keys are now `raster.png?v=8` and `raster-tile ?v=5`. This was checked offline with `paintExtent` at detail-tile resolution, not yet in a browser.
+- **Coast staircase.** The painted coast in both the tiles and the raster is smooth when rendered offline. The staircase seen at local zoom therefore comes from a client overlay; the realm tint is ruled out because it was masked and looked identical. The open candidates are the season ground layer's raster sea mask and the DEM hillshade. This needs one more capture to settle.
