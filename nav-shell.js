@@ -191,6 +191,15 @@ body.ioMapFirst .ioCrumb .ioWhere{display:none}
 body.ioMapFirst .ioCrumb .ioIconBtn{border:0;min-height:28px}
 .ioResume{position:fixed;z-index:46;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:min(80vw,420px);padding:8px 8px 8px 16px;border:1px solid #8d7142;border-radius:20px;background:#1b1711f2;color:var(--io-parch);font:14px system-ui;box-shadow:0 6px 20px #000a}
 .ioResume[hidden]{display:none}
+/* Lane 34: #status (join story, errors) sits in flow before #main; under the shell it hid beneath the fixed bar and pushed
+   every page down. Show it as a fixed, dismissible card below the bar/breadcrumb instead; empty, it takes no space. */
+body.ioShell #status:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0;padding:0}
+body.ioShell #status:not(:empty){position:fixed;z-index:47;top:110px;left:268px;right:20px;bottom:auto;margin:0;max-height:40vh;overflow:auto;box-sizing:border-box;padding:12px 52px 12px 16px;border:1px solid #8d7142;border-radius:8px;background:#1b1711f2;color:var(--io-parch);box-shadow:0 8px 24px #000a;white-space:pre-line}
+body.ioMapFirst #status:not(:empty){top:116px;left:76px}
+.ioStatusX{position:fixed;z-index:48;top:116px;right:26px;background:none;border:0;color:var(--io-mute);cursor:pointer;min-width:36px;min-height:36px;margin:0;padding:0;display:grid;place-items:center;box-shadow:none}
+body.ioMapFirst .ioStatusX{top:122px}
+body.ioShell #status:empty~.ioStatusX{display:none}
+.ioStatusX:focus-visible{outline:2px solid var(--io-gold);outline-offset:2px}
 .ioResume .ioResumeGo{display:flex;align-items:center;gap:4px;background:none;border:0;color:var(--io-gold);font:600 14px system-ui;cursor:pointer;padding:4px 6px;margin:0;min-width:0;box-shadow:none;text-transform:none;letter-spacing:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ioResume .ioResumeX{background:none;border:0;color:var(--io-mute);cursor:pointer;min-width:32px;min-height:32px;margin:0;padding:0;display:grid;place-items:center;box-shadow:none}
 .ioResume .ioIcon{width:18px;height:18px}
@@ -212,6 +221,8 @@ body.ioMapFirst .ioCrumb .ioIconBtn{border:0;min-height:28px}
   .ioBell{padding:6px 8px}
   .ioTrail,.ioWhere{display:none}
   body.ioShell #main{padding-top:106px!important}
+  body.ioShell #status:not(:empty),body.ioMapFirst #status:not(:empty){top:108px;left:10px;right:10px;max-height:34vh}
+  .ioStatusX,body.ioMapFirst .ioStatusX{top:114px;right:16px}
   .ioCrumb{display:flex;position:fixed;top:52px;left:0;right:0;z-index:55;height:46px;align-items:center;gap:8px;padding:0 8px;box-sizing:border-box;background:#17140fef;border-bottom:1px solid #3a3022;backdrop-filter:blur(6px)}
   .ioCrumb .ioPick{display:flex;flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:none;border:1px solid var(--io-line);border-radius:7px;color:var(--io-parch);padding:0 10px;min-height:36px;font:600 14px system-ui;cursor:pointer;text-align:left}
   .ioCrumb .ioPick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ioCrumb .ioPick small{color:var(--io-bronze);font-weight:600}
@@ -247,6 +258,8 @@ function build() {
   nav.rail = h('div', 'ioRail', document.body); nav.rail.setAttribute('role', 'navigation'); nav.rail.setAttribute('aria-label', 'Game destinations');
   nav.crumb = h('div', 'ioCrumb', document.body);
   nav.bottom = h('div', 'ioBottom', document.body); nav.bottom.setAttribute('role', 'navigation'); nav.bottom.setAttribute('aria-label', 'Game destinations (mobile)');
+  nav.statusX = h('button', 'ioStatusX', document.body, icon('close')); nav.statusX.type = 'button'; nav.statusX.setAttribute('aria-label', 'Dismiss message');
+  nav.statusX.onclick = () => { const st = $('status'); if (st) st.textContent = ''; };
   nav.sheet = h('div', 'ioSheet', document.body); nav.sheet.setAttribute('role', 'dialog'); nav.sheet.setAttribute('aria-modal', 'true');
   window.addEventListener('popstate', () => {
     if (nav.sheet.classList.contains('open')) { closeSheet(false); return; }
