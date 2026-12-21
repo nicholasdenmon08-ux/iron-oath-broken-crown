@@ -314,7 +314,7 @@ async function build3d(loaded, corridor) {
     world.fog = new THREE.FogExp2(L.fog, L.fogDensity); applyExposure();
     if (grade) Object.assign(grade.material.uniforms, {warm: {value: L.warm}, cool: {value: L.cool}, sat: {value: L.sat}});
   }
-  function applyExposure() { const e = C.exposureFor(set, inPassage); renderer.toneMappingExposure = e; if (grade) grade.material.uniforms.exposure.value = e; }
+  function applyExposure() { const e = C.exposureFor(set, inPassage); renderer.toneMappingExposure = e; if (grade) grade.material.uniforms.exposure.value = e; const q = C.passageLights(C.LOOKS[set] ?? C.LOOKS.day, inPassage); partyKey.intensity = q.partyKey; partyRim.intensity = q.partyRim; hemi.intensity = q.fill; }
   function focusShadow(p) { const d = sun.userData.dir; sun.target.position.set(p[0], height(p[0], p[1]), p[1]); sun.position.copy(sun.target.position).addScaledVector(d, 600); const c = sun.shadow.camera, h = T.shadowBox / 2; Object.assign(c, {left: -h, right: h, top: h, bottom: -h, near: 10, far: 1400}); c.updateProjectionMatrix(); bounce.target.position.copy(sun.target.position); bounce.position.copy(sun.target.position).addScaledVector(bounce.userData.dir, 300); }
   applyLight();
   // ---------- the path follower: the drawn party eases towards the server's point on the real road ----------

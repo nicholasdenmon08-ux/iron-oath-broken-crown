@@ -158,7 +158,9 @@ test('cameras: third person chases, first person sees from the eyes (higher when
 test('light: S1 passage bounce halved from round 3, a mild lift under the arch only, S6 rim stronger than the key', () => {
   for (const k of ['day', 'evening', 'overcast', 'night']) {
     assert.equal(C.LOOKS[k].passage, B.LOOKS[k].passage / 2, k);
-    assert.ok(C.exposureFor(k, true) > C.exposureFor(k, false) && C.exposureFor(k, true) / C.exposureFor(k, false) <= 1.2, 'the passage reads darker than a full adaptation would make it');
+    assert.ok(C.exposureFor(k, true) <= C.exposureFor(k, false), 'no exposure lift under the arch');
+    const out = C.passageLights(C.LOOKS[k], false), inn = C.passageLights(C.LOOKS[k], true);
+    for (const f of ['partyKey', 'partyRim', 'fill']) assert.ok(inn[f] < out[f] && inn[f] > 0, k + ' ' + f + ' dimmed in the passage, never off');
   }
   for (const k of ['day', 'evening']) assert.ok(C.LOOKS[k].partyRim > C.LOOKS[k].partyKey, k + ': rim over key (no flat front light)');
 });

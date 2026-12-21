@@ -71,10 +71,11 @@ export function cameraFor(mode, p, dir, {mounted = false, eye = 1.62, rider = 2.
 
 // #26's stations are framed for a walker; for a rider the figure stations (S3 chase, S4 profile, S6 hero) are raised by
 // the seat height and S6 steps back so horse and rider both fit.
+// On foot, S6 also steps back a little: #26 framed a mannequin, and the knight's helmet filled the frame (round 3).
 export function riderStation(s, id, mounted, party) {
-  if (!s || !mounted || !['S3', 'S4', 'S6'].includes(id)) return s;
-  const out = {...s, h: s.h + 1.1, lookH: s.lookH + 1};
-  if (id === 'S6') { const dx = s.pos[0] - party[0], dz = s.pos[1] - party[1], k = 5 / (Math.hypot(dx, dz) || 1); out.pos = [party[0] + dx * k, party[1] + dz * k]; out.fov = 45; }
+  if (!s || !['S3', 'S4', 'S6'].includes(id) || (!mounted && id !== 'S6')) return s;
+  const out = mounted ? {...s, h: s.h + 1.1, lookH: s.lookH + 1} : {...s};
+  if (id === 'S6') { const dx = s.pos[0] - party[0], dz = s.pos[1] - party[1], k = (mounted ? 5 : 3.4) / (Math.hypot(dx, dz) || 1); out.pos = [party[0] + dx * k, party[1] + dz * k]; out.fov = mounted ? 45 : 40; }
   return out;
 }
 
@@ -89,8 +90,13 @@ export const LOOKS = Object.freeze({
   overcast: {...B.LOOKS.overcast, fill: 1.7, exposure: .84, partyKey: 2.2, partyRim: 2.5, passage: B.LOOKS.overcast.passage / 2},
   night: {...B.LOOKS.night, fill: 1.0, exposure: 1.05, partyKey: 2.6, partyRim: 4, passage: B.LOOKS.night.passage / 2, sky: 0x2a3756, ground: 0x15171c},
 });
-export const PASSAGE_LIFT = 1.12; // exposure multiplier while the camera stands in the gate passage (mild eye adaptation)
+// Round 3 captures: the passage still read as bright as the road outside, because the camera-side key followed the
+// camera under the arch and the exposure lift brightened it further. Under the arch there is no eye adaptation and the
+// party lights and sky fill are dimmed, so the walls stay readable but the passage is darker than daylight outside.
+export const PASSAGE_LIFT = 1; // no exposure lift under the arch
+export const PASSAGE_DIM = Object.freeze({partyKey: .3, partyRim: .5, fill: .55});
 export function exposureFor(set, inPassage) { const L = LOOKS[set] ?? LOOKS.day; return L.exposure * (inPassage ? PASSAGE_LIFT : 1); }
+export function passageLights(L, inPassage) { const k = inPassage ? PASSAGE_DIM : {partyKey: 1, partyRim: 1, fill: 1}; return {partyKey: L.partyKey * k.partyKey, partyRim: L.partyRim * k.partyRim, fill: L.fill * k.fill}; }
 
 // ---------- people: only what the server lets this player see ----------
 // Movers keep their atlas motion window, so they are interpolated exactly as the party is (moverPoint).
