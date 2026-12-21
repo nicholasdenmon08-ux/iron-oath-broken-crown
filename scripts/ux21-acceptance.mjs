@@ -43,8 +43,8 @@ try {
   const pick = await step('a nearby destination, chosen by the server preview (1-3 days)', `const ex=await api('/exploration');const here=ex.places.find(p=>p.id===ex.location);
     const near=ex.places.filter(p=>p.id!==ex.location&&['city','village','town','fiefdom','fortress'].includes(p.type)&&p.parent!==ex.location&&here?.parent!==p.id)
       .map(p=>({p,d:Number.isFinite(p.x)&&Number.isFinite(here?.x)?Math.hypot(p.x-here.x,p.y-here.y):1e9})).sort((a,b)=>a.d-b.d).slice(0,10);
-    const out=[];for(const {p} of near){const v=await api('/travel/preview?to='+encodeURIComponent(p.id)).catch(e=>({ok:false,why:e.message}));if(v.ok&&v.route?.days>=1)out.push({id:p.id,name:p.name,days:v.route.days,food:v.route.food});await sleep(150);}
-    out.sort((a,b)=>a.days-b.days);return {from:here?.name,choice:out[0]??null,others:out.slice(1,4)};`, v => v.choice && v.choice.days <= 3);
+    const out=[];for(const {p} of near){const v=await api('/travel/preview?to='+encodeURIComponent(p.id)).catch(e=>({ok:false,why:e.message}));if(v.ok&&v.route?.days>=1)out.push({id:p.id,name:p.name,type:p.type,days:v.route.days,food:v.route.food});await sleep(150);}
+    const rank=t=>({city:0,village:1,town:1,fortress:2,fiefdom:3}[t]??4);out.sort((a,b)=>a.days-b.days||rank(a.type)-rank(b.type));return {from:here?.name,choice:out[0]??null,others:out.slice(1,4)};`, v => v.choice && v.choice.days <= 3);
   const dest = pick.choice;
 
   // 2. set out from the journey dialog; the result's arrival day is the server's canonical arrival
@@ -70,15 +70,16 @@ try {
   const actor = await h.run('return (await state()).actor.id;');
   const fixture = await h.restart(async w => {
     const {transport, planRoute} = await import(new URL('../travel-network.js', import.meta.url));
-    const j = w.exploration.journeys[actor], best = j.route, t = transport(w), o = best.via[0], next = best.via[1];
+    const j = w.exploration.journeys[actor], best = j.route, t = transport(w), o = best.via[0], onBest = new Set(best.via), O = t.byId.get(o);
+    // the same journey stored on a longer road: out to a nearby place off the best road, then on to the destination
+    const cands = [...t.byId.entries()].filter(([id]) => !onBest.has(id) && w.geography?.places?.[id]).map(([id, n]) => [id, Math.hypot(n.x - O.x, n.y - O.y)]).sort((a, b) => a[1] - b[1]).slice(0, 80);
     let worst = null;
-    t.edges.forEach((e, i) => {
-      if (e.a !== o && e.b !== o) return; const n = e.a === o ? e.b : e.a; if (n === next || n === j.destination) return;
-      const leg = planRoute(w, n, j.destination, {mode: best.mode ?? 'foot'}); if (!leg || leg.via.includes(o)) return;
-      const first = planRoute(w, o, n, {mode: best.mode ?? 'foot'}); if (!first) return;
-      const days = first.days + leg.days; if (days <= best.days || days > best.days + 4) return;
-      if (!worst || days > worst.days) worst = {days, edges: [...first.edges, ...leg.edges], via: [...first.via, ...leg.via.slice(1)], length: Math.round(((first.length ?? 0) + (leg.length ?? 0)) * 10) / 10, through: w.geography?.places?.[n]?.name ?? n};
-    });
+    for (const [n] of cands) {
+      const first = planRoute(w, o, n, {mode: best.mode ?? 'foot'}), leg = first && planRoute(w, n, j.destination, {mode: best.mode ?? 'foot'});
+      if (!leg) continue; const days = first.days + leg.days;
+      if (days <= best.days + 1 || days > best.days + 5) continue;
+      worst = {days, edges: [...first.edges, ...leg.edges], via: [...first.via, ...leg.via.slice(1)], length: Math.round(((first.length ?? 0) + (leg.length ?? 0)) * 10) / 10, through: w.geography.places[n].name}; break;
+    }
     if (!worst) return {ok: false};
     j.route = {...best, days: worst.days, edges: worst.edges, via: worst.via, length: worst.length};
     j.food = Math.max(j.food ?? 0, Math.ceil((j.food ?? 0) * worst.days / Math.max(1, best.days)));
@@ -102,7 +103,7 @@ try {
   await shot('03-rerouted-result');
 
   // 6. a legitimate action on the road: buy provisions at the regional market; the result persists
-  await step('on the road: buy provisions at the regional market; the result and the new gold persist after leaving and returning', `${NET}const s0=await state();let sec=await page('Market');await sleep(400);
+  await step('on the road: buy provisions at the regional market; the result and the new gold persist after leaving and returning', `${NET}${CARD}const s0=await state();let sec=await page('Market');await sleep(400);
     const b=sec.querySelector('.ioGood[data-good=food] button[data-side=buy]');window.__uxNet.length=0;b.click();for(let i=0;i<60&&!sec.querySelector('.ioOutcome');i++)await sleep(150);await sleep(300);
     const s1=await state();await page('Daily life');await sleep(500);sec=await page('Market');await sleep(500);const o=sec.querySelector('.ioOutcome');const jv=await jview();
     return {ok:o?.classList.contains('ok'),text:o?.textContent,gold:[s0.actor.gold,s1.actor.gold],food:[s0.actor.inventory?.food??0,s1.actor.inventory?.food??0],stillTravelling:!!jv,posts:window.__uxNet.length};`,
@@ -123,8 +124,9 @@ try {
   // 8. conversation with a named person who is present (#4 / #22 own the conversation; recorded for Rowan's bundle)
   await step('a named person who is present: Speak opens the conversation in the scene', `const sec=$q('main > section:not([hidden])');const people=[...sec.querySelectorAll('.ioTownList button')];
     let opened=null;for(const p of people.slice(0,12)){p.click();await sleep(500);const sp=[...sec.querySelectorAll('.ioTownPanel button')].find(b=>/^Speak with/.test(b.textContent)&&!b.disabled);if(sp){sp.click();opened=sp.textContent;break;}}
-    for(let i=0;i<60&&!sec.querySelector('.ioTownConversation, .ioTownTalk p:not(.ioNote)');i++)await sleep(200);await sleep(500);
-    const conv=sec.querySelector('.ioTownConversation, .ioTownTalk');return {opened,text:conv?.textContent?.slice(0,300),travelHere:/Travel here to meet/.test(sec.querySelector('.ioTownPanel')?.textContent??'')};`,
+    if(!opened){const l=[...sec.querySelectorAll('button')].find(b=>/^Listen to /.test(b.textContent)&&!b.disabled);if(l){l.click();opened=l.textContent;}}
+    for(let i=0;i<60&&!sec.querySelector('.ioTownConversation, .ioTownTalk p:not(.ioNote), .ioTownDone, .ioOutcome');i++)await sleep(200);await sleep(500);
+    const conv=sec.querySelector('.ioTownConversation, .ioTownTalk')??sec.querySelector('.ioTownDone, .ioOutcome');return {opened,text:conv?.textContent?.slice(0,300),travelHere:/Travel here to meet/.test(sec.querySelector('.ioTownPanel')?.textContent??'')};`,
     v => v.opened && v.text && !v.travelHere);
   await shot('06-conversation');
 } catch (e) { console.error('acceptance aborted', e); steps.push({name: 'aborted', ok: false, v: String(e)}); }

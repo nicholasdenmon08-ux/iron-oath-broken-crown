@@ -59,7 +59,7 @@ try {
   await shot('04-journey-result');
 
   await step('while travelling, Current settlement shows the journey (destination, day N of M, arrival), not a town you are "in"', `await page('Daily life');for(let i=0;i<80&&!$q('.ioTownTravel');i++)await sleep(250);await sleep(500);const sec=$a('main > section').find(s=>!s.hidden);const card=sec.querySelector('.ioTownTravel');const stage=sec.querySelector('.ioTownStage');
-    return {card:card?.textContent?.slice(0,200),status:sec.querySelector('.ioTownStatus')?.textContent??null,stageShown:!!stage&&getComputedStyle(stage).display!=='none',youAreHere:[...sec.querySelectorAll('option')].some(o=>/you are here/.test(o.textContent)),turnBack:!!card&&[...card.querySelectorAll('button')].some(b=>/^Turn back/.test(b.textContent)),browseFolded:!!sec.querySelector('details.ioTownBrowse:not([open])')};`,
+    return {card:card?.textContent?.slice(0,200),status:sec.querySelector('.ioTownStatus')?.textContent??null,stageShown:!!stage&&getComputedStyle(stage).display!=='none',youAreHere:[...sec.querySelectorAll('option')].some(o=>/you are here/.test(o.textContent)),turnBack:!!card&&[...card.querySelectorAll('button')].some(b=>/^(Turn back|Stay at)/.test(b.textContent)),browseFolded:!!sec.querySelector('details.ioTownBrowse:not([open])')};`,
     v => /^Travelling to [A-Z][a-z]/.test(v.card ?? '') && !/region-\d|-p\d-c\d/.test(v.card) && /Day \d+ of \d+ · arrives on day \d+/.test(v.card) && !v.status && !v.stageShown && !v.youAreHere && v.turnBack && v.browseFolded);
   await shot('05-travelling-state');
 
