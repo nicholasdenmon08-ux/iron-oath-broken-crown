@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {seedWorld} from '../world.js';
 import {initializeGeography} from '../geography.js';
-import {planRoute, storedRoute} from '../travel-network.js';
+import {planRoute, storedRoute, transport} from '../travel-network.js';
 import {bakedLightSet} from '../baked-kit.js';
 import {isMinor} from '../society-common.js';
 import {DAY_MS} from '../world-clock.js';
@@ -45,10 +45,10 @@ test('tiers: only High and Standard are built this round; Cinematic waits for We
   assert.deepEqual(C.TIERS.mobile.budget, {calls: 120, triangles: 2.5e5, textureMB: 64}, 'the #25 mid-phone budget');
 });
 
-test('corridor: the Castle Delmont gate road is the real edge 159 between the castle and Juniperwatercross', () => {
+test('corridor: the Castle Delmont gate road is the real road edge between the castle and Juniperwatercross', () => {
   const w = world(), c = corridorInfo(w, 'delmont-gate-road');
   assert.equal(c.castle.name, 'Castle Delmont'); assert.equal(c.town.name, 'Juniperwatercross');
-  assert.equal(c.edge.id, 159); assert.equal(c.edge.cls, 'road'); assert.equal(c.edge.joins, true);
+  const e = transport(w).edges[c.edge.id]; assert.deepEqual([e.a, e.b].sort(), [c.castle.id, c.town.id].sort()); assert.equal(c.edge.cls, 'road'); assert.equal(c.edge.joins, true);
   assert.ok(Math.abs(c.edge.length - 1.4) < .2);
   assert.equal(corridorInfo(w, 'winderwell-track').edge.joins, true, 'the alternative corridor is a real edge too');
   assert.equal(corridorInfo(w, 'nowhere'), null);
@@ -96,7 +96,7 @@ test('privacy: the Westmark minors who live by the corridor never reach the benc
   for (const id of MINORS) assert.ok(w.actors[id] && isMinor(w, w.actors[id]), id + ' is a minor in the seed');
   const viewer = w.actors.mccray; viewer.kind = 'player'; viewer.soldiers = 0;
   const plan = planRoute(w, 'region-5-p0-c0-f0-city', 'region-5-p0-c0-f0-fort', {mode: 'foot', party: 1});
-  assert.deepEqual(plan.edges, [159]);
+  assert.deepEqual(plan.edges, [corridorInfo(w, 'delmont-gate-road').edge.id]);
   const trip = () => ({destination: 'region-5-p0-c0-f0-fort', origin: 'region-5', departed: w.day, due: w.day + plan.days, route: storedRoute(plan)});
   w.exploration = {journeys: {[viewer.id]: trip()}, locations: {}, encounters: {}};
   for (const id of MINORS) w.exploration.journeys[id] = trip(); // on the very same road, at the same progress

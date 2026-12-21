@@ -29,10 +29,14 @@ export function corridorInfo(w, id = DEFAULT_CORRIDOR) {
   const c = Object.hasOwn(CORRIDORS, id) ? CORRIDORS[id] : null; if (!c) return null;
   const t = transport(w), places = w.geography?.places ?? {};
   const node = pid => { const n = t.byId.get(pid), p = places[pid]; return n && p ? {id: pid, name: p.name, x: Math.round(n.x * 1000) / 1000, y: Math.round(n.y * 1000) / 1000} : null; };
-  const castle = node(c.castle), town = node(c.town), e = t.edges[c.edge];
-  if (!castle || !town || !e) return null;
-  const joins = [e.a, e.b].sort().join() === [c.castle, c.town].sort().join();
-  return {id: c.id, label: c.label, castle, town, edge: {id: c.edge, cls: e.cls, length: e.length, joins}};
+  const castle = node(c.castle), town = node(c.town);
+  if (!castle || !town) return null;
+  // Edge ids are positional and move when the network gains roads, so the corridor is the edge joining its two places
+  // (c.edge is only a hint, used when it still joins them).
+  const ends = [c.castle, c.town].sort().join(), joinsBoth = e => e && [e.a, e.b].sort().join() === ends;
+  const ei = joinsBoth(t.edges[c.edge]) ? c.edge : t.edges.findIndex(joinsBoth), e = t.edges[ei];
+  if (!e) return null;
+  return {id: c.id, label: c.label, castle, town, edge: {id: ei, cls: e.cls, length: e.length, joins: true}};
 }
 
 // The route handler for server.js. Returns true when it answered.
