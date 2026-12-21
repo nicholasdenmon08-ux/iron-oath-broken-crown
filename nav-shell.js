@@ -86,6 +86,7 @@ export function statusLine(s) {
   if (army.march) duty = 'Marching to ' + (army.march.destinationName ?? army.march.destination) + ' · arrives day ' + army.march.arrivalDay;
   else if (army.camp) duty = army.camp.commanderAway ? 'Army encamped at ' + army.camp.placeName + ' · you are away' : 'Army encamped at ' + army.camp.placeName;
   else if (s?.travel) duty = 'Travelling to ' + (s.travel.destinationName ?? s.travel.destination);
+  else if (army.journey) duty = 'Travelling to ' + army.journey.destinationName + ' · arrives day ' + army.journey.arrivalDay; // #21: personal journeys too
   return {name: a.name, place: s?.region?.name ?? '', day: s?.day ?? 0, season: s?.weather?.season ?? '',
     gold: a.gold ?? 0, food: a.food ?? 0, soldiers: a.soldiers ?? 0, duty};
 }

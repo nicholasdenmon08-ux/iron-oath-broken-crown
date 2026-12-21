@@ -225,3 +225,8 @@ test('professions and service gates mirror their engines', () => {
   assert.match(read('service.js'), /const q=s\.requests\[b\.other\];if\(q\?\.lord!==id\)throw Error\('request unavailable'\)/);
   assert.match(read('mobile.html'), /const building=await uiPrompt\('Building ID'\);if\(!building\)return;/, 'cancelling the workshop prompt sends nothing');
 });
+
+test('the location line names a personal journey instead of the town left behind', async () => {
+  const {statusLine} = await import('../nav-shell.js');
+  assert.equal(statusLine({actor: {}, army: {journey: {destinationName: 'Fernfieldgate', arrivalDay: 3}}}).duty, 'Travelling to Fernfieldgate · arrives day 3');
+});

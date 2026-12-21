@@ -709,8 +709,11 @@ function clarifyChoices(main) {
 // The breadcrumb names the settlement the character stands in (not only the region): read once per day/region/journey.
 let whereKey = null;
 function whereAmI(ctx, s) {
-  const key = [s.day, s.region?.id, s.actor?.id, JSON.stringify(s.travel ?? null)].join('|');
+  const jr = s.army?.journey;
+  // #21: on the road you are not "at" the town you left (nav-shell statusLine shows the journey)
+  const key = [s.day, s.region?.id, s.actor?.id, JSON.stringify(s.travel ?? null), jr?.destinationName ?? ''].join('|');
   if (whereKey === key) return; whereKey = key;
+  if (jr) return;
   ctx.api('/exploration').then(ex => {
     const here = ex.places?.find(p => p.id === ex.location), town = here?.parent ? ex.places.find(p => p.id === here.parent) : null;
     window.__ioWhere = {region: s.region?.id, name: here ? (town && here.type === 'tavern' ? here.name + ' in ' + town.name : here.name) : null};
@@ -889,7 +892,8 @@ const UX21_CSS = `.ioTownTravelling .ioTownStage,.ioTownTravelling .ioTownPanel,
 .ioTownTravel h4{margin:0 0 4px}.ioTownTrip{height:10px;border-radius:5px;background:#2c3036;border:1px solid #6b5532;overflow:hidden;margin:8px 0}.ioTownTrip span{display:block;height:100%;background:linear-gradient(90deg,#8e7954,#e6c47a)}
 .ioTownBrowse>summary{cursor:pointer;padding:6px 0;color:#d8c6a0}.ioTownBrowse select{max-width:100%}
 .ioFamilyLink{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ioFamilyLink button{margin:0}
-.ioWarChest .ioWhy:empty{display:none}`;
+.ioWarChest .ioWhy:empty{display:none}.ioWhy[hidden]{display:none!important}
+.ioTownTravelling .ioTownHead>h3,.ioTownTravelling .ioCinematic,.ioTownTravelling .ioTownContext{display:none!important}`;
 export function enhance(ctx) {
   const {main, s, el, navigate} = ctx;
   if (!s?.actor) return;

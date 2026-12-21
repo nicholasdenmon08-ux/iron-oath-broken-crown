@@ -136,7 +136,7 @@ Most "works" in the base build were a **toast in the corner**, away from the con
   * A journey from its preview dialog sends 1 order for a double press. The dialog closes, and the result names "On the road to X · arrives on day N".
   * While travelling, Current settlement shows the journey card, with no "you are here", no status, the scene hidden and the browse line folded.
   * All 43 pages have Back, and dialogs have Close.
-* New node tests: `tests/functional-ux-21.test.js` (19). They cover:
+* New node tests: `tests/functional-ux-21.test.js` (18). They cover:
   * the outcome contract;
   * the wiring in the shell and the dialogs;
   * the HTTP round trip: accepted → real result, refused → reason with no state change, anonymous → 401;
