@@ -72,6 +72,23 @@ function movementActions(v, run) {
     m.canRejoin && a('Return to the army', {action: 'rejoin'}), m.canResume && a('Resume the campaign: ' + m.resumeTo.name, {action: 'resume'}, {primary: true})].filter(Boolean);
 }
 
+// The settlement's approved illustration, picked exactly as the town header picks it (cinematic-ui.js), shown
+// only once /inspect has answered (so only for places this player may see). It starts hidden and is removed when
+// there is no art or the image fails, leaving the card exactly as before. The caption names the place and says
+// what the picture is, without exposing how it was made.
+function placeArt(v) {
+  const fig = h('figure', {class: 'ioInspectArt'}); fig.hidden = true;
+  import('/cinematic-ui.js?v=3').then(async ui => {
+    const pick = ui.atlasPlaceArt(await ui.loadCinematic(), v);
+    const img = pick && ui.cinematicImage(pick, {sizes: '(max-width: 899px) 100vw, 460px', alt: 'Illustration of ' + v.place.name, className: 'ioInspectArtImg', eager: true});
+    if (!img) return fig.remove();
+    img.addEventListener('error', () => fig.remove(), {once: true});
+    fig.append(img, h('figcaption', {}, h('b', {text: v.place.name}), h('span', {text: typeName(v.place.type) + (v.kingdom?.name ? ' \u00b7 ' + v.kingdom.name : '')}), h('small', {text: 'Illustration \u00b7 approved art, not a live view'})));
+    fig.hidden = false;
+  }).catch(() => fig.remove());
+  return fig;
+}
+
 // Opens the panel. actions: [{label, run, confirm?, primary?}] contextual actions supplied by the atlas.
 export async function inspectSheet({kind, id, api, actions = [], fallbackTitle = '', onDone}) {
   const box = sheet({title: fallbackTitle || 'Looking closer…', kicker: kind === 'army' ? 'Army' : kind === 'convoy' ? 'Trade' : 'Place', body: stateBox('loading', 'Gathering what you know…'), wide: true, actions: [{label: 'Close', close: true}]});
@@ -95,6 +112,7 @@ export async function inspectSheet({kind, id, api, actions = [], fallbackTitle =
   head.querySelector('h3').textContent = title; head.querySelector('small').textContent = kicker;
   if (arms) head.prepend(h('div', {class: 'ioSheetCrest'}, crest(arms)));
   const body = kind === 'army' ? armyBody(v) : placeBody(v);
+  if (kind === 'place') body.unshift(placeArt(v));
   box.setBody(h('div', {class: 'ioInspect'}, ...body.filter(Boolean)));
   const run = async (path, b) => { const r = await api(path, b); return r; };
   const finish = async label => { box.close(); await onDone?.(label); };
@@ -116,5 +134,10 @@ export async function inspectSheet({kind, id, api, actions = [], fallbackTitle =
 const CSS = `.ioInspect{display:grid;gap:12px}.ioChips{display:flex;flex-wrap:wrap;gap:6px}.ioInspectSec h4{margin:0 0 6px;font:600 .78rem/1.2 inherit;letter-spacing:.08em;text-transform:uppercase;color:#c9aa71}
 .ioFacts{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}.ioFacts dt{color:#a8957a}.ioFacts dd{margin:0;color:#f1e6cf}
 .ioInspectList{margin:0;padding:0;list-style:none;display:grid;gap:4px}.ioInspectList b{color:#f1e6cf;font-weight:600}.ioInspectNote{margin:0;color:#a8957a;font-size:.92em}
-.ioCrest{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}`;
+.ioCrest{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.ioInspectArt{position:relative;margin:0;border-radius:8px;overflow:hidden;border:1px solid #8e7954;aspect-ratio:16/9;background:#3a332b;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
+.ioInspectArtImg{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 60%}
+.ioInspectArt figcaption{position:absolute;inset:auto 0 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:22px 10px 7px;background:linear-gradient(transparent,rgba(18,15,12,.88));color:#f3e7cc;text-shadow:0 1px 2px #000}
+.ioInspectArt figcaption b{font:600 1.02rem/1.2 Georgia,serif}.ioInspectArt figcaption span{color:#e0c78f;font-size:.85em}.ioInspectArt figcaption small{flex-basis:100%;color:#cdbb9a;font-size:.72em;opacity:.85}
+@media (max-width:899px){.ioInspectArt{aspect-ratio:auto;height:104px}.ioInspectArt figcaption{padding:14px 8px 5px}.ioInspectArt figcaption b{font-size:.95rem}}`;
 if (typeof document !== 'undefined' && !document.getElementById('ioInspectCss')) document.head.append(h('style', {id: 'ioInspectCss', text: CSS}));
