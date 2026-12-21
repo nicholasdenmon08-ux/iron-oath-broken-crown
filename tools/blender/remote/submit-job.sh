@@ -13,7 +13,7 @@ PORT=$(python3 -I -c "import json;print(json.load(open('$CONF'))['ssh'].split('-
 [[ $SCRIPT == hd || $SCRIPT == ground ]] || { echo "script must be hd or ground"; exit 2; }
 # Compute-pilot guard (mailbox #14: USD 10 per America/New_York day, Dec 20-22, USD 30 total; existing pod only).
 # Cloud is an accelerator, never a dependency: exit 3 (refused or halted), 4 (identical job already queued) and
-# 5 (pod unreachable) all mean "do not submit". tools/blender/remote/render.sh falls back to the local load gate.
+# 5 (pod unreachable) all mean "do not submit"; exit 4 also covers output already held (preflight.py). tools/blender/remote/render.sh falls back to the local load gate.
 # Each job reserves a conservative estimate at the full pod rate (at least 2 min) under a file lock, before upload.
 # Creating the file $PILOT/STOP halts every remote submission at once.
 PILOT=${IRON_OATH_PILOT_DIR:-$HOME/.local/share/iron-oath-render}; mkdir -p $PILOT
@@ -33,6 +33,9 @@ p,i,c,sc,*a=sys.argv[1:]
 scripts={os.path.basename(f):hashlib.sha256(open(f,"rb").read()).hexdigest() for f in sorted(glob.glob(os.path.join(os.path.dirname(p),"repo/tools/blender/*.py")))}
 json.dump({"schema":"iron-oath-render-job/1","id":i,"commit":c,"scriptSha256":scripts,"script":sc,"args":a,"blender":"5.3.1","created":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"pendingReview":"Rowan/Merlin"},open(p,"w"),indent=1)
 PY
+# preflight (Rowan 7906410130): refuse when the merged manifest or an earlier synced job already holds equivalent output
+RENDERS=${IRON_OATH_RENDERS_DIR:-"$HOME/Movies/Merlin Studios/Inbox/RunPod/renders"}; WF=(); [[ -f $T/$ID/walls.json ]] && WF=($T/$ID/walls.json)
+python3 -I $HERE/preflight.py $WT/assets/baked/westmark/manifest.json "$RENDERS" $T/$ID/JOB.json $WF || { rc=$?; rm -rf $T; exit $rc; }
 tar -C $T -cf $T/$ID.tar $ID
 ssh-keygen -q -Y sign -f $KEY -n iron-oath-render $T/$ID.tar   # -> $ID.tar.sig
 shasum -a 256 $T/$ID.tar | awk '{print $1}' > $T/$ID.tar.sha256
