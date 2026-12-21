@@ -9,8 +9,9 @@ import {resolve,sep} from 'node:path';
 import {realpathSync} from 'node:fs';
 import {tavernConversation,conversationConsent,shareInConversation,respondInConversation} from './social-memory.js';
 import {personalTravel,cancelJourney,rerouteJourney,stopJourney,resolveEncounter,venueAction,explorationMap,configureRoadEncounters,roadEncounterConfigFromEnv,roadEncounterAction,releaseRoadPauses} from './exploration.js';
-// Mid-journey road encounters (lane #12): OFF unless ROAD_ENCOUNTERS_V2 is set; even then nothing fires until
-// ROAD_ENCOUNTERS_V2_RATE (per journey day) is set. Off, /road-encounter and the day tick are exactly as before.
+// Mid-journey road encounters (lane #12, rules approved by Nicholas in mailbox #12): OFF unless ROAD_ENCOUNTERS_V2 is
+// set (base 30% per eligible travel day, ROAD_ENCOUNTERS_V2_BASE to tune). Off, /road-encounter and the day tick are
+// exactly as before.
 const roadEncounters=configureRoadEncounters(roadEncounterConfigFromEnv(process.env));
 import {atlasMainPayload,atlasLocalPayload} from './travel-network.js';
 import {travelPreview,activeRoutes,journeyView} from './travel-view.js';

@@ -12,6 +12,7 @@ import {residenceOf} from './settlement-view.js';
 import {characterAbsent,controllingAccount} from './absence.js';
 import {trade as marketTrade} from './world.js';
 import {marketQuote} from './market-price.js';
+import {relationshipAction} from './relationships.js';
 const innAdjectives=['Silver','Golden','Black','White','Red','Green','Grey','Copper','Iron','Ivory','Amber','Blue','Old','Royal','Wandering','Sleeping','Laughing','Dancing','Broken','Crooked','Quiet','Bold','Rusty','Lucky','Gentle','Wild','Humble','Gilded','Painted','Hollow','Hidden','Faithful'];
 const innSubjects=['Stag','Fox','Lion','Crown','Lantern','Harp','Oak','Raven','Hound','Swan','Pilgrim','Knight','Plough','Anchor','Falcon','Boar','Bear','Hare','Wolf','Ram','Bell','Shield','Spear','Rose','Thistle','Wren','Horse','Goose','Heron','Pike','Grail','Horseshoe','Sickle','Badger','Miller','Shepherd','Sailor','Archer','Abbott','Dragon','Wheel','Chalice','Cockerel','Owl','Hawk','Fisher','Merchant','Smith','Trout','Salmon','Apple','Pear','Acorn','Willow','Tower','Gate','Bridge','Barrel','Kettle','Anvil','Quill','Candle','Moon','Sun'];
 function venueName(p,type,used){if(type==='library')return p.name+' Library';let h=2166136261;for(const c of p.id)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;for(let i=0;i<2048;i++){const n=(h+i)%2048;const regional={yamamah:['Date Palm','Desert Rose','Falcon','Caravan','Oasis','Crescent','Jasmine','Acacia','Water Jar','Gazelle','Dune','Frankincense','Saffron','Sand Grouse','Fig Tree','Mountain Spring'],northreach:['Elk','Snow Hare','Pine','Mountain Goat','Wolf','Fir','Icefall','Raven','Frost','Bear','Peak','Hearth','Antler','Owl','Spruce','Ram'],valewood:['Oak','Fern','Hind','Hazel','Wren','Acorn','Fox','Willow','Ash','Thorn','Badger','Woodpecker','Ivy','Brook','Rowan','Beech'],dunmere:['Heron','Reed','Pike','Eel','Otter','Marsh','Rush','Swan','Kingfisher','Moor','Crane','Frog','Sedge','Watermill','Duck','Fen'],westmark:['Anchor','Gull','Sail','Harbor','Lighthouse','Dolphin','Tern','Herring','Cod','Compass','Ship','Oar','Cliff','Tide','Shell','Seahorse'],ashford:['Stag','Plough','Crown','Horseshoe','Wheat','Anvil','Miller','Shepherd','Harp','Knight','Bell','Rose','Hound','Barrel','Apple','Shield']};const pool=regional[String(p.region).toLowerCase()]??innSubjects;const name='The '+innAdjectives[n%32]+' '+pool[Math.floor(n/32)%pool.length]+(n>=32*pool.length?' of '+p.name:'');if(!used.has(name)){used.add(name);return name;}}return 'The '+p.name+' Lantern';}
@@ -246,28 +247,48 @@ export function venueAction(w,id,action){
 // alone and server.js sends /road-encounter to resolveEncounter, exactly as before (tests/road-encounters-v2.test.js
 // compares N simulated days against the old code path).
 //
-// NICHOLAS DECISIONS: placeholders only, no invented rules.
-//  1. Frequency: ratePerDay, the chance per player-controlled journey per whole day on the road (a checkpoint). Config
-//     ROAD_ENCOUNTERS_V2_RATE; default 0, so nothing fires even with the switch on until it is set.
-//  2. "Help": NOT IMPLEMENTED. No choice is offered and the server refuses it (see the DECISION SLOT below).
-//  3. Patrol demands (toll, search): NOT IMPLEMENTED. A patrol only talks or lets you pass.
-export const ROAD_DECISIONS = Object.freeze({ratePerDay: 'ROAD_ENCOUNTERS_V2_RATE (default 0: nothing fires)', help: null, patrolDemands: null});
-// Safety default (not one of the three decisions; Nicholas may change it): the most world days a stop holds even a
-// PRESENT player's party before the meeting lapses and the journey goes on. An open, polling browser tab counts as
-// present, so without a cap a player who walked away from an open tab would be held for hours.
+// THE RULES NICHOLAS APPROVED (mailbox #12, 2026-12-21):
+//  1. Frequency: a seeded base of 30% per eligible travel day, adjusted by the real population of the region, the
+//     road under the party (more on main roads and along live trade routes, fewer on trails and in wilderness) and the
+//     territory. One active encounter at most; one roll per journey per day and per checkpoint (day of progress), never on the
+//     arrival day (the arrival encounter keeps its own roll), so the two can never fire on the same day.
+//  2. Help (optional): only what an existing system supports, with the cost and preconditions shown first. Gold, as
+//     a gift through relationships.js (real transfer, its own trust gain). Food and protection: no existing mechanic
+//     moves food between people or escorts a traveller, so they are NOT offered (ROAD_GAPS).
+//  3. Patrols question travellers (the conversation, conversation-access.js). A toll needs existing territorial
+//     authority or law: none exists for a traveller on the road (ROAD_GAPS), so no toll is offered. No search,
+//     confiscation, compelled help, combat or death.
+// The weights below are the lane's tunable defaults for "adjusted by population, road and territory" (not separately
+// approved numbers: see ROAD_TUNING_NOTE). The switch itself, and turning this on anywhere live, is Nicholas's call.
+export const ROAD_RATE = Object.freeze({
+  base: 0.30,                                                        // approved: per eligible travel day
+  road: Object.freeze({highway: 1.25, road: 1.1, track: 0.9, trail: 0.6, sea: 0}), // the road class under the party
+  wilderness: 0.75, wildTerrain: Object.freeze(['mountains', 'forest']),          // territory: the place last passed
+  tradeStep: 0.1, tradeMax: 0.3,                                     // +10% per caravan on the road in this region, at most +30%
+  populationMin: 0.5, populationMax: 1.5,                            // sqrt(eligible adults here / the mean per region), clamped
+  cap: 0.6,                                                          // never more than this per day, whatever the adjustments
+});
+export const ROAD_TUNING_NOTE = 'base 30% is approved; the adjustment weights in ROAD_RATE are tunable lane defaults for Nicholas to confirm';
+export const ROAD_GAPS = Object.freeze({
+  helpFood: 'No existing mechanic moves provisions (actor.food) from one person to another; food help is not offered.',
+  helpProtection: 'No existing escort or protection mechanic for a person met on the road; protection is not offered.',
+  patrolToll: 'No existing road toll, territorial toll law or decree lets anyone charge a traveller on the road. The only tolls are the ferry toll (travel-network.js TOLL, paid once at departure by personalTravel) and the market toll on sales (commerce.js marketToll). No toll is offered.',
+});
+// Safety default (lane choice, documented for Nicholas): the most world days a stop holds even a PRESENT player's
+// party before the meeting lapses and the journey goes on. An open, polling browser tab counts as present, so without
+// a cap a player who walked away from an open tab would be held for hours.
 export const ROAD_HOLD_DAYS = 1;
-let roadConfig = {enabled: false, ratePerDay: 0, holdDays: ROAD_HOLD_DAYS, now: null};
+let roadConfig = {enabled: false, base: ROAD_RATE.base, holdDays: ROAD_HOLD_DAYS, now: null};
 export function configureRoadEncounters(c = {}) {
-  const rate = Number(c.ratePerDay);
-  const hold = Number(c.holdDays ?? ROAD_HOLD_DAYS);
-  roadConfig = {enabled: c.enabled === true, ratePerDay: Number.isFinite(rate) ? Math.min(1, Math.max(0, rate)) : 0, holdDays: Number.isInteger(hold) ? Math.min(7, Math.max(0, hold)) : ROAD_HOLD_DAYS,
-    now: typeof c.now === 'function' ? c.now : null};
+  const rate = Number(c.base ?? ROAD_RATE.base), hold = Number(c.holdDays ?? ROAD_HOLD_DAYS);
+  roadConfig = {enabled: c.enabled === true, base: Number.isFinite(rate) ? Math.min(1, Math.max(0, rate)) : ROAD_RATE.base, holdDays: Number.isInteger(hold) ? Math.min(7, Math.max(0, hold)) : ROAD_HOLD_DAYS,
+    adjust: c.adjust !== false, now: typeof c.now === 'function' ? c.now : null};
   return roadEncountersConfig();
 }
-export const roadEncountersConfig = () => ({enabled: roadConfig.enabled, ratePerDay: roadConfig.ratePerDay, holdDays: roadConfig.holdDays});
+export const roadEncountersConfig = () => ({enabled: roadConfig.enabled, base: roadConfig.base, holdDays: roadConfig.holdDays});
+const envNum = (v, d) => v == null || String(v).trim() === '' ? d : Number(v);
 export function roadEncounterConfigFromEnv(env = process.env) {
-  return {enabled: /^(1|on|yes|true)$/i.test(String(env.ROAD_ENCOUNTERS_V2 ?? '').trim()), ratePerDay: Number(env.ROAD_ENCOUNTERS_V2_RATE ?? 0) || 0,
-    holdDays: env.ROAD_ENCOUNTERS_V2_HOLD_DAYS == null || env.ROAD_ENCOUNTERS_V2_HOLD_DAYS === '' ? ROAD_HOLD_DAYS : Number(env.ROAD_ENCOUNTERS_V2_HOLD_DAYS)};
+  return {enabled: /^(1|on|yes|true)$/i.test(String(env.ROAD_ENCOUNTERS_V2 ?? '').trim()), base: envNum(env.ROAD_ENCOUNTERS_V2_BASE, ROAD_RATE.base), holdDays: envNum(env.ROAD_ENCOUNTERS_V2_HOLD_DAYS, ROAD_HOLD_DAYS)};
 }
 // A world saved while the switch was on and loaded with it off: every held party goes on (nothing is charged) and the
 // mid-journey stops lapse, so the old code path never meets a paused journey. Returns how many were released.
@@ -314,7 +335,23 @@ export function roadPlace(w, j) {
   const lens = routeLegs(w, r).map(l => l.length), sum = lens.reduce((x, y) => x + y, 0) || 1;
   const departed = j.departed ?? j.due - 1, total = Math.max(1, j.due - departed), walked = Math.max(0, Math.min(total, w.day - departed)) / total * sum;
   let k = 0, run = 0; while (k < lens.length && run + lens[k] <= walked + 1e-6) { run += lens[k]; k++; }
-  return {passed: r.via[k], next: r.via[Math.min(k + 1, r.via.length - 1)]};
+  return {passed: r.via[k], next: r.via[Math.min(k + 1, r.via.length - 1)], road: transport(w).edges[r.edges[Math.min(k, r.edges.length - 1)]]?.cls ?? null};
+}
+// The day's chance of a stop for this traveller, and why (approved rule 1). Seeded only through draw() at the caller.
+export function roadRate(w, id, j = w.exploration?.journeys?.[id]) {
+  const a = w.actors[id]; if (!a || !j) return {rate: 0, factors: null};
+  if (roadConfig.adjust === false) return {rate: roadConfig.base, factors: null};
+  const at = roadPlace(w, j), place = w.geography?.places?.[at?.passed], R = ROAD_RATE;
+  const road = at?.road == null ? 1 : R.road[at.road] ?? 1;
+  const territory = R.wildTerrain.includes(place?.terrain) ? R.wilderness : 1;
+  const adults = {}; for (const x of Object.values(w.actors)) if (x.alive && x.kind === 'npc' && !x.accountId && x.age >= 18) adults[x.regionId] = (adults[x.regionId] ?? 0) + 1;
+  const counts = Object.keys(w.regions ?? {}).map(r => adults[r] ?? 0), mean = counts.reduce((x, y) => x + y, 0) / Math.max(1, counts.length);
+  const population = (adults[a.regionId] ?? 0) ? Math.min(R.populationMax, Math.max(R.populationMin, Math.sqrt((adults[a.regionId] ?? 0) / Math.max(1, mean)))) : 0;
+  // live trade: merchant caravans on the march (army-movement / enterprise commercial journeys) to or from this region
+  const caravans = Object.entries(w.travel ?? {}).filter(([cid, t]) => t?.commercial && (w.actors[cid]?.regionId === a.regionId || t.destination === a.regionId || w.geography?.places?.[t.destination]?.region === a.regionId)).length;
+  const trade = 1 + Math.min(R.tradeMax, caravans * R.tradeStep);
+  const rate = Math.min(R.cap, roadConfig.base * road * territory * population * trade);
+  return {rate: Math.round(rate * 1e4) / 1e4, factors: {base: roadConfig.base, road: at?.road ?? null, roadFactor: road, terrain: place?.terrain ?? null, territory, population: Math.round(population * 1e3) / 1e3, caravans, trade}};
 }
 // Present: a player-controlled character whose player is active right now (absence.js, server-recorded presence).
 function roadPresent(w, id) { return !!controllingAccount(w, id) && !characterAbsent(w, id, roadConfig.now ? {now: roadConfig.now()} : {}); }
@@ -342,17 +379,24 @@ function roadEncounterTick(w, secret) {
   arrivalTick(w, secret);
   // a stop whose journey ended or was replaced (turned back, captured) goes with it
   for (const [id, enc] of Object.entries(e.encounters)) if (enc?.road && !e.journeys[id]?.paused) delete e.encounters[id];
-  // 2. Checkpoints: every whole day on the road before the arrival day, for a player-controlled adult only.
-  if (!(roadConfig.ratePerDay > 0)) return;
+  // 2. Checkpoints (approved rule 1): one roll per journey per world day and per place on its road, for a player-
+  //    controlled adult on a whole day on the road. Never on the arrival day (arrivalTick keeps the arrival roll), never
+  //    while any encounter is pending (one active encounter), never the day a stop lapsed or was released.
+  if (!(roadConfig.base > 0)) return;
   for (const [id, j] of Object.entries(e.journeys)) {
     if (j.paused || resumed.has(id) || e.encounters[id]) continue;
     const departed = j.departed ?? j.due - 1; if (!(w.day > departed && w.day < j.due)) continue;
     const a = w.actors[id];
     if (!a?.alive || isMinor(w, a) || !controllingAccount(w, id) || w.warLedger?.captives?.[id] || w.travel?.[id]) continue;
-    if (draw(secret, id, w.day, 'road-checkpoint') >= roadConfig.ratePerDay) continue;
+    // a checkpoint is a whole day of progress on this journey (days walked, which a hold does not change), so a party
+    // held and sent on again is never rolled twice for the same stretch of road
+    const at = roadPlace(w, j)?.passed ?? journeyOrigin(w, id, j), step = w.day - departed, checks = j.roadChecks ??= {day: null, steps: []};
+    if (checks.day === w.day || checks.steps.includes(step)) continue;
+    checks.day = w.day; checks.steps.push(step); if (checks.steps.length > 64) checks.steps.shift();
+    const {rate} = roadRate(w, id, j);
+    if (draw(secret, id, w.day, 'road-checkpoint') >= rate) continue;
     const locals = roadContacts(w, id, a.regionId); if (!locals.length) continue;
     const b = locals[Math.floor(draw(secret, id, w.day, 'road-checkpoint-contact') * locals.length) % locals.length];
-    const at = roadPlace(w, j)?.passed ?? journeyOrigin(w, id, j);
     j.setOut ??= departed; // the real day of setting out stays put while the party is held
     e.encounters[id] = {day: w.day, place: at, contact: b.id, name: b.name, kind: roadKind(b), road: true};
     j.paused = {day: w.day, at, held: 0};
@@ -362,6 +406,22 @@ function roadEncounterTick(w, secret) {
 // What the traveller sees (desktop and phone read the same shape from /exploration). Re-checked on every read: a
 // contact who has since become unreachable (a concealed heir, a minor or provisional age, an account, gone on) is
 // shown as nobody, and only moving on is offered.
+// Optional help (approved rule 2): gold, given through the existing gift (relationships.js): a real transfer from your
+// purse to theirs, at most one gift to a person a day, never to a rival or between an adult and an unrelated minor; the
+// trust they gain is that system's own (1 + gold/10, at most 10). Amounts offered are what you can afford of 1, 5, 10.
+// Food and protection have no existing mechanic and are not offered (ROAD_GAPS).
+export const HELP_AMOUNTS = Object.freeze([1, 5, 10]);
+const giftTrust = gold => Math.min(10, 1 + Math.floor(gold / 10)); // relationships.js gift(): disclosed before, checked by test
+function roadHelpOffer(w, id, b) {
+  const a = w.actors[id], gifts = w.society?.relationships?.gifts ?? {};
+  const why = b.relationships?.[id]?.bond === 'rival' ? displayName(w, b) + ' will not accept gifts from a rival'
+    : gifts[id + '>' + b.id] === w.day ? 'You have already given ' + displayName(w, b) + ' a gift today'
+    : isMinor(w, a) ? 'Gifts involving minors are only possible within the family' : (a.gold ?? 0) < 1 ? 'You have no gold to give' : null;
+  const options = why ? [] : HELP_AMOUNTS.filter(g => g <= (a.gold ?? 0)).map(gold => ({gold, cost: gold + ' gold from your purse to theirs', trustGain: giftTrust(gold)}));
+  return {choice: 'help', kind: 'gold', label: 'Help ' + displayName(w, b) + ' with gold', available: !why, ...(why ? {why} : {}), options,
+    terms: 'A gift of your own gold (relationships.js): it leaves your purse for theirs; they trust you a little more (shown per amount). Optional; one gift to a person a day.',
+    unsupported: ['food', 'protection']};
+}
 const GO_ON = [{choice: 'continue', label: 'Resume your journey', available: true}, {choice: 'ignore', label: 'Pass by without stopping', available: true}];
 export function roadEncounterView(w, id) {
   const e = w.exploration, enc = e?.encounters?.[id]; if (!enc?.road) return null;
@@ -371,13 +431,14 @@ export function roadEncounterView(w, id) {
   const access = conversationAccess(w, id, b.id, {residence: residenceOf}), name = displayName(w, b);
   const choices = [];
   const talkWhy = !access.allowed ? access.reason : needsConsent(b) ? 'Conversation requires consent' : null;
-  if (!enc.spoken) choices.push({choice: 'talk', label: 'Talk with ' + name, available: !talkWhy, ...(talkWhy ? {why: talkWhy} : {})});
+  // a patrol questions travellers (approved rule 3): answering is the same conversation, never compelled
+  if (!enc.spoken) choices.push({choice: 'talk', label: enc.kind === 'patrol' ? 'Answer the patrol\'s questions (' + name + ')' : 'Talk with ' + name, available: !talkWhy, ...(talkWhy ? {why: talkWhy} : {})});
   if (enc.kind === 'traveling merchant') {
     const r = w.regions?.[a?.regionId];
     choices.push({choice: 'trade', label: 'Trade at ' + (r?.name ?? 'local') + ' market prices', available: !!r, region: r?.id ?? null,
       goods: Object.keys(r?.market ?? {}).sort().map(good => ({good, stock: r.market[good], buy: r.market[good] > 0 ? marketQuote(r, good, 1, true) : null, sell: marketQuote(r, good, 1, false), carried: a?.inventory?.[good] ?? 0}))});
   }
-  // DECISION SLOT (Nicholas): "help". Not offered: a help choice would be a new rule with a cost and a reward.
+  const help = roadHelpOffer(w, id, b); if (help) choices.push(help);
   return {...base, contact: b.id, name, figure: figureHint(b), access: {allowed: access.allowed, code: access.code, reason: access.reason}, choices: [...choices, ...GO_ON]};
 }
 
@@ -417,6 +478,7 @@ function roadTalk(w, id, enc) {
 //  talk | approach  conversation-access.js and the conversation voice; the party stays stopped
 //  listen           the old one-step answer (Rowan, agents, the slice): talk if they will, then go on
 //  trade            world.js trade at the traveller's own region's market (local prices); travelling merchants only
+//  help {gold}      relationships.js gift: your gold to them, their trust in you; optional, party stays stopped
 //  continue|ignore  resume the journey; nothing is charged
 export function roadEncounterAction(w, id, body = {}) {
   const a = w.actors[id], e = w.exploration, enc = e?.encounters?.[id];
@@ -440,6 +502,15 @@ export function roadEncounterAction(w, id, body = {}) {
     resumeRoad(w, id, choice);
     return {...out, paused: false, resumed: true, due: e.journeys?.[id]?.due ?? null};
   }
-  // DECISION SLOT (Nicholas): 'help' and any patrol demand (toll, search) are unimplemented by design.
+  if (choice === 'help') {
+    if (body.kind === 'food') throw Error(ROAD_GAPS.helpFood);
+    if (body.kind === 'protection') throw Error(ROAD_GAPS.helpProtection);
+    if (!b) throw Error('They have already gone on their way');
+    const gold = Number(body.gold), before = a.gold ?? 0;
+    const r = relationshipAction(w, id, {action: 'gift', other: b.id, gold});
+    a.travelJournal ??= []; a.travelJournal.push({day: w.day, place: enc.place, contact: b.id, kind: enc.kind, road: true, choice: 'help', gold}); if (a.travelJournal.length > 100) a.travelJournal.shift();
+    return {...out, help: 'gold', gold, spent: before - (a.gold ?? 0), trustGain: r.trustGain, paused: true};
+  }
+  // Not offered and refused (approved rule 3 and the gaps): no toll, search, confiscation, demand or fight.
   throw Error('No available encounter');
 }

@@ -15,6 +15,7 @@ export function roadStopModel(enc) {
     if (c.choice === 'trade') { for (const g of (c.goods ?? []).filter(g => g.buy != null)) buttons.push({label: 'Buy 1 ' + g.good + ' (' + g.buy + ' gold)', body: {choice: 'trade', good: g.good, count: 1, buy: true}});
       for (const g of (c.goods ?? []).filter(g => g.carried > 0)) buttons.push({label: 'Sell 1 ' + g.good + ' (' + g.sell + ' gold)', body: {choice: 'trade', good: g.good, count: 1, buy: false}}); continue; }
     if (c.available === false) { notes.push(c.label + ': ' + (c.why ?? 'not available')); continue; }
+    if (c.choice === 'help') { if (c.terms) notes.push(c.terms); for (const o of c.options ?? []) buttons.push({label: 'Give ' + o.gold + ' gold (their trust +' + o.trustGain + ')', body: {choice: 'help', gold: o.gold}}); continue; }
     buttons.push({label: c.label, body: {choice: c.choice}});
   }
   return {title, text, buttons, notes};
@@ -29,7 +30,7 @@ export function roadStopCard(doc, enc, {send, act} = {}) {
   for (const n of m.notes) { const q = doc.createElement('p'); q.className = 'ioWhy'; q.textContent = n; box.append(q); }
   const row = doc.createElement('div'); row.className = 'ioRow'; box.append(row);
   for (const b of m.buttons) {
-    const btn = doc.createElement('button'); btn.type = 'button'; btn.className = 'ioTownAct'; btn.textContent = b.label; btn.dataset.ioKey = 'road:' + b.body.choice + (b.body.good ? ':' + b.body.good : '');
+    const btn = doc.createElement('button'); btn.type = 'button'; btn.className = 'ioTownAct'; btn.textContent = b.label; btn.dataset.ioKey = 'road:' + b.body.choice + (b.body.good ? ':' + b.body.good : '') + (b.body.gold ? ':' + b.body.gold : '');
     btn.onclick = () => (act ? act(btn, () => send(b.body), {label: b.label}) : send(b.body));
     row.append(btn);
   }
