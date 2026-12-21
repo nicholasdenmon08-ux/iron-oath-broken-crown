@@ -115,6 +115,16 @@ const MEMORY = {
   apart: ['It has been {when} since we spoke', 'I have not seen you for {when}'],
   place: ['last time it was in {lastPlace}', 'we talked in {lastPlace}, as I recall'],
 };
+// Canon D: they bring up, themselves, something you told them (conversation-bonds.js recallFor); kinds and
+// places only, never names.
+const RECALL = {
+  birth: ['How is the little one doing?', 'Is all well with the new child in your family?', 'I have been wondering how the new child fares'],
+  marriage: ['How is married life in your family?', 'I hope the marriage you told me of is a happy one'],
+  'coming-of-age': ['Your family must be proud of the one who came of age', 'I hope your newly grown kin are finding their way'],
+  death: ['I have thought of your loss since you told me', 'Are you bearing it any better, the loss you spoke of?', 'How are you keeping, after your loss?'],
+  history: ['Did you ever go back to {factPlace}?', 'I still think about your journey to {factPlace}'],
+  achievement: ['I have not forgotten your success: {factTitle}', 'That was well done, {factTitle}'],
+};
 const NEWS = {birth: 'A child was born in my family', death: 'There was a death in my family', marriage: 'There was a marriage in my family', 'coming-of-age': 'Someone in my family came of age', research: 'I spent some days studying', lodging: 'I rested at an inn on the road', meal: 'I stopped for a meal on my travels', journey: 'I have been travelling'};
 const NEWS_LEAD = ['Since we last met', 'You may not have heard', 'I should tell you'];
 const CURIOUS = ['And you? What news do you carry?', 'Tell me, what is happening where you have been?', 'What brings you this way?', 'Have you heard anything on the road?'];
@@ -173,6 +183,11 @@ const localClauses = c => {
   if (c.lord && c.tier !== 'guarded') out.push({id: 'local.oath', parts: [ALLEGIANCE, ALLEGIANCE_TAIL], join: ', '});
   return out;
 };
+const recallClauses = c => {
+  const r = c.recall; if (!r) return [];
+  const bank = RECALL[r.kind === 'history' ? 'history' : r.kind === 'achievement' ? 'achievement' : r.type];
+  return bank ? [{id: 'recall.' + (r.kind === 'history' || r.kind === 'achievement' ? r.kind : r.type), parts: [bank]}] : [];
+};
 const newsClauses = c => (c.news ?? []).slice(0, 2).map((e, i) => ({id: 'news.' + i, parts: [NEWS_LEAD, [(NEWS[e.type] ?? 'I have news of ' + String(e.type).replaceAll('-', ' ')) + ' (day ' + e.day + ')']], join: ': '}));
 const closerClauses = c => {
   const out = [{id: 'close.' + c.style, parts: [CLOSE[c.style] ?? CLOSE.measured]}];
@@ -184,6 +199,7 @@ const closerClauses = c => {
 export const SLOTS = [
   {id: 'greeting', clauses: greetingClauses, optional: false},
   {id: 'memory', clauses: memoryClauses, optional: true},
+  {id: 'recall', clauses: recallClauses, optional: false},
   {id: 'observation', clauses: observationClauses, optional: true},
   {id: 'work', clauses: workClauses, optional: true},
   {id: 'local', clauses: localClauses, optional: true},
@@ -193,7 +209,7 @@ export const SLOTS = [
 
 // ---------- rendering ----------
 function holes(c) {
-  return {address: null, realm: c.realm, place: c.placeName, lord: c.lord, profession: c.profession ? c.profession.replaceAll('_', ' ') : null, lastPlace: c.lastPlace};
+  return {address: null, realm: c.realm, place: c.placeName, lord: c.lord, profession: c.profession ? c.profession.replaceAll('_', ' ') : null, lastPlace: c.lastPlace, factPlace: c.recall?.place ?? null, factTitle: c.recall?.title ?? null};
 }
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 function fill(s, H) {
