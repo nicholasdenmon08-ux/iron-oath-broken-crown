@@ -124,6 +124,38 @@ export function addNetworkLayers(map, data, {riversBefore, roadsBefore, base = n
   return {water, roads};
 }
 
+// Tracks and trails by grid cell (lane #23 increment 4): /atlas/network carries the trunk network; tracks and
+// trails come from /atlas/network/local?cell=cx,cy. They are drawn from base + 3.3 (roadFilterFor), so cells are
+// fetched a little earlier, from base + 3.0, for every advertised cell whose bbox meets the view. Each cell is
+// fetched once (a failure is retried on a later move) and merged with the main payload into net-roads and
+// net-crossings. Lesser classes go first so the trunk roads draw on top, as in the undivided payload.
+export const LOCAL_FETCH_FROM = 3.0;
+const meets = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+export function localCellsInView(local, view) { return (local?.cells ?? []).filter(c => meets(c.bbox, view)).map(c => c.cell); }
+export function localCellUrl(local, [cx, cy]) { return (local?.url ?? '/atlas/network/local?cell={cx},{cy}').replace('{cx}', cx).replace('{cy}', cy); }
+export function mergeLocal(main, parts) {
+  const loaded = parts.filter(Boolean), cat = k => ({type: 'FeatureCollection', features: [...loaded.flatMap(p => p[k]?.features ?? []), ...(main[k]?.features ?? [])]});
+  const roads = cat('roads'); roads.features.sort((a, b) => (a.properties?.rank ?? 9) - (b.properties?.rank ?? 9)); // stable: payload order within a class
+  return {roads, crossings: cat('crossings')};
+}
+export function createLocalNetwork(map, main, {base = 2.3, fetchJson = url => fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))} = {}) {
+  const local = main?.local, cache = new Map(), done = new Map(); let applied = 0, stopped = false;
+  const apply = () => {
+    if (stopped || done.size === applied) return; applied = done.size;
+    const keys = [...done.keys()].sort(), m = mergeLocal(main, keys.map(k => done.get(k)));
+    map.getSource('net-roads')?.setData(m.roads); map.getSource('net-crossings')?.setData(m.crossings);
+  };
+  const update = () => {
+    if (stopped || !local?.cells?.length || map.getZoom() < base + LOCAL_FETCH_FROM) return Promise.resolve([]);
+    const b = map.getBounds(), view = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+    const want = localCellsInView(local, view).map(c => c.join(',')).filter(k => !cache.has(k));
+    return Promise.all(want.map(k => { const p = fetchJson(localCellUrl(local, k.split(',').map(Number)))
+      .then(d => { done.set(k, d); apply(); return k; }, e => { cache.delete(k); console.warn('Local roads for cell ' + k + ' unavailable', e); return null; });
+      cache.set(k, p); return p; }));
+  };
+  return {update, loaded: () => [...done.keys()].sort(), stop: () => { stopped = true; }};
+}
+
 // Slow river current: shift the dash phase a few times a second while the atlas is visible.
 export function animateCurrent(map, host) {
   let phase = 0, last = 0, stopped = false;

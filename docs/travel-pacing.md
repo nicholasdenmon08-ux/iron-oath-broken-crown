@@ -60,10 +60,37 @@ build, and used by every planner (journeys, marches, caravans, couriers). Steps:
 
 Steps 5 and 6 are appended after every older edge, so routes stored on journeys under way keep their edges.
 
-### Village placements far from their manor
+### Village placements far from their manor (fixed 2026-12-20, approved)
 
-55 of 1,728 villages are drawn 15–40 units from their manor (3 beyond 40). Their canonical positions are
-within 1.5 units of the manor, but on water or low coast (elevation ≤ 100). `visualSettlement` moves each
-such place to land independently, by its own hash, so a manor and its village can land far apart. This is
-generator behaviour, not canon; coordinates are not changed. Step 6 gives them local roads to whatever
-settlements are now near them.
+Before: 55 of 1,728 villages (37 manors) were drawn 15–46 units from their manor. Their canonical positions
+are within 1.5 units of the manor, but on water or low coast (elevation <= 100), and `visualSettlement` moved
+each place to land on its own by a random jump of up to 35 units.
+
+Now (`atlas-terrain.js`, cluster rule): a manor and its three villages are drawn as one cluster. Each keeps
+its usual jitter, a village is drawn at most 6 units from its manor, and if any member would draw on water or
+low coast the whole cluster moves by one shared displacement, the smallest (by distance, then bearing) that
+puts every member on land. Canonical `x/y` are unchanged (sha256 pinned in the test). Seed 600: villages more
+than 15 units from their manor 55 -> 0, more than 6 units 224 -> 0, farthest 46.3 -> 5.99; 158 manors and 480
+villages draw somewhere new; no manor or village draws on water or low coast.
+
+The road graph is built from drawn positions, so it is rebuilt (5,690 -> 5,557 edges; neighbour-pair detour
+median 1.18 -> 1.21, p99 3.81 -> 4.12, excessive 124 -> 110, longest extra 13.3 -> 13.3, max 2 days, one
+component). Two places in the same routing cell used to be joined by a one-point edge that ended up to 1.1
+units from a marker and was not drawn (156 before, 183 after the move); such an edge is now a short drawn road
+from marker to marker, so every road ends exactly at its two markers. Stored edge indices of journeys under way no longer fit the new list, so `routeLegs` follows each
+leg by its two places instead (the direct road, else the shortest road between them). The places, their
+order and the arrival day of a journey never change; only the drawn line follows the map.
+
+## Atlas delivery (increment 4)
+
+The drawn network is split so a phone downloads less before the map appears. Nothing is simplified: every
+edge, drawn segment and crossing is sent exactly once, byte for byte as in the undivided payload.
+
+- `GET /atlas/network`: rivers, lakes, highways, roads, sea routes, milestones, passes, the trunk crossings and
+  the trunk edge list, plus `local: {cell: 50, classes: ['track','trail'], url, cells: [{cell: [cx, cy], bbox}]}`.
+- `GET /atlas/network/local?cell=cx,cy`: the tracks and trails whose edge starts in that 50 x 50 world-unit
+  cell (6 x 4 grid), with their segments, crossings and edges. `bbox` (atlas lng/lat, rounded outward) covers
+  everything a cell serves, since an edge can run past its cell; fetch the cells whose bbox meets the view.
+- Both are `Cache-Control: public, max-age=3600`; a malformed cell is 400, an unused cell is an empty payload.
+- Seed 600: undivided 564,476 B gzipped; main 249,460 B; 24 cells, 294,062 B in all, largest 16,776 B.
+- `tests/atlas-network-split.test.js` checks the union equals the graph and that no edge is in two parts.

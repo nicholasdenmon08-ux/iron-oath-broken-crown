@@ -3,7 +3,7 @@
 import {seedWorld} from '../world.js';
 import {initializeStrategy} from '../strategy.js';
 import {initializeGeography} from '../geography.js';
-import {planRoute, transport, atlasPayload} from '../travel-network.js';
+import {planRoute, transport, atlasMainPayload, atlasLocalPayload} from '../travel-network.js';
 import {elevation, atlasCoordinate} from '../atlas-terrain.js';
 
 // What stands on the straight line between two places: open sea, a lake, a river wider than a ford, or a ridge.
@@ -44,7 +44,9 @@ export function roadAudit(w = initializeStrategy(seedWorld(600)), {sample = 1} =
   // crossings by road class
   const crossings = {}; for (const e of t.edges) for (const c of e.cross ?? []) { const k = e.cls + ':' + c.kind; crossings[k] = (crossings[k] ?? 0) + 1; }
   // render-graph alignment: every drawn road segment lies on a graph edge, and every graph edge is drawn
-  const payload = atlasPayload(w), key = p => p[0].toFixed(2) + ',' + p[1].toFixed(2);
+  // what a client receives: the main payload plus every local cell it advertises (increment 4 split delivery)
+  const main = atlasMainPayload(w), cells = main.local.cells.map(({cell: [x, y]}) => atlasLocalPayload(w, x, y));
+  const payload = {roads: {features: [main, ...cells].flatMap(p => p.roads.features)}, edges: [main, ...cells].flatMap(p => p.edges)}, key = p => p[0].toFixed(2) + ',' + p[1].toFixed(2);
   const edgePts = new Set(t.edges.filter(e => e.cls !== 'sea').flatMap(e => e.pts.map(key)));
   const drawn = payload.roads.features.length, payloadEdges = payload.edges.length;
   // drawn road vertices (atlas lng/lat) mapped back to world x/y must lie on a graph-edge vertex (within 0.05)

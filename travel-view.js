@@ -3,7 +3,7 @@
 // copy stored on the journey or march at departure, so what the atlas draws is what the simulation follows.
 // Privacy: bandit and weather warnings are named only for kingdoms the viewer observes (visibility.js);
 // seasonal crossings, passes, tolls and declared wars are public knowledge.
-import {travelPlan, localMove, localBlock, turnBackPlan, reroutePlan, stopPlan} from './exploration.js';
+import {travelPlan, localMove, localBlock, turnBackPlan, reroutePlan, stopPlan, journeyOrigin} from './exploration.js';
 import {realTimeOfDay} from './world-clock.js';
 import {marchPlan} from './strategy.js';
 import {routeGeometry, transport, compass, journeyPlace} from './travel-network.js';
@@ -57,7 +57,7 @@ export function journeyView(w, viewerId) {
   const departed = Number.isFinite(j.departed) ? j.departed : j.due - 1, total = Math.max(1, j.due - departed);
   const elapsed = Math.max(0, Math.min(total, w.day - departed)), progress = Math.round(elapsed / total * 1000) / 1000;
   const r = j.route, via = Array.isArray(r?.via) ? r.via : [], setOut = Number.isFinite(j.setOut) ? j.setOut : departed;
-  const from = j.returning ? (via[0] ?? j.turnedBackFrom) : (via[0] ?? w.exploration?.locations?.[viewerId] ?? j.origin);
+  const from = j.returning ? (via[0] ?? j.turnedBackFrom) : (journeyOrigin(w, viewerId, j) ?? j.origin);
   // the last named place on the road the party has reached by length travelled
   const near = journeyPlace(w, j) ?? from;
   const t = r?.edges?.length ? transport(w) : null, a0 = t?.byId.get(via[0]), b0 = t?.byId.get(via.at(-1));
