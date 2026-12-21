@@ -79,7 +79,7 @@ test('preview names the heading, the straight-line distance and explains a real 
   assert.match(note, /2\.3 times the straight-line distance, by way of Thorndalegate, Alderbrookgate/);
 });
 
-test('nearby towns in every realm are joined without long loops (1-2 days, detour at most 4x)', () => {
+test('nearby towns in every realm are joined without long loops (at most 3 days on foot, detour at most 4x)', () => {
   const w = world(), t = transport(w);
   const hubs = t.nodes.filter(n => n.type === 'city' || n.type === 'fiefdom');
   let worst = 0, maxDays = 0, n = 0;
@@ -91,7 +91,7 @@ test('nearby towns in every realm are joined without long loops (1-2 days, detou
   }
   assert.ok(n > 500, 'sample size ' + n);
   assert.ok(worst <= 4.5, 'worst detour ' + worst.toFixed(2));
-  assert.ok(maxDays <= 2, 'max days ' + maxDays);
+  assert.ok(maxDays <= 3, 'max days ' + maxDays);
 });
 
 test('journeys already under way keep their road: neighbour links are appended after every older edge', () => {

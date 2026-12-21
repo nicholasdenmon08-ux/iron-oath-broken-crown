@@ -73,16 +73,22 @@ export function walkLocal(w,id,destination){
  e.locations[id]=destination;
  return {local:true,from:step.from,to:destination,days:0};
 }
-export function travelPlan(w,id,destination){
+// Mounts (lane #23, pacing canon): a living horse or camel of your own lets you ride, half again as fast as on
+// foot (PACE.mounted). Pack animals (donkey, mule) carry baggage, not riders. Elite mounts belong to #17.
+export const RIDING=new Set(['horse','camel']);
+export function mountOf(w,id){return Object.values(w.companions?.pets??{}).filter(p=>p.owner===id&&p.alive&&RIDING.has(p.species)).sort((x,y)=>x.id<y.id?-1:1)[0]??null;}
+export function travelMode(w,id,mode){if(mode==='foot')return 'foot';if(mode==='mounted')return mountOf(w,id)?'mounted':null;return mountOf(w,id)?'mounted':'foot';}
+export function travelPlan(w,id,destination,{mode}={}){
  const why=travelBlock(w,id,destination);if(why)return {ok:false,why};
- const a=w.actors[id],route=planRoute(w,explorationMap(w,id).location,destination,{mode:'foot'});
+ const m=travelMode(w,id,mode);if(!m)return {ok:false,why:'You have no horse or camel to ride'};
+ const a=w.actors[id],route=planRoute(w,explorationMap(w,id).location,destination,{mode:m});
  if(!route)return {ok:false,why:'No road or crossing reaches that place'};
  const lacks=a.food<route.food?'Insufficient provisions: '+route.food+' food needed':a.gold<route.toll?'Ferry toll of '+route.toll+' gold needed':null;
  return {ok:!lacks,why:lacks,route};
 }
-export function personalTravel(w,id,destination){
+export function personalTravel(w,id,destination,{mode}={}){
  const local=walkLocal(w,id,destination);if(local)return local;
- const plan=travelPlan(w,id,destination);
+ const plan=travelPlan(w,id,destination,{mode});
  if(!plan.ok)throw Error(plan.route?plan.why:'Travel unavailable: '+plan.why);
  const a=w.actors[id],e=w.exploration,route=plan.route;
  if(e.encounters[id])resolveEncounter(w,id,'continue');
@@ -122,6 +128,28 @@ export function reroutePlan(w,id){
  const perDay=(j.food??0)/total,food=Math.ceil(perDay*(elapsed+days)-1e-9)-(j.food??0);
  return {from:here,days,due:w.day+days,departed:w.day+days-span,saves:j.due-(w.day+days),food,
   route:{...storedRoute(rest),from:r.from,days:span,edges:[...r.edges.slice(0,k),...rest.edges],via:[...r.via.slice(0,k),...rest.via],length:Math.round(length*10)/10}};
+}
+// Stop at the next place on the road (lane #23): the journey ends at the first settlement the party has not
+// yet passed, reached at the pace it has been keeping (no jump). Provisions for the days no longer needed come
+// back. Before the first day on the road this is the same as staying put (see turnBackPlan).
+export function stopPlan(w,id){
+ const a=w.actors[id],j=w.exploration?.journeys?.[id],r=j?.route;
+ if(!a?.alive||!j||!r?.edges?.length||!Array.isArray(r.via)||r.via.length!==r.edges.length+1)return null;
+ const t=transport(w),lens=r.edges.map(i=>t.edges[i]?.length??0),sum=lens.reduce((x,y)=>x+y,0)||1;
+ const departed=j.departed??j.due-1,total=Math.max(1,j.due-departed),elapsed=Math.max(0,Math.min(total,w.day-departed)),walked=elapsed/total*sum;
+ if(!elapsed)return null;
+ let k=0,run=0;while(k<lens.length&&run+1e-6<walked){run+=lens[k];k++;}
+ if(k>=lens.length)return null; // the next place is the destination itself
+ const days=Math.max(1,Math.ceil((run-walked)/sum*total-1e-9)),f=Math.min(.95,walked/(run||1)),span=Math.max(days,Math.round(days/(1-f)));
+ const perDay=(j.food??0)/total,refund=Math.max(0,Math.floor((j.food??0)-perDay*(elapsed+days)));
+ return {at:r.via[k],days,due:w.day+days,departed:w.day+days-span,refund,route:{...r,to:r.via[k],edges:r.edges.slice(0,k),via:r.via.slice(0,k+1),days:span,length:Math.round(run*10)/10}};
+}
+export function stopJourney(w,id){
+ const plan=stopPlan(w,id);if(!plan)throw Error('No settlement to stop at before your destination');
+ const a=w.actors[id],j=w.exploration.journeys[id];
+ a.food=(a.food??0)+plan.refund;
+ Object.assign(j,{setOut:j.setOut??j.departed,destination:plan.at,departed:plan.departed,due:plan.due,food:Math.max(0,(j.food??0)-plan.refund),route:plan.route,stopped:w.day});
+ return {at:plan.at,due:plan.due,refund:plan.refund};
 }
 export function rerouteJourney(w,id){
  const plan=reroutePlan(w,id);if(!plan)throw Error('No shorter road from here');

@@ -229,6 +229,7 @@ function composeTitle(w,p,src){
 // ---------- projects ----------
 const activeProject=(w,id)=>Object.values(state(w).projects).find(p=>p.status==='active'&&(p.actor===id||p.coauthors?.includes(id)));
 function payMaterials(w,id,amount,reason){const a=w.actors[id];if(!(a.gold>=amount))throw Error(`Requires ${amount} gold for ${reason}`);transferGold(w,'actor:'+id,'region:'+a.regionId,amount,reason);}
+function requireReader(w,id){const a=w.actors?.[id];if(!a?.alive)throw Error('Character unavailable');if(captive(w,id))throw Error('Captives cannot pursue scholarship');return a;}
 function requireAvailable(w,id){const a=w.actors?.[id];if(!a?.alive)throw Error('Character unavailable');if(captive(w,id))throw Error('Captives cannot pursue scholarship');if(traveling(w,id))throw Error('Finish travelling before scholarly work');return a;}
 function requireAdult(a){if(!adult(a))throw Error('Only adults may undertake this scholarly work');}
 function getCopy(w,id){const c=state(w).copies[id];if(!c||c.destroyed)throw Error('Manuscript copy not found');return c;}
@@ -348,7 +349,8 @@ export function knowledgeAction(w,id,b={},secret){
   }
 }
 export function studyManuscript(w,id,copyId,{turn=false}={}){
-  const a=requireAvailable(w,id),c=getCopy(w,copyId),m=state(w).manuscripts[c.manuscript],l=learner(w,id);
+  // Lane #23: a manuscript you carry can be read on a personal journey (not on the march, not in captivity).
+  const c=getCopy(w,copyId),a=c.holder==='actor:'+id&&!w.travel?.[id]?requireReader(w,id):requireAvailable(w,id),m=state(w).manuscripts[c.manuscript],l=learner(w,id);
   if(!physicalAccess(w,id,c))throw Error('You must be with the manuscript to study it');
   if(!canRead(w,id,m,c))throw Error(adult(a)?'This manuscript is restricted':'This manuscript is not available to young readers');
   if(m.form!=='primer'&&!isLiterate(w,id))throw Error('Study of this work requires literacy; begin with a primer');
@@ -497,7 +499,7 @@ function authorList(w,viewer,m){if(m.anonymous&&!isAuthor(m,viewer))return [];co
 export function manuscriptSummary(w,viewer,m){const read=canRead(w,viewer,m);return {id:m.id,title:m.title,field:m.field,fieldLabel:FIELDS[m.field],form:m.form,formLabel:FORMS[m.form]?.label??m.form,reliability:m.reliability??'scholarly',reliabilityLabel:RELIABILITY[m.reliability??'scholarly'],language:m.language,day:m.day,access:m.access,status:m.status,anonymous:m.anonymous,authors:authorList(w,viewer,m),surviving:liveCopies(w,m).length,quality:read?m.quality:null,readable:read};}
 function holderLabel(w,viewer,holder){if(holder.startsWith('actor:'))return holder==='actor:'+viewer?'your collection':'a private collection';return resolveVenue(w,holder)?.label??'an unknown archive';}
 function copySummary(w,viewer,c){const r=copyRegion(w,c),m=state(w).manuscripts[c.manuscript];return {id:c.id,manuscript:m.id,holder:holderLabel(w,viewer,c.holder),region:c.holder.startsWith('actor:')&&c.holder!=='actor:'+viewer?null:r,regionName:c.holder.startsWith('actor:')&&c.holder!=='actor:'+viewer?null:w.regions?.[r]?.name??null,condition:conditionBand(c.condition),autograph:c.autograph,canStudy:canStudy(w,viewer,c,m),title:canRead(w,viewer,m,c)?m.title??null:null};}
-function canStudy(w,viewer,c,m){const a=w.actors?.[viewer];if(!a?.alive||captive(w,viewer)||traveling(w,viewer))return false;return physicalAccess(w,viewer,c)&&canRead(w,viewer,m,c)&&(m.form==='primer'||isLiterate(w,viewer))&&learner(w,viewer).lastStudy!==w.day;}
+function canStudy(w,viewer,c,m){const a=w.actors?.[viewer];if(!a?.alive||captive(w,viewer)||(traveling(w,viewer)&&(c.holder!=='actor:'+viewer||w.travel?.[viewer])))return false;return physicalAccess(w,viewer,c)&&canRead(w,viewer,m,c)&&(m.form==='primer'||isLiterate(w,viewer))&&learner(w,viewer).lastStudy!==w.day;}
 function projectSummary(w,viewer,p){return {id:p.id,kind:p.kind,form:p.form,field:p.field,progress:p.progress,required:p.required,venue:p.venue?resolveVenue(w,p.venue)?.label??null:null,lead:p.actor===viewer,coauthors:p.coauthors.length,open:!!p.open,stalled:p.stalled};}
 export function knowledgeView(w,viewerId){
   const s=state(w),a=w.actors?.[viewerId];if(!a)throw Error('Character unavailable');

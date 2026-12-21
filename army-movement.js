@@ -110,10 +110,11 @@ export function armyMovementTick(w) {
   }
 }
 
-export function armyAction(w, id, b, {travel, turnBack, reroute} = {}) {
+export function armyAction(w, id, b, {travel, turnBack, reroute, stop} = {}) {
   switch (b?.action) {
     case 'turn-back': return turnBack(w, id);
     case 'reroute': if (!reroute) throw Error('Unknown army action'); return reroute(w, id);
+    case 'stop': if (!stop) throw Error('Unknown army action'); return stop(w, id);
     case 'cancel': return cancelMarch(w, id);
     case 'encamp': return encamp(w, id);
     case 'explore': { const c = encamp(w, id); return {encamped: true, place: c.place, note: 'You may travel within ' + (w.regions[c.region]?.name ?? c.region) + ' while the army holds camp.'}; }
