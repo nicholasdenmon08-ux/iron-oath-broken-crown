@@ -14,7 +14,7 @@ function present(w, viewerId, route) {
   if (!route) return null;
   const seen = observedRegions(w, viewerId);
   const risks = route.risks.filter(r => PUBLIC_RISKS.has(r.kind) || route.regions.some(id => seen.has(id) && r.text.endsWith(w.regions[id]?.name)));
-  return {from: route.fromName, to: route.toName, days: route.days, food: route.food, toll: route.toll, length: route.length, mainRoad: route.mainRoad,
+  return {from: route.fromName, to: route.toName, mode: route.mode, days: route.days, hours: route.hours ?? null, time: route.time ?? null, food: route.food, toll: route.toll, length: route.length, mainRoad: route.mainRoad,
     crossings: route.crossings, passes: route.passes, highestPass: route.highestPass, risks: risks.map(r => r.text), kingdoms: route.regions.map(id => w.regions[id]?.name),
     heading: route.heading ?? null, straight: route.straight ?? null, detour: route.detour ?? null, waypoints: waypoints(w, route),
     geometry: routeGeometry(w, route)};
@@ -27,7 +27,7 @@ function waypoints(w, route) {
   return (route.via ?? []).slice(1, -1).filter(id => WAYPOINT_TYPES.has(p[id]?.type)).map(id => p[id].name).filter((n, i, a) => a.indexOf(n) === i).slice(0, 4);
 }
 
-export function travelPreview(w, viewerId, to, mode = 'foot') {
+export function travelPreview(w, viewerId, to, mode) {
   const a = w.actors[viewerId]; if (!a?.alive) throw Error('Living traveler required');
   if (mode === 'army') {
     if (!w.regions[to]) throw Error('Armies march to a kingdom');
@@ -40,8 +40,10 @@ export function travelPreview(w, viewerId, to, mode = 'foot') {
   if (!w.geography?.places?.[to]) throw Error('Unknown destination');
   const step = localMove(w, viewerId, to);
   if (step) { const why = localBlock(w, viewerId), p = w.geography.places; return {mode: 'foot', ok: !why, why, local: true, route: {from: p[step.from]?.name, to: p[to]?.name, days: 0, food: 0, toll: 0, local: true, length: 0, crossings: {}, passes: 0, risks: [], kingdoms: [], geometry: null}}; }
-  const plan = travelPlan(w, viewerId, to);
-  return {mode: 'foot', ok: plan.ok, why: plan.why ?? null, route: present(w, viewerId, plan.route)};
+  const plan = travelPlan(w, viewerId, to, {mode});
+  // both personal paces, so the player can choose: riding needs a horse or camel of your own
+  const choices = ['foot', 'mounted'].map(m => { const p = m === plan.route?.mode ? plan : travelPlan(w, viewerId, to, {mode: m}); return {mode: m, ok: p.ok, why: p.why ?? null, days: p.route?.days ?? null, hours: p.route?.hours ?? null, food: p.route?.food ?? null}; });
+  return {mode: plan.route?.mode ?? (mode === 'mounted' ? 'mounted' : 'foot'), ok: plan.ok, why: plan.why ?? null, route: present(w, viewerId, plan.route), choices};
 }
 
 // The viewer's own personal journey as one view model (lane #23), so every page says the same thing:

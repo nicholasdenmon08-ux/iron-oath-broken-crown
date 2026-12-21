@@ -73,16 +73,22 @@ export function walkLocal(w,id,destination){
  e.locations[id]=destination;
  return {local:true,from:step.from,to:destination,days:0};
 }
-export function travelPlan(w,id,destination){
+// Mounts (lane #23, pacing canon): a living horse or camel of your own lets you ride, half again as fast as on
+// foot (PACE.mounted). Pack animals (donkey, mule) carry baggage, not riders. Elite mounts belong to #17.
+export const RIDING=new Set(['horse','camel']);
+export function mountOf(w,id){return Object.values(w.companions?.pets??{}).filter(p=>p.owner===id&&p.alive&&RIDING.has(p.species)).sort((x,y)=>x.id<y.id?-1:1)[0]??null;}
+export function travelMode(w,id,mode){if(mode==='foot')return 'foot';if(mode==='mounted')return mountOf(w,id)?'mounted':null;return mountOf(w,id)?'mounted':'foot';}
+export function travelPlan(w,id,destination,{mode}={}){
  const why=travelBlock(w,id,destination);if(why)return {ok:false,why};
- const a=w.actors[id],route=planRoute(w,explorationMap(w,id).location,destination,{mode:'foot'});
+ const m=travelMode(w,id,mode);if(!m)return {ok:false,why:'You have no horse or camel to ride'};
+ const a=w.actors[id],route=planRoute(w,explorationMap(w,id).location,destination,{mode:m});
  if(!route)return {ok:false,why:'No road or crossing reaches that place'};
  const lacks=a.food<route.food?'Insufficient provisions: '+route.food+' food needed':a.gold<route.toll?'Ferry toll of '+route.toll+' gold needed':null;
  return {ok:!lacks,why:lacks,route};
 }
-export function personalTravel(w,id,destination){
+export function personalTravel(w,id,destination,{mode}={}){
  const local=walkLocal(w,id,destination);if(local)return local;
- const plan=travelPlan(w,id,destination);
+ const plan=travelPlan(w,id,destination,{mode});
  if(!plan.ok)throw Error(plan.route?plan.why:'Travel unavailable: '+plan.why);
  const a=w.actors[id],e=w.exploration,route=plan.route;
  if(e.encounters[id])resolveEncounter(w,id,'continue');
