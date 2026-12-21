@@ -121,3 +121,204 @@ That is **roughly 100–190 h less** than the custom build. It also brings sculp
 - The everlastinggrey and CGTrader quality claims are unverified until someone looks at the previews.
 
 Sources: the Fab listing JSON (`fab.com/i/listings/<id>`), the Fab Standard License summary (fab.com/eula), CGTrader General Terms §21A–22, sketchfab.com/licenses, the Sketchfab API v3, and a web search for CGTrader listings (pages blocked to tools).
+
+---
+
+# Deep comparison v2 (Nicholas, mailbox 7899197822, 7899209042 and 7899408033)
+
+Scope changes since v1:
+- **Eras are open.** Iron Oath is fictional, so the Gothic, later-plate, crusader and dark-fantasy candidates that v1 excluded for period are back in. The canon character designs and House heraldry stay locked.
+- **Free library first.** Lower-detail free assets serve distance, crowds, the atlas and mobile. Paid items are recommended only for high-visibility characters where a real gap shows.
+
+Rules for this document:
+- No spending is authorised and nothing here is a purchase or an art approval. Rowan and Merlin approve assets; Nicholas gives final acceptance.
+- All hours are ESTIMATE. Counts marked (est.) are my reading of the seller previews.
+- Links only: no seller images are stored in this repository. To label the previews I viewed temporary 640 px copies in a scratch folder and then deleted them.
+
+## 6. Previews (seller renders; image URL plus gallery page)
+
+### Novozhilov 3D 'European Knights Pack' ($249.99 Personal). Gallery: https://www.fab.com/listings/571a3959-983b-4d76-a94b-5571f09115c9 (all seller renders)
+- #0: Knight 01: nasal helm, mail, black surcoat, red kite shield (Norman look), 3 views: https://media.fab.com/image_previews/gallery_images/0f5ab350-c16c-47ac-aab5-3339b8c24a9d/559fc68a-79d6-4b7f-b5be-3deac49d6b26.jpg
+- #1: Knight 02: great helm, quartered black/white surcoat with chequy sleeves and cross, plate legs: https://media.fab.com/image_previews/gallery_images/82a18169-9f8f-4ecc-b156-7acd528d472c/980fa4b1-151c-459b-a07c-50573cb99e5b.jpg
+- #2: Knight 03: full Gothic plate (sallet/armet) with longsword: https://media.fab.com/image_previews/gallery_images/d18d441d-7d80-46ad-8c7f-a39ecc39611f/ac0c1d3b-7699-4400-951f-133ef03aab88.jpg
+- #3: Knight 04: visored bascinet, blue studded coat of plates, white/black cross heater shield, war hammer: https://media.fab.com/image_previews/gallery_images/aae30b67-55fe-412c-90d9-b6dc9bc88dd0/029576f7-88ff-4a98-a6e1-f18d95c98e29.jpg
+- #4: Knight 05: great helm, black surcoat with white cross, heater shield, spear (Hospitaller look): https://media.fab.com/image_previews/gallery_images/9b075fdd-9775-430a-b637-4abe1c77fba3/8f8ee0f2-ba7b-4278-acfa-230915babe46.jpg
+- #5: Knight 05: 5 cross masks on a white surcoat (Templar variants), UE viewport: https://media.fab.com/image_previews/gallery_images/2d92b7da-373b-4e17-8d45-b3723a85f46a/a1d9c5a5-cd13-40b3-986d-902e394649d0.jpg
+- #6: Knight 03: Gothic plate close-up, visored sallet: https://media.fab.com/image_previews/gallery_images/d6d83fec-036c-4be1-9c72-b51ca983ff61/9f142e2b-1bd9-42aa-a038-b6d45e27b127.jpg
+- #7: Knight 01: '8 pre-made characters' (nasal helms and coifs, surcoat colours, gambeson variant): https://media.fab.com/image_previews/gallery_images/f2bd7298-0828-4704-bc3d-9e7ca7901d86/9d269a8f-a918-452c-9bd1-d879684de4c5.jpg
+- #8: Knight 02: '6 cloth colors', quartered heraldic surcoats: https://media.fab.com/image_previews/gallery_images/179b559e-0cae-4553-9386-68d2213ffae9/92f296df-e3af-4b12-a74c-f646c9b76bf5.jpg
+- #9: Knight 02: modular parts sheet (body, surcoat, gambeson, 4 helmets, plate pieces): https://media.fab.com/image_previews/gallery_images/ea13da84-1206-4a75-8603-95bfe021c61b/725b46c8-351c-4f06-8af0-fd78a86b9b07.jpg
+- #10: Knight 01: shield masks (6 kite shields: plain, red, wood, quartered, bendy, cross): https://media.fab.com/image_previews/gallery_images/35da8abe-233b-491f-890a-9f802652ef5d/dcc3873e-93de-4a5b-a896-efd68b8524c3.jpg
+- #11: Knight 01: surcoat masks (yellow/red per pale, green): https://media.fab.com/image_previews/gallery_images/ff88b10e-9531-49c1-b1dc-453d2f527f73/82669f75-08ba-42f9-bdbd-aed2825c6547.jpg
+- #12: Knights 02/04: heater shield masks (quartered, per pale, fess) and a crowd of presets: https://media.fab.com/image_previews/gallery_images/dd22c2cc-a979-47e7-bf12-c7e86ff0a5fb/58d5d6af-c986-4719-af82-4cb80373503d.jpg
+- #13: Knight 01: two presets in the UE viewport (red and grey surcoats): https://media.fab.com/image_previews/gallery_images/47842bbe-5637-40a2-9d18-20571f9b9d06/0d10ccdc-a0d4-4ae3-a7ab-8c454a11d119.jpg
+- #14: Knight 02: UE viewport, great helm with chequy surcoat, crowd of presets: https://media.fab.com/image_previews/gallery_images/a9bebf4c-b7ab-44d8-a048-ab28693f229f/161b9753-8ca9-477e-a9fb-84e29a2756e1.jpg
+- #15: Knight 03: UE viewport, Gothic plate presets: https://media.fab.com/image_previews/gallery_images/cef6af41-ed20-43db-8c43-1e57b8b15ac4/6b3e6847-15a1-41fe-b956-26edb92e6c9d.jpg
+- #16: Knight 04: UE viewport, bascinet and coat-of-plates presets (blue and red): https://media.fab.com/image_previews/gallery_images/c6ae33b7-18fb-45d8-9aab-2002040eabbb/c16e6ab3-0bcf-4f20-af8c-6841b55cacad.jpg
+- #17: Knight 05: UE viewport, black Hospitaller and white Templar presets: https://media.fab.com/image_previews/gallery_images/e9f014c9-da91-475b-9423-e6c1c9c5b12e/d1044308-06d1-4845-b35b-4fb5e845e616.jpg
+- #18: Knight 03: modular parts sheet in UE (plate pieces, helmets, heads): https://media.fab.com/image_previews/gallery_images/9fa63d96-d990-4ada-93ff-0d659f1722e9/93423486-afcb-49c8-a153-7538871be1f9.jpg
+
+### Quantum Assets 'Modular Medieval Knights' ($199.99 Personal). Gallery: https://www.fab.com/listings/bd6208a3-c862-4844-8a15-4f8b52266103. Seller videos: https://epic-games-store-cdn.qstv.on.epicgames.com/output/a30c895b-2aa1-42c0-b8ea-a1b92acca731/output.mp4 and (movement) https://epic-games-store-cdn.qstv.on.epicgames.com/output/24f913c7-916a-4fb4-b159-f948ec8d2c98/output.mp4 (all seller renders)
+- #1: Presets: 4 heraldic knights (kettle and sallet helms; 'ADD YOUR LOGO' shield, blue eagle, red chevrons, yellow eagle): https://media.fab.com/image_previews/gallery_images/c397bf8e-540b-42df-a226-c56fd345ea67/05764eef-81d4-4bba-ab13-2f8abb070595.jpg
+- #2: Presets: 4 mail-clad soldiers (coifs, kettle hat, nasal helm, round shield): https://media.fab.com/image_previews/gallery_images/81eebf6a-f199-483d-b03f-ca17ebbec9cf/d7a283e4-209c-420c-8303-e4a451730c67.jpg
+- #3: Presets: 4 full-plate knights (armet, sallet, great bascinet, pig-face bascinet with mace): https://media.fab.com/image_previews/gallery_images/6efecca0-1011-4882-a406-011c0cd4c0ae/0fe0d5cf-202c-46f2-9732-354640404154.jpg
+- #4: Presets: 4 mixed (blindfolded brigand in plate, chequy great-helm knight, hooded figure in plate, bearded elder in brigandine): https://media.fab.com/image_previews/gallery_images/9c8044e2-1cc8-4d3e-8b78-7ac8c4c61e79/78c3375e-bf85-4823-b76b-2cbe1172c78f.jpg
+- #5: Presets: 4 mixed (kettle-hat militiaman, leather-clad swordsman with falchion, nasal-helm soldier, red-tunic spearman with heater shield): https://media.fab.com/image_previews/gallery_images/954f3df5-fe39-4c0f-b3ca-14ed04803410/c8c7b2ec-47fc-488d-acdd-3a7371cf48d6.jpg
+- #6: Presets: 4 heraldic knights (sun shield, red brigandine, red/white surcoat unhelmed, blue/white eagle with heater shield): https://media.fab.com/image_previews/gallery_images/5a5f6f12-ec38-4d16-8487-ff1007f7dc5e/9dcdd498-f4ef-432b-b042-fc5bcb246be3.jpg
+- #7: Presets: 4 men-at-arms (red cap and gambeson, morion halberdier, blue brigandine with kettle hat, black gambeson): https://media.fab.com/image_previews/gallery_images/f8765bb0-4bcf-4e8a-a5e0-ff49baed2bab/6a79781f-c1f0-4f5e-a352-7b7b0b5076aa.jpg
+- #8: Modular system: coif, mail, trousers, boots, plate and hood laid out: https://media.fab.com/image_previews/gallery_images/a471411f-f3f4-4174-acdb-1f40920f415d/9887e65f-bb49-4c71-9baf-39f1d4d3fc31.jpg
+- #9: MetaHuman faces in helms (sallet, kettle hat; a range of faces): https://media.fab.com/image_previews/gallery_images/91ce9bd2-db1d-4f75-9e05-da51ea80b24e/269461e7-11be-4419-9c5d-cd5aa439adbb.jpg
+- #10: Wardrobe items in MetaHuman Creator (female in plate, male in surcoat): https://media.fab.com/image_previews/gallery_images/a8d152fe-e7a9-4f0b-942f-1ad1e004b92c/599fa815-d96a-4270-b77e-6e105ad26852.jpg
+- #11: MetaHuman close-ups (faces in sallet and morion): https://media.fab.com/image_previews/gallery_images/cb6a50aa-c35a-4282-b815-3af09e435d77/539edd98-53cb-4ef3-b46f-ccdd5741b06e.jpg
+- #12: MetaHuman body: base, plate armour pieces, running pose: https://media.fab.com/image_previews/gallery_images/6c75bc5e-8703-44f7-b351-a10ea5146e5e/63f0ac78-6233-4c1f-a132-b9ab95d0f121.jpg
+- #13: UE5 Mannequin skeleton meshes (armour on Manny): https://media.fab.com/image_previews/gallery_images/778b22ed-3da1-45eb-a4cf-878b53eb7277/a57ef15e-47ae-402d-a613-5e785cc46505.jpg
+- #15: Character Builder map: UI with Head/Hats/Helmet/Arms/Clothes/Hood/Chest/Pants slots: https://media.fab.com/image_previews/gallery_images/bab8c81e-fe51-4d97-9180-32766ee470df/a33ab577-c27f-4e59-bed7-4519aafc957b.jpg
+- #16: Content browser: all skeletal meshes (catalogue PDF in the description): https://media.fab.com/image_previews/gallery_images/3e7f3e02-b990-48b9-bae6-6204d4ff411c/f41eb275-34bd-4ce8-a07c-7298133bf749.jpg
+- #17: UE5 Control Rig and retargeting demo: https://media.fab.com/image_previews/gallery_images/b656f6eb-91d2-45e9-8c6b-6ec628494d7a/bddd33b6-2dcd-4380-b324-0bbcdb121a65.jpg
+- #18: Master material: recolour, 'ADD YOUR LOGO' shield/surcoat decals, chequy pattern: https://media.fab.com/image_previews/gallery_images/5a12a3a9-2d60-48f3-83ea-b501d7984c1a/23f56fb4-8c08-406e-b6c5-0c1abc8e68a7.jpg
+- #19: 7 bald head variants (varied faces and ages): https://media.fab.com/image_previews/gallery_images/aec42c7c-8983-43c9-820e-0cf89cd71685/eed99668-2ccf-44bd-954e-49664b0271db.jpg
+- #20: Melee weapons set (swords, falchion, halberd, poleaxe, mace, axe): https://media.fab.com/image_previews/gallery_images/3045a9a2-ce52-4dcd-9035-a9a787d8edf2/ff7d5087-89aa-4d1e-9a48-33866abdd29e.jpg
+- #21: Advert for other products (post-apocalyptic): https://media.fab.com/image_previews/gallery_images/5576b64b-81f6-421b-a25e-996eda61a9a8/2845ff4a-bdb0-4684-af8c-de766016b278.jpg
+- #22: Advert for other products (modern military): https://media.fab.com/image_previews/gallery_images/8861c2f1-db3d-4561-8e44-0793f0d01159/41b877a9-f5bc-4a2b-902e-80329172dc0b.jpg
+- #23: What's included: .mhpkg MetaHuman file, PBR textures, FBX on the UE5 skeleton: https://media.fab.com/image_previews/gallery_images/7dea6345-753c-45ed-94f3-3088fb59bcdf/09731e33-8dca-4a7d-a852-772cceca19d8.jpg
+
+### Quantum 'Modular Character Free Sample' ($0). Gallery: https://www.fab.com/listings/8e200050-3158-4762-b297-f785b5b1533d (all seller renders)
+- #0: FREE sample: a MODERN tactical contractor (cap, plate carrier, rifle) in 4 poses. NOT medieval.: https://media.fab.com/image_previews/gallery_images/183e63db-1a6c-4848-8f67-b16a2b28422d/44b4dd98-b46f-4269-968a-76e97daf425f.jpg
+- #1: FREE sample: the same modern character, turnaround: https://media.fab.com/image_previews/gallery_images/52039e9c-c7c3-49f4-bd69-62fb4ad483a3/9a757e46-cb5a-40df-9dd3-54821f2dab39.jpg
+- #2: FREE sample: MetaHuman faces with the modern outfit: https://media.fab.com/image_previews/gallery_images/8fdee3b7-f2d0-473a-b15d-f218ea6a0cb6/2c75f3ba-423e-45ed-90ed-b1b0cb9be7f4.jpg
+- #10: FREE sample: modular breakdown (body, vest, trousers) on the UE5 skeleton: https://media.fab.com/image_previews/gallery_images/429ac38d-a3cd-4875-bb2e-580a26c1d21f/bc451c93-1299-4bf5-b387-5e3c06fd52ad.jpg
+
+### Cheaper picks (first gallery image of each; seller renders)
+- artistofthemonth 'Medieval Knight With Sword – Rigged' ($14.99): armet, full plate, blue fauld cloth, sword (T-pose): https://media.fab.com/image_previews/gallery_images/70481a37-08ef-499b-be73-a520a637a66d/66891fb5-570a-49b5-9604-0cbfe56c4f81.jpg (gallery https://www.fab.com/listings/d1bc23e5-22d3-4e2d-9616-c4e3a62c8439)
+- Dmitriy Poskrebyshev 'Knight' ($14.99, UE/Unity): sallet, plate over a gambeson skirt, round shield (action pose): https://media.fab.com/image_previews/gallery_images/9ad2c69e-39fe-4125-80e6-7d6c174f34b0/fca7ae95-0f06-4ae7-845c-25a4a3af232f.jpg (gallery https://www.fab.com/listings/4b30a2ec-7484-4f5e-8926-e2c15e261b50)
+- SpatialNeglect 'Templar Knight' ($16.99): great helm, white surcoat with red cross, kite shield: https://media.fab.com/image_previews/gallery_images/30884164-b19f-4ae1-be43-a08abca3430e/88dfbd78-e467-458e-ab99-08e42b4ba24c.jpg (gallery https://www.fab.com/listings/ff906754-85d0-4636-9cbb-ce4b55ebd49f)
+- artistofthemonth 'Templar Knight – Rigged' ($19.99): great helm, white surcoat with red cross, heater shield, sword (T-pose): https://media.fab.com/image_previews/gallery_images/09ad5233-9c61-472e-af86-139c39eca6bb/95f61f4f-ca72-4235-926e-da5238b72b34.jpg (gallery https://www.fab.com/listings/87636872-6cf6-4b63-8069-e844efadc822)
+- Shao-Khan 'Knight Errant' ($47.99): UE5 render, visored helm, eagle heater shield, worn plate: https://media.fab.com/image_previews/gallery_images/ce674bd2-ea9f-4c28-ad05-35ec86c47941/1f02c1f9-595f-49d8-a096-92503ef9be14.jpg (gallery https://www.fab.com/listings/bc58dd1a-5635-4a83-9a6e-04c3e956c1f0)
+- Naked Singularity 'Dark Knight' ($59.99): ornate gilded dark-fantasy plate, crested helm, cloak: https://media.fab.com/image_previews/gallery_images/2fbb1cd1-1f12-4250-a4e8-b475891047f9/28b5b70f-f444-456f-811f-392d79d7847e.jpg (gallery https://www.fab.com/listings/357de902-23f6-4a90-bc0f-1fe4a64e584a)
+- SDKwarrior 'Crusader Knights (Modular)' ($79.99): 4 figures (2 great-helm Templars, hooded archer, gilded chief): https://media.fab.com/image_previews/gallery_images/86c1be85-3d2b-436b-afa3-62c15b6a8fe7/2906c7b9-911c-4198-a80f-2d8a10da2478.jpg (gallery https://www.fab.com/listings/fdeda94f-850d-4865-ae37-5772a7aeb52b)
+- TalkingDrums 'Gothic Knight' ($84.99, Unreal only): 4 Gothic plate variants, diamond-pattern skirts, tattered cross tabard: https://media.fab.com/image_previews/gallery_images/c4bd0f48-33d2-4679-902f-d9d1853bf445/3128c0cb-26a7-4631-b47b-ed74d0edf5a1.jpg (gallery https://www.fab.com/listings/0641220a-cff6-4833-aaab-52eb1e4b3ec5)
+- Free CC-BY on Sketchfab (thumbnails not viewed; labels are the model titles): everlastinggrey 'Templar Knight' https://media.sketchfab.com/models/e57edad1bb8e4dbd8573f85695ceecde/thumbnails/10e114a4b08e464eb811e7a7f5e82900/9c4051698932471fa6586918f6da52bd.jpeg (page https://sketchfab.com/3d-models/e57edad1bb8e4dbd8573f85695ceecde); 'Hospitalier Knight' https://media.sketchfab.com/models/6a6657a61d694fa59700da7f05d0219b/thumbnails/9ccc4f1f15db42058e2898f29ab2ce96/2f7717dcb5a74a5cb313074430efcc00.jpeg; Andywoodhead 'Medieval Knight' https://media.sketchfab.com/models/1c7a83c0832a4ab28d9f1a46d282fcf9/thumbnails/cc56aa725fc34093b42cbb574e56ad09/d3d67b5717014b5aa6e14de7ce9528f9.jpeg
+
+The Quantum free sample is a **modern tactical contractor** (images #0–#2 and #10). It tests the Quantum body, the UE5 skeleton and the material pipeline, but it adds **no medieval look**.
+
+## 7. What each option actually contains
+
+How the columns are counted:
+- **Authored** = separately modelled characters.
+- **Silhouettes** = looks that read as different at 96 × 128 (helm shape, torso outline, hem, shield outline): my estimate from the previews.
+- **Presets** = seller-assembled combinations.
+- **Modules** = separately swappable meshes.
+- **Recolours** = material and mask variants.
+- **Adaptation h** = time to reach our layered bake (`tools/blender/character/bake_master.py` contract), at sprite and portrait level.
+- **$/look** = price ÷ silhouettes. A second figure in brackets counts mixing parts within the kit.
+
+| Option | Price (Personal) | Authored | Silhouettes (est.) | Presets | Modules | Recolours | Rig | Mobile (≤ 12k hero) | Adaptation h | $/look |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Ours**: MPFB + `bake_master.py` layers (great helm, hauberk, chausses, surcoat, cloak, heater, sword, belt, gloves, boots, shoes, tunic, hose) | $0 | 1 body | 3–4 now (hooded, mailed, great-helmed, cloaked) | — | 13 layers | runtime tint (cloth, trim, field, cloak, hair) | MPFB `game_engine` + UAL | ✅ baked | already built; ~3–6 h per new slot item | $0 |
+| everlastinggrey Templar + Hospitaller (CC-BY) | $0 | 2 | 1–2 (both great helm and surcoat) | — | unknown | repaint | Mixamo-style | Templar 26k → 12k feasible | 15–25 for the first, +8–12 for the second | $0 |
+| Andywoodhead Medieval Knight (CC-BY) | $0 | 1 | 1 (later plate) | — | unknown | — | UE mannequin | 51k → hard | 18–28 | $0 |
+| BLACK SKY "Knight 2" (Fab $0, Fab Standard: **baked only**): https://www.fab.com/listings/c01bb556-61f3-4844-ba59-c99ea69aac20 | $0 | 1 | 1 | — | unknown | — | unknown | — | not previewed | $0 |
+| artistofthemonth Medieval Knight (armet, plate) | $14.99 | 1 | 1 | — | probably single mesh; sword separate in AM00 | — | "Rigging: Yes" | **11,398 polys** ✅ | 8–14 | $15 |
+| artistofthemonth Templar (great helm, surcoat) | $19.99 | 1 | 1 | — | as above; shield and sword separate in AT00 | — | "Rigging: Yes" | **10,133 polys** ✅ | 8–14 | $20 |
+| SpatialNeglect Templar | $16.99 | 1 | 1 | — | "Separate materials for the Body and the Weapons" | — | "Rig compatible with mixamo" | unknown | 10–16 | $17 |
+| Dmitriy Poskrebyshev "Knight" (UE/Unity) | $14.99 | 1 | 1–2 (visor up or down) | — | "all parts are separate": gambeson, cuirass, trousers, boots, chain mail, gloves, helmet, visor, sword, shield | — | Epic skeleton + face bones | 2K/1K maps | 12–20 (+export) | $8–15 |
+| Shao-Khan Knight Errant | $47.99 | 1 | 3–5 (61 parts, 10 sets) | 10 sets | 61 | — | Epic; seller warns about "different proportions" | ~100k → hard | 20–35 | $10–16 |
+| Novozhilov **European Knight 05** (single) | $59.99 | 1 | 1–2 (great helm with surcoat, over mail or gambeson) | 5 | separate meshes | armour 2, cloth 3, 5 cloth-cross masks, 6 shield masks | Epic + jaw and eye bones | 24–35k → decimate | 18–30 (§4) | $30–60 |
+| Naked Singularity Dark Knight | $59.99 | 1 | 1 (dark fantasy) | — | "Parts are separated" | RGB vertex paint, coat of arms | UE4 + UE5 | heavy | 20–35 | $60 |
+| SDKwarrior Crusader Knights | $79.99 | 4 | 3–4 | 4 | modular | — | Epic | 57–62k → hard | 25–40 | $20–27 |
+| TalkingDrums Gothic Knight (Unreal only) | $84.99 | 1 | 1–2 (with or without tabard; GK00 shows 4 material variants) | — | unknown | per-part material, decals | UE mannequin; APEX cloth (doesn't port) | unknown | 25–40 (+export) | $42–85 |
+| **Quantum Modular Medieval Knights** | $199.99 | ~43 presets from one base body | **15–20** (Q01–Q07 show 28 presets: kettle, morion, sallet, armet, great helm, bascinet, pig-face bascinet, nasal, coif, hood, unhelmed; mail, gambeson, brigandine, full plate, tabards) | 43 | "over 500" | master material with logo and pattern (Q18) | single UE5 skeleton; MetaHuman | per module; heavy (6 GB) | 30–50 kit-wide, then ~1–2 per extra preset | **$10–13** ($4.65 per preset) |
+| **Novozhilov European Knights Pack (EK01–05)** | $249.99 | 5 | **6–8** (Norman nasal and kite; great helm and chequy surcoat; Gothic plate; bascinet and coat of plates; Hospitaller/Templar) (10–15 if helmets cross between knights) | 27 | "Separated Skeletal Meshes for all parts" (EK02 sheet N09 shows 4 helmets) | cloth 6 per type, gambeson 5, armour 3–4, gold-rivet 4, cross and shield masks | UE4 + UE5 Epic skeleton, shared by 01–05 | 24–73k → decimate | 35–55 for all five | $31–42 (**$17–25**); $9.26 per preset |
+| **Both packs** | $449.98 | 5 + 43 presets | **20–28** | 70 | 500+ and separated parts | both systems | UE4/UE5 Epic + UE5 (same family; bodies differ) | heavy | 60–95 | $16–22 |
+
+**Double counting:** European Knight 05 is one of the five knights in the 27-character pack. Buying the pack after EK05 adds EK01–04 for $190 more, compared with $239.96 for those four singles.
+
+## 8. Cost mixes (free first)
+
+All prices are at the Personal tier. Eligibility per Vampawn's listing paraphrase: "annual revenue or funding under $100K in the last 12 months". That is seller wording; Fab's own text is still unverified.
+
+| Budget | Mix | Silhouettes (est.) | Live rights | Marginal benefit of each add-on |
+|---|---|---|---|---|
+| **$0** | Ours (13 layers, runtime House tint) + everlastinggrey Templar and Hospitaller (CC-BY) + Andywoodhead plate (CC-BY) + MakeHuman CC0 `culturalibre_warrior_helmet`; BLACK SKY Knight 2 for baked use only | 5–7 | ✅ (CC-BY credit) | The CC-BY knights add the great-helm and Templar looks and a plate look for crowds and distance. Quality up close is unverified. |
+| **< $25** | $0 mix + artistofthemonth Medieval Knight **$14.99** | 6–8 | ⚠️ (Fab) | The only paid plate knight already inside the 12k hero budget, with Blender/GLB. 0 reviews. |
+| **< $50** | $0 mix + artistofthemonth Medieval Knight and Templar **$34.98**; or add Dmitriy Poskrebyshev Knight for **$49.97** | 7–10 | ⚠️ | The Templar adds a mobile-budget crusader look. The Poskrebyshev knight adds the best per-slot separation evidence at this price, but it is UE/Unity only (export +3–5 h). |
+| **< $100** | $0 mix + **EK05 $59.99** + artistofthemonth pair $34.98 = **$94.97** | 8–11 | ⚠️ | EK05 is the high-visibility hero source: sculpted armour, cross and shield masks, portrait quality. It is the step up for named knights in portraits and cutscenes. |
+| Premium A | **Quantum $199.99** | +15–20 | ⚠️ | Most looks per dollar. Covers levies, men-at-arms and lords from one skeleton and one material. Its faces depend on MetaHuman, and MetaHuman is not included. |
+| Premium B | **Novozhilov pack $249.99** | +6–8 (10–15 mixed) | ⚠️ | Fewer looks but the strongest classic-knight silhouettes and heraldic surcoats; covers the crusader and Norman houses. |
+| Premium A + B | **$449.98** | +20–28 | ⚠️ | The second pack adds about 8–12 silhouettes for about $200–250, which is about $20–25 per extra look. Its value is variety, not quality. |
+
+**Named picks:**
+- **Best free / low-cost:** the $0 mix. Add artistofthemonth Medieval Knight ($14.99) only if a mobile-ready plate figure is needed before our own plate layer exists.
+- **Best value:** **Quantum Modular Medieval Knights ($199.99)**, at the lowest cost per distinct look ($10–13). The caveats are a UE5 and MetaHuman-oriented pipeline, a 6 GB download, and no Blender format listed (FBX/Maya).
+- **Maximum useful variety:** both premium packs ($449.98).
+- **Strategy fit (free first, paid only for high visibility):** $0 for crowds, distance, the atlas and mobile, plus **EK05 ($59.99)** for named knights in portraits and cutscenes. Step up to the Novozhilov pack only if several Houses need hero-grade knights.
+
+**Grouping (for when Nicholas picks):**
+- **By rank:**
+  - levy and militia: Quantum Q02/Q05/Q07 (kettle hats, gambesons); our tunic and gambeson;
+  - serjeant and man-at-arms: EK01 nasal and mail; Quantum Q02; everlastinggrey;
+  - knight: EK02/EK05 great helm with surcoat; artistofthemonth Templar; SpatialNeglect;
+  - lord and champion: EK03 Gothic plate; EK04 coat of plates; Quantum Q03; artistofthemonth plate; Gothic Knight;
+  - antagonist: Dark Knight; Quantum Q04.
+- **By region or tradition:**
+  - Norman (EK01, kite shields);
+  - crusading orders (EK05 cross masks, the Templars);
+  - later-plate courts (EK03, Gothic Knight, Knight Errant);
+  - mercenary companies (Quantum Q07 striped hose and morions).
+- **By House:** every candidate's heraldry is a material or mask. House arms stay ours, baked as a neutral field and tinted at runtime (§9).
+
+## 9. Can a knight visibly change with the items equipped in the game?
+
+**The game's slots** (`apparel.js`): head, torso, shoulders, arms, hands, legs, feet, cloak/surcoat, main hand, off hand, accessory, mount. The rules are one item per slot, and a two-handed weapon puts the shield away.
+
+**Our bake contract** (`tools/blender/character/bake_master.py`): "Every equipment item is rendered as its own transparent LAYER with the same camera and frames, with the body as a holdout, so the game composites any combination". Tintable layers are "rendered with a neutral albedo; the game multiplies in the wearer's house and dress colours".
+
+- Layers today: `head.greathelm.steel`, `torso.tunic.wool`/`.trim`, `torso.hauberk.mail`, `legs.hose.wool`, `legs.chausses.mail`, `hands.gloves.wool`, `feet.boot.leather`, `feet.shoe.leather`, `cloak.surcoat.field`/`.trim`, `cloak.cloak.wool`/`.fur`, `accessory.belt.leather`, `main.sword.steel`, `off.heater.field`/`.iron`.
+- `apparel.js` items with **no layer yet:** linen coif, kettle hat, nasal helm, gambeson, coat of plates, both pauldron items, bracers/vambraces, gauntlets, bearded axe, war spear, pollaxe, round shield, signet ring.
+
+**Key:**
+- **G** = swappable geometry;
+- **H** = hideable separate part;
+- **M** = material, mask or tint change;
+- **P** = fixed preset (baked into one mesh);
+- **?** = unknown.
+
+Evidence is a seller gallery image (numbers as in §6) or quoted listing text.
+
+| Set | Helmet | Torso / surcoat | Arms / gloves | Legs / boots | Weapon | Shield | Heraldry |
+|---|---|---|---|---|---|---|---|
+| **Ours** (MPFB layers) | G (`head.greathelm.steel`); coif, kettle and nasal not yet built | G (tunic, hauberk) + G/M (surcoat with `tint='field'`) | G (`hands.gloves.wool`); arms and shoulders missing | G (hose, chausses, boots, shoes) | G (`main.sword.steel`); axe, spear and pollaxe missing | G + M (`off.heater.field`, tinted) | **M at runtime**, any House colour without a re-bake; charges need mask layers |
+| everlastinggrey Templar / Hospitaller (CC-BY) | ? (likely P) | P | P | P | ? | ? | M by repaint only |
+| artistofthemonth Medieval Knight / Templar | P (helm part of the figure in AM00 and AT00) | P | P | P | H (sword laid out separately in AM00 and AT00) | H (shield separate in AT00) | M by repaint |
+| SpatialNeglect Templar | P | P | P | P | H ("Separate materials for the Body and the Weapons"; SN01 shows sword and shield apart) | H | M by repaint |
+| Dmitriy Poskrebyshev Knight | **G/H** ("Helmet: visor are separate") | **G/H** ("Gambeson", "Gambeson cuirass", "Chain mail" listed as separate parts) | **G/H** ("Gloves") | **G/H** ("Trousers", "Trousers slim for armor", "Boots") | G ("Sword: static mesh") | G ("Shield: static mesh") | M (emblem on the shield face in DP00) |
+| Novozhilov EK01–05 / pack | **G** (EK02 parts sheet #9 shows 4 helmets; "Separated Skeletal Meshes for all parts") | **G** ("Body Outfit has 2 Types – Chainmail and Gambeson") + **M** (surcoat "Cloth has 3/6 Color Variations"; "5 Masks of Different Crosses for the Cloth", #5, #8, #11) | G (plate arm pieces in #9 and #18) + M ("Gloves has 2 Color Variations") | G (plate legs in #1, #9 and #18) | G ("15 Weapons"; sword, axe, mace and spear as separate meshes with their own tri counts) | G + **M** ("6 Masks of Different Crosses for Shields"; kite masks #10, heater masks #12) | **M** (fixed mask set: crosses, quartered, per pale, bendy, fess); House charges need new masks |
+| Quantum Modular Medieval Knights | **G** (Character Builder slots "Helmet", "Hats", "Hood", #15; 10+ helm types across #1–#7) | **G** ("Chest", "Clothes" in #15; mail, gambeson, brigandine and plate in #8) + **M** (tabard logo and pattern, #18) | **G** ("Arms" slot, #15) | **G** ("Pants" slot, #15; boots in #8) | G (#20 melee set; "Free Bonus: Weapon Static Mesh") | G + M (logo shields in #1, #6, #18) | **M** ("unified Master Material"; "ADD YOUR LOGO" decals, #18) |
+| Naked Singularity Dark Knight | H ("Parts are separated. Each small parts are rigged") | H | H | H | G ("sword, shield and knife … skeletal weapon – ready to equip") | G | **M** ("Can add/change coat of arms in all asset easily"; "vertex painting (R,G,B)") |
+| TalkingDrums Gothic Knight | ? | M ("Each body/armor part can be tweaked separately") + cloth on APEX (Unreal only) | M | M | G ("included a weapon asset") | ? | **M** ("use provided decals or simply add your own logos") |
+| Shao-Khan Knight Errant | G ("How to put on a weapon or assemble your character"; "Added a basic body"; 61 parts) | G | G | G | G | G (eagle heater in KE00) | M (painted emblem) |
+
+**Within one kit versus across kits:**
+- **Works within a kit:**
+  - Quantum: "All assets have a single UE5 skeleton and they are compatible with each other". The free sample adds "All modules in all packs are fully compatible with each other".
+  - Novozhilov: "Rigged with Epic skeleton, no retargeting", the same across EK01–05, so parts should swap between the five knights. They are modelled on different bodies (character tris differ), so **clipping across knights is unverified**.
+- **Across vendors: not drop-in.**
+  - Each kit is fitted to its own base body. Quantum's body is MetaHuman-compatible; the free sample lists "Body Types Supported: Tall/Masculine". Novozhilov's body is its own.
+  - Mixing a Novozhilov helmet with a Quantum torso means refitting and re-weighting to one body (ESTIMATE 2–4 h per part) plus clipping checks.
+  - For our sprites, every adopted part must be transferred onto **our** MPFB body (weight transfer, the same method `bake_master.py` already uses) so it composites with our other layers. Done once, it then works across all sources.
+- **Body-shape morphs:**
+  - Novozhilov lists "18 Morph Targets" alongside beard and moustache options. Most likely facial, but the listing doesn't say: **body morphs unknown**.
+  - Quantum supports body variation only through MetaHuman body types, "Tall/Masculine" per the sample.
+  - The budget singles have no morph evidence.
+  - Armour fitted to one body will clip on another without morph-aware fitting (**rig limitation**).
+
+**How the equipped state would show:**
+- **Baked sprites (current game):**
+  - Each adopted part becomes one layer per item (`<slot>.<part>.<mat>`), baked once per animation row and direction. The game composites whatever is worn, so the bake count grows **per item**, not per combination.
+  - Heraldry stays a tinted neutral layer, so House colours change without a re-bake.
+  - At 96 × 128 and 48 × 92 the readable slots are the helmet, the surcoat field, the shield outline and field, the weapon silhouette and cloak/hem. Gloves, vambraces and boots are 1–3 px, so they are low priority.
+  - Hideable parts (Novozhilov, Quantum, Poskrebyshev, Dark Knight) split cleanly into layers. Fixed presets (the budget singles, the CC-BY knights) give **one look per figure** and only work as whole-figure presets or as donors for one slot after manual cutting (ESTIMATE 3–6 h per slot).
+- **Live meshes (only where rights allow; see the licence section):**
+  - Attach each part to the shared skeleton and hide or show it per equipped slot.
+  - Hide the body polygons under armour to avoid poke-through, which needs body-region masks. Neither seller says whether these exist (unknown).
+  - On mobile, each worn part counts toward the 12k hero budget, so each part needs its own LOD.
