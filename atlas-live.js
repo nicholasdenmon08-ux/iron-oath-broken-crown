@@ -13,7 +13,7 @@ import {elevation, atlasCoordinate, terrainRaster} from './atlas-terrain.js';
 import {visualPosition, roadPath} from './atlas-cache.js';
 export {visualPosition, roadPath};
 import {initializeGeography} from './geography.js';
-import {atlasSight, relationTo, armySight, dayProgress, travelRegion, destinationKnown, nameable, reportedArmies, homeRegion, caravanVisible} from './atlas-sight.js';
+import {atlasSight, relationTo, armySight, dayProgress, travelRegion, destinationKnown, nameable, reportedArmies, homeRegion, caravanVisible, reportedCaravans} from './atlas-sight.js';
 import {heraldryOf} from './appearance.js';
 import {seaLane, distanceToSea, anchorage} from './atlas-sea.js';
 import {withRelief} from './atlas-relief.js';
@@ -431,6 +431,14 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
       actorId, commander, arms: commander ? armsOf(w, a) : null, color: colorOf(a), region: r.region,
       soldiers: r.source === 'scout' ? r.soldiers : undefined, strength: r.band ?? strengthLabel(r.soldiers ?? 0), marching: false, destination: null, eta: null,
       progress: null, heading: 0, ...staticAt(jitter(seat, actorId + ':' + r.day))});
+  }
+  // Stale caravan sightings from agents and distant holdings (atlas-sight.js): anonymous, dated, at the region seat.
+  for (const rep of reportedCaravans(w, sight)) {
+    const seat = regionSeat(w, rep.region); if (!seat) continue;
+    rep.caravans.forEach((c, i) => { const key = rep.source + ':' + rep.region + ':' + rep.day + ':' + i;
+      items.push({id: 'reported-' + hashString(key).toString(36), kind: c.kind, own: false, relation: 'reported', stale: true, source: rep.source, reportedDay: rep.day,
+        confidence: rep.confidence ?? undefined, region: rep.region, good: c.good ?? undefined, shipper: c.shipper ?? undefined, strength: c.strength ?? undefined,
+        to: null, eta: null, progress: null, heading: 0, ...staticAt(jitter(seat, key))}); });
   }
   for (const [region, s] of Object.entries(w.sieges ?? {})) {
     const p = regionSeat(w, region); if (!p || !seen.has(region)) continue;
