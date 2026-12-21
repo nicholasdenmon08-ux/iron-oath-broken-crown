@@ -216,3 +216,10 @@ test('travelling is one explicit state in the settlement view; counts distinguis
   assert.match(read('travel-network.js'), /storedRoute = r => r && \(\{model: r\.model, mode: r\.mode, from: r\.from, to: r\.to, days: r\.days/);
   assert.match(read('settlement-view.js'), /population: region\.population \?\? null/);
 });
+
+test('professions and service gates mirror their engines', () => {
+  assert.match(read('professions.js'), /Object\.values\(cs\)\.filter\(x=>x\.active\)\.length>=3\)throw Error\('career limit'\)/);
+  assert.match(read('service.js'), /case 'leave':\{const q=s\.ties\[id\];if\(!q\)throw Error\('no patron'\)/);
+  assert.match(read('service.js'), /const q=s\.requests\[b\.other\];if\(q\?\.lord!==id\)throw Error\('request unavailable'\)/);
+  assert.match(read('mobile.html'), /const building=await uiPrompt\('Building ID'\);if\(!building\)return;/, 'cancelling the workshop prompt sends nothing');
+});

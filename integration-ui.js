@@ -755,6 +755,17 @@ function gateKnownRules(main, s) {
     if (propose && !on) gate(propose, 'Courtship is off for you. Choose "Allow courtship" first; the person you propose to must allow it too.');
     else if (propose && (s.dynastic ?? []).some(o => o.from === s.actor.id && o.status === 'pending')) gate(propose, 'Your earlier proposal is still awaiting an answer. Withdraw it to propose again.');
   }
+  const raw = b => (b.dataset.ioRaw ?? b.textContent).trim();
+  // professions.js: at most 3 active professions
+  const jobs = sectionOf(main, 'Professions'), active = Object.values(s.careers?.records ?? {}).filter(c => c?.active).length;
+  if (jobs && active >= 3) for (const b of jobs.querySelectorAll('button')) if (!b.disabled && /^join \w+$/.test(raw(b))) gate(b, 'You already follow 3 professions, the most anyone can. Retire from one to take up another.');
+  // service.js: answering needs someone's request; leaving needs a patron
+  const service = sectionOf(main, 'Service'), sv = s.service ?? {};
+  if (service) for (const b of service.querySelectorAll('button')) {
+    if (b.disabled) continue;
+    if (/^(accept|decline)$/.test(raw(b)) && !(sv.requests ?? []).length) gate(b, 'No one has asked to enter your service.');
+    else if (raw(b) === 'leave' && !sv.tie) gate(b, 'You serve no patron.');
+  }
   // naval.js navalAction(): every order needs ships of your own on this coast
   const fleet = sectionOf(main, 'Fleet and ports');
   if (fleet && !((s.military?.ships ?? 0) > 0)) for (const b of fleet.querySelectorAll('button')) if (!b.disabled && /^(Sail to |Blockade port$|Lift blockade$|Engage fleet of )/.test((b.dataset.ioRaw ?? b.textContent).trim())) gate(b, 'You have no ships. Build them under Military › Campaigns & sieges › War chest (20 gold each, on a coast).');
