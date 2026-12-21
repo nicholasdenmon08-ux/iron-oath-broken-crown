@@ -92,3 +92,36 @@ Mounted-rider clips are the one place where acquisition changes the result, beca
   - Knight Horse's rider skeleton is unnamed, so retargeting to MPFB is a risk (6–12 h).
   - The download is ~1 GB, which needs disk space.
   - The CC0 path keeps the rights uniform across live and TV, but riding stays our weakest area.
+
+---
+
+## 3. Castles (gatehouse, curtain walls, towers)
+
+**Sources reused:** `docs/acquisition-castle-horse-2026-12-21.md` §2 and the benchmark gap G1 (custom: **30 / 45 / 70 h**).
+
+**At shipped size:**
+- **Atlas:** castles appear as landmark sprites. The approved Westmark kit already serves this ("not close-up"), so no purchase changes the atlas result.
+- **Close range:** cinematic detail only matters within ≤ 10–40 m, in the benchmark corridor at the Castle Delmont gate, in plates and on TV. At that range what reads is the gate arch, voussoirs, gate leaves, portcullis, merlons and stone coursing.
+
+| Path | Candidate (preview) | Price and contents | (a) Baked | (b) Live | Fit (close-up / shipped size) | Customisation | Mobile live | Hours vs custom 30 / 45 / 70 |
+|---|---|---|---|---|---|---|---|---|
+| Buy | **3D Tudor, "Medieval Castle Keep – 65-Piece Modular Castle Kitbash"**: https://www.fab.com/listings/1f99c8f8-75d9-4a16-bf13-03c7914fe571 | $39.99 / $44.99. QUOTED: "65 modular pieces"; "moat bridge into a gate flanked by towers"; "arrow-slit variants"; "Blender builds, FBX and OBJ geometry, separate texture maps and the original Unreal Engine 4 project". 2.6 GB. | ✅ | ⚠️ written permission | Close-up quality unverified (UE4-era). Includes wattle-and-daub and hay interiors. | Blender-native, so pieces can feed `hd.py` renders | Poly counts not stated | **10–20 h** for plates and sprites (kitbash to Castle Delmont's layout, material grade to the Poly Haven look); saves ~20–40 h on baked views. Live is blocked. |
+| Buy | Vampawn, "Medieval Modular Wall Pack – Kitbash Collection": https://www.fab.com/listings/b1ad8ff7-2bf2-49fc-a685-fa2af0a1d73f | $49.99 / $349.99. QUOTED: "48 modular 3D wall models … 4096x4096 textures … Low-Polygon Models with Quad Topology". ★4.18 from 55 ratings; glb, obj, fbx, blend; 149 MB. | ✅ | ⚠️ | Walls only: no gatehouse or towers | 4K PBR | "Low-Polygon" (counts not stated) | Saves ~5–10 h of curtain work on baked views |
+| Buy | Barrel Bark, "Medieval Gatehouse Environment": https://www.fab.com/listings/1f47ce02-15ec-456b-bda8-c55bc945c014 | $49.99 / $99.99. "Over 160 high-quality meshes". **Unreal only.** | ✅ | ⚠️ | Directly on target (a gatehouse); a free demo build exists | Unreal-only, so Blender access needs export (+4–8 h) | ? | 15–25 h; saves ~20–35 h on baked views |
+| Buy | Dexsoft, "Medieval Castle": https://www.fab.com/listings/94b2c6c1-93a7-4291-9af9-ecc84884e751 | $39.99 / $119.99. "301 unique meshes"; UE5 and Unity; ~6 GB | ✅ | ⚠️ | A broad town-and-castle environment; ★4.17 from 30 ratings | Engine-bound | ? | Not preferred: 6 GB and engine-bound |
+| Buy | Hivemind, "Castle Forge" ($89.99): https://www.fab.com/listings/8b55ff8e-9d1c-43d8-9078-6aa03a4ffcd7 | Unreal only | ✅ | ⚠️ | ? | Engine-bound | ? | Not preferred |
+| Free (downloaded) | **Poly Haven "Large Castle Door"**, CC0: https://polyhaven.com/a/large_castle_door | $0. **12,640 tris (MEASURED)**; left and right leaves plus frame; 2K, 4K and 8K PBR | ✅ | ✅ | Close-up grade for the gate leaves | Leaves swing separately | ✅ | Saves 3 / 5 / 8 h of G1 |
+| Free | CC0 heritage scans (Menlo gate, Roscommon gate jamb, Renvyle Castle), Sketchfab: e.g. https://sketchfab.com/3d-models/03786e366204470c92655c2889a93ee6 | $0; 0.36–1.3 M faces (API) | ✅ | ✅ | Stone detail baked into trims, not whole buildings (real landmarks) | — | Baked into textures | Saves 2 / 4 / 8 h; **needs a free Sketchfab account** |
+| Free | Avramania "Castle & Siege" free (CC0; curtain gate with 5,744 tris, animated portcullis): https://avramania.itch.io/free-collection | $0 | ✅ | ✅ | Stylised: blockout and portcullis timing only | — | ✅ | Saves 1 / 2 / 3 h |
+| Free | Fab $0 CC-BY: "Medieval Castle Tower 4" (Ag72), "Castle Portcullis" (MOJackal), Pembroke scan | $0 | ✅ credit | ✅ credit | Unverified | — | ? | **Needs an Epic account** |
+| Adapt | **`hd.py` `wall_run` / `drum_tower` / `hd_keep` recipes + Poly Haven CC0 stone (`castle_wall_slates`, `defense_wall`, `medieval_blocks_*`), oak and iron + `--export-master` / `--lod`** | $0, ours | ✅ | ✅ | Matches the approved silhouette. Needs master geometry: voussoirs, ashlar, portcullis groove, murder holes. | Full control: House banners, Castle Delmont's layout | ✅ (LOD plan: gatehouse 60–120k LOD0 / 20–30k LOD1 / 5k) | **26 / 37 / 58** after the free savings |
+| Adapt | Kenney Castle Kit (CC0); TurboSquid Town House (timber, baked only, not stone); CODEMA (licence unverified, excluded) | owned | — | — | Not applicable to a stone gatehouse | — | — | — |
+| Custom | From scratch, without the `hd.py` recipes | $0 | ✅ | ✅ | — | — | ✅ | ≥ 30 / 45 / 70 (the recipes already exist, so there is no reason to start from zero) |
+
+**Recommendation: castles.**
+- Stay with **adapting `hd.py`** plus the free Poly Haven door and textures. This is the only route that serves atlas sprites, the live corridor and TV from one master with clean rights, and it costs **26 / 37 / 58 h**.
+- **Optional purchase, baked views only:** 3D Tudor "Castle Keep" ($39.99), as a plates and TV kitbash and a proportion reference. It saves ~20–40 h on plates, nothing on live.
+- **Trade-offs:**
+  - Every purchase is baked-only, so live corridor geometry remains our work regardless.
+  - Unreal-only packs (Barrel Bark, Hivemind) add export friction.
+  - Atlas sprites gain nothing from any purchase.
