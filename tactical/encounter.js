@@ -24,6 +24,8 @@ import {draw} from '../variation.js';
 import {depositRecord} from '../knowledge.js';
 import {prisonerAction, ransomQuote} from './prisoners.js';
 import {spendTurn} from '../integration.js';
+import {presentView, presentResult} from './present.js';
+import {displayName} from '../npc-identity.js';
 
 // Significant outcomes go to the Grand Library through its public deposit API (idempotent keys, its own daily
 // and total limits, its own privacy filters). A refused deposit never blocks the battle's settlement.
@@ -456,12 +458,13 @@ export function tacticalTick(w, secret = 'tactical-tick') {
 export function tacticalOverview(w, id) {
   const a = w.actors[id], rec = recordFor(w, id), t = w.tactical ?? {history: []};
   const enemies = Object.values(w.actors).filter(b => b.id !== id && b.alive && b.age >= 18 && b.soldiers > 0 && b.regionId === a?.regionId && (b.realm !== a.realm || civilEnemies(w, id, b.id)))
-    .sort((x, y) => x.id.localeCompare(y.id)).slice(0, 20).map(b => ({id: b.id, name: b.name, realm: b.realm, strength: b.soldiers >= 10 ? 'about ' + Math.round(b.soldiers / 10) * 10 : 'a few', why: engageBlock(w, id, b.id)}));
+    .sort((x, y) => x.id.localeCompare(y.id)).slice(0, 20).map(b => ({id: b.id, name: displayName(w, b), realm: b.realm, strength: b.soldiers >= 10 ? 'about ' + Math.round(b.soldiers / 10) * 10 : 'a few', why: engageBlock(w, id, b.id)}));
   const mine = rec ? (rec.control[0] === id ? 0 : rec.escrow[id]?.side ?? rec.people[id]?.side) : null;
   const history = t.history.filter(h => h.attacker === id || h.defender === id || h.people?.some(p => p.id === id)).slice(-5).reverse();
   const done = Object.values(t.battles ?? {}).filter(r => r.settled && r.day === w.day && (r.control[0] === id || r.people[id])).sort((x, y) => y.id.localeCompare(x.id, undefined, {numeric: true}))[0];
-  const last = !rec && done ? {view: tacticalView(done.state, done.control[0] === id ? 0 : done.people[id].side), result: done.result} : null;
-  return {soldiers: a?.soldiers ?? 0, inBattle: !!rec, last, commanding: rec ? rec.control[0] === id : false, battle: rec ? tacticalView(rec.state, mine ?? 0) : null,
+  // Names are shown as everyone else sees them (display text only; stored records keep their labels).
+  const last = !rec && done ? {view: presentView(w, done.state, tacticalView(done.state, done.control[0] === id ? 0 : done.people[id].side)), result: presentResult(w, done.state, done.result)} : null;
+  return {soldiers: a?.soldiers ?? 0, inBattle: !!rec, last, commanding: rec ? rec.control[0] === id : false, battle: rec ? presentView(w, rec.state, tacticalView(rec.state, mine ?? 0)) : null,
     enemies, prisoners: Object.entries(w.warLedger?.prisoners ?? {}).filter(([, p]) => p.captor === id || p.from === id).map(([k, p]) => ({key: k, captor: w.actors[p.captor]?.name, from: w.actors[p.from]?.name, count: sum(p.units), yours: p.captor === id, day: p.day, ransom: ransomQuote(p), offer: p.offer ? {price: p.offer.price} : null, exchangeFor: p.exchangeOffer?.for ?? null})),
     recent: history, record: a?.military ? {heroicDeeds: a.military.heroicDeeds ?? 0, rank: rankOf(a.military.heroicDeeds ?? 0), honors: a.military.honors ?? [], deeds: (a.military.deeds ?? []).slice(-5), battles: (a.military.battles ?? []).slice(-8).reverse()} : null,
     standing: standingDefaults(a), supply: a ? supplyOf(a) : 0,
