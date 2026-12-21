@@ -153,6 +153,7 @@ export function pullCinematic({from, dest, dry = false, withOriginals = false, d
     if (!approval) { refuse('not approved by an authorized reviewer (Nicholas, Rowan or Merlin; individually or in a delegated batch)'); continue; }
     const slot = assignmentSlot(item);
     if (slot) {
+      if ((man.withdrawn ?? []).some(w => w.kind === slot.kind && w.key === slot.key && w.id === id)) { refuse(`${slot.kind} ${slot.key}: ${id} was withdrawn by a reviewer; a delivery never restores it`); continue; }
       const map = man.assignments[slot.kind], current = getSlot(map, slot.key, slot.variant);
       if (current && current !== id) { refuse(`${slot.kind} ${slot.key} already has ${current}; stable assignments are never moved by a delivery`); continue; }
       if (slot.kind === 'actors') {

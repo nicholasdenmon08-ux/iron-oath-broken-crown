@@ -309,3 +309,27 @@ test('fallback tiers never show art tagged for another kingdom', () => {
   assert.equal(settlementIllustration(lib, {id: 'wm-port', kingdom: 'Westmark', type: 'city', terrain: 'coast'})?.sha256, 'b'.repeat(64), 'untagged art remains usable');
   assert.equal(settlementIllustration(lib, {id: 'ya-keep', kingdom: 'Yamamah', type: 'fortress'})?.sha256, 'a'.repeat(64));
 });
+
+test('a withdrawn arrival binding is never restored by a later Merlin delivery (pale gatehouse, RC #39)', () => {
+  const buf = nextPng(), d = delivery({items: [{buf, assign: {arrival: 'region-5-p0-c0-f0-fort'}}]});
+  assert.deepEqual(pull(d).refused, []);
+  const id = entryId('settlement', sha256(buf)), m = manifestOf(d);
+  assert.equal(m.assignments.arrivals['region-5-p0-c0-f0-fort'], id);
+  // a reviewer withdraws the binding, then Merlin re-delivers the same item with the same assignment
+  m.assignments.arrivals = {};
+  m.withdrawn = [{kind: 'arrivals', key: 'region-5-p0-c0-f0-fort', id, by: 'Rowan', date: '2026-12-21', reason: 'rejected for shipping'}];
+  writeFileSync(join(d.dest, 'manifest.json'), JSON.stringify(m));
+  const r = pull(d);
+  assert.ok(r.refused.some(x => /withdrawn by a reviewer/.test(x)), r.refused.join('\n'));
+  assert.deepEqual(manifestOf(d).assignments.arrivals, {});
+  // malformed withdrawals and unauthorized withdrawers are rejected by the validator
+  assert.ok(validateCinematicManifest({...m, withdrawn: [{kind: 'arrivals', key: 'x', id, by: 'Claude', reason: 'r'}]}).some(e => /authorized reviewer/.test(e)));
+  assert.ok(validateCinematicManifest({...m, withdrawn: {}}).some(e => /must be an array/.test(e)));
+});
+
+test('the committed manifest withdraws the pale gatehouse arrival and leaves Castle Delmont unbound', () => {
+  const m = JSON.parse(readFileSync(new URL('../assets/cinematic/manifest.json', import.meta.url), 'utf8'));
+  assert.deepEqual(validateCinematicManifest(m), []);
+  assert.equal(m.assignments.arrivals?.['region-5-p0-c0-f0-fort'], undefined);
+  assert.ok(m.withdrawn.some(w => w.kind === 'arrivals' && w.key === 'region-5-p0-c0-f0-fort' && w.id === 'cine:settlement:804055f56a5af2d5'));
+});

@@ -120,6 +120,14 @@ export function validateCinematicManifest(m) {
     // optional focal point (0..1) for ArtFrame crops (art-frame.js): keeps the subject in view at any aspect
     if (e.focal != null && !(typeof e.focal === 'object' && [e.focal.x, e.focal.y].every(v => typeof v === 'number' && v >= 0 && v <= 1) && Object.keys(e.focal).every(k => k === 'x' || k === 'y'))) bad('focal must be {x, y} with both in 0..1');
   }
+  // withdrawn assignments: a reviewer took this (kind, key, id) binding back; a later Merlin delivery must never restore it
+  if (m.withdrawn != null) {
+    if (!Array.isArray(m.withdrawn)) errors.push('withdrawn must be an array');
+    else for (const [i, w] of m.withdrawn.entries()) {
+      if (!Object.keys(ASSIGNMENT_KINDS).includes(w?.kind) || !KEYPART.test(w?.key ?? '') || !ID.test(w?.id ?? '')) errors.push(`withdrawn ${i}: needs kind, key and id`);
+      if (!AUTHORIZED_REVIEWERS.includes(w?.by) || typeof w?.reason !== 'string' || !w.reason) errors.push(`withdrawn ${i}: needs an authorized reviewer (by) and a reason`);
+    }
+  }
   const a = m.assignments ?? {};
   for (const [kind, category] of Object.entries(ASSIGNMENT_KINDS)) {
     const map = a[kind] ?? {};

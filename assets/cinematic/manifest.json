@@ -1053,5 +1053,15 @@
   "landscapes": {},
   "events": {},
   "arrivals": {}
- }
+ },
+ "withdrawn": [
+  {
+   "kind": "arrivals",
+   "key": "region-5-p0-c0-f0-fort",
+   "id": "cine:settlement:804055f56a5af2d5",
+   "by": "Rowan",
+   "date": "2026-12-21",
+   "reason": "pale gatehouse render rejected for shipping as the Castle Delmont arrival panel (mailbox #14); the darker presentation awaits Rowan/Merlin review"
+  }
+ ]
 }
