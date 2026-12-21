@@ -616,7 +616,7 @@ function mountTown(ctx, section, force = false) {
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
   const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=45');
+    townModule ??= await import('./settlement-client.js?v=46');
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
   };
@@ -893,6 +893,7 @@ const UX21_CSS = `.ioTownTravelling .ioTownStage,.ioTownTravelling .ioTownPanel,
 .ioTownBrowse>summary{cursor:pointer;padding:6px 0;color:#d8c6a0}.ioTownBrowse select{max-width:100%}
 .ioFamilyLink{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ioFamilyLink button{margin:0}
 .ioWarChest .ioWhy:empty{display:none}.ioWhy[hidden]{display:none!important}
+.ioTripActs{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-start}.ioTripOffer{flex:1 1 15rem;min-width:0}.ioTripOffer>button{width:100%}.ioTripOffer .ioNote{margin:.3rem 0 0;font-size:.9em}.ioTripOutcome{margin:.6rem 0}
 .ioTownTravelling .ioTownHead>h3,.ioTownTravelling .ioCinematic,.ioTownTravelling .ioTownContext{display:none!important}`;
 export function enhance(ctx) {
   const {main, s, el, navigate} = ctx;

@@ -203,8 +203,9 @@ test('a person already beside you is never offered "travel here"; proposals show
 test('travelling is one explicit state in the settlement view; counts distinguish notable people from population', () => {
   const src = read('settlement-client.js'), ui = read('integration-ui.js');
   assert.match(src, /if \(!travelling\) head\.append\(el\('p', \{className: 'ioTownStatus/, 'no "Visited today" while on the road');
-  assert.match(src, /'Day ' \+ done \+ ' of ' \+ total \+ ' on the road · arrives on day ' \+ j\.due/);
-  assert.match(src, /'Travelling to ' \+ to/);
+  assert.match(src, /'Day ' \+ dayN \+ ' of ' \+ total \+ ' \\u00b7 arrives on day ' \+ due/);
+  assert.match(src, /\(jv\?\.returning \? 'Returning to ' : 'Travelling to '\) \+ to/);
+  assert.match(src, /travelCard\(j, ex\?\.journeyView \?\? view\.journeyView \?\? null\)/);
   assert.doesNotMatch(src, /j\.route\?\.(to|from|via)/, 'route node ids are never shown');
   assert.match(src, /named\?\.destinationName/);
   assert.doesNotMatch(src, /'Turn back and stay here'/);
@@ -229,4 +230,15 @@ test('professions and service gates mirror their engines', () => {
 test('the location line names a personal journey instead of the town left behind', async () => {
   const {statusLine} = await import('../nav-shell.js');
   assert.equal(statusLine({actor: {}, army: {journey: {destinationName: 'Fernfieldgate', arrivalDay: 3}}}).duty, 'Travelling to Fernfieldgate · arrives day 3');
+});
+
+test('the travelling card reads the server journey view: names, heading, day N of M, reroute and turn back with the server words', () => {
+  const src = read('settlement-client.js');
+  for (const f of ['jv?.to?.name', 'jv?.from?.name', 'jv?.heading', 'jv?.via?.length', 'jv?.near?.name', 'jv?.totalDays', 'jv?.dayOfJourney', 'jv?.arrivalDay', 'jv?.progress', 'jv.reroute', 'jv.turnBack'])
+    assert.ok(src.includes(f), f);
+  assert.match(src, /api\('\/army', \{action\}\)/, 'reroute and turn back post the server actions');
+  assert.match(src, /if \(o && !o\.available\) \{ b\.disabled = true;/, 'an unavailable offer is disabled');
+  assert.match(src, /row\.append\(el\('p', \{className: 'ioWhy', textContent: o\.text \?\? fallbackWhy\}\)\)/, 'with its reason');
+  assert.match(src, /if \(b\.dataset\.ioLocked \|\| b\.getAttribute\('aria-busy'\) === 'true'\) return;/, 'no double submit');
+  assert.match(src, /showTrip\(\{error: true, title: label \+ ' \\u2014 not done'/, 'a refusal is shown on the card with the server reason');
 });
