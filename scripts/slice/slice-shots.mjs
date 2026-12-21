@@ -8,16 +8,20 @@
 //   SLICE_ASSET_DIR=… node scripts/slice/slice-shots.mjs --out DIR [--build <commit>] [--runs foot-golden,mounted-golden,foot-overcast]
 //        [--viewport 1600x900] [--phone] [--uncapped]
 import {spawn} from 'node:child_process';
-import {mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import net from 'node:net';
 import {once} from 'node:events';
-import {createFixture, LIGHTS, CASTLE, TOWN} from '../lib/benchmark-fixture.mjs';
+import {createFixture, LIGHTS as BENCH_LIGHTS, CASTLE, TOWN} from '../lib/benchmark-fixture.mjs';
+import {planRoute, storedRoute} from '../../travel-network.js';
+import {isMinor} from '../../society-common.js';
+// #26's golden and overcast lights, plus a clear midday at which a traveller met on the road is close by.
+const LIGHTS = {...BENCH_LIGHTS, day: {id: 'day', want: c => c === 'clear' || c === 'drought', hour: 11.75}};
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const here = new URL('../..', import.meta.url).pathname, out = resolve(arg('out', join(tmpdir(), 'slice27'))), BUILD = arg('build', 'local');
-const RUNS = arg('runs', 'foot-golden,mounted-golden,foot-overcast').split(','), PHONE = process.argv.includes('--phone'), UNCAPPED = process.argv.includes('--uncapped');
+const RUNS = arg('runs', 'foot-day,mounted-golden,foot-overcast').split(','), PHONE = process.argv.includes('--phone'), UNCAPPED = process.argv.includes('--uncapped');
 const [W, H] = arg('viewport', PHONE ? '390x844' : '1600x900').split('x').map(Number), DPR = PHONE ? 3 : 1;
 if (!process.env.SLICE_ASSET_DIR) console.warn('SLICE_ASSET_DIR is not set: the page will use proxies and placeholders');
 Object.assign(process.env, {IRON_OATH_DEV_SLICE: '1', NODE_ENV: 'development'});
@@ -56,6 +60,17 @@ async function open(qs) {
   return evaluate(`(async()=>{for(let i=0;i<300&&!window.__slice?.ready;i++)await new Promise(r=>setTimeout(r,100));return await window.__slice.ready;})()`, 240000);
 }
 const info = () => evaluate('window.__slice.info()');
+// Fixture only (disposable world, like #26's clock schedule): two real NPCs of the region set out on the same road in
+// the other direction, one adult and one minor, written as ordinary exploration journeys. The page is told nothing:
+// the server's own filters decide who appears (the adult should; the minor must not).
+async function roadCompanions(from, to) {
+  await fixture.stop();
+  const file = join(fixture.dir, 'world.json'), w = JSON.parse(readFileSync(file, 'utf8')), plan = planRoute(w, from, to, {mode: 'foot'});
+  const pool = Object.values(w.actors).filter(x => x.alive && x.kind === 'npc' && x.regionId === 'region-5' && !x.accountId && x.id !== 'rowan' && !/inhabitant \d+$/i.test(x.name) && !w.exploration?.journeys?.[x.id] && !w.travel?.[x.id] && !(x.soldiers > 0));
+  const adult = pool.find(x => x.age >= 25 && !isMinor(w, x)), minor = pool.find(x => isMinor(w, x)), out = {};
+  for (const [k, n] of [['adult', adult], ['minor', minor]]) if (n) { w.exploration.journeys[n.id] = {destination: to, origin: 'region-5', departed: w.day, due: w.day + plan.days, food: 1, route: storedRoute(plan)}; out[k] = {name: n.name, age: n.age}; }
+  writeFileSync(file, JSON.stringify(w)); await fixture.start(false); return out;
+}
 try {
   await fixture.setup();
   const horse = (await call('/household', {action: 'adopt', species: 'horse', name: 'Slice Mare'}));
@@ -72,6 +87,7 @@ try {
       const set = await call('/personal-travel', {destination: here0 === TOWN ? CASTLE : TOWN, mode});
       r.steps.push({setOut: set.status, error: set.data?.error ?? null, from: here0});
       if (set.status !== 200) continue;
+      if (lightId === 'day') r.companions = await roadCompanions(here0 === TOWN ? CASTLE : TOWN, here0);
       await fixture.clockAt(L.hour);
       r.open = await open('tier=high'); await evaluate('window.__slice.frames(90)');
       r.walk = [await info()]; await shot(`${run}-third`);
@@ -87,7 +103,8 @@ try {
       // and the road encounter (if the day brings one) is answered through /road-encounter from the page.
       if (run === RUNS[0]) {
         r.arrival = {}; await open('tier=high'); await evaluate('window.__slice.frames(30)');
-        for (let i = 0; i < 4; i++) { const ex = (await call('/exploration')).data; if (!ex.journey) break; await advance(1); }
+        r.arrival.advances = []; for (let i = 0; i < 4; i++) { const ex = (await call('/exploration')).data; if (!ex.journey) break; const a = await advance(1); r.arrival.advances.push({status: a.status, error: a.data?.error ?? null, day: a.data?.day ?? null}); }
+        r.arrival.exploration = (({location, journey, encounter}) => ({location, journey: !!journey, encounter}))((await call('/exploration')).data);
         await evaluate('(async()=>{await window.__slice.frames(1);})()'); await sleep(16500);
         r.arrival.info = await info(); await shot(`${run}-arrived`);
         const enc = r.arrival.info.people.find(p => p.kind === 'encounter');

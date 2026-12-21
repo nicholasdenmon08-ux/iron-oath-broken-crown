@@ -69,8 +69,9 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 {v: 1, day, serverNow, clock: {running, nextDayAt}, travelling: false, journey: null, nearby: {items: [], people: []}}   // not travelling
 {v: 1, day, serverNow, clock, travelling: true, radius: 4,
  journey: {kind: 'traveller'|'caravan'|'army', progress, heading, x, y, position: [lng, lat], motion?: {t0, t1, segment: [[lng, lat]…≤24]},
-           from, to, destinationName, eta, region, regionName, roadClass: 'highway'|'road'|'trail'|…|null, road: [[x, y]…]},
- presentation: {moving, gait: 'walk'|'idle', walkSpeed: m/s, stageMetresPerUnit, animationRate, trueUnitsPerHour, arrivesAt: ms|null},
+           from, to, destinationName, eta, region, regionName, roadClass: 'highway'|'road'|'trail'|…|null, road: [[x, y]…],
+           mode: 'foot'|'mounted'|null},
+ presentation: {moving, gait: 'walk'|'ride'|'idle', walkSpeed: m/s, stageMetresPerUnit, animationRate, trueUnitsPerHour, arrivesAt: ms|null},
  light: {hour, phase: 'night'|'dawn'|'morning'|'midday'|'afternoon'|'evening'},
  weather: {condition, season, visibility},
  ground: {origin: [x0, y0], step, cols, rows, elevation: [m…], relief: [atlas-dem relief…], terrain},
@@ -88,7 +89,7 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 - **Exclusions:** minors, provisional ages, minor or unknown accounts, concealed heirs, Rowan and other players' journeys never appear. Any entry the scene cannot resolve fails closed.
 
 **Presentation pace** (owner approval, 2026-12-21, short journeys): the party walks naturally, decoupled from the world clock.
-- `walkSpeed` is the on-screen pace: foot 1.4, caravan 1.2 and army 1.3 m/s.
+- `walkSpeed` is the on-screen pace: foot 1.4, caravan 1.2 and army 1.3 m/s. A traveller riding their own horse (`journey.mode: 'mounted'`, the stored route mode) is staged at 2.1 m/s (foot × `PACE.mounted` 1.5) with `gait: 'ride'` (lane #27). `journey.mode` is null for caravans and armies.
 - `stageMetresPerUnit` is how many stage metres one map unit is drawn as. It is chosen so the true rate along the road (`trueUnitsPerHour`, from the server's own leg) appears as `walkSpeed`, clamped to 20–2000 m. Only the picture's scale changes.
 - `animationRate` is the on-screen ground speed divided by `walkSpeed`. It is 1 unless the scale is clamped; scale the gait cycle by it so feet never slide.
 - When the clock is stopped, or there is no leg today: `moving: false`, `gait: 'idle'`, `stageMetresPerUnit: 200`, `arrivesAt: null`. The party rests and no motion is invented.
@@ -123,3 +124,12 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 - **Presentation scale:** `STAGE` is 200 m per map unit and `RELIEF` is 0.12.
 - **Measurement hook:** `window.__travelStats = {tier, fps, frames, renderer, triangles, calls, scene}`.
 - **Scope:** lighting and material polish are lane #26's work, not this page's.
+
+## 5. Vertical slice (lane #27)
+
+- **Switch:** `slice-dev.js` answers 404 for everything under `/dev/slice/` unless `IRON_OATH_DEV_SLICE=1`, `NODE_ENV` is not `production`, and #25's immersive switch holds (`IMMERSIVE_DEV=yes`, no Railway variable).
+- **Page:** `/dev/slice/` (`dev/slice/slice.js`, pure core `dev/slice/slice-core.js`, layered 2D fallback `dev/slice/fallback.js`). It reuses #26's `/dev/benchmark/corridor` and `bench-core.js`.
+- **Models (dev only, PROVISIONAL):** `GET /dev/slice/models` and `GET /dev/slice/model/<id>`. Records live in `dev/slice/models.json` (metadata only); files are read from `SLICE_ASSET_DIR` (absolute; unset = nothing served). Every model3d gate applies except approval (`pending` allowed, `rejected` never): CC0, MIT or CC-BY (with credit line), never encrypted, provenance with an https URL, refused marketplaces, budgets, and on disk the exact sha256, bytes, triangles and textures (`verifyModelFile`). The live `model3d-gate.js` is unchanged.
+- **Kit tooling:** `scripts/slice/embed-glb-textures.mjs` (embed external textures; geometry untouched), `scripts/slice/obj2glb.mjs` (flat-colour OBJ+MTL to GLB), `scripts/slice/manifest.mjs` (measure files, write records; always `pending`).
+- **Captures:** `scripts/slice/slice-shots.mjs` (one heavy-gate job).
+- **Tests:** `tests/slice-dev.test.js`, plus the mounted case in `tests/travel-scene.test.js`.

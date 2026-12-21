@@ -81,17 +81,20 @@ export const PASSAGE_LIFT = 1.12; // exposure multiplier while the camera stands
 export function exposureFor(set, inPassage) { const L = LOOKS[set] ?? LOOKS.day; return L.exposure * (inPassage ? PASSAGE_LIFT : 1); }
 
 // ---------- people: only what the server lets this player see ----------
+// Movers keep their atlas motion window, so they are interpolated exactly as the party is (moverPoint).
 // From the scene: `nearby` (a proximity subset of the atlas payload, already privacy- and fog-filtered server side:
 // minors, concealed heirs, Rowan, other players' journeys and stale caravan intelligence never arrive). From
 // /exploration: the caller's own pending road encounter. Nothing else becomes a figure; nothing is invented.
 export function visiblePeople(scene, exploration) {
   const out = [];
-  for (const i of scene?.nearby?.items ?? []) if (Number.isFinite(i.x) && Number.isFinite(i.y)) out.push({key: i.id, kind: i.kind, source: 'nearby', label: moverLabel(i), x: i.x, y: i.y, heading: i.heading ?? null});
+  for (const i of scene?.nearby?.items ?? []) if (Number.isFinite(i.x) && Number.isFinite(i.y)) out.push({key: i.id, kind: i.kind, source: 'nearby', label: moverLabel(i), x: i.x, y: i.y, heading: i.heading ?? null, motion: i.motion ?? null});
   for (const p of scene?.nearby?.people ?? []) if (Number.isFinite(p.x) && Number.isFinite(p.y)) out.push({key: p.id, kind: 'person', source: 'nearby', label: p.name + (p.role ? ', ' + p.role : ''), x: p.x, y: p.y, approximate: !!p.approximate});
   const enc = exploration?.encounter;
   if (enc?.name) out.push({key: 'encounter', kind: 'encounter', source: 'encounter', label: enc.name + ' (' + enc.kind + ')', encounterKind: enc.kind, x: null, y: null});
   return out;
 }
+// Where the server says a mover is at server time t: the same interpolation as the party (never ahead of its leg).
+export const moverPoint = (p, t) => serverPoint({journey: {x: p.x, y: p.y, motion: p.motion ?? undefined}}, t);
 function moverLabel(i) {
   const who = i.traveller ?? i.merchant ?? i.commander ?? i.shipper ?? null;
   const what = {traveller: 'Traveller', caravan: 'Caravan', army: 'Army', column: 'Column', fleet: 'Fleet', ship: 'Ship'}[i.kind] ?? 'Party';

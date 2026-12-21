@@ -261,7 +261,12 @@ async function build3d(loaded, corridor) {
     for (const f of figures.values()) {
       const p = f.person; let x, z;
       if (p.kind === 'encounter') { const a = C.pointAlong(route, Math.min(routeLen, drawnAt + 7 * facing)); x = a.p[0] - a.dir[1] * 2.2; z = a.p[1] + a.dir[0] * 2.2; f.root.rotation.y = Math.atan2(-a.dir[0] * facing, -a.dir[1] * facing); }
-      else { [x, z] = st([p.x, p.y]); if (Number.isFinite(p.heading)) f.root.rotation.y = Math.PI / 2 - p.heading * Math.PI / 180; }
+      else {
+        const m = C.moverPoint(p, C.serverNow(S.snap, S.receivedAt, Date.now())); [x, z] = st([m.x, m.y]);
+        const prev = f.last ?? [x, z], dx = x - prev[0], dz = z - prev[1]; f.last = [x, z];
+        if (Math.hypot(dx, dz) > 1e-4) { f.root.rotation.y = Math.atan2(dx, dz); f.moving = true; } else if (Number.isFinite(p.heading) && !f.moving) f.root.rotation.y = Math.PI / 2 - p.heading * Math.PI / 180;
+        f.speed = p.motion ? Math.hypot(dx, dz) / Math.max(1e-3, f.dt ?? .016) : 0;
+      }
       f.root.position.set(x, height(x, z), z); f.root.visible = Math.abs(x) < size / 2 && Math.abs(z) < size / 2;
     }
   }
@@ -333,8 +338,9 @@ async function build3d(loaded, corridor) {
     play(hero, mounted ? 'ride' : gaitNow.gait, gaitNow.speed, t); hero.mixer?.update(dt);
     if (horse?.mixer) { const c = gaitNow.gait === 'canter' ? horse.clips.run : gaitNow.speed > 0 ? horse.clips.walk : horse.clips.idle; if (c && horse.cur !== c) { horse.mixer.stopAllAction(); horse.mixer.clipAction(c).play(); horse.cur = c; } horse.mixer.update(dt * Math.max(.3, C.clipRate(gaitNow.speed, gaitNow.gait === 'canter' ? 6 : 2.1))); }
     else if (horse) { const w = t * 7 * Math.max(.4, gaitNow.speed / 2.1), amp = gaitNow.speed > 0 ? .45 : 0; horse.root.userData.legs.forEach((l, i) => { l.rotation.x = Math.sin(w + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * amp; }); }
-    for (const f of figures.values()) { play(f, 'idle', 0, t); f.mixer?.update(dt); }
+    for (const f of figures.values()) f.dt = dt;
     placePeople();
+    for (const f of figures.values()) { const sp = f.speed ?? 0; play(f, sp > .2 ? (sp > 3 ? 'run' : 'walk') : 'idle', sp, t); f.mixer?.update(dt); }
     if (!station) { setCamera(C.cameraFor(S.camera, a.p, dir, {mounted})); hero.root.visible = S.camera !== 'first'; if (horse) horse.root.visible = true; if (n % 30 === 0) focusShadow(a.p); }
     _v.subVectors(camera.position, party.position).setY(0); if (_v.lengthSq() < 1e-6) _v.set(1, 0, 0); _v.normalize();
     partyKey.position.copy(party.position).addScaledVector(_v, 2.5).setY(party.position.y + 1.8); partyRim.position.copy(party.position).addScaledVector(_v, -2.2).setY(party.position.y + 2.6);
