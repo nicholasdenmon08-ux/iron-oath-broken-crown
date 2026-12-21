@@ -35,7 +35,7 @@ async function main() {
   const loaded = await loadThree({addons: ['sky']});
   if (loaded.tier !== 'three') throw Error('3D unavailable here (' + loaded.reason + ')');
   const THREE = loaded.THREE, {Sky} = loaded.addons.sky, {mergeGeometries} = await import('/vendor/three/addons/utils/BufferGeometryUtils.js');
-  const S = TIER.settings, look0 = () => C.LOOKS[set] ?? C.LOOKS.day;
+  const S = TIER.settings, CELL = 1600 / TIER.settings.terrainSegments, look0 = () => C.LOOKS[set] ?? C.LOOKS.day;
   let snap = scene, set = C.lightSet(scene.light.phase, scene.weather.condition);
 
   // ---------- frame of reference: stage metres around the corridor midpoint (stable for stations) ----------
@@ -55,7 +55,7 @@ async function main() {
   function height(x, z) {
     const h = (canon(anchor[0] + x / C.STAGE, anchor[1] + z / C.STAGE) - base) * C.RELIEF;
     const dRoad = C.nearestOnPoly(road, [x, z]).d, dCastle = Math.hypot(x - castle[0], z - castle[1]);
-    return h + micro(x, z) * smooth(4, 14, dRoad) * smooth(R + 4, R + 24, dCastle);
+    return h + micro(x, z) * C.roadReliefFade(dRoad, CELL) * smooth(R + 4, R + 24, dCastle);
   }
   const castleBase = height(castle[0], castle[1]);
 
@@ -90,7 +90,7 @@ async function main() {
     wash: new THREE.MeshStandardMaterial({map: texWash, roughness: .95}),
     slate: new THREE.MeshStandardMaterial({map: texSlate, bumpMap: texSlate, bumpScale: .8, roughness: .7}),
     oak: new THREE.MeshStandardMaterial({map: texOak, roughness: .85}),
-    road: new THREE.MeshStandardMaterial({map: texRoad, roughness: .97}),
+    road: new THREE.MeshStandardMaterial({map: texRoad, roughness: .97, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
     ground: new THREE.MeshStandardMaterial({vertexColors: true, map: texGrass, roughness: .96}),
     leaf: new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .9, flatShading: true}),
     bark: new THREE.MeshStandardMaterial({color: 0x4b3b2c, roughness: 1}),
@@ -136,7 +136,7 @@ async function main() {
     const pts = []; for (let k = 1; k < roadAll.length; k++) { const a = roadAll[k - 1], b = roadAll[k], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)); for (let t = 0; t < n; t++) pts.push([a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n]); } pts.push(roadAll.at(-1));
     const keep = pts.filter(p => Math.abs(p[0]) < size / 2 && Math.abs(p[1]) < size / 2), v = [], uv = [], idx = []; let run = 0;
     keep.forEach((p, k) => { const nx = keep[Math.min(k + 1, keep.length - 1)], pv = keep[Math.max(k - 1, 0)], dx = nx[0] - pv[0], dz = nx[1] - pv[1], l = Math.hypot(dx, dz) || 1, sx = -dz / l * 2.6, sz = dx / l * 2.6; if (k) run += Math.hypot(p[0] - keep[k - 1][0], p[1] - keep[k - 1][1]);
-      for (const s of [-1, 1]) { v.push(p[0] + sx * s, height(p[0] + sx * s, p[1] + sz * s) + .07, p[1] + sz * s); uv.push(s < 0 ? 0 : 1, run / 5); }
+      for (const s of [-1, 1]) { v.push(p[0] + sx * s, height(p[0] + sx * s, p[1] + sz * s) + .1, p[1] + sz * s); uv.push(s < 0 ? 0 : 1, run / 5); }
       if (k) idx.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k); });
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(idx); rg.computeVertexNormals();
     add(rg, M.road, {cast: false});
@@ -256,8 +256,11 @@ async function main() {
   let station = null, fly = null;
   const st = () => C.stations({road, castle, town, party: partyAt, castleRadius: R});
   function setCamera(pos, h, look, lookH, fov) { camera.position.set(pos[0], height(pos[0], pos[1]) + h, pos[1]); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(look[0], height(look[0], look[1]) + lookH, look[1]); }
-  bench.setStation = async id => { const s = st()[id]; if (!s) throw Error('unknown station ' + id); station = id; fly = null; setCamera(s.pos, s.h, s.look, s.lookH, s.fov); focusShadow(id === 'S2' ? C.pointAlong(road, roadLen * .3).p : id === 'S1' ? C.pointAlong(road, R + 25).p : partyAt); stamp(); await frames(4); return {id, name: s.name, pos: s.pos}; };
+  bench.setStation = async id => { const s = st()[id]; if (!s) throw Error('unknown station ' + id); station = id; fly = null; fpsWin = []; $('stats').textContent = 'fps: measuring\u2026 (window resets on every station)'; setCamera(s.pos, s.h, s.look, s.lookH, s.fov); focusShadow(id === 'S2' ? C.pointAlong(road, roadLen * .3).p : id === 'S1' ? C.pointAlong(road, R + 25).p : partyAt); stamp(); await frames(4); return {id, name: s.name, pos: s.pos}; };
+  bench.overlay = () => $('stats').textContent;
   const frames = n => new Promise(r => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+  const startup = bench.startup = {compileMs: null, frames: []}; // first 180 frame times after load, for the engineering report
+  { const t0 = performance.now(); renderer.compile(world, camera); startup.compileMs = Math.round(performance.now() - t0); }
   const times = []; let last = 0, fpsWin = [], recording = null, infoSum = {calls: 0, triangles: 0, n: 0};
   function render() {
     renderer.info.reset();
@@ -266,7 +269,7 @@ async function main() {
   function frame(t) {
     if (fly) { const k = Math.min(1, (t - fly.t0) / fly.ms), s = R + 8 + (roadLen - R - 40) * k, a = C.pointAlong(road, s), b = C.pointAlong(road, s + 14); setCamera([a.p[0] - a.dir[1] * 2, a.p[1] + a.dir[0] * 2], 5, b.p, 1.5, 60); if ((t | 0) % 4 === 0) focusShadow(b.p); if (k >= 1) fly.done(); }
     render();
-    if (last) { const dt = t - last; fpsWin.push(dt); if (recording) { recording.push(dt); infoSum.calls += renderer.info.render.calls; infoSum.triangles += renderer.info.render.triangles; infoSum.n++; } }
+    if (last) { const dt = t - last; fpsWin.push(dt); if (startup.frames.length < 180) startup.frames.push(Math.round(dt * 10) / 10); if (recording) { recording.push(dt); infoSum.calls += renderer.info.render.calls; infoSum.triangles += renderer.info.render.triangles; infoSum.n++; } }
     last = t;
     if (fpsWin.length >= 30 && !bench.lastMeasure) { const f = 1000 / (fpsWin.reduce((a, b) => a + b, 0) / fpsWin.length); fpsWin = []; $('stats').textContent = `${f.toFixed(1)} fps \u00b7 ${renderer.info.render.calls} calls \u00b7 ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris \u00b7 ~${memMB().toFixed(0)} MB tex \u00b7 ${gpu}`; }
     requestAnimationFrame(frame);

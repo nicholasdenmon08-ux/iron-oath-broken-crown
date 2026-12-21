@@ -51,7 +51,7 @@ await send('Emulation.setDeviceMetricsOverride', {width: W, height: H, deviceSca
 const evaluate = async (expr, ms = 120000) => { const r = await Promise.race([send('Runtime.evaluate', {expression: expr, awaitPromise: true, returnByValue: true}), sleep(ms).then(() => ({timeout: true}))]); if (r.timeout) throw Error('page did not respond'); if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description?.split('\n')[0] ?? r.exceptionDetails.text); return r.result.value; };
 const shot = async file => { const r = await send('Page.captureScreenshot', {format: 'jpeg', quality: 90}); writeFileSync(file, Buffer.from(r.data, 'base64')); return file; };
 
-const report = {lane: 26, fixture: fixture.steps, status: 'PROVISIONAL \u2014 not accepted (engineering capture; artistic acceptance is Nicholas\u2019s)', build: BUILD, corridor: CORRIDOR, viewport: [W, H], machine: null, runs: [], console: log};
+const report = {lane: 26, uncapped: process.argv.includes('--uncapped'), fixture: fixture.steps, status: 'PROVISIONAL \u2014 not accepted (engineering capture; artistic acceptance is Nicholas\u2019s)', build: BUILD, corridor: CORRIDOR, viewport: [W, H], machine: null, runs: [], console: log};
 try {
   await fixture.setup();
   for (const L of LIGHTS) {
@@ -66,7 +66,8 @@ try {
       const info = await evaluate(`(async()=>{for(let i=0;i<200&&!window.__bench?.ready;i++)await new Promise(r=>setTimeout(r,100));return await window.__bench.ready;})()`, 180000);
       report.machine ??= info.gpu;
       const run = {light: L.id, tier, info: {...info, stations: undefined}, shots: {}, perf: null};
-      for (const st of STATIONS) { await evaluate(`window.__bench.setStation('${st}')`); await evaluate(`window.__bench.frames(20)`); run.shots[st] = await shot(join(out, `${L.id}-${tier}-${st}.jpg`)); }
+      run.startup = await evaluate(`window.__bench.startup`); run.overlay = {};
+      for (const st of STATIONS) { await evaluate(`window.__bench.setStation('${st}')`); await evaluate(`window.__bench.frames(45)`); run.overlay[st] = await evaluate(`window.__bench.overlay()`); run.shots[st] = await shot(join(out, `${L.id}-${tier}-${st}.jpg`)); }
       await evaluate(`window.__bench.frames(60)`);
       run.perf = await evaluate(`window.__bench.measure(10000)`, 60000);
       console.log(L.id, tier, JSON.stringify(run.perf));

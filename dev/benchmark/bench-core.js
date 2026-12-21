@@ -120,6 +120,11 @@ export function stations({road, castle, town, party, castleRadius = 34}) {
   return out;
 }
 
+// Decor micro-relief fades out near the road over a band wider than the terrain grid cell, so no terrain triangle
+// that touches the road bed can carry relief above the road ribbon (round-1 bug: the Standard tier's 10 m cells let
+// relief 5-14 m off the road lift the surface through the ribbon in a zig-zag along the triangle diagonals).
+export function roadReliefFade(dRoad, cell) { const a = 3 + 1.5 * cell, b = a + 10 + cell; const t = Math.max(0, Math.min(1, (dRoad - a) / (b - a))); return t * t * (3 - 2 * t); }
+
 // Frame-time statistics for the engineering gate.
 export function frameStats(times, budgetFps) {
   const d = [...times].filter(Number.isFinite).sort((a, b) => a - b), q = p => d.length ? d[Math.min(d.length - 1, Math.floor(p * d.length))] : NaN;

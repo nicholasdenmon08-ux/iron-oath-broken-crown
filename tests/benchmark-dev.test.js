@@ -69,6 +69,13 @@ test('stations: six named stations, finite, S1 inside the gate, S5 at the town e
   assert.ok(cr[0][0] < cr.at(-1)[0], 'the corridor always runs castle -> town');
 });
 
+test('road relief fade: no decor relief within one and a half terrain cells of the road, full relief well away', () => {
+  for (const cell of [5, 10]) {
+    for (let d = 0; d <= 3 + 1.5 * cell; d += .5) assert.equal(C.roadReliefFade(d, cell), 0, `cell ${cell}, ${d} m`);
+    assert.equal(C.roadReliefFade(40, cell), 1);
+  }
+});
+
 test('frame statistics: percentiles and the pass rule', () => {
   const ok = C.frameStats(Array(100).fill(16.7), 60), bad = C.frameStats([...Array(80).fill(16.7), ...Array(20).fill(40)], 60);
   assert.equal(ok.pass, true); assert.equal(Math.round(ok.meanFps), 60);
