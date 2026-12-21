@@ -149,3 +149,9 @@ test('walk: every G6 crowd body has a CC0 walk-retargeted twin that passes the s
   const lo = MODELS.find(m => m.id === 'slice:g6-walk:g6_male_loadout'); assert.ok(lo); assert.deepEqual(validateSliceModel(lo), []);
   assert.ok(C.WALK_CLIP.heightsPerSecond > .4 && C.WALK_CLIP.heightsPerSecond < .9, 'a walking pace (about 1 m/s for a 1.72 m figure)');
 });
+
+test('regression: no statement hides behind a trailing comment on the light and preview lines', () => {
+  // the first round 4 batch failed because a trailing comment swallowed bounce.userData.dir (focusShadow read .x of undefined)
+  assert.match(SRC, /^\s*bounce\.color\.setHex\(L\.ground\)[^\n]*?; bounce\.userData\.dir = new THREE\.Vector3/m);
+  assert.match(SRC, /play\(preview, gait, [^\n]*?; focusShadow\(\[x, z\]\);/);
+});

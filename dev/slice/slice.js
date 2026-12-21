@@ -493,7 +493,7 @@ async function build3d(loaded, corridor) {
     if (dome.visible) { dome.material.uniforms.zenith.value.setHex(W.zenith); dome.material.uniforms.horizon.value.setHex(W.horizon); }
     sun.intensity = L.sunLux * (set === 'overcast' ? 1 : Math.min(1, .25 + lift * 2.2)) * W.sun; sun.userData.dir = d;
     hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.ground); hemi.intensity = L.fill;
-    bounce.color.setHex(L.ground).lerp(new THREE.Color(L.sun), .35); bounce.intensity = (L.bounce ?? 0) + (W.mode === 'flat' ? .5 * W.light : 0); // round 4: wet skies get a soft bounce (Rowan: the phone storm was near black) bounce.userData.dir = new THREE.Vector3(-d.x, 0, -d.z).normalize().setY(.35).normalize();
+    bounce.color.setHex(L.ground).lerp(new THREE.Color(L.sun), .35); bounce.intensity = (L.bounce ?? 0) + (W.mode === 'flat' ? .5 * W.light : 0); bounce.userData.dir = new THREE.Vector3(-d.x, 0, -d.z).normalize().setY(.35).normalize(); // round 4: wet skies get a soft bounce (Rowan: the phone storm was near black)
     partyKey.intensity = L.partyKey; partyRim.color.setHex(L.sun); partyRim.intensity = L.partyRim; passageLight.intensity = L.passage;
     world.fog = W.mode === 'flat' ? new THREE.FogExp2(W.fog, W.fogDensity) : new THREE.FogExp2(L.fog, L.fogDensity); world.background = W.mode === 'flat' ? new THREE.Color(W.horizon) : null; applyExposure();
     if (grade) Object.assign(grade.material.uniforms, {warm: {value: L.warm}, cool: {value: L.cool}, sat: {value: L.sat}});
