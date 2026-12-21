@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
-import {THREE_VERSION, THREE_FILES, threeAsset} from '../three-vendor.js';
+import {THREE_VERSION, THREE_FILES, threeAsset, immersiveDevFile} from '../three-vendor.js';
 import {chooseTier, loadThree, probeGraphics, THREE_MODULE} from '../three-loader.js';
 import {startServer} from './support/isolated-server.mjs';
 
@@ -69,4 +69,20 @@ test('HTTP: /vendor/three/ serves the pinned files with gzip and refuses everyth
     for (const bad of ['/vendor/three/package.json', '/vendor/three/..%2Fpackage.json', '/vendor/three/build/three.cjs', '/vendor/three/three.webgpu.js', '/vendor/three/'])
       assert.equal((await fetch(srv.base + bad)).status, 404, bad);
   } finally { await srv.stop(); }
+});
+
+test('the dev travel-scene page is off by default, on only with IMMERSIVE_DEV=yes, and never on Railway', {timeout: 120000}, async () => {
+  assert.equal(immersiveDevFile('/dev/travel-scene.html', {}), null);
+  assert.equal(immersiveDevFile('/dev/travel-scene.html', {IMMERSIVE_DEV: 'true'}), null, 'exactly yes');
+  for (const k of ['RAILWAY_ENVIRONMENT', 'RAILWAY_ENVIRONMENT_NAME', 'RAILWAY_SERVICE_ID']) assert.equal(immersiveDevFile('/dev/travel-scene.html', {IMMERSIVE_DEV: 'yes', [k]: 'production'}), null, k);
+  assert.ok(immersiveDevFile('/dev/travel-scene.html', {IMMERSIVE_DEV: 'yes'}));
+  for (const bad of ['/dev/../server.js', '/dev/', '/dev/travel-scene.html/', '/dev/constructor']) assert.equal(immersiveDevFile(bad, {IMMERSIVE_DEV: 'yes'}), null, bad);
+  const off = await startServer({IMMERSIVE_DEV: '', RAILWAY_ENVIRONMENT: '', RAILWAY_ENVIRONMENT_NAME: '', RAILWAY_SERVICE_ID: ''});
+  try { for (const u of ['/dev/travel-scene.html', '/dev/travel-scene.js', '/dev/three-loader.js']) assert.equal((await fetch(off.base + u)).status, 404, u); } finally { await off.stop(); }
+  const on = await startServer({IMMERSIVE_DEV: 'yes', RAILWAY_ENVIRONMENT: '', RAILWAY_ENVIRONMENT_NAME: '', RAILWAY_SERVICE_ID: ''});
+  try {
+    const page = await fetch(on.base + '/dev/travel-scene.html'); assert.equal(page.status, 200); assert.match(await page.text(), /\/dev\/travel-scene\.js/);
+    assert.equal((await fetch(on.base + '/dev/three-loader.js')).status, 200);
+    assert.notEqual((await fetch(on.base + '/dev/%2e%2e/server.js')).status, 200, 'no traversal');
+  } finally { await on.stop(); }
 });

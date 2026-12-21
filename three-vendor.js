@@ -37,3 +37,14 @@ export function threeAsset(name, root = new URL('./node_modules/three/', import.
   cache.set(key, out);
   return out;
 }
+
+// The dev-only travel-scene spike (dev/travel-scene.*, three-loader.js): served only when IMMERSIVE_DEV=yes, and never
+// on Railway even then. Off by default everywhere. Returns {path, type} or null.
+const DEV_FILES = Object.freeze({'/dev/travel-scene.html': ['dev/travel-scene.html', 'text/html; charset=utf-8'], '/dev/travel-scene.js': ['dev/travel-scene.js', 'text/javascript; charset=utf-8'],
+  '/dev/travel-scene.css': ['dev/travel-scene.css', 'text/css; charset=utf-8'], '/dev/three-loader.js': ['three-loader.js', 'text/javascript; charset=utf-8']});
+export function immersiveDevEnabled(env) { return env?.IMMERSIVE_DEV === 'yes' && !env.RAILWAY_ENVIRONMENT && !env.RAILWAY_ENVIRONMENT_NAME && !env.RAILWAY_SERVICE_ID; }
+export function immersiveDevFile(url, env) {
+  if (!immersiveDevEnabled(env) || !Object.hasOwn(DEV_FILES, url)) return null;
+  const [rel, type] = DEV_FILES[url];
+  return {path: new URL('./' + rel, import.meta.url), type};
+}

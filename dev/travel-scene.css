@@ -1,0 +1,5 @@
+html, body { margin: 0; height: 100%; background: #1d1a16; color: #efe6d2; font: 14px/1.4 Georgia, serif; overflow: hidden; }
+#view { display: block; width: 100vw; height: 100vh; }
+#strip { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 1.2em; padding: .5em .9em; background: rgba(20, 17, 13, .72); z-index: 2; }
+#stats { margin-left: auto; font-family: ui-monospace, monospace; font-size: 12px; opacity: .8; }
+#note { position: fixed; inset: 40% 10% auto; text-align: center; font-size: 18px; }

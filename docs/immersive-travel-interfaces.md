@@ -1,0 +1,93 @@
+# Immersive travel view: interfaces (lane #25)
+
+These are the stable interfaces for building on the immersive travel view. Lane #26 (the cinematic benchmark) builds on them. Change them only together with this note and the tests named below.
+
+## 1. `model3d-gate.js`: live 3D models (owner decision 8)
+
+Models live in their **own manifest section**, `models: [...]`, beside `entries` in `assets/manifest.json` or Merlin's `game-manifest.json`. `asset-manifest.js` never reads this section, and the 2D art path is unchanged.
+
+**Record shape:**
+
+```
+{id: 'model:figure:mannequin', category: 'model3d', format: 'glb', use, version,
+ file: 'models/x.glb', sha256, bytes, triangles, tier: 'hero'|'npc'|'mount'|'prop'|'foliage',
+ licence: {id: 'CC0-1.0'|'MIT'|'own', name, commercialUse: true, webglDelivery: true},
+ provenance: {method, source, url: 'https://…'} (or {author} for 'own'),
+ approval: {status: 'approved'|'pending'|'rejected', by: 'Nicholas'|'Rowan'|'Merlin', date: 'YYYY-MM-DD'}}
+```
+
+**Exports:**
+
+| Export | What it does |
+|---|---|
+| `validateModel3d(e)` | Returns a list of problems with one record. |
+| `validateModels(m)` | Validates a manifest's whole `models` section. |
+| `glbStats(buf)` | Returns `{triangles}` or `{error}`. |
+| `verifyModelFile(e, bytes, hash)` | Checks a file on disk against its record. |
+| `approvedModelRecords(m)` | Returns the approved records that pass every gate. |
+| `loadModelLibrary({repoDir, merlinRoot, readFile, exists, hash})` | Returns `{models: {id: {file, path, tier, triangles, bytes, sha256, version}}, problems}`. |
+
+**Constants:** `BUDGETS`, `LIVE_LICENCES`, `APPROVERS`, `REQUIRED_EXTENSIONS`.
+
+**Adding a tier:** add one row to `BUDGETS` (`{triangles, bytes}`) and a test. Every check reads that table. A `building` tier, proposed by #26, is waiting on an owner decision.
+
+**Refused:**
+- TurboSquid, Fab, Quixel, Megascans and the Unity Asset Store.
+- CODEMA, until its licence is verified.
+
+**Not served yet:** there is no route for models.
+
+**Tests:** `tests/model3d-gate.test.js`.
+
+## 2. `travel-scene.js` and `GET /travel/scene`
+
+**Request:** signed in (Bearer). It describes only the caller's own journey or march. A query that names another actor (`actor`, `actorId`, `id`, `viewer`, `journey` or `account`) gets a 403.
+
+**Exports:** `travelScene(w, viewerId, {now, clockRunning, radius})`, `nearbySubset(w, viewerId, live, at, radius)`, `groundSamples(x, y, radius, step)`, `SCENE_VERSION`, `SCENE_RADIUS` (4) and `GROUND_STEP` (1).
+
+**Payload (v1):**
+
+```
+{v: 1, day, serverNow, clock: {running, nextDayAt}, travelling: false, journey: null, nearby: {items: [], people: []}}   // not travelling
+{v: 1, day, serverNow, clock, travelling: true, radius: 4,
+ journey: {kind: 'traveller'|'caravan'|'army', progress, heading, x, y, position: [lng, lat], motion?: {t0, t1, segment: [[lng, lat]…≤24]},
+           from, to, destinationName, eta, region, regionName, roadClass: 'highway'|'road'|'trail'|…|null, road: [[x, y]…]},
+ light: {hour, phase: 'night'|'dawn'|'morning'|'midday'|'afternoon'|'evening'},
+ weather: {condition, season, visibility},
+ ground: {origin: [x0, y0], step, cols, rows, elevation: [m…], relief: [atlas-dem relief…], terrain},
+ nearby: {items: [atlas mover fields only], people: [atlas person fields only]}}
+```
+
+**Coordinate systems:**
+- `x`, `y`, `road` and `ground` use canonical map units on the 300×200 grid. One map unit is about 13 km.
+- `position` and `motion.segment` use atlas `[lng, lat]`. Convert back with `x = lng/0.12 + 150` and `y = 100 − lat/0.12`.
+
+**Guarantees** (tested in `tests/travel-scene.test.js`):
+- **Parity:** progress, heading and motion are the atlas's own, at the same `now`.
+- **Stopped clock:** when the clock is stopped, `motion` is absent and the position does not move.
+- **Subset:** `nearby` is a subset of the atlas payload for this viewer, within `radius`. It adds no field and drops `actorId`.
+- **Exclusions:** minors, provisional ages, minor or unknown accounts, concealed heirs, Rowan and other players' journeys never appear. Any entry the scene cannot resolve fails closed.
+
+**Client rules (design §3):**
+- The client may interpolate inside `[t0, t1]` and must snap to the server on every poll.
+- The client never moves the party and never places anything that is not in `nearby`.
+
+## 3. three.js r187 and the lazy loader
+
+- **`three-vendor.js`:** serves `/vendor/three/{three.module.js, three.core.js, addons/objects/Sky.js, addons/loaders/GLTFLoader.js, addons/utils/BufferGeometryUtils.js, addons/utils/SkeletonUtils.js}`.
+  - Each file is served only if it matches its pinned sha256.
+  - In addons, `from 'three'` is rewritten to the served module path.
+  - Exports: `THREE_VERSION`, `THREE_FILES`, `threeAsset(name)`, `immersiveDevEnabled(env)` and `immersiveDevFile(url, env)`.
+- **`three-loader.js`** (browser; no page imports it yet):
+  - `loadThree({addons: ['sky'|'gltf'], probe, importer})` returns `{tier: 'three', THREE, addons}` or `{tier: 'diorama'|'atlas', reason}`.
+  - Also exports `probeGraphics()`, `chooseTier(probe)` and `SOFTWARE_GL`.
+- **Tests:** `tests/three-vendor.test.js`.
+
+## 4. Dev page (Stage 0 spike)
+
+- **Served only** when `IMMERSIVE_DEV=yes` and no Railway variable is set. The files are `/dev/travel-scene.html`, `/dev/travel-scene.js`, `/dev/travel-scene.css` and `/dev/three-loader.js`.
+- **Session:** it reuses the main page's `localStorage.token`.
+- **What it draws:** a heightfield from `ground`, a road ribbon from `journey.road`, a capsule party, a chase camera, and `Sky.js` driven by `light` and `weather`.
+- **Presentation scale:** `STAGE` is 200 m per map unit and `RELIEF` is 0.12.
+- **Measurement hook:** `window.__travelStats = {tier, fps, frames, renderer, triangles, calls, scene}`.
+- **Scope:** lighting and material polish are lane #26's work, not this page's.
