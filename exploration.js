@@ -5,7 +5,7 @@ import {transferGold,canSpendTurn,spendTurn} from './integration.js';
 import {draw} from './variation.js';
 import {isMinor} from './society-common.js';
 import {hiddenHeirs} from './heir-privacy.js';
-import {planRoute,storedRoute,nodeFor} from './travel-network.js';
+import {planRoute,storedRoute,nodeFor,transport} from './travel-network.js';
 const innAdjectives=['Silver','Golden','Black','White','Red','Green','Grey','Copper','Iron','Ivory','Amber','Blue','Old','Royal','Wandering','Sleeping','Laughing','Dancing','Broken','Crooked','Quiet','Bold','Rusty','Lucky','Gentle','Wild','Humble','Gilded','Painted','Hollow','Hidden','Faithful'];
 const innSubjects=['Stag','Fox','Lion','Crown','Lantern','Harp','Oak','Raven','Hound','Swan','Pilgrim','Knight','Plough','Anchor','Falcon','Boar','Bear','Hare','Wolf','Ram','Bell','Shield','Spear','Rose','Thistle','Wren','Horse','Goose','Heron','Pike','Grail','Horseshoe','Sickle','Badger','Miller','Shepherd','Sailor','Archer','Abbott','Dragon','Wheel','Chalice','Cockerel','Owl','Hawk','Fisher','Merchant','Smith','Trout','Salmon','Apple','Pear','Acorn','Willow','Tower','Gate','Bridge','Barrel','Kettle','Anvil','Quill','Candle','Moon','Sun'];
 function venueName(p,type,used){if(type==='library')return p.name+' Library';let h=2166136261;for(const c of p.id)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;for(let i=0;i<2048;i++){const n=(h+i)%2048;const regional={yamamah:['Date Palm','Desert Rose','Falcon','Caravan','Oasis','Crescent','Jasmine','Acacia','Water Jar','Gazelle','Dune','Frankincense','Saffron','Sand Grouse','Fig Tree','Mountain Spring'],northreach:['Elk','Snow Hare','Pine','Mountain Goat','Wolf','Fir','Icefall','Raven','Frost','Bear','Peak','Hearth','Antler','Owl','Spruce','Ram'],valewood:['Oak','Fern','Hind','Hazel','Wren','Acorn','Fox','Willow','Ash','Thorn','Badger','Woodpecker','Ivy','Brook','Rowan','Beech'],dunmere:['Heron','Reed','Pike','Eel','Otter','Marsh','Rush','Swan','Kingfisher','Moor','Crane','Frog','Sedge','Watermill','Duck','Fen'],westmark:['Anchor','Gull','Sail','Harbor','Lighthouse','Dolphin','Tern','Herring','Cod','Compass','Ship','Oar','Cliff','Tide','Shell','Seahorse'],ashford:['Stag','Plough','Crown','Horseshoe','Wheat','Anvil','Miller','Shepherd','Harp','Knight','Bell','Rose','Hound','Barrel','Apple','Shield']};const pool=regional[String(p.region).toLowerCase()]??innSubjects;const name='The '+innAdjectives[n%32]+' '+pool[Math.floor(n/32)%pool.length]+(n>=32*pool.length?' of '+p.name:'');if(!used.has(name)){used.add(name);return name;}}return 'The '+p.name+' Lantern';}
@@ -73,16 +73,22 @@ export function walkLocal(w,id,destination){
  e.locations[id]=destination;
  return {local:true,from:step.from,to:destination,days:0};
 }
-export function travelPlan(w,id,destination){
+// Mounts (lane #23, pacing canon): a living horse or camel of your own lets you ride, half again as fast as on
+// foot (PACE.mounted). Pack animals (donkey, mule) carry baggage, not riders. Elite mounts belong to #17.
+export const RIDING=new Set(['horse','camel']);
+export function mountOf(w,id){return Object.values(w.companions?.pets??{}).filter(p=>p.owner===id&&p.alive&&RIDING.has(p.species)).sort((x,y)=>x.id<y.id?-1:1)[0]??null;}
+export function travelMode(w,id,mode){if(mode==='foot')return 'foot';if(mode==='mounted')return mountOf(w,id)?'mounted':null;return mountOf(w,id)?'mounted':'foot';}
+export function travelPlan(w,id,destination,{mode}={}){
  const why=travelBlock(w,id,destination);if(why)return {ok:false,why};
- const a=w.actors[id],route=planRoute(w,explorationMap(w,id).location,destination,{mode:'foot'});
+ const m=travelMode(w,id,mode);if(!m)return {ok:false,why:'You have no horse or camel to ride'};
+ const a=w.actors[id],route=planRoute(w,explorationMap(w,id).location,destination,{mode:m});
  if(!route)return {ok:false,why:'No road or crossing reaches that place'};
  const lacks=a.food<route.food?'Insufficient provisions: '+route.food+' food needed':a.gold<route.toll?'Ferry toll of '+route.toll+' gold needed':null;
  return {ok:!lacks,why:lacks,route};
 }
-export function personalTravel(w,id,destination){
+export function personalTravel(w,id,destination,{mode}={}){
  const local=walkLocal(w,id,destination);if(local)return local;
- const plan=travelPlan(w,id,destination);
+ const plan=travelPlan(w,id,destination,{mode});
  if(!plan.ok)throw Error(plan.route?plan.why:'Travel unavailable: '+plan.why);
  const a=w.actors[id],e=w.exploration,route=plan.route;
  if(e.encounters[id])resolveEncounter(w,id,'continue');
@@ -90,13 +96,85 @@ export function personalTravel(w,id,destination){
  e.journeys[id]={destination,origin:a.regionId,due:w.day+route.days,departed:w.day,food:route.food,route:storedRoute(route)};
  return e.journeys[id];
 }
+// Turning back (lane #23). Before the first day on the road has passed the party has not left: the journey is
+// cancelled where it stands and the provisions come back. Once days have passed the party walks back the way
+// it came: a return journey to the place it set out from, as long as it has been out, drawn on the reversed
+// road from where the party now stands (no snap back to the start). Provisions already carried cover the
+// return; any surplus comes back, a shortfall is taken from stores (or the party must press on).
+export function turnBackPlan(w,id){
+ const a=w.actors[id],e=w.exploration,j=e?.journeys?.[id];
+ if(!a?.alive||!j)return null;
+ const departed=j.departed??j.due-1,total=Math.max(1,j.due-departed),elapsed=Math.max(0,Math.min(total,w.day-departed)),spent=j.food??0;
+ const home=e.locations[id]??a.regionId;
+ if(j.returning)return {kind:'none',days:Math.max(0,j.due-w.day),to:j.destination,refund:0,shortfall:0};
+ if(!elapsed)return {kind:'stay',days:0,to:home,refund:Math.floor(spent*Math.min(1,Math.max(0,j.due-w.day)/total)),shortfall:0};
+ const net=spent*(total-2*elapsed)/total;
+ return {kind:'return',days:elapsed,to:home,refund:net>0?Math.floor(net):0,shortfall:net<0?Math.ceil(-net):0};
+}
+// Take a shorter road (lane #23): a journey planned on the old road network (or before the weather cleared)
+// keeps the road already walked and goes on to the next place on it (no jump back or ahead); from there the
+// rest is re-planned on the current network. The arrival day moves, and provisions for days no longer needed
+// come back (extra days take extra food). Returns null when the stored road is already the best.
+export function reroutePlan(w,id){
+ const a=w.actors[id],e=w.exploration,j=e?.journeys?.[id],r=j?.route;
+ if(!a?.alive||!j||j.returning||!r?.edges?.length||!Array.isArray(r.via)||r.via.length!==r.edges.length+1)return null;
+ const t=transport(w),lens=r.edges.map(i=>t.edges[i]?.length??0),sum=lens.reduce((x,y)=>x+y,0)||1;
+ const departed=j.departed??j.due-1,total=Math.max(1,j.due-departed),elapsed=Math.max(0,Math.min(total,w.day-departed)),walked=elapsed/total*sum;
+ let k=0,run=0;while(k<lens.length&&run+1e-6<walked){run+=lens[k];k++;} // via[k]: the first place not yet passed
+ const here=r.via[k],rest=planRoute(w,here,j.destination,{mode:r.mode??'foot'});if(!rest)return null;
+ const toNext=(run-walked)/sum*total,days=Math.max(1,Math.ceil(toNext+rest.days-1e-9));
+ if(days>=j.due-w.day)return null;
+ const length=run+rest.length,f=Math.min(.95,walked/length),span=Math.max(days,Math.round(days/(1-f)));
+ const perDay=(j.food??0)/total,food=Math.ceil(perDay*(elapsed+days)-1e-9)-(j.food??0);
+ return {from:here,days,due:w.day+days,departed:w.day+days-span,saves:j.due-(w.day+days),food,
+  route:{...storedRoute(rest),from:r.from,days:span,edges:[...r.edges.slice(0,k),...rest.edges],via:[...r.via.slice(0,k),...rest.via],length:Math.round(length*10)/10}};
+}
+// Stop at the next place on the road (lane #23): the journey ends at the first settlement the party has not
+// yet passed, reached at the pace it has been keeping (no jump). Provisions for the days no longer needed come
+// back. Before the first day on the road this is the same as staying put (see turnBackPlan).
+export function stopPlan(w,id){
+ const a=w.actors[id],j=w.exploration?.journeys?.[id],r=j?.route;
+ if(!a?.alive||!j||!r?.edges?.length||!Array.isArray(r.via)||r.via.length!==r.edges.length+1)return null;
+ const t=transport(w),lens=r.edges.map(i=>t.edges[i]?.length??0),sum=lens.reduce((x,y)=>x+y,0)||1;
+ const departed=j.departed??j.due-1,total=Math.max(1,j.due-departed),elapsed=Math.max(0,Math.min(total,w.day-departed)),walked=elapsed/total*sum;
+ if(!elapsed)return null;
+ let k=0,run=0;while(k<lens.length&&run+1e-6<walked){run+=lens[k];k++;}
+ if(k>=lens.length)return null; // the next place is the destination itself
+ const days=Math.max(1,Math.ceil((run-walked)/sum*total-1e-9)),f=Math.min(.95,walked/(run||1)),span=Math.max(days,Math.round(days/(1-f)));
+ const perDay=(j.food??0)/total,refund=Math.max(0,Math.floor((j.food??0)-perDay*(elapsed+days)));
+ return {at:r.via[k],days,due:w.day+days,departed:w.day+days-span,refund,route:{...r,to:r.via[k],edges:r.edges.slice(0,k),via:r.via.slice(0,k+1),days:span,length:Math.round(run*10)/10}};
+}
+export function stopJourney(w,id){
+ const plan=stopPlan(w,id);if(!plan)throw Error('No settlement to stop at before your destination');
+ const a=w.actors[id],j=w.exploration.journeys[id];
+ a.food=(a.food??0)+plan.refund;
+ Object.assign(j,{setOut:j.setOut??j.departed,destination:plan.at,departed:plan.departed,due:plan.due,food:Math.max(0,(j.food??0)-plan.refund),route:plan.route,stopped:w.day});
+ return {at:plan.at,due:plan.due,refund:plan.refund};
+}
+export function rerouteJourney(w,id){
+ const plan=reroutePlan(w,id);if(!plan)throw Error('No shorter road from here');
+ const a=w.actors[id],j=w.exploration.journeys[id];
+ if(plan.food>0&&(a.food??0)<plan.food)throw Error('Insufficient provisions: '+plan.food+' more food needed');
+ a.food=(a.food??0)-plan.food;
+ Object.assign(j,{setOut:j.setOut??j.departed,departed:plan.departed,due:plan.due,food:Math.max(0,(j.food??0)+plan.food),route:plan.route,rerouted:w.day});
+ return {due:plan.due,saves:plan.saves,food:-plan.food,from:plan.from};
+}
 export function cancelJourney(w,id){
  const a=w.actors[id],e=w.exploration,j=e?.journeys?.[id];
  if(!a?.alive||!j)throw Error('No journey to cancel');
- const total=Math.max(1,j.due-(j.departed??j.due-1)),left=Math.max(0,j.due-w.day),spent=j.food??0;
- const refund=Math.floor(spent*Math.min(1,left/total));a.food=(a.food??0)+refund;
+ const plan=turnBackPlan(w,id);
+ if(plan.kind==='none')throw Error('You are already on your way back');
+ if(plan.kind==='return'){
+  if((a.food??0)<plan.shortfall)throw Error('Insufficient provisions to turn back: '+plan.shortfall+' more food needed; press on instead');
+  a.food=(a.food??0)+plan.refund-plan.shortfall;
+  const total=Math.max(1,j.due-(j.departed??j.due-1)),r=j.route,back=r?.edges?.length?{...r,from:r.to,to:r.from,edges:[...r.edges].reverse(),via:[...(r.via??[])].reverse(),days:total}:null;
+  // progress on the reversed road starts where the party stands: (total - elapsed) of total days already behind it
+  e.journeys[id]={destination:plan.to,origin:j.origin,setOut:w.day,departed:w.day-(total-plan.days),due:w.day+plan.days,food:0,returning:true,turnedBackFrom:j.destination,turnedBackDay:w.day,...(back?{route:back}:{})};
+  return {at:plan.to,returning:true,due:w.day+plan.days,refund:plan.refund,shortfall:plan.shortfall};
+ }
+ a.food=(a.food??0)+plan.refund;
  delete e.journeys[id];
- return {at:e.locations[id]??a.regionId,refund};
+ return {at:plan.to,refund:plan.refund};
 }
 export function explorationTick(w,secret){
  const e=w.exploration;if(!e)return;

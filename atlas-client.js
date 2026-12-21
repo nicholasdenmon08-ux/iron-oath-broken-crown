@@ -58,7 +58,7 @@ export function settlementActions(place, s) {
   const adult = (s.actor.age ?? 0) >= 18;
   const neighbors = new Set((s.destinations ?? []).map(d => d.id));
   if (['city', 'fiefdom', 'fortress', 'village', 'religious'].includes(place.type)) actions.push({label: 'View ' + place.name + ' (walk its streets when you are there)', open: 'settlement', place: place.id});
-  if (place.type !== 'kingdom' && place.region === here) actions.push({label: 'Travel here…', path: '/personal-travel', body: {destination: place.id}, travel: {to: place.id, name: place.name, mode: 'foot'}});
+  if (place.type !== 'kingdom' && place.region === here) actions.push({label: 'Travel here…', path: '/personal-travel', body: {destination: place.id}, travel: {to: place.id, name: place.name}});
   if (place.region !== here && neighbors.has(place.region)) {
     if (adult && s.actor.soldiers > 0 && !s.travel) actions.push({label: 'March army to ' + (place.regionName ?? 'this realm') + '…', path: '/march', body: {destination: place.region}, travel: {to: place.region, name: place.regionName ?? 'this realm', mode: 'army'}});
     actions.push({label: 'Send caravan (10 food)', path: '/route', body: {to: place.region, good: 'food', quantity: 10}});
@@ -591,8 +591,8 @@ export async function mountAtlas(ctx) {
     return {label: a.label, confirm: a.confirm, primary: !!a.travel, run: async () => {
       if (typeof a.run === 'function') return a.run();
       if (a.open) { ctxRef.open?.(a); return; }
-      if (a.travel) { const m = await import('/travel-ui.js?v=2'); return m.confirmTravel({...a.travel, api: ctxRef.api, done: async () => { notify(a.label.replace('…', '') + ' — on the way.'); await ctxRef.refresh?.(); }}); }
-      await ctxRef.act(a.path, a.body); notify(a.label + ' — done.');
+      if (a.travel) { const m = await import('/travel-ui.js?v=4'); return m.confirmTravel({...a.travel, api: ctxRef.api, done: async () => { if (!globalThis.ioTrackEnd) notify(a.label.replace('…', '') + ' — on the way.'); await ctxRef.refresh?.(); }}); }
+      await ctxRef.act(a.path, a.body); if (!globalThis.ioTrackEnd) notify(a.label + ' — done.'); // #21: the host reports the server's result in place
     }};
   }
   async function openInspector(kind, id, title, actions) {
