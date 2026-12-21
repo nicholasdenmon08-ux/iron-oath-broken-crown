@@ -46,7 +46,7 @@ const shot = async (name, q = 85) => { const r = await send('Page.captureScreens
 let device = 'desktop';
 async function setDevice(d) { device = d; const phone = d === 'phone';
   await send('Emulation.setDeviceMetricsOverride', {width: phone ? 390 : 1600, height: phone ? 844 : 900, deviceScaleFactor: phone ? 3 : 1, mobile: phone});
-  await send('Emulation.setTouchEmulationEnabled', {enabled: phone, maxTouchPoints: phone ? 5 : 0});
+  await send('Emulation.setTouchEmulationEnabled', phone ? {enabled: true, maxTouchPoints: 5} : {enabled: false});
   await send('Emulation.setUserAgentOverride', {userAgent: phone ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'}); }
 const PRELUDE = `const $q=s=>document.querySelector(s),$a=s=>[...document.querySelectorAll(s)],sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const api=async p=>{const r=await fetch(p,{headers:{Authorization:'Bearer '+(sessionStorage.getItem('token')??localStorage.getItem('token'))}});return r.json();};
