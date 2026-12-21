@@ -54,3 +54,65 @@ The procedural model below is the baseline that any later AI-reconstructed modul
 ## Rollback
 
 Revert the pilot commits on branch `pilot-10`. The only file outside the pilot that changed is `slice-dev.js`, which gained additive routes. No world, save, map, route, ID or access rule changed.
+
+## Results
+
+These come from one capture batch, run 2026-12-21 09:39:42–09:42:24 UTC on build 639b588. The environment was a local disposable fixture world on headless Chrome with Metal (Apple M1). It was never Railway.
+
+### What was proven in the game, and what was not
+
+**The real flow.** These steps ran through actual game routes on both desktop (1600×900) and phone (390×844 at 3×):
+1. The game's own atlas, centred on `region-5-p0-c0-f0-fort` (202, 106).
+2. The game's settlement view of Castle Delmont.
+3. The pilot page: approach → gate (the Delmont banners) → courtyard → great hall.
+4. Entering the hall called `GET /settlement-interior … civic:keep`, which listed two occupants: Lord Delmont and Ser Aldric McCray.
+5. On desktop, "Speak with" Lord Delmont sent `/tavern-conversation` and got a real four-line answer.
+6. The phone run hit the game's own once-a-day rule: "You have already caught up with Lord Delmont today". That is shown, not hidden.
+7. Exit, outside the gate, the page's link back to the game, and the atlas at the castle again.
+
+**The return journey.** This used the travel slice and the game's own `/personal-travel`:
+- castle → Juniperwatercross (200);
+- Juniperwatercross → castle (200);
+- on the road on desktop and phone, including the S1 gate mouth;
+- arrival at the castle (`/exploration` location `region-5-p0-c0-f0-fort`), with the gate moment "Castle Delmont, You arrive at the gate" captured on the phone.
+
+**Not proven: walking back in after the return.** The harness reopened the main page and then restarted the fixture server under it (`clockAt`). After that the castle page found no session token. This is a defect in the harness, not the game. It is recorded and was not re-captured, because the lane is allowed one batch.
+
+### Measurements
+
+**Frame time.** The pilot page held a 16.7 ms median and 16.8 ms p95 in the hall and outside, on desktop (High) and phone (Mobile). The travel slice measured the same on the road: 16.7 ms median, 16.7–16.8 ms p95. Both are capped by vsync at 60 fps, so this shows **no regression within the cap**. It is not a headroom measurement.
+
+**Draw calls and triangles per frame.** Desktop: 129–141 calls and 34–40 k triangles. Phone: 33–42 calls and 15–18 k triangles.
+
+**First frame.** 1.43 s on desktop and 1.18 s on the phone. The GLB loads in 12–14 ms on localhost.
+
+**Mobile readability**, measured in the batch:
+- Smallest text: 10 px on the PROVISIONAL stamp line, 13 px in the panel.
+- Touch targets: at least 44 px.
+- Nothing falls outside the viewport.
+- One clipped item: the stamp's "· hall · mobile" suffix.
+
+On the phone the panel covers the lower half of the hall shot, so the people are partly hidden behind it.
+
+### File sizes
+
+| Item | Size |
+|---|---|
+| GLB | 966,376 B; 17,488 triangles, including 456 collision; 0 texture bytes |
+| .blend | 367 KB |
+| Renders | 0.85–2.25 s per 1280×720 view (Eevee) |
+| Full build | about 1.5 s |
+| Kenney kit GLBs the slice castle used | 76 files, 2.65 MB together |
+
+## Recipe for the next location
+
+1. Run the source export with the new place ID.
+2. Extend the generator's building table, or reuse it unchanged for the same building kinds.
+3. Run the build to get the master, GLB, anchors and renders.
+4. Run `record.mjs`.
+5. Point the page's `PLACE` and `KEEP` at the new IDs; parametrise these.
+6. Capture once.
+
+Most of the code (the export, footprint-to-walls logic, collision, anchors, page and test) carries over to any walled settlement in the same layout family. The hand-tuned parts are the keep interior, the cameras and the gatehouse proportions.
+
+**Extrapolation.** A comparable walled place should take about 1–2 hours of engineering. The geometry would be generic until each place gets its own architectural cues. Towns without curtains, and the interiors of other building kinds, need new generator code. This does **not** make the world done. It is one location.
