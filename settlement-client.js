@@ -9,7 +9,8 @@ import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_IC
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
 import {mountRerouteBanner} from './reroute-banner.js?v=1';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=18';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=22';
+import {entryFor, roleOf, bearsArms, shieldSvg} from './town-selection.js?v=1';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
 import {styleFor} from './regional-styles.js?v=2';
 import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=1';
@@ -174,7 +175,7 @@ async function createInstance(host, ctx) {
     await Promise.all(needs.flatMap(sp => [one(bakedTextureKey(sp, mob), bakedUrl(baked, sp, mob)), ...(sp.shadow ? [one(bakedShadowKey(sp), bakedShadowUrl(baked, sp))] : [])]));
     setTimeout(() => { if (destroyed || !game) return; for (const k of game.textures.getTextureKeys()) if (/^bks?1?:/.test(k) && !keep.has(k)) game.textures.remove(k); }, 1500);
   }
-  let lastSig = null, myLook = null, libUi = null;
+  let lastSig = null, myLook = null, libUi = null, returnTo = null; // returnTo: the building or venue just stepped out of (lane 34d)
   // Appearance of the people inside (GET /appearance?id=, the character-rendering contract), kept for the visit.
   const looks = new Map();
   async function lookUp(ids) {
@@ -187,7 +188,7 @@ async function createInstance(host, ctx) {
   const mode = () => venue || inside ? 'interior' : 'town';
   // Step into one of the town's buildings, or back out: client-side, no route is called that could cost time.
   const enterBuilding = b => { inside = {id: b.id, kind: b.kind, name: b.name}; selected = null; lastSig = null; return load(); };
-  const leaveBuilding = () => { inside = null; insideView = null; selected = null; lastSig = null; return load(); };
+  const leaveBuilding = () => { returnTo = inside?.id ?? null; inside = null; insideView = null; selected = null; lastSig = null; return load(); };
 
   // --- DOM: header, accessible list, selection panel, equipment ---------------------------------
   function renderHead() {
@@ -485,13 +486,26 @@ async function createInstance(host, ctx) {
   function flash(text, error) { const p = el('p', {className: error ? 'ioTownError' : 'ioTownDone', textContent: text}); panel.prepend(p); setTimeout(() => p.remove(), 7000); window.ioToast?.(text, {error}); } // the toast outlives the panel re-render that follows an action
   const nav = (label, page) => el('button', {type: 'button', textContent: label, onclick: () => ctx.navigate?.(page)});
 
-  function select(kind, ref, fromList) {
+  // Phone (lane 34d): the selected building's name, role and its one entry action in a compact bar over the bottom of
+  // the town, so the way in is reachable without scrolling away from the map. It repeats the panel's own button
+  // (same action, same rules); nothing new is enterable. Desktop keeps the panel below the map.
+  function selectionBar(b, primary, arms, role) {
+    if (!isCoarse()) return;
+    const bar = el('div', {className: 'ioTownSelBar', role: 'group', ariaLabel: 'Selected: ' + b.name}), name = el('strong', {textContent: b.name});
+    if (arms) name.prepend(Object.assign(el('span', {className: 'ioTownSeal'}), {innerHTML: shieldSvg(arms, 20)}));
+    bar.append(el('div', {className: 'ioTownSelText'}, name, ...(role ? [el('span', {textContent: role})] : [])));
+    if (primary) bar.append(el('button', {type: 'button', className: 'ioTownAct', textContent: primary.textContent, onclick: () => primary.click()}));
+    bar.append(el('button', {type: 'button', className: 'ioTownSelClose', ariaLabel: 'Close', textContent: '\u00d7', onclick: () => bar.remove()}));
+    stage.append(bar);
+  }
+  function select(kind, ref, fromList, opts = {}) {
+    stage.querySelector('.ioTownSelBar')?.remove();
     if (kind === 'choose') { // several people under one tap: say who they are and let the player pick
       panel.replaceChildren(el('h4', {textContent: 'Who do you mean?'}));
       for (const p of ref.people) { const full = view.people.find(x => x.id === p.id) ?? p; panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: full.name + ((full.professions ?? []).length ? ' \u2014 ' + full.professions.join(', ').replaceAll('_', ' ') : ''), onclick: () => select('person', full, false)})); }
       return;
     }
-    selected = {kind, id: ref.id};
+    selected = {kind, id: ref.id, stay: !!opts.stay}; // stay: the camera keeps its place (stepping back out)
     panel.replaceChildren();
     const v = view.viewer;
     if (kind === 'figure') {
@@ -499,7 +513,7 @@ async function createInstance(host, ctx) {
       scene()?.events.emit('io-select', selected, fromList); return;
     }
     if (kind === 'exit' && inside) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Step back out into ' + view.place.name, onclick: () => leaveBuilding()}));
-    else if (kind === 'exit') actionButton(panel, 'Step back out into ' + view.place.name, () => api('/personal-travel', {destination: view.place.id}));
+    else if (kind === 'exit') actionButton(panel, 'Step back out into ' + view.place.name, () => { returnTo = venue?.id ?? null; return api('/personal-travel', {destination: view.place.id}); });
     else if (kind === 'person' || kind === 'patron') {
       const p = view.people.find(x => x.id === ref.id) ?? {...ref, age: null, professions: [], resident: false, present: true, trust: 0};
       const card = el('div', {className: 'ioTownPerson'}), face = el('span', {className: 'ioTownWhoPic'}); face.innerHTML = portraitSVG(p.id, {age: p.age ?? 30, name: p.name, size: 88}); card.append(face); realFace(face, p.id, 88);
@@ -543,18 +557,21 @@ async function createInstance(host, ctx) {
         }
       } else if (kind !== 'patron') panel.append(el('p', {className: 'ioNote', textContent: !p.present ? p.name + ' is away from home right now.' : 'You are not in ' + view.place.name + '. Travel here to meet ' + p.name + ' in person.'})); // #21: never "travel here" to someone already beside you
     } else {
-      const b = ref, note = el('p', {className: 'ioNote'});
-      panel.append(el('h4', {textContent: b.name}), note);
+      const b = ref, note = el('p', {className: 'ioNote'}), entry = entryFor({view, building: b, venue, inside, encounter: ex?.encounter, enterable: INSIDE, venues: VENUES}), role = roleOf(b, view);
+      const arms = bearsArms(b) ? view.place.arms ?? null : null, name = el('h4', {textContent: b.name});
+      if (arms) name.prepend(Object.assign(el('span', {className: 'ioTownSeal', title: 'Arms of ' + arms.of}), {innerHTML: shieldSvg(arms, 22)})); // lane 34d: the lord's arms mark the seat
+      panel.append(name); if (role) panel.append(el('p', {className: 'ioTownRole', textContent: role})); panel.append(note);
       const here = v.present && !venue && !inside;
-      if (here && !ex?.encounter && INSIDE.includes(b.kind) && !(view.place.type === 'religious' && b.kind === 'stable')) {
+      let primary = null;
+      if (entry.kind === 'interior') {
         const n = view.people.filter(p => p.present && p.schedule?.building === b.id).length;
-        panel.append(el('p', {className: 'ioNote', textContent: n ? n + (n === 1 ? ' person is' : ' people are') + ' inside. Going in is a short walk: no time passes.' : 'Nobody you know is inside just now. Going in is a short walk: no time passes.'}),
-          el('button', {type: 'button', className: 'ioTownAct', textContent: 'Go into ' + b.name, onclick: () => enterBuilding(b)}));
+        primary = el('button', {type: 'button', className: 'ioTownAct', textContent: entry.label, onclick: () => enterBuilding(b)});
+        panel.append(el('p', {className: 'ioNote', textContent: n ? n + (n === 1 ? ' person is' : ' people are') + ' inside. Going in is a short walk: no time passes.' : 'Nobody you know is inside just now. Going in is a short walk: no time passes.'}), primary);
       }
       if (b.placeId && VENUES.includes(b.kind)) {
         note.textContent = (b.kind === 'tavern' ? 'Meals, a bed and the people of ' + view.place.name + '. Conversations happen inside.' : 'Books and scholars. Study and patronage are on the Guilds page.') + (here ? ' Going in is a short walk: no time passes.' : ' Travel to ' + view.place.name + ' first.');
         if (here && ex?.encounter) panel.append(el('p', {className: 'ioTownAway', textContent: 'Answer ' + ex.encounter.name + ' (above) before going anywhere.'}));
-        else if (here) actionButton(panel, 'Go into ' + b.name, () => api('/personal-travel', {destination: b.placeId}));
+        else if (entry.kind === 'venue') primary = actionButton(panel, entry.label, () => api('/personal-travel', {destination: entry.destination}));
       } else if (b.site) {
         note.textContent = 'A property site in ' + view.place.name + '. Properties are bought, worked and defended from the Campaigns page.';
         panel.append(nav('Open Campaigns', 'Campaigns'));
@@ -572,6 +589,8 @@ async function createInstance(host, ctx) {
       else if (b.kind === 'smithy') note.textContent = 'The forge: smiths and their apprentices work here by day. Repairs and lessons are offered inside.';
       else if (b.kind === 'barracks') note.textContent = 'The garrison\u2019s quarters. Soldiers drill here by day and keep the watch by rota.';
       else if (b.kind === 'stable') note.textContent = 'Horses, tack and the people who keep them.';
+      selectionBar(b, primary, arms, role);
+      if (opts.keyboard) (primary ?? panel.querySelector('button'))?.focus(); // keyboard: Return on the town selects, Return again goes in
     }
     for (const x of list.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x.dataset.id === ref.id));
     scene()?.events.emit('io-select', selected, fromList);
@@ -661,13 +680,13 @@ async function createInstance(host, ctx) {
     const gl = game?.renderer?.gl, maxTex = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 4096;
     const L = isoLayout(view, map), groundScale = Math.min(coarse ? .42 : .6, (maxTex - 8) / L.width, (maxTex - 8) / L.height);
     const env = {PH, L, map, view, me: v.present && me ? me : null, present: view.people.filter(p => p.present && p.id !== me?.id && !p.schedule?.indoors), /* indoors people are inside their buildings */ encounter: v.present ? ex?.encounter : null,
-      stage, select, cameraRig, weather, enterable: new Set(INSIDE), chimneySmoke, hearthFire, walkPath, res: coarse ? 1 : 1.5, groundScale, memory: camMemory, cache: isoCache, overrides, baked,
+      stage, select, cameraRig, weather, enterable: new Set(INSIDE), coarse, returnTo, chimneySmoke, hearthFire, walkPath, res: coarse ? 1 : 1.5, groundScale, memory: camMemory, cache: isoCache, overrides, baked,
       condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear'), // live weather elsewhere is intelligence
       onEncounterTap: () => { head.querySelector('.ioTownEncounter')?.scrollIntoView({block: 'nearest'}); head.querySelector('.ioTownEncounter button')?.focus(); }};
     if (v.present && me && myLook) { env.appearance = myLook.ap; env.paperdoll = myLook.pd; env.appearanceKey = Object.values(myLook.ap.worn).map(x => x.type).join(',') || 'plain'; }
     townEnv = env;
     const t0 = performance.now();
-    try { buildIsoTown(s, env); keepToTheirPlaces(s, env); clearLoading(); globalThis.__ioLoadTrace && (globalThis.__ioLoadTrace.built = Math.round(performance.now() - started)); }
+    try { buildIsoTown(s, env); keepToTheirPlaces(s, env); clearLoading(); afterReturn(env); globalThis.__ioLoadTrace && (globalThis.__ioLoadTrace.built = Math.round(performance.now() - started)); }
     catch (e) { // never leave an empty canvas: say so and offer a retry
       console.warn('settlement render', e);
       const card = loadingCard('This view could not be drawn (' + e.message + '). The settlement\'s details below still work.');
@@ -676,6 +695,12 @@ async function createInstance(host, ctx) {
     globalThis.__ioSettlementPaintMs = Math.round(performance.now() - t0);
   }
   let townEnv = null;
+  // Stepping out of a building or venue: you stand at its door (iso-town.js) and it is selected again, so its panel
+  // and "Go into" are where you left them; the camera keeps its remembered place (no pan).
+  function afterReturn(env) {
+    const id = env.returnTo; returnTo = null; if (!id || !env.me) return;
+    const b = env.L.buildings.find(x => x.interactive && (x.id === id || (x.placeId && x.placeId === id))); if (b) select('building', b, false, {stay: true});
+  }
   // People out of doors go where their day takes them (npc-schedule.js): the watch at the keep, the stable hand
   // in the yard, the queue at the market. The street walker is replaced by a short pacing beat in front of the
   // building their schedule names; anyone whose schedule names no building keeps the street walk.
@@ -873,7 +898,7 @@ async function createInstance(host, ctx) {
       import('/library-ui.js?v=1').then(m => { libUi = m; return m.renderLibraryPanel(host, {api, el, actionButton, flash, nav, venue, placeName: view.place.name, view: libView}); }).catch(e => host.append(el('p', {className: 'ioTownError', textContent: 'The library\u2019s catalogue could not be opened: ' + e.message})));
     }
     else { actionButton(panel, 'Research in the stacks (2 gold)', () => api('/venue', {action: 'research'})); panel.append(nav('Patronage and scholars (Guilds)', 'Guilds & contracts')); }
-    actionButton(panel, 'Step back out into ' + view.place.name, () => api('/personal-travel', {destination: view.place.id}));
+    actionButton(panel, 'Step back out into ' + view.place.name, () => { returnTo = venue?.id ?? null; return api('/personal-travel', {destination: view.place.id}); });
   }
 
   async function initGame() {

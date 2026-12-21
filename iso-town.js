@@ -4,6 +4,8 @@
 import {rng} from './settlement-art.js?v=3';
 import {canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=4';
 import {HW, HH, ZU} from './iso-layout.js?v=5';
+import {dressingFor} from './wall-dressing.js?v=3';
+import {frameFor, returnCell, bearsArms} from './town-selection.js?v=1';
 import {bakedBuilding, bakedStall, bakedWell, bakedTree, bakedProp, bakedMeta, bakedTextureKey, bakedGround, bakedGroundKey, bakedWall, bakedTower, bakedTiles, bakedTileKey, TILE_KINDS} from './baked-kit.js?v=4';
 
 const SUN = {spring: 42, summer: 56, autumn: 34, winter: 22}; // sun elevation (degrees) by season
@@ -160,7 +162,8 @@ export function paintGround(L, GS, {weather = 'clear', casters = [], separateSha
   const lanes = [];
   if (L.walls) {
     const [c0, r0, c1, r1] = L.walls.rect;
-    for (const [gx, gy, axis] of L.walls.gates) lanes.push(axis === 'x' ? road([gx + .5, gy], [gx + .5 + (gx % 3) - 1, L.rows + k], 'gs') : road([gx, gy + .5], [L.cols + k, gy + .5 + (gy % 3) - 1], 'ge'));
+    const GD = dressingFor(L)?.gates; // lane 34b: start at the centre of the gate run as drawn (set back), not the gate cell's corner
+    for (const [gx, gy, axis] of L.walls.gates) { const g = GD?.find(g => (g.side === 's' || g.side === 'n') === (axis === 'x')), o = g ? g.centre : axis === 'x' ? [gx + .5, gy] : [gx, gy + .5]; lanes.push(axis === 'x' ? road(o, [o[0] + (gx % 3) - 1, L.rows + k], 'gs') : road(o, [L.cols + k, o[1] + (gy % 3) - 1], 'ge')); }
     if (L.river) { const g = L.walls.gates.find(g => g[2] === 'x'); if (g) bridgeAt = [g[0] + .5, L.river.band + 1.6 * Math.sin((g[0] + .5) / 7 + 1.3) + .7 * Math.sin((g[0] + .5) / 3.1)]; }
   }
   for (const pts of lanes) { for (const [w, col, a] of [[44, st.road[1], lanePat ? .45 : .9], [32, st.road[0], 1]]) { ctx.strokeStyle = lanePat && w === 32 ? lanePat : shade(col, 1, a); ctx.lineWidth = w; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); } }
@@ -276,7 +279,7 @@ export function buildIsoTown(s, env) {
   const bk = (sprite, keys = []) => { if (!sprite || approved(keys)) return null; const mob = s.textures.exists(bakedTextureKey(sprite, MOBILE)) ? MOBILE : s.textures.exists(bakedTextureKey(sprite, !MOBILE)) ? !MOBILE : null; if (mob === null) return null; used.add(sprite.key); bakedStats.sprites++; return bakedMeta(sprite, mob); }; // the other resolution if that is what loaded (e.g. a window resized across the phone breakpoint)
   // Baked cast shadows: their own sprite on the ground (under every object), replacing the engine's caster for that piece.
   const castShadow = (m, x, y, scale = 1) => { if (!m?.shadow || !s.textures.exists(m.shadow.key)) return false; track(s.add.image(x, y, m.shadow.key).setOrigin(m.shadow.anchor[0] / m.shadow.size[0], m.shadow.anchor[1] / m.shadow.size[1]).setScale(scale).setDepth(-5e5).setAlpha(.82)); bakedStats.shadows = (bakedStats.shadows ?? 0) + 1; return true; };
-  const casters = [], smokes = [], labels = [], contacts = [];
+  const casters = [], smokes = [], labels = [], contacts = [], crests = [];
   // Round 5 visible state (present visits only: from afar prosperity is intelligence and is null). The region's real
   // prosperity (settlement-view.js prosperity(): food against demand, unrest, infrastructure) sets how busy the streets
   // and yards are; a struggling town is thinner and some yards stand empty.
@@ -319,6 +322,7 @@ export function buildIsoTown(s, env) {
         img.footprint = b; s.__objects.set(b.id, img);
         img.on('pointerup', () => { if (rig.dragging || s.__personPress) return; select('building', b); env.goTo?.(b.door); });
         labels.push(label(L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2, mass.h * .9), b.name + (env.enterable?.has(b.kind) && env.me ? '  \u25b8 enter' : ''))); // walk-in buildings say so
+        if (bearsArms(b) && view.place?.arms) crests.push([labels.at(-1), s.add.image(0, 0, sealTexture(view.place.arms)).setOrigin(1, 1).setDepth(9e6)]); // lane 34d: the lord's arms on the seat
       }
     }
     if (b.kind === 'market' && b.interactive) {
@@ -338,14 +342,26 @@ export function buildIsoTown(s, env) {
     // Runs of the same shape share one texture (painted at the origin, placed at the run's start); the
     // footprint box, shadow and depth are offset by the run's position, so nothing moves.
     const shift = (b, [c, r]) => ({x0: b.x0 + c, y0: b.y0 + r, x1: b.x1 + c, y1: b.y1 + r});
-    for (const run of L.walls.runs) {
+    const W0 = L.walls;
+    // lane 34b (wall-dressing.js): runs drawn on the set-back line, towers capping corners, gate joins and the layout's
+    // towers slid off houses; each tower sorts in front of the runs it caps. Without a dressing, the layout as before.
+    const D = dressingFor(L), runsAt = D ? D.runs.map(r => ({...W0.runs[r.i], a: r.a, b: r.b})) : W0.runs, towersAt = D ? D.towers.map(t => ({at: t.at, depthSum: t.depthSum})) : W0.towers.map(t => ({at: t}));
+    for (const run of runsAt) {
       const rel = [+(run.b[0] - run.a[0]).toFixed(3), +(run.b[1] - run.a[1]).toFixed(3)];
       const wk = 'wall:' + L.style.kingdom + ':' + L.walls.kind + ':' + (run.gate ? 'gate' : 'run'), bw = !L.walls.low && L.walls.kind === 'curtain' ? bk(bakedWall(BK, KD, rel, run.gate, L.season, cond), wk) : null;
       const key = 'iso-wall:' + L.style.kingdom + ':' + L.walls.kind + ':' + rel + ':' + run.gate, m = bw || texture(key, () => paintWallRun([0, 0], rel, L.style, {res, gate: run.gate, low: L.walls.low}), wk);
       const box = shift(m.box, run.a), at = L.toWorld(run.a[0], run.a[1]); place(key, m, ...at, L.depth(box.x1, box.y1)); if (!castShadow(bw, ...at)) casters.push({kind: 'box', ...box, h: m.height});
     }
-    for (const t of L.walls.towers) { const tk = 'wall:' + L.style.kingdom + ':tower', bt = !L.walls.low && L.walls.kind === 'curtain' ? bk(bakedTower(BK, KD, L.season, cond), tk) : null, key = 'iso-tower:' + L.style.kingdom, m = bt || texture(key, () => paintWallRun([0, 0], [0, 0], L.style, {res, tower: true}), tk); const box = shift(m.box, t), at = L.toWorld(t[0], t[1]); place(key, m, ...at, L.depth(box.x1, box.y1) + 1); if (!castShadow(bt, ...at)) casters.push({kind: 'box', ...box, h: m.height + 2}); }
+    for (const T of towersAt) { const t = T.at; const tk = 'wall:' + L.style.kingdom + ':tower', bt = !L.walls.low && L.walls.kind === 'curtain' ? bk(bakedTower(BK, KD, L.season, cond), tk) : null, key = 'iso-tower:' + L.style.kingdom, m = bt || texture(key, () => paintWallRun([0, 0], [0, 0], L.style, {res, tower: true}), tk); const box = shift(m.box, t), at = L.toWorld(t[0], t[1]); place(key, m, ...at, Math.max(L.depth(box.x1, box.y1), T.depthSum != null ? L.depth(T.depthSum, 0) : -Infinity) + 1); if (!castShadow(bt, ...at)) casters.push({kind: 'box', ...box, h: m.height + 2}); }
   }
+  if (L.walls) { const D = dressingFor(L); if (D) {
+    const st = L.style, g = s.add.graphics().setDepth(-8.9e5); // not tracked: the culler needs getBounds, which Graphics lack
+    const quad = (p, q, w) => { const dx = q[0] - p[0], dy = q[1] - p[1], n = Math.hypot(dx, dy) || 1, ox = -dy / n * w / 2, oy = dx / n * w / 2; return [L.toWorld(p[0] + ox, p[1] + oy), L.toWorld(q[0] + ox, q[1] + oy), L.toWorld(q[0] - ox, q[1] - oy), L.toWorld(p[0] - ox, p[1] - oy)]; };
+    const fill = (pts, col, a) => { g.fillStyle(parseInt(col.slice(1, 7), 16), a); g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.closePath(); g.fillPath(); };
+    const diamond = (p, w) => [L.toWorld(p[0] - w / 2, p[1]), L.toWorld(p[0], p[1] - w / 2), L.toWorld(p[0] + w / 2, p[1]), L.toWorld(p[0], p[1] + w / 2)];
+    for (const [w, col, a] of [[1.15, st.road?.[1] ?? '#6a5a40', .55], [.85, st.road?.[0] ?? '#8a7a5a', .95]]) for (const ap of D.approaches) { for (let i = 0; i < ap.path.length - 1; i++) fill(quad(ap.path[i], ap.path[i + 1], w), col, i === ap.path.length - 2 ? a * .7 : a); for (const p of ap.path.slice(0, -1)) fill(diamond(p, w), col, a); }
+    // (lane 34b follow-up) the town hall's window banners and roof flag were dropped: they did not read at town scale.
+  } }
   mark('walls');
   // moored boats and a real siege camp
   for (const b of L.boats ?? []) { const key = 'iso-boat:' + L.style.kingdom + ':' + b.variant, m = texture(key, () => paintBoat(b.variant, L.style, {res}), 'boat:' + L.style.kingdom + ':' + b.variant); const img = place(key, m, b.world[0], b.world[1], b.depth); s.tweens.add({targets: img, y: img.y + 2, duration: 1600 + b.variant * 300, yoyo: true, repeat: -1, ease: 'Sine.inOut'});
@@ -378,7 +394,8 @@ export function buildIsoTown(s, env) {
   mark('boatsCamp');
   // vegetation and props
   const sway = WIND[cond] ?? .8, trees = [];
-  for (const t of L.trees) { const key = 'iso-tree:' + L.style.kingdom + ':' + t.species + ':' + t.variant + ':' + L.season + ':' + (cond === 'snow'), ak = 'tree:' + L.style.kingdom + ':' + t.species + ':' + t.variant + ':' + L.season, bt = bk(bakedTree(BK, KD, t, L.season, cond), ak), m = bt || texture(key, () => paintTree(t.species, t.variant, L.season, {res, snow: cond === 'snow' || L.season === 'winter'}), ak); const img = place(key, m, t.world[0], t.world[1], t.depth).setScale(t.scale * (bt ? .85 : 1) / m.res); trees.push(img); if (!castShadow(m, t.world[0], t.world[1], t.scale * .85)) casters.push({kind: 'tree', c: t.c + .5, r: t.r + .5, h: m.height * t.scale * .8}); }
+  const hideTree = dressingFor(L)?.hideTree;
+  for (const t of L.trees) { if (hideTree?.(t)) continue; const key = 'iso-tree:' + L.style.kingdom + ':' + t.species + ':' + t.variant + ':' + L.season + ':' + (cond === 'snow'), ak = 'tree:' + L.style.kingdom + ':' + t.species + ':' + t.variant + ':' + L.season, bt = bk(bakedTree(BK, KD, t, L.season, cond), ak), m = bt || texture(key, () => paintTree(t.species, t.variant, L.season, {res, snow: cond === 'snow' || L.season === 'winter'}), ak); const img = place(key, m, t.world[0], t.world[1], t.depth).setScale(t.scale * (bt ? .85 : 1) / m.res); trees.push(img); if (!castShadow(m, t.world[0], t.world[1], t.scale * .85)) casters.push({kind: 'tree', c: t.c + .5, r: t.r + .5, h: m.height * t.scale * .8}); }
   on('update', (time) => { for (let i = 0; i < trees.length; i++) { const t = trees[i]; if (t.visible) t.angle = Math.sin(time / (900 + (i % 7) * 130) + i) * sway * .5; } });
   for (const p of L.props) { const key = 'iso-prop:' + L.style.kingdom + ':' + p.kind, m = bk(bakedProp(BK, KD, p.kind), 'prop:' + L.style.kingdom + ':' + p.kind) || texture(key, () => paintProp(p.kind, L.style, res), 'prop:' + L.style.kingdom + ':' + p.kind); place(key, m, p.world[0], p.world[1], p.depth); }
   // terrain (painted after casters are known so shadows can be baked in)
@@ -509,7 +526,8 @@ export function buildIsoTown(s, env) {
   bakedStats.damaged = damaged;
   let avatar = null, avatarWalk = null, avatarCell = null;
   if (me) {
-    avatarCell = [...map.spawn]; avatar = addFigure(me, avatarCell, true);
+    const back = env.returnTo && map.buildings.find(b => b.id === env.returnTo || (b.placeId && b.placeId === env.returnTo));
+    avatarCell = (back && returnCell(map, back)) ?? [...map.spawn]; avatar = addFigure(me, avatarCell, true); // lane 34d: stepping out, you stand at its door
     if (encounter) {
       const side = map.blocked[avatarCell[1]]?.[avatarCell[0] + 1] ? -1 : 1, who = addFigure({id: encounter.contact}, [avatarCell[0] + side, avatarCell[1]]).setFlipX(true);
       s.__objects.set(encounter.contact, who); labels.push(label([who.x, who.y - 52], '!'));
@@ -527,7 +545,7 @@ export function buildIsoTown(s, env) {
     if (!avatar) return false;
     const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1]}[e.key];
     if (d) { const c = [avatarCell[0] + d[0], avatarCell[1] + d[1]]; if (c[0] >= 0 && c[1] >= 0 && c[0] < map.cols && c[1] < map.rows && !map.blocked[c[1]][c[0]]) { env.goTo(c); cam.pan(...L.toWorld(c[0] + .5, c[1] + .5), 180); } return true; }
-    if (e.key === 'Enter') { const b = map.buildings.filter(b => b.interactive).sort((x, y) => dist(x.door, avatarCell) - dist(y.door, avatarCell))[0]; if (b && dist(b.door, avatarCell) <= 3) select('building', b); return true; }
+    if (e.key === 'Enter') { const b = map.buildings.filter(b => b.interactive).sort((x, y) => dist(x.door, avatarCell) - dist(y.door, avatarCell))[0]; if (b && dist(b.door, avatarCell) <= 3) select('building', b, false, {keyboard: true}); return true; }
     return false;
   }});
   const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
@@ -575,7 +593,12 @@ export function buildIsoTown(s, env) {
     s.__follow?.__walk?.resume(); // whoever was selected before goes about their business
     sel.clear(); s.__follow = null; tag.setVisible(false); const obj = s.__objects.get(target.id); if (!obj) return;
     obj.__walk?.pause(); if (obj.__name) tag.setText(obj.__name).setVisible(true);
-    if (obj.footprint) { const b = obj.footprint, pts = [[b.tx, b.ty], [b.tx + b.tw, b.ty], [b.tx + b.tw, b.ty + b.th], [b.tx, b.ty + b.th]].map(([c, r]) => L.toWorld(c, r)); sel.lineStyle(3 / cam.zoom, 0xffe08a, .95); sel.strokePoints(pts.map(([x, y]) => ({x, y})), true); if (fromList) cam.pan(...L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2), 360, 'Sine.easeInOut'); }
+    if (obj.footprint) { // lane 34d: a dark halo under the gold line and a door marker, both a constant size on screen; the
+      // camera moves only on a phone when the building is not already in the safe part of the view (frameFor)
+      const b = obj.footprint, z = cam.zoom || 1, F = frameFor(L, b, cam.worldView, {coarse: !!env.coarse && !fromList && !target.stay}), pts = F.outline.map(([x, y]) => ({x, y}));
+      sel.fillStyle(0xffe08a, .14).fillPoints(pts, true); sel.lineStyle(8 / z, 0x140c06, .7).strokePoints(pts, true); sel.lineStyle(3.5 / z, 0xffe08a, 1).strokePoints(pts, true);
+      if (F.door && b.kind !== 'market') { const [dx, dy] = F.door, r = 9 / z; sel.fillStyle(0x140c06, .75).fillCircle(dx, dy, r + 3 / z); sel.fillStyle(0xffe08a, 1).fillCircle(dx, dy, r); sel.fillStyle(0x140c06, 1).fillTriangle(dx - 5 / z, dy - 3 / z, dx + 5 / z, dy - 3 / z, dx, dy + 5 / z); }
+      if (fromList) cam.pan(...L.toWorld(b.tx + b.tw / 2, b.ty + b.th / 2), 360, 'Sine.easeInOut'); else if (F.pan) cam.pan(...F.pan, 360, 'Sine.easeInOut'); }
     else { s.__follow = obj; if (fromList) cam.pan(obj.x, obj.y, 360, 'Sine.easeInOut'); }
   });
   on('io-approach', id => { const o = s.__objects.get(id), c = o?.__walk?.cell?.(); if (!c || !env.goTo) return; const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [c[0] + dx, c[1] + dy]).find(([x, y]) => !map.blocked[y]?.[x]); if (near) env.goTo(near, () => o.setFlipX(o.x > (avatar?.x ?? o.x))); });
@@ -664,7 +687,19 @@ export function buildIsoTown(s, env) {
   weather(s, precip);
   // labels: fixed screen size at any zoom, always above the light layers
   function label([x, y], text) { return s.add.text(x, y, text, {fontFamily: 'Georgia, "Iowan Old Style", serif', fontSize: '34px', color: '#fff3d6', backgroundColor: 'rgba(24,16,8,0.62)', padding: {x: 14, y: 6}, stroke: '#140c06', strokeThickness: 4}).setOrigin(.5, 1).setDepth(9e6).setResolution(2); }
-  on('update', () => { const k = Math.min(1.3, .5 / cam.zoom); for (const t of labels) t.setScale(k); });
+  on('update', () => { const k = Math.min(1.3, .5 / cam.zoom); for (const t of labels) t.setScale(k); for (const [t, c] of crests) c.setScale(k * t.height / 56).setPosition(t.x - t.displayWidth / 2 - 4 * k, t.y).setVisible(t.visible); });
+  // the lord's arms as a small heater shield (heraldryOf colours and division), one texture per coat
+  function sealTexture(arms) {
+    const F = arms.colours?.field ?? '#6b5a44', O = arms.colours?.other ?? '#e8e4d8', d = arms.division ?? 'plain', key = 'io-seal:' + F + O + d;
+    if (s.textures.exists(key)) return key;
+    const c = canvas(48, 56), x = c.getContext('2d'), P = () => { x.beginPath(); x.moveTo(4, 4); x.lineTo(44, 4); x.lineTo(44, 30); x.quadraticCurveTo(44, 44, 24, 52); x.quadraticCurveTo(4, 44, 4, 30); x.closePath(); };
+    P(); x.fillStyle = F; x.fill(); x.save(); P(); x.clip(); x.fillStyle = O; x.strokeStyle = O;
+    const R = (a, b, w, h) => x.fillRect(a, b, w, h), T = pts => { x.beginPath(); x.moveTo(...pts[0]); for (const p of pts.slice(1)) x.lineTo(...p); x.closePath(); x.fill(); };
+    ({'per-pale': () => R(24, 0, 24, 56), 'per-fess': () => R(0, 26, 48, 30), 'per-bend': () => T([[4, 4], [44, 52], [4, 52]]), quarterly: () => { R(24, 0, 24, 26); R(0, 26, 24, 30); }, chevron: () => T([[4, 42], [24, 20], [44, 42], [44, 30], [24, 8], [4, 30]]),
+      fess: () => R(0, 20, 48, 12), pale: () => R(19, 0, 10, 56), cross: () => { R(20, 0, 8, 56); R(0, 18, 48, 8); }, saltire: () => { x.lineWidth = 7; x.beginPath(); x.moveTo(4, 4); x.lineTo(44, 52); x.moveTo(44, 4); x.lineTo(4, 52); x.stroke(); }})[d]?.();
+    x.restore(); P(); x.lineWidth = 3; x.strokeStyle = '#2b2117'; x.stroke();
+    s.textures.addCanvas(key, c); return key;
+  }
   s.cameras.main.fadeIn(280, 0, 0, 0);
   return {rig, avatar, figures, labels};
 }
