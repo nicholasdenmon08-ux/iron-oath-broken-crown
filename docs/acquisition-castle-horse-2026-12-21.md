@@ -155,7 +155,13 @@ The plan: a rider built from UAL1 sitting clips plus IK, retargeted on MPFB (EST
 
 ### 3.4 Blender audit (through the heavy gate, ordinary priority)
 
-**Queued, not yet run.** A read-only audit (bone count, actions, tris, UVs and texel density for `riggedHorse.blend`, `alex.2.5.2.blend` and the castle door) waits in the heavy gate (`acquire20: castle/horse candidate audit (no bake probe, brief)`, with a 600 s timeout inside the gate). Until it runs, the B1 and B3 rig facts above are the authors' statements, not measurements. The door's 12,640 tris were MEASURED from the glTF JSON without Blender.
+MEASURED on 2026-12-21. The read-only audit ran through the heavy gate (`acquire20: castle/horse candidate audit (no bake probe, brief)`, rc 0, Blender 5.3.1) with scripts disabled.
+
+| File | Tris | Rig | Actions | Materials and texture | Notes |
+|---|---|---|---|---|---|
+| `riggedHorse.blend` (B1, ChadM / Lyndon) | **14,986**: body `Plane` 7,390 (armature-skinned), two mane/tail curve meshes 3,920 + 1,756, eyes 2 × 960 | `Armature`, **19 bones** | **none** | 3 materials (Diffuse and Principled). **The packed 2048² body, AO, normal and hair maps are not wired to the mesh materials** (texel density reads as none), so they must be rewired. Three body reference images are missing (`HorseBod.PNG`, `horseHeadFront/Side.png`); these are modelling references, not maps. | 19 bones is too coarse for gaits (no fetlock or hoof roll measured). **This confirms Rigify Horse as the rig.** B1's value falls to its mesh and the 2K maps: saves **0.5 / 1 / 2 h** (down from 1 / 2 / 4). |
+| `alex.2.5.2.blend` (B3, waylow) | 22,988 (subdivided legs, head, body, tail, neck) | `Alex_Rig`, **95 bones**, with control widgets (knee, hoof, elbow, pelvis, torso) | 1 (`Action`) | Flat white and black materials, **no UVs**; reference drawing missing | A full animator's control rig. Use it as a **reference for the control layout** (hoof and knee controls), not as a mesh. The 0 / 1 / 2 h estimate stands. |
+| `large_castle_door_2k.gltf` (A1, Poly Haven) | **12,640** = right leaf 6,321 + left leaf 5,439 + frame 880 | none | none | 1 Principled material: 2048² diffuse, ARM (metal and rough) and GL normal, all wired | **Texel density 480 px/m on the leaves and 424 px/m on the frame at 2K**, just under the benchmark's hero target of ≥ 512 px/m. **The 4K maps (≈ 960 px/m) meet it.** Use 4K for Cinematic/High and 2K for Standard. |
 
 ---
 
@@ -168,7 +174,7 @@ The plan: a rider built from UAL1 sitting clips plus IK, retargeted on MPFB (EST
 | 3 | **A3** CC0 heritage scans as bake sources for stone detail | G1 | 2 / 4 / 8 | A free Sketchfab account (Nicholas) | Medium |
 | 4 | **B5** abhayexe CC-BY horse (2,914 faces) as LOD1 or placeholder | G7 | 1 / 3 / 6 | Sketchfab account + attribution; visual approval | Low: unseen |
 | 5 | **B4** Quaternius animated horse for gait timing and far LOD | G7 | 1 / 3 / 5 | Drive quota (retry) | Medium |
-| 6 | **B1** ChadM weights as the starting point | G7 | 1 / 2 / 4 | None (downloaded) | Medium: see the audit |
+| 6 | **B1** ChadM mesh and 2K maps (rig too coarse: 19 bones, MEASURED) | G7 | 0.5 / 1 / 2 | None (downloaded) | Medium: see the audit |
 | 7 | **A5** Avramania portcullis and curtain gate for blockout and lift timing | G1 | 1 / 2 / 3 | itch download (no account required for free items; not tried) | High |
 | 8 | **A7** building_tools for openings | G1 | 0 / 1 / 3 | Pin in `sources.json` | Low |
 | 9 | **B3** waylow Alex rig reference | G7 | 0 / 1 / 2 | None (downloaded) | Low |
