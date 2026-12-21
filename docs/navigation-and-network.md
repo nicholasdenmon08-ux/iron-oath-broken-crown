@@ -117,3 +117,14 @@ Merlin and Rowan, final acceptance to Nicholas.
 - **Water:** rivers already widen with discharge; lakes gain a pale shallow band inside the shore.
 - **Captures:** `node scripts/atlas-cinematic-shots.mjs --only looks [--regional yes]` (through `scripts/heavy.sh`)
   reports the visible kingdom names, ground and glyph timings and the settlement symbols drawn per view.
+
+### Lane #31 follow-up: realm tint, phone names, Yamamah glyphs (PROVISIONAL)
+
+Rowan approved this reversible visual follow-up (mailbox 7905164347). It is display only: territory grid, province borders, fog, routes, atlasSight and nameable are unchanged. Art approval remains with Merlin, Rowan and Nicholas.
+
+- **Realm tint** (`tintPixels`). The first frame still shows the cell image. In idle bands, it is then replaced by a tint drawn 4× (phone) or 6× (desktop) finer. Each pixel blends the four nearest cells, so realm edges become a soft ramp centred on the same edges the border lines follow. The tint stops at the painted coast (`terrainLight.sea`) instead of the 2-league staircase. `__ioAtlasTint` reports `{ms, totalMs, size, coast}`.
+- **Names** (`namePriority`, `keyCapitals`).
+  - The selected place, the capital nearest you and the capital nearest the middle of the view are always placed first, clear only of the controls.
+  - All other names follow by priority and collision, avoiding the key names, kingdom names, movers and glyphs.
+  - On a phone continent view, names are 11 px with a heavier ink edge, and glyph keep-outs and padding are wider. No type of place is hidden outright.
+- **Yamamah glyphs.** Parapets, crenels and doorways use Yamamah's own timber colour (`regional-styles.js`). Every glyph has a dark outer edge under the parchment halo.
