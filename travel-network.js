@@ -154,5 +154,14 @@ export function routePoints(w, route) {
 }
 // Share of a stored journey or march completed today (0 at departure, 1 on arrival).
 export const routeProgress = (w, t) => t?.departed == null ? null : Math.max(0, Math.min(1, (w.day - t.departed) / Math.max(1, t.due - t.departed)));
+// The last place on a stored journey's road the party has reached today (by length travelled), or null for
+// journeys without a stored road. Used for "near X" and to post letters from where the traveller is.
+export function journeyPlace(w, j) {
+  const r = j?.route, via = r?.via; if (!r?.edges?.length || !Array.isArray(via) || via.length !== r.edges.length + 1) return null;
+  const t = transport(w), lens = r.edges.map(i => t.edges[i]?.length ?? 0), sum = lens.reduce((x, y) => x + y, 0) || 1, f = routeProgress(w, j) ?? 0;
+  let run = 0, near = via[0];
+  for (let k = 0; k < lens.length; k++) { run += lens[k]; if (run / sum <= f + 1e-9) near = via[k + 1]; else break; }
+  return near;
+}
 // A compact stored copy of a route for a journey, march or caravan (old saves simply lack it).
 export const storedRoute = r => r && ({model: r.model, mode: r.mode, from: r.from, to: r.to, days: r.days, edges: r.edges, via: r.via, length: r.length});

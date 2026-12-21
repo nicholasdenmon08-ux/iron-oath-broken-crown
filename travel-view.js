@@ -3,10 +3,10 @@
 // copy stored on the journey or march at departure, so what the atlas draws is what the simulation follows.
 // Privacy: bandit and weather warnings are named only for kingdoms the viewer observes (visibility.js);
 // seasonal crossings, passes, tolls and declared wars are public knowledge.
-import {travelPlan, localMove, localBlock, turnBackPlan, reroutePlan} from './exploration.js';
+import {travelPlan, localMove, localBlock, turnBackPlan, reroutePlan, stopPlan} from './exploration.js';
 import {realTimeOfDay} from './world-clock.js';
 import {marchPlan} from './strategy.js';
-import {routeGeometry, transport, compass} from './travel-network.js';
+import {routeGeometry, transport, compass, journeyPlace} from './travel-network.js';
 import {observedRegions} from './visibility.js';
 
 const PUBLIC_RISKS = new Set(['swollen-ford', 'snowbound-pass', 'hostile-border']);
@@ -57,13 +57,9 @@ export function journeyView(w, viewerId) {
   const r = j.route, via = Array.isArray(r?.via) ? r.via : [], setOut = Number.isFinite(j.setOut) ? j.setOut : departed;
   const from = j.returning ? (via[0] ?? j.turnedBackFrom) : (via[0] ?? w.exploration?.locations?.[viewerId] ?? j.origin);
   // the last named place on the road the party has reached by length travelled
-  let near = from;
-  if (r?.edges?.length && via.length === r.edges.length + 1) {
-    const t = transport(w), lens = r.edges.map(i => t.edges[i]?.length ?? 0), sum = lens.reduce((x, y) => x + y, 0) || 1;
-    let run = 0; for (let k = 0; k < lens.length; k++) { run += lens[k]; if (run / sum <= progress + 1e-9) near = via[k + 1]; else break; }
-  }
+  const near = journeyPlace(w, j) ?? from;
   const t = r?.edges?.length ? transport(w) : null, a0 = t?.byId.get(via[0]), b0 = t?.byId.get(via.at(-1));
-  const tb = turnBackPlan(w, viewerId), rr = reroutePlan(w, viewerId);
+  const tb = turnBackPlan(w, viewerId), rr = reroutePlan(w, viewerId), sp = stopPlan(w, viewerId);
   return {travelling: true, kind: 'journey', mode: r?.mode ?? 'foot', returning: !!j.returning,
     from: {id: from ?? null, name: name(from)}, to: {id: j.destination, name: name(j.destination), kingdom: w.regions[p[j.destination]?.region]?.name ?? null},
     near: {id: near ?? null, name: name(near)},
@@ -75,9 +71,34 @@ export function journeyView(w, viewerId) {
     arrivalDay: j.due, arrivesAt: realTimeOfDay(w, j.due), progress,
     reroute: rr ? {available: true, from: {id: rr.from, name: name(rr.from)}, days: rr.days, arrivalDay: rr.due, savesDays: rr.saves, food: rr.food,
       text: 'A shorter road runs from ' + name(rr.from) + ': arrive on day ' + rr.due + ' instead of day ' + j.due + (rr.food < 0 ? ', ' + (-rr.food) + ' food to spare' : rr.food > 0 ? ', ' + rr.food + ' more food' : '') + '.'} : {available: false},
+    stop: sp ? {available: true, at: {id: sp.at, name: name(sp.at)}, days: sp.days, arrivalDay: sp.due, refundFood: sp.refund,
+      text: 'Stop at ' + name(sp.at) + ', the next place on the road: arrive on day ' + sp.due + (sp.refund ? ', ' + sp.refund + ' food to spare' : '') + '.'} : {available: false},
+    activities: roadActivities(w, viewerId),
     turnBack: tb && tb.kind !== 'none' ? {available: true, kind: tb.kind, days: tb.days, to: {id: tb.to, name: name(tb.to)}, refundFood: tb.refund, extraFood: tb.shortfall,
       text: tb.kind === 'stay' ? 'You have not left yet: stay at ' + name(tb.to) + ' and take back ' + tb.refund + ' food.' : 'Walk back to ' + name(tb.to) + ': ' + tb.days + (tb.days === 1 ? ' day' : ' days') + ' on the road the way you came' + (tb.refund ? ', ' + tb.refund + ' food to spare' : tb.shortfall ? ', ' + tb.shortfall + ' more food needed' : '') + '.'}
       : {available: false, kind: 'none', text: j.returning ? 'You are already on your way back.' : null}};
+}
+
+// What a traveller can do on the road (lane #23 lockout audit). Remote, non-physical work stays open; anything
+// that needs the traveller in a place (markets, taverns, buildings, hosting, training, crafting) waits until
+// they arrive. `route` and `body` name the server action; `available: false` comes with the reason.
+export function roadActivities(w, id) {
+  const a = w.actors[id]; if (!a) return [];
+  const carried = Object.values(w.knowledge?.copies ?? {}).filter(c => c.holder === 'actor:' + id && !c.destroyed).length;
+  const ruler = Object.values(w.regions ?? {}).some(r => r.owner === id), enc = w.exploration?.encounters?.[id];
+  const item = (key, label, available, why, how) => ({key, label, available, ...(available ? {} : {why}), ...(how ?? {})});
+  return [
+    item('letters', 'Write and read letters (couriers find you on the road; delivery takes the road time from where you are)', true, null, {route: '/society', body: {system: 'correspondence'}}),
+    item('household', 'Review your household, estates, accounts and journal', true, null, {route: '/state'}),
+    item('governance', 'Govern your realm by dispatch: standing orders, appointments, decrees', ruler, 'You hold no realm to govern', {route: '/governance'}),
+    item('reading', 'Read a manuscript you carry', carried > 0, 'You carry no manuscripts', {route: '/knowledge', body: {action: 'study'}}),
+    item('equipment', 'Change what you wear and carry (buying needs a market)', true, null, {route: '/wardrobe'}),
+    item('encounter', 'Answer the traveller who has stopped you', !!enc, 'Nobody has stopped you on the road', {route: '/road-encounter'}),
+    item('route', 'Turn back, stop at the next place, or take a shorter road', true, null, {route: '/army', body: {action: 'turn-back | stop | reroute'}}),
+    item('company', 'Talk with the people travelling with you', false, 'Nobody travels with you: companions on the road are not part of the game yet'),
+    item('camp', 'Make camp and rest', false, 'Nights on the road are spent in camp as part of the journey; resting in place is not part of the game yet'),
+    item('presence', 'Markets, taverns, buildings, hosting, training and crafting', false, 'These need you in the place: they open when you arrive'),
+  ];
 }
 
 // The viewer's own journey and march, with progress for interpolation on the atlas. Old saves that predate
