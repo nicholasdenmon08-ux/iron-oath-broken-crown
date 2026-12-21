@@ -1,5 +1,6 @@
 import {addActor} from './engine.js';
 import {draw} from './variation.js';
+import {connectedRegions} from './travel-network.js';
 export const brotherhood=Object.freeze([
 {id:'road-woodrow',name:'Sir Woodrow Wojdula',title:'Keeper of the Roads',role:'Knight-errant'},
 {id:'road-tj',name:'TJ Kmitch',title:'Shield of the Open Road',role:'Protector'},
@@ -17,7 +18,8 @@ export function roadBrotherhoodTick(w,secret){
  const free=a=>!w.travel?.[a.id]&&!w.exploration?.journeys?.[a.id]&&!w.warLedger?.captives?.[a.id]&&!Object.values(w.missions).some(m=>m.status==='active'&&m.assignment?.actorId===a.id);
  const leader=members[0];if(!leader||!members.every(free))return;
  const region=w.regions[leader.regionId];if(!region)return;
- const candidates=[region.id,...(region.neighbors??[])].filter(id=>w.regions[id]).sort((a,b)=>(w.regions[b].banditStrength??0)-(w.regions[a].banditStrength??0)||a.localeCompare(b));
+ // Patrols move only to a kingdom joined to this one by road (travel network); regions carry no neighbours list.
+ const candidates=[region.id,...(connectedRegions(w,region.id)??region.neighbors??[])].filter(id=>w.regions[id]).sort((a,b)=>(w.regions[b].banditStrength??0)-(w.regions[a].banditStrength??0)||a.localeCompare(b));
  const target=w.regions[candidates[0]];if(!target)return;
  for(const a of members){a.regionId=target.id;a.realm=target.realm;if(w.exploration?.locations)delete w.exploration.locations[a.id];}
  const reduction=Math.min(target.banditStrength??0,Math.max(0,Math.floor(draw(secret,'open-road',w.day,'patrol')*members.length*2)));

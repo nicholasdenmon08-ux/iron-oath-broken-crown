@@ -174,3 +174,15 @@ export function journeyPlace(w, j) {
 }
 // A compact stored copy of a route for a journey, march or caravan (old saves simply lack it).
 export const storedRoute = r => r && ({model: r.model, mode: r.mode, from: r.from, to: r.to, days: r.days, edges: r.edges, via: r.via, length: r.length});
+
+// Kingdoms joined to this one by at least one road leg of the travel network (the same built roads the route
+// planner uses: no separate adjacency graph). Null when the world has no geography yet.
+export function connectedRegions(w, regionId) {
+  if (!w.geography?.places || !w.regions?.[regionId]) return null;
+  const t = transport(w), out = new Set();
+  for (const e of t.edges) {
+    const a = t.byId.get(e.a)?.region, b = t.byId.get(e.b)?.region;
+    if (a && b && a !== b && w.regions[a] && w.regions[b]) { if (a === regionId) out.add(b); else if (b === regionId) out.add(a); }
+  }
+  return [...out].sort();
+}
