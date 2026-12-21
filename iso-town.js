@@ -4,7 +4,7 @@
 import {rng} from './settlement-art.js?v=3';
 import {canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=4';
 import {HW, HH, ZU} from './iso-layout.js?v=5';
-import {dressingFor} from './wall-dressing.js?v=1';
+import {dressingFor} from './wall-dressing.js?v=2';
 import {bakedBuilding, bakedStall, bakedWell, bakedTree, bakedProp, bakedMeta, bakedTextureKey, bakedGround, bakedGroundKey, bakedWall, bakedTower, bakedTiles, bakedTileKey, TILE_KINDS} from './baked-kit.js?v=4';
 
 const SUN = {spring: 42, summer: 56, autumn: 34, winter: 22}; // sun elevation (degrees) by season
@@ -278,7 +278,7 @@ export function buildIsoTown(s, env) {
   const bk = (sprite, keys = []) => { if (!sprite || approved(keys)) return null; const mob = s.textures.exists(bakedTextureKey(sprite, MOBILE)) ? MOBILE : s.textures.exists(bakedTextureKey(sprite, !MOBILE)) ? !MOBILE : null; if (mob === null) return null; used.add(sprite.key); bakedStats.sprites++; return bakedMeta(sprite, mob); }; // the other resolution if that is what loaded (e.g. a window resized across the phone breakpoint)
   // Baked cast shadows: their own sprite on the ground (under every object), replacing the engine's caster for that piece.
   const castShadow = (m, x, y, scale = 1) => { if (!m?.shadow || !s.textures.exists(m.shadow.key)) return false; track(s.add.image(x, y, m.shadow.key).setOrigin(m.shadow.anchor[0] / m.shadow.size[0], m.shadow.anchor[1] / m.shadow.size[1]).setScale(scale).setDepth(-5e5).setAlpha(.82)); bakedStats.shadows = (bakedStats.shadows ?? 0) + 1; return true; };
-  const casters = [], smokes = [], labels = [], contacts = []; let hallMass = null;
+  const casters = [], smokes = [], labels = [], contacts = [];
   // Round 5 visible state (present visits only: from afar prosperity is intelligence and is null). The region's real
   // prosperity (settlement-view.js prosperity(): food against demand, unrest, infrastructure) sets how busy the streets
   // and yards are; a struggling town is thinner and some yards stand empty.
@@ -304,7 +304,7 @@ export function buildIsoTown(s, env) {
       const keys = ['building:' + L.style.kingdom + ':' + view.place.id + ':' + b.id, familyVariant('building:' + L.style.kingdom + ':' + b.kind, b.design.seed, [b.tw, b.th])];
       const key = 'iso-b:' + placeKey + ':' + b.id, baked = bk(bakedBuilding(BK, KD, b, L.season, cond), keys), m = baked || texture(key, () => paintBuilding(b, L.style, {res, season: L.season}), keys);
       if (!baked) bakedStats.painted++;
-      const img = place(key, m, x, y, b.depth), mass = m.mass ?? massOf(b); if (b.kind === 'hall') hallMass = mass;
+      const img = place(key, m, x, y, b.depth), mass = m.mass ?? massOf(b);
       if (baked && b.kind === 'house') { // lived-in clutter (reference pass): a barrel, log pile, bucket or cart against the front and the east wall, inside the footprint, never on the walk graph
         const r = rng('clutter:' + b.id);
         for (const [c, rr] of [[b.tx + .6, b.ty + b.th - .12], [b.tx + b.tw - .12, b.ty + b.th * .45]]) if (r() < .72) { const pm = bk(bakedProp(BK, KD, ['barrel', 'logs', 'bucket', 'barrel', 'logs', 'cart', 'barrel'][Math.floor(r() * 7)])); if (pm) place(pm.key, pm, ...L.toWorld(c, rr), b.depth + 1).setScale(.85 / pm.res); }
@@ -358,17 +358,7 @@ export function buildIsoTown(s, env) {
     const fill = (pts, col, a) => { g.fillStyle(parseInt(col.slice(1, 7), 16), a); g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.closePath(); g.fillPath(); };
     const diamond = (p, w) => [L.toWorld(p[0] - w / 2, p[1]), L.toWorld(p[0], p[1] - w / 2), L.toWorld(p[0] + w / 2, p[1]), L.toWorld(p[0], p[1] + w / 2)];
     for (const [w, col, a] of [[1.15, st.road?.[1] ?? '#6a5a40', .55], [.85, st.road?.[0] ?? '#8a7a5a', .95]]) for (const ap of D.approaches) { for (let i = 0; i < ap.path.length - 1; i++) fill(quad(ap.path[i], ap.path[i + 1], w), col, i === ap.path.length - 2 ? a * .7 : a); for (const p of ap.path.slice(0, -1)) fill(diamond(p, w), col, a); }
-    const hall = D.civic && L.buildings.find(b => b.id === D.civic.hall), her = D.civic?.colours;
-    if (hall && her) { // the town hall flies the kingdom's colours: a roof flag and two banners on its street front (sprite and hit shape untouched)
-      const h = s.add.graphics().setDepth(hall.depth + 2);
-      const field = parseInt(her.field.slice(1), 16), charge = parseInt(her.charge.slice(1), 16), H = hallMass?.h ?? (hall.design?.storeys ?? 3) * (hall.design?.storeyH ?? 3);
-      const cx = hall.tx + hall.tw / 2, cy = hall.ty + hall.th / 2, [px, py] = L.toWorld(cx, cy, H + 2.2), [bx, by] = L.toWorld(cx, cy, H + 8.5);
-      h.lineStyle(2, 0x2a2420, 1); h.lineBetween(px, py, bx, by); h.fillStyle(field, 1); h.fillRect(bx, by, 26, 15); h.fillStyle(charge, 1); h.fillRect(bx + 3, by + 5, 20, 5);
-      const face = hall.ty + hall.th + .02;
-      for (const c of [hall.tx + hall.tw * .3, hall.tx + hall.tw * .62]) { const top = H * .62, bot = Math.max(1.2, top - 4.2), pts = [L.toWorld(c, face, top), L.toWorld(c + .8, face, top), L.toWorld(c + .8, face, bot), L.toWorld(c + .4, face, bot - .7), L.toWorld(c, face, bot)];
-        h.fillStyle(field, 1); h.beginPath(); h.moveTo(...pts[0]); for (const p of pts.slice(1)) h.lineTo(...p); h.closePath(); h.fillPath();
-        const [sx, sy] = L.toWorld(c + .4, face, (top + bot) / 2); h.fillStyle(charge, 1); h.fillCircle(sx, sy, 5); }
-    }
+    // (lane 34b follow-up) the town hall's window banners and roof flag were dropped: they did not read at town scale.
   } }
   mark('walls');
   // moored boats and a real siege camp

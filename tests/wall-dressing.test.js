@@ -12,7 +12,7 @@ import {settlementView} from '../settlement-view.js';
 import {settlementMap} from '../settlement-map.js';
 import {isoLayout} from '../iso-layout.js';
 import {groundFingerprint} from '../baked-kit.js';
-import {wallDressing, dressingFor, dressingReport, SETBACK, TOWER_R, FLANK} from '../wall-dressing.js';
+import {wallDressing, dressingFor, dressingReport, SETBACK, TOWER_R, FLANK, TOWER_GAP, GATE_ZONE} from '../wall-dressing.js';
 import {openStore} from '../persistence.js';
 
 const PLACE = 'region-5-p0-c0-f0-city';
@@ -88,7 +88,7 @@ test('no unauthorised access: the dressing is identical for a visitor from afar 
   assert.equal(vf.access, 'remote'); assert.notEqual(v.access, 'remote');
   const pick = d => JSON.stringify({t: d.towers, r: d.runs, a: d.approaches, g: d.gates});
   assert.equal(pick(wallDressing(Lf)), pick(D));
-  assert.deepEqual(Object.keys(D).sort(), ['approaches', 'civic', 'dropped', 'gates', 'hideTree', 'moved', 'runs', 'setback', 'towers']);
+  assert.deepEqual(Object.keys(D).sort(), ['approaches', 'civic', 'dropped', 'gates', 'hideTree', 'merged', 'moved', 'runs', 'setback', 'towers']);
   assert.equal(D.civic.hall, L.buildings.find(b => b.kind === 'hall').id, 'civic dressing names an existing building only');
 });
 
@@ -123,6 +123,7 @@ test('budget: the dressing is cheap and adds a bounded number of drawn objects; 
 
 // Regression (lane 34b capture): the client must shift BOTH ends of a run (else its shape no longer matches the baked
 // sprite and every wall falls back to paint), and must not hand Graphics to the viewport culler (no getBounds).
+const src0 = readFileSync(new URL('../iso-town.js', import.meta.url), 'utf8');
 test('client: every set-back run still draws its baked sprite, every dressed tower is drawn, and nothing painted replaces them', async () => {
   const {buildIsoTown} = await import('../iso-town.js');
   const {bakedNeeds, bakedTextureKey} = await import('../baked-kit.js');
@@ -140,7 +141,40 @@ test('client: every set-back run still draws its baked sprite, every dressed tow
   assert.equal(drawn.filter(k => /^bk1?:baked:Westmark:wallrun:/.test(k)).length, D.runs.length, 'every run baked');
   assert.equal(drawn.filter(k => /^iso-wall:/.test(k)).length, 0, 'no painted fallback runs');
   assert.equal(drawn.filter(k => /^bk1?:baked:Westmark:walltower:/.test(k)).length, D.towers.length, 'every dressed tower drawn');
-  assert.ok(graphics.length >= 2, 'approach and civic drawing');
-  const src = readFileSync(new URL('../iso-town.js', import.meta.url), 'utf8');
+  assert.equal(graphics.length, 2, 'the approach spur and the selection ring only: no hall banners or roof flag are drawn');
+  assert.doesNotMatch(src0, /fillCircle\(sx, sy|hallMass/, 'hall dressing removed');
+  const src = src0;
   assert.doesNotMatch(src, /graphics\(\)[^;]*;\s*track\(/, 'Graphics are never tracked for culling');
+});
+
+// Lane 34b follow-up (Rowan, option a): one gatehouse composition per gate. A gate's area holds exactly its two flank
+// towers; layout towers there are merged into them, and no two drawn towers overlap on screen. World towers
+// (L.walls.towers, the watch patrol's targets) are untouched.
+test('gates: at most 2 flank towers in each gate area and no drawn tower within TOWER_GAP tiles of another, here and in every walled town', () => {
+  const check = (LL, DD, name) => {
+    for (const g of DD.gates) {
+      const ax = AX[g.side], near = DD.towers.filter(t => Math.abs(t.at[1 - ax] - g.centre[1 - ax]) < .01 && t.at[ax] > g.lo - FLANK - GATE_ZONE - .01 && t.at[ax] < g.hi + FLANK + GATE_ZONE + .01);
+      assert.ok(near.length <= 2, name + ' gate ' + g.side + ': ' + near.length + ' towers in the gate area');
+      assert.ok(near.every(t => t.role === 'gate'), name + ' gate ' + g.side + ': only its flankers');
+    }
+    for (let i = 0; i < DD.towers.length; i++) for (let j = i + 1; j < DD.towers.length; j++) {
+      const a = DD.towers[i].at, b = DD.towers[j].at;
+      assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= TOWER_GAP - 1e-6, name + ': towers ' + a + ' and ' + b + ' overlap');
+    }
+  };
+  assert.ok(TOWER_GAP >= 123 / 32, 'gap covers the tower sprite width on screen');
+  const before = JSON.stringify(L.walls.towers);
+  check(L, D, 'Westmark');
+  assert.equal(D.towers.filter(t => t.role === 'gate').length, 4);
+  assert.ok(D.merged.length >= 1, 'the east gate-run tower is merged into its flanker');
+  assert.equal(JSON.stringify(L.walls.towers), before, 'world towers untouched');
+  // the patrol still targets every world tower (iso-town reads L.walls.towers for the watch, not the dressing)
+  assert.match(src0, /const patrol = \[\]; if \(L\.walls\?\.towers\?\.length\) for \(const t of L\.walls\.towers\)/);
+  let n = 0; const me = Object.values(world.actors).find(a => a.alive && a.age >= 25);
+  for (const id of Object.keys(world.geography.places)) {
+    let vv; try { vv = settlementView(world, me.id, id); } catch { continue; } if (!vv?.place) continue;
+    const LL = isoLayout(vv, settlementMap(vv)), DD = wallDressing(LL); if (!DD) continue; n++;
+    check(LL, DD, id);
+  }
+  assert.ok(n >= 100, 'walled towns checked: ' + n);
 });
