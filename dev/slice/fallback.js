@@ -40,5 +40,6 @@ export function startFallback(canvas, {S, C, corridor, reason, stamp, build = 'l
     requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);
-  return {onRefresh: () => {}, info: () => ({view: '2d', reason, set: C.lightSet(S.snap.light.phase, S.snap.weather.condition), progress: drawn?.progress ?? null, along: drawn?.along ?? null, people: S.people.map(p => ({key: p.key, kind: p.kind, label: p.label})), ended: S.ended})};
+  return {onRefresh: () => {}, info: () => ({view: '2d', reason, set: C.lightSet(S.snap.light.phase, S.snap.weather.condition), progress: drawn?.progress ?? null, along: drawn?.along ?? null, people: S.people.map(p => ({key: p.key, kind: p.kind, label: p.label})), ended: S.ended, condition: S.snap.weather.condition,
+    scene: {day: S.snap.day, region: S.snap.journey?.region ?? null, condition: S.snap.weather.condition, source: S.snap.weatherSource ?? 'scene'}})}; // #27c: the 2D view reports its scene too
 }

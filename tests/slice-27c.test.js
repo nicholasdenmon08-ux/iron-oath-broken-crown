@@ -116,3 +116,8 @@ test('the G6 preset preview is dev only, PROVISIONAL, and never a person in the 
   assert.match(SRC, /'PROVISIONAL PRESET PREVIEW: G6 ' \+ preview\.preset \+ ' \(a model, not a person in the world\)'/);
   assert.ok(C.CROWD_PRESETS.includes('guard_heavy'));
 });
+
+test('the 2D fallback reports its scene day, region and condition for the capture check', () => {
+  const FB = readFileSync(new URL('../dev/slice/fallback.js', import.meta.url), 'utf8');
+  assert.match(FB, /scene: \{day: S\.snap\.day, region: S\.snap\.journey\?\.region \?\? null, condition: S\.snap\.weather\.condition/);
+});
