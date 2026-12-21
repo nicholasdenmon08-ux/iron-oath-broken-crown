@@ -664,6 +664,7 @@ async function build3d(loaded, corridor) {
     placeTag(); if (lineup) placeBanner();
     _v.subVectors(camera.position, party.position).setY(0); if (_v.lengthSq() < 1e-6) _v.set(1, 0, 0); _v.normalize();
     if (precip) { precip.mat.uniforms.uTime.value = t; precip.mat.uniforms.uCam.value.copy(camera.position); }
+    sky.position.copy(camera.position); // round 5: the physical sky follows the camera (on Mobile, far 1000, the town end was outside it: a black sky)
     if (dome.visible) { dome.position.copy(camera.position); const fl = W.lightning && !FREEZE ? C.lightningFlash(t, corridor.id.length) : 0; dome.material.uniforms.flash.value = fl; hemi.intensity = (hemi.userData.base ?? hemi.intensity) * (1 + 2.5 * fl); slice.lastFlash = fl > 0 ? t : slice.lastFlash; }
     if (station !== 'preset') partyKey.position.copy(party.position).addScaledVector(_v, 2.5).setY(party.position.y + 1.8); partyRim.position.copy(party.position).addScaledVector(_v, -2.2).setY(party.position.y + 2.6);
   }

@@ -109,3 +109,9 @@ test('canon body table: ancestry and pronouns join the schema, null unless expli
   assert.equal(C.CANON_BODY_TYPES['Ser Aldric McCray'].pronouns, 'he/him', '"his sons" (mccray.js:4)');
   assert.match(C.CANON_BODY_STATUS, /SCHEMA APPROVED BY ROWAN/);
 });
+
+test('sky: the physical sky follows the camera (round 5 capture: a black sky over the town square on Mobile)', () => {
+  assert.match(SRC, /sky\.position\.copy\(camera\.position\);/);
+  const S = readFileSync(new URL('../scripts/slice/slice-shots.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(S, /reload-after-arrival/, 'the slice opens only during a journey; the return is set out first');
+});

@@ -190,7 +190,7 @@ try {
         if (res) { r.arrival.resident = await evaluate(`window.__slice.choose(${JSON.stringify(res.key)}, 'approach')`); await evaluate('window.__slice.frames(90)'); r.arrival.residentInfo = await info(); await shot(`${run}-resident-talk`);
           r.arrival.refreshAfterTalk = await evaluate('window.__slice.refresh()'); await evaluate('window.__slice.frames(20)'); r.arrival.afterRefresh = await info(); }
         else r.arrival.residentNote = 'the settlement view listed no adult NPC present in the square';
-        await open(tierQ); await evaluate('window.__slice.frames(60)'); r.arrival.reload = await info(); await shot(`${run}-reload-after-arrival`);
+        // (a page reload after arrival is not a test: the slice by design opens only during the player's own journey)
         const back = await call('/personal-travel', {destination: here0 === TOWN ? TOWN : CASTLE, mode}); r.arrival.return = {status: back.status, error: back.data?.error ?? null};
         if (back.status === 200) { await open(tierQ); await evaluate('window.__slice.frames(120)'); await sleep(4000); r.arrival.returnInfo = await info(); await shot(`${run}-return-on-road`); r.arrival.returnPerf = await evaluate('window.__slice.measure(150)', 90000); }
       }
