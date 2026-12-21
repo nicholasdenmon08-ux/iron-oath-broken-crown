@@ -75,6 +75,13 @@ async function castleFlow(prefix) {
   const r = {open: await openCastle()}; await P('p.frames(40)'); r.approach = await P('p.status()'); await shot(prefix + '-03-castle-approach');
   for (const [step, n] of [['gate', '04-gate-banner'], ['courtyard', '05-courtyard'], ['hall', '06-great-hall']]) { r[step] = await P(`p.advance('${step}')`); await P('p.frames(110)'); await shot(prefix + '-' + n); }
   r.hallPerf = await P('p.measure(240)');
+  // label/readability test (Rowan 7907834048): the smallest rendered text and touch targets in the panel and stamp,
+  // and anything that falls outside the viewport or is clipped, measured on this device's real layout
+  r.readability = await evaluate(`(()=>{const vw=innerWidth,vh=innerHeight,els=[...document.querySelectorAll('#people *, #stamp *, #credits')].filter(e=>e.offsetParent&&e.textContent.trim()&&e.children.length===0);
+    const fonts=els.map(e=>({t:e.textContent.trim().slice(0,40),px:parseFloat(getComputedStyle(e).fontSize)})),btn=[...document.querySelectorAll('#people button, #people a')].filter(e=>e.offsetParent).map(e=>{const b=e.getBoundingClientRect();return {t:e.textContent.trim(),w:Math.round(b.width),h:Math.round(b.height)};});
+    const out=[...document.querySelectorAll('#people, #stamp, #people button, #people a')].filter(e=>e.offsetParent).filter(e=>{const b=e.getBoundingClientRect();return b.left<0||b.top<0||b.right>vw+1||b.bottom>vh+1;}).map(e=>e.id||e.textContent.trim().slice(0,30));
+    const clipped=els.filter(e=>e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflow!=='visible').map(e=>e.textContent.trim().slice(0,40));
+    return {viewport:[vw,vh],minFontPx:Math.min(...fonts.map(f=>f.px)),smallest:fonts.sort((a,b)=>a.px-b.px).slice(0,3),buttons:btn,minTarget:btn.length?Math.min(...btn.map(b=>Math.min(b.w,b.h))):null,outsideViewport:out,clipped,panelHeight:Math.round(document.getElementById('people').getBoundingClientRect().height)};})()`);
   const ppl = await P('p.people()'); r.people = ppl;
   if (ppl.length) { r.talk = await P(`p.talk(${JSON.stringify(ppl[0].key)})`); await P('p.frames(110)'); await shot(prefix + '-07-conversation'); }
   else r.talk = {none: 'the interior view listed nobody in the keep at this hour'};
