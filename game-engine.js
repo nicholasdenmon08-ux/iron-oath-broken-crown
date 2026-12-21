@@ -33,6 +33,14 @@ export function refitIfCollapsed(game, parent) {
   if (!(w > 0 && h > 0) || (sc.width > 0 && sc.height > 0 && game.canvas?.width !== 0)) return false;
   sc.resize(w, h); return true;
 }
+// Why a stage would show nothing, or null when it will draw: no game, a collapsed canvas, or the wanted scene not running.
+export function drawProblem(game, wanted) {
+  if (!game) return 'no-game';
+  const c = game.canvas;
+  if (!c || !c.width || !c.height || !(game.scale?.width > 0)) return 'canvas-0x0';
+  if (!game.scene?.isActive(wanted)) return 'scene-not-running:' + wanted;
+  return null;
+}
 export function syncLoopToStage(game, parent, doc = globalThis.document) {
   const loop = game?.loop; if (!loop) return false;
   const show = stageVisible(parent, doc);

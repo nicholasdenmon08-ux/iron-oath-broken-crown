@@ -4,7 +4,7 @@
 // transition, weather, chimney smoke and a hearth, and an equipment interface. Every fact comes from
 // GET /settlement, /exploration and /state; every action is an existing route. The DOM list beside the
 // canvas mirrors the scene for keyboards and screen readers, and is the whole UI if WebGL fails.
-import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=8';
+import {TILE, refitIfCollapsed, drawProblem, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=9';
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=4';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
@@ -644,7 +644,8 @@ async function createInstance(host, ctx) {
 
   // --- Phaser scenes ------------------------------------------------------------------------------
   const scene = () => game?.scene.getScene(mode());
-  function show() {
+  function show() { showNow(); watchDraw(); }
+  function showNow() {
     const target = mode(), other = target === 'town' ? 'interior' : 'town';
     if (game.scene.isActive(other)) { // fade, but never depend on the fade finishing (a hidden page can stall it)
       let done = false; const swap = () => { if (done || destroyed) return; if (!stage.clientWidth) return void setTimeout(swap, 250); done = true; game.scene.stop(other); game.scene.start(target); }; // scenes size themselves to the stage: wait until it is visible
@@ -652,6 +653,24 @@ async function createInstance(host, ctx) {
     }
     else if (game.scene.isActive(target)) game.scene.getScene(target).scene.restart();
     else game.scene.start(target);
+  }
+
+  // Lane 39-QA: never leave a blank viewport. 1.5 s after a scene change the stage is checked from outside Phaser: a
+  // collapsed game is re-measured, a scene that is not running is started again, and if it is still not drawn the
+  // stage says so (with the place's illustration card) and offers a retry. The cause is logged.
+  let drawGen = 0, drawTimer = 0;
+  const stageProblem = () => drawProblem(game, mode());
+  function watchDraw() { clearTimeout(drawTimer); const gen = ++drawGen; drawTimer = setTimeout(() => checkDraw(gen, 0), 1500); }
+  function checkDraw(gen, n) {
+    if (destroyed || gen !== drawGen) return;
+    if (!stage.clientWidth || document.hidden) { drawTimer = setTimeout(() => checkDraw(gen, n), 1000); return; } // not visible: nothing to repair yet
+    const why = stageProblem();
+    if (!why) { stage.querySelector('.ioTownBlank')?.remove(); return; }
+    console.warn('settlement stage not drawn (' + (n ? 'retry failed' : 'repairing') + '):', why, {mode: mode(), stage: [stage.clientWidth, stage.clientHeight], game: game ? [game.scale.width, game.scale.height] : null});
+    if (n === 0) { if (why === 'canvas-0x0') refitIfCollapsed(game, stage); if (game && stageProblem()) showNow(); drawTimer = setTimeout(() => checkDraw(gen, 1), 1500); return; }
+    const card = loadingCard('Scene could not be drawn (' + why + ').'); card.classList.add('ioTownBlank');
+    card.querySelector('.ioTownLoadingBar')?.remove();
+    if (!card.querySelector('button')) card.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Retry', onclick: () => { card.remove(); show(); }}));
   }
 
   function addPerson(s, p, cell, frame) {

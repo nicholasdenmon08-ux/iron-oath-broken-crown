@@ -71,3 +71,27 @@ test('every module has one ?v= cache key across all importers (no two versions o
   const bad = [...m].filter(([, v]) => v.size > 1).map(([k, v]) => k + ' ' + JSON.stringify([...v]));
   assert.deepEqual(bad, []);
 });
+
+// Enter / exit / re-enter across venues against a fake Phaser game that can collapse or freeze like the failures
+// measured in headless Chrome (canvas 0x0, scene not running); the browser sequence itself is scripts/qa39-venues.mjs.
+import {drawProblem} from '../game-engine.js';
+test('a stage that would show nothing is named, repaired and never left blank across venue sequences', () => {
+  const mk = () => { const g = {canvas: {width: 736, height: 648}, scale: {width: 736, height: 648, resize(w, h) { this.width = w; this.height = h; g.canvas.width = w; g.canvas.height = h; }}, on: 'town',
+    scene: {isActive: k => k === g.on}}; return g; };
+  const stage = {clientWidth: 734, clientHeight: 646};
+  assert.equal(drawProblem(null, 'town'), 'no-game');
+  const g = mk(); assert.equal(drawProblem(g, 'town'), null); assert.equal(drawProblem(g, 'interior'), 'scene-not-running:interior');
+  let repaired = 0, blank = 0;
+  for (const round of [1, 2, 3, 4, 5]) for (const venue of ['tavern', 'hall', 'chapel', 'library', 'smithy']) for (const to of ['interior', 'town']) {
+    const g2 = mk(); g2.on = to;
+    if ((round + venue.length + to.length) % 3 === 0) { g2.scale.width = g2.scale.height = 0; g2.canvas.width = g2.canvas.height = 0; } // collapse
+    if ((round + venue.length) % 4 === 0) g2.on = null; // scene never started
+    if (!drawProblem(g2, to)) continue; repaired++;
+    for (let pass = 0; pass < 2 && drawProblem(g2, to); pass++) { if (drawProblem(g2, to) === 'canvas-0x0') refitIfCollapsed(g2, stage); else g2.on = to; } // checkDraw: first pass repairs, second pass re-checks
+    if (drawProblem(g2, to)) blank++;
+  }
+  assert.ok(repaired > 10); assert.equal(blank, 0);
+  const c = read('settlement-client.js');
+  assert.match(c, /function show\(\) \{ showNow\(\); watchDraw\(\); \}/);
+  assert.match(c, /Scene could not be drawn \(/); assert.match(c, /textContent: 'Retry'/); assert.match(c, /console\.warn\('settlement stage not drawn/);
+});
