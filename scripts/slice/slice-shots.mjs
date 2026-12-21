@@ -72,7 +72,7 @@ const shot = async (name, extra = null) => { const file = join(out, name + '.jpg
 // The server's own truth for the player, on the same day: /state (the region they are in and its weather; the
 // road-encounter dialogue reads exactly this) and, while travelling, /travel/scene (the region under the party).
 let truth = async () => null;
-const report = {lane: 27, round: '27c', consistency: [], mismatches: [], status: 'PROVISIONAL \u2014 not accepted (engineering capture; art approval Merlin/Rowan, final acceptance Nicholas)', build: BUILD, viewport: [W, H, DPR], phone: PHONE, uncapped: UNCAPPED, runs: [], shots: [], console: log, fixture: null};
+const report = {lane: 27, round: '27c', consistency: [], mismatches: [], roundNote: '27d-r5', status: 'PROVISIONAL \u2014 not accepted (engineering capture; art approval Merlin/Rowan, final acceptance Nicholas)', build: BUILD, viewport: [W, H, DPR], phone: PHONE, uncapped: UNCAPPED, runs: [], shots: [], console: log, fixture: null};
 
 const fixture = await createFixture({root: here, log: (k, v) => console.log('fixture', k, JSON.stringify(v).slice(0, 300))});
 const call = (p, b) => fixture.call(p, b ? {body: b} : {});
@@ -125,26 +125,30 @@ try {
       r.walk = [await info()]; await shot(`${run}-third`);
       // round 4 (#27d, Rowan's request): equipment swap on one G6 figure (same framing), the rank lineup, a swap mid-walk.
       // All PROVISIONAL PRESET PREVIEWs: models beside the road, not people; nothing is sent to the server.
-      if (SWAP && run === RUNS[0]) { r.swap = {}; const sx = async (name, js) => { r.swap[name] = await evaluate(js); await evaluate('window.__slice.frames(30)'); r.swap[name + 'Gear'] = await evaluate('window.__slice.gearState()'); await shot(`${run}-${name}-PROVISIONAL`); };
+      if (SWAP && run === RUNS[0]) { r.swap = {}; const sx = async (name, js) => { r.swap[name] = await evaluate(js); await evaluate('window.__slice.frames(30)'); r.swap[name + 'Gear'] = await evaluate('window.__slice.gearState()'); r.swap[name + 'Loadout'] = await evaluate('window.__slice.loadout()'); await shot(`${run}-${name}-PROVISIONAL`); };
         if (!PHONE) {
           r.swap.loadout = await evaluate(`window.__slice.previewPreset('loadout', 'male', 'idle')`);
           if (r.swap.loadout) {
             await sx('swap-a-helmet-weaponA', `(window.__slice.gear('head', 'human_male_heavy_helmet'), window.__slice.gear('weapon_r', 'wep_main_hand_sword_old'))`);
             await sx('swap-b-helmet-off', `window.__slice.gear('head', null)`);
-            await sx('swap-c-weaponB', `(window.__slice.gear('head', 'human_male_heavy_helmet'), window.__slice.gear('weapon_r', 'wep_two_handed_sword'))`);
+            await sx('swap-c-weaponB-two-hand-stance', `(window.__slice.gear('head', 'human_male_heavy_helmet'), window.__slice.gear('weapon_r', 'wep_two_handed_sword'))`);
             await evaluate(`window.__slice.previewPreset('loadout', 'male', 'walk')`); await evaluate(`(window.__slice.gear('head', 'human_male_heavy_helmet'), window.__slice.gear('weapon_r', 'wep_main_hand_sword_old'))`);
-            await sx('swapwalk-1', `window.__slice.frames(10)`); await sx('swapwalk-2-helmet-off', `window.__slice.gear('head')`); await sx('swapwalk-3-weaponB', `window.__slice.gear('weapon_r')`);
+            await sx('swapwalk-1', `window.__slice.frames(10)`); await sx('swapwalk-2-helmet-off', `window.__slice.gear('head')`); await sx('swapwalk-3-weaponB-fallback', `window.__slice.gear('weapon_r', 'wep_two_handed_sword')`);
           }
           await evaluate('window.__slice.clearPreview()');
         }
         r.swap.lineup = await evaluate(`window.__slice.previewLineup()`); if (r.swap.lineup) { await evaluate('window.__slice.frames(30)'); await shot(`${run}-lineup-PROVISIONAL`); }
         await evaluate('window.__slice.clearPreview()'); }
-      if (QUICK) { r.stations = {}; for (const s of STATIONS) { r.stations[s] = await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); } r.quick = await info(); continue; }
+      // round 5 (#27d): the same-camera comparison (desktop and phone take the same station; the stamp keeps only PROVISIONAL)
+      const compare = async (tag) => { await evaluate('window.__slice.clean(true)'); await evaluate('window.__slice.frames(8)'); await shot(`${run}-cmp-${tag}-clean`); await evaluate('window.__slice.clean(false)'); };
+      if (QUICK) { r.stations = {}; for (const s of STATIONS) { r.stations[s] = await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); if (s === 'S1') await compare('S1'); } r.quick = await info();
+        await evaluate('window.__slice.freeCamera()'); r.perf = await evaluate('window.__slice.measure(150)', 90000); if (!ARRIVE.includes(run)) continue; }
+      if (!QUICK) {
       await sleep(6000); r.walk.push(await info());
       await evaluate('window.__slice.toggleCamera()'); await evaluate('window.__slice.frames(60)'); await shot(`${run}-first`); r.walk.push(await info());
       await evaluate('window.__slice.toggleCamera()');
       if (run === RUNS[0]) { await evaluate('window.__slice.catchUpDemo(30)'); await evaluate('window.__slice.frames(20)'); r.catchUp = await info(); await shot(`${run}-catchup-run`); }
-      r.stations = {}; for (const s of STATIONS) { r.stations[s] = await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); }
+      r.stations = {}; for (const s of STATIONS) { r.stations[s] = await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); if (s === 'S1') await compare('S1'); }
       if (PRESET && run === RUNS[0]) { r.preset = await evaluate(`window.__slice.previewPreset(${JSON.stringify(PRESET)})`); if (r.preset) { await evaluate('window.__slice.frames(40)'); await shot(`${run}-preset-${PRESET}-PROVISIONAL`); } await evaluate('window.__slice.clearPreview()'); }
       // round 4 (#27d): a walk close-up: a person the server shows walking, or (nobody walking) the preview walk cycle in place
       if (run === RUNS[0]) { r.walker = await evaluate('window.__slice.viewWalker()'); if (r.walker) { await evaluate('window.__slice.frames(40)'); await shot(`${run}-walk-closeup`); }
@@ -157,9 +161,10 @@ try {
       r.perf = await evaluate('window.__slice.measure(300)', 90000);
       r.people = (await info()).people;
       if (run === RUNS[0]) { await open('view=2d'); await sleep(1500); await shot(`${run}-fallback-2d`); r.fallback = await info(); }
+      } // !QUICK
       // arrival through the server's own day, with the page open: the view ends the walk when the server says so,
       // and the road encounter (if the day brings one) is answered through /road-encounter from the page.
-      if (run === RUNS[0] || ARRIVE.includes(run)) {
+      if ((run === RUNS[0] && !QUICK) || ARRIVE.includes(run)) {
         r.arrival = {}; await open(tierQ); await evaluate('window.__slice.frames(30)');
         r.arrival.advances = []; for (let i = 0; i < 4; i++) { const ex = (await call('/exploration')).data; if (!ex.journey) break; const a = await advance(1); r.arrival.advances.push({status: a.status, error: a.data?.error ?? null, day: a.data?.day ?? null}); }
         r.arrival.exploration = (({location, journey, encounter}) => ({location, journey: !!journey, encounter}))((await call('/exploration')).data);
@@ -177,6 +182,17 @@ try {
           const ok = page && page.condition === dlg.condition && page.day === dlg.day && (!page.region || page.region === dlg.region);
           await shot(`${run}-encounter-approach${ok ? '' : '-MISMATCH'}`, {dialogue: dlg}); }
         else r.arrival.note = 'no road encounter today (65% chance per arrival, server roll)';
+        // round 5 (#27d): the square and who the game lists as present there (GET /settlement), a real conversation with one
+        // of them through /tavern-conversation, a refresh and a page reload (nothing stale), then the return journey set
+        // out through the game's own /personal-travel and seen on the road.
+        r.arrival.square = await evaluate('window.__slice.viewSquare()'); await evaluate('window.__slice.frames(40)'); await shot(`${run}-square`); await compare('square');
+        const res = (await info()).people.find(p => p.kind === 'resident');
+        if (res) { r.arrival.resident = await evaluate(`window.__slice.choose(${JSON.stringify(res.key)}, 'approach')`); await evaluate('window.__slice.frames(90)'); r.arrival.residentInfo = await info(); await shot(`${run}-resident-talk`);
+          r.arrival.refreshAfterTalk = await evaluate('window.__slice.refresh()'); await evaluate('window.__slice.frames(20)'); r.arrival.afterRefresh = await info(); }
+        else r.arrival.residentNote = 'the settlement view listed no adult NPC present in the square';
+        // (a page reload after arrival is not a test: the slice by design opens only during the player's own journey)
+        const back = await call('/personal-travel', {destination: here0 === TOWN ? TOWN : CASTLE, mode}); r.arrival.return = {status: back.status, error: back.data?.error ?? null};
+        if (back.status === 200) { await open(tierQ); await evaluate('window.__slice.frames(120)'); await sleep(4000); r.arrival.returnInfo = await info(); await shot(`${run}-return-on-road`); r.arrival.returnPerf = await evaluate('window.__slice.measure(150)', 90000); }
       }
     } catch (e) { r.error = String(e?.stack ?? e); console.error(run, e); }
     finally { await fixture.finish().catch(e => r.steps.push({finishError: String(e)})); }

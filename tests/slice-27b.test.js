@@ -94,7 +94,8 @@ test('castle stone grade: neutral grey of the same lightness, flags untouched, n
   const brown = [.45, .32, .2], g = C.stoneGrade(brown), l = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
   assert.ok(Math.abs(l(g) - l(brown)) < .01, 'lightness kept');
   assert.ok(Math.max(...g) - Math.min(...g) < (Math.max(...brown) - Math.min(...brown)) / 2, 'much less saturated');
-  assert.match(SRC, /if \(!\/flag\/\.test\(p\.piece\)\) stoneGrade\(o\)/);
+  // round 5 (#27d): flags are no longer kit meshes (Delmont heraldry); stone pieces are still graded, flags never
+  assert.match(SRC, /const flag = \/flag\/\.test\(p\.piece\)/); assert.match(SRC, /if \(!flag\) stoneGrade\(o\)/);
   assert.match(SRC, /C\.STONE_GRADE\.toFixed/);
 });
 

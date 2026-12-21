@@ -219,12 +219,12 @@
   },
   {
    "id": "slice:g6-walk:g6_female_guard_heavy",
-   "dir": "slice27d-g6-walk",
+   "dir": "slice27d-g6-walk-r5",
    "file": "g6_female_guard_heavy.glb",
    "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
    "tier": "hero",
-   "sha256": "4c1767637673964b7fda370e754842640403b4e2c024e0a37622308521973d04",
-   "bytes": 1104084,
+   "sha256": "86c4e405d74a6027b636dfeecbf93526767ce2fbaad044904bdb99f5a13fb244",
+   "bytes": 1103948,
    "triangles": 3702,
    "textureBytes": 705094,
    "maxTextureEdge": 1024,
@@ -235,7 +235,7 @@
     "webglDelivery": true
    },
    "provenance": {
-    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method) Round 5: torso chain turned upright to a 4 degree mean walking lean (was 14-17), pelvis bob x0.6; the loadout keeps G6 idle_combat_main_hand_melee and idle_combat_two_handed_melee (authored grips).",
     "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
     "url": "https://opengameart.org/content/modular-rpg-characters",
     "registryKey": "free:system-g6-modular-rpg-characters"
@@ -246,12 +246,12 @@
   },
   {
    "id": "slice:g6-walk:g6_female_soldier_medium",
-   "dir": "slice27d-g6-walk",
+   "dir": "slice27d-g6-walk-r5",
    "file": "g6_female_soldier_medium.glb",
    "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
    "tier": "hero",
-   "sha256": "b4a49704366fba4f6ac491552227dc3b24b21bcc6d9316cf844ae853aba46345",
-   "bytes": 1096996,
+   "sha256": "7fd608a2acfea4376531e5453542a4c39191e9273f80d9dc2792187c2ca8933b",
+   "bytes": 1096876,
    "triangles": 3702,
    "textureBytes": 705094,
    "maxTextureEdge": 1024,
@@ -262,7 +262,7 @@
     "webglDelivery": true
    },
    "provenance": {
-    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method) Round 5: torso chain turned upright to a 4 degree mean walking lean (was 14-17), pelvis bob x0.6; the loadout keeps G6 idle_combat_main_hand_melee and idle_combat_two_handed_melee (authored grips).",
     "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
     "url": "https://opengameart.org/content/modular-rpg-characters",
     "registryKey": "free:system-g6-modular-rpg-characters"
@@ -273,12 +273,12 @@
   },
   {
    "id": "slice:g6-walk:g6_female_villager_a",
-   "dir": "slice27d-g6-walk",
+   "dir": "slice27d-g6-walk-r5",
    "file": "g6_female_villager_a.glb",
    "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
    "tier": "hero",
-   "sha256": "a44ac5835d38d5b002472516081a97fcfb0e6414dcfbcf781f9d5eea9de96f61",
-   "bytes": 1049696,
+   "sha256": "a3bb78b09e1ad006920a118d6b833e4755f27c7cfbd45363480abb08417e8b53",
+   "bytes": 1049560,
    "triangles": 2800,
    "textureBytes": 705094,
    "maxTextureEdge": 1024,
@@ -289,7 +289,7 @@
     "webglDelivery": true
    },
    "provenance": {
-    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method) Round 5: torso chain turned upright to a 4 degree mean walking lean (was 14-17), pelvis bob x0.6; the loadout keeps G6 idle_combat_main_hand_melee and idle_combat_two_handed_melee (authored grips).",
     "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
     "url": "https://opengameart.org/content/modular-rpg-characters",
     "registryKey": "free:system-g6-modular-rpg-characters"
@@ -300,12 +300,12 @@
   },
   {
    "id": "slice:g6-walk:g6_female_villager_b",
-   "dir": "slice27d-g6-walk",
+   "dir": "slice27d-g6-walk-r5",
    "file": "g6_female_villager_b.glb",
    "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
    "tier": "hero",
-   "sha256": "d35822ebee5920564b0613dbffec1ab0bf4cee6e29e4e48a2e506b3cfdb044bd",
-   "bytes": 1064088,
+   "sha256": "3cbde58ea5116f31495469d5c485d49f05b53a69cd6a808edd6d3ce7fc7a0e2d",
+   "bytes": 1063948,
    "triangles": 3132,
    "textureBytes": 705094,
    "maxTextureEdge": 1024,
@@ -316,7 +316,7 @@
     "webglDelivery": true
    },
    "provenance": {
-    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method) Round 5: torso chain turned upright to a 4 degree mean walking lean (was 14-17), pelvis bob x0.6; the loadout keeps G6 idle_combat_main_hand_melee and idle_combat_two_handed_melee (authored grips).",
     "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
     "url": "https://opengameart.org/content/modular-rpg-characters",
     "registryKey": "free:system-g6-modular-rpg-characters"
@@ -327,12 +327,12 @@
   },
   {
    "id": "slice:g6-walk:g6_male_guard_heavy",
-   "dir": "slice27d-g6-walk",
+   "dir": "slice27d-g6-walk-r5",
    "file": "g6_male_guard_heavy.glb",
    "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
    "tier": "hero",
-   "sha256": "f35ddeab3e028c0c2de9a78e6567939bdbdb1a8a2cff7cb2fe9e447b15ee098b",
-   "bytes": 1231024,
+   "sha256": "f4a6d649b6643976dc2530f55fd0f9f28f3e1bd2e9510d5d4f57db5526d128b0",
+   "bytes": 1231260,
    "triangles": 3702,
    "textureBytes": 833171,
    "maxTextureEdge": 1024,
@@ -343,7 +343,7 @@
     "webglDelivery": true
    },
    "provenance": {
-    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method) Round 5: torso chain turned upright to a 4 degree mean walking lean (was 14-17), pelvis bob x0.6; the loadout keeps G6 idle_combat_main_hand_melee and idle_combat_two_handed_melee (authored grips).",
     "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
     "url": "https://opengameart.org/content/modular-rpg-characters",
     "registryKey": "free:system-g6-modular-rpg-characters"
@@ -354,12 +354,12 @@
   },
   {
    "id": "slice:g6-walk:g6_male_loadout",
-   "dir": "slice27d-g6-walk",
+   "dir": "slice27d-g6-walk-r5",
    "file": "g6_male_loadout.glb",
-   "use": "Equipment-swap preview body (heavy guard; helmet, shield and two right-hand weapons on io_slot sockets; idle/run/walk), dev slice",
+   "use": "Equipment-swap preview body (heavy guard; helmet, shield and two right-hand weapons on io_slot sockets; idle/run/walk + the two G6 combat idles for the authored grips), dev slice",
    "tier": "hero",
-   "sha256": "a6e1ba80d57fabfc8de35c7bd274cf50317ef868d710113a8f12c7f4950a638d",
-   "bytes": 1132344,
+   "sha256": "c8ddc0b711363a2c7cd2449521986d9a476d20076bd1026fb224578fc91ad148",
+   "bytes": 1195204,
    "triangles": 3776,
    "textureBytes": 799050,
    "maxTextureEdge": 1024,
@@ -370,7 +370,7 @@
     "webglDelivery": true
    },
    "provenance": {
-    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method) Round 5: torso chain turned upright to a 4 degree mean walking lean (was 14-17), pelvis bob x0.6; the loadout keeps G6 idle_combat_main_hand_melee and idle_combat_two_handed_melee (authored grips).",
     "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
     "url": "https://opengameart.org/content/modular-rpg-characters",
     "registryKey": "free:system-g6-modular-rpg-characters"
@@ -381,12 +381,12 @@
   },
   {
    "id": "slice:g6-walk:g6_male_soldier_medium",
-   "dir": "slice27d-g6-walk",
+   "dir": "slice27d-g6-walk-r5",
    "file": "g6_male_soldier_medium.glb",
    "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
    "tier": "hero",
-   "sha256": "047502e691a60724f697e6dd33dece3099a42985e3d61229874537ffebfa83e7",
-   "bytes": 1223952,
+   "sha256": "095138103b1b3827b8e760de1b9c29b6f4e5aa6a35db45dec58f96d9faf7aa0f",
+   "bytes": 1224240,
    "triangles": 3702,
    "textureBytes": 833171,
    "maxTextureEdge": 1024,
@@ -397,7 +397,7 @@
     "webglDelivery": true
    },
    "provenance": {
-    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method) Round 5: torso chain turned upright to a 4 degree mean walking lean (was 14-17), pelvis bob x0.6; the loadout keeps G6 idle_combat_main_hand_melee and idle_combat_two_handed_melee (authored grips).",
     "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
     "url": "https://opengameart.org/content/modular-rpg-characters",
     "registryKey": "free:system-g6-modular-rpg-characters"
@@ -408,12 +408,12 @@
   },
   {
    "id": "slice:g6-walk:g6_male_villager_a",
-   "dir": "slice27d-g6-walk",
+   "dir": "slice27d-g6-walk-r5",
    "file": "g6_male_villager_a.glb",
    "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
    "tier": "hero",
-   "sha256": "da0b60e4941b57ddf19392690f1256e719eabb8d5f418eee9d19ac286882fd67",
-   "bytes": 1175224,
+   "sha256": "eef30f52a35fb2c0ba27b950b5414d807aaa45bd5d7a3573a74f121893acff20",
+   "bytes": 1175508,
    "triangles": 2794,
    "textureBytes": 833171,
    "maxTextureEdge": 1024,
@@ -424,7 +424,7 @@
     "webglDelivery": true
    },
    "provenance": {
-    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method) Round 5: torso chain turned upright to a 4 degree mean walking lean (was 14-17), pelvis bob x0.6; the loadout keeps G6 idle_combat_main_hand_melee and idle_combat_two_handed_melee (authored grips).",
     "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
     "url": "https://opengameart.org/content/modular-rpg-characters",
     "registryKey": "free:system-g6-modular-rpg-characters"
@@ -435,12 +435,12 @@
   },
   {
    "id": "slice:g6-walk:g6_male_villager_b",
-   "dir": "slice27d-g6-walk",
+   "dir": "slice27d-g6-walk-r5",
    "file": "g6_male_villager_b.glb",
    "use": "Crowd body with a retargeted CC0 walk (UAL Walk_Loop on the G6 skeleton), dev slice; same outfit, atlas and io_slot sockets as the slice27b crowd body",
    "tier": "hero",
-   "sha256": "f713f26dd11ab253a07fdca1e1dd2b0cfaed21b0d4d3f834412db2fb7cd925e5",
-   "bytes": 1184564,
+   "sha256": "f54f7836417ab7987a668b830394cf0d6e6417b91a7124bd6f72aafa1b3a90cc",
+   "bytes": 1184848,
    "triangles": 2898,
    "textureBytes": 833171,
    "maxTextureEdge": 1024,
@@ -451,7 +451,7 @@
     "webglDelivery": true
    },
    "provenance": {
-    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method)",
+    "method": "lane #27b crowd GLBs (or lane #28's full g6_human_male for the loadout) + the Universal Animation Library Walk_Loop (Quaternius, CC0; lane #29's vendored medieval subset) retargeted in Blender by scripts/slice/g6-walk.py (lane #28's retarget_ual.py method) Round 5: torso chain turned upright to a 4 degree mean walking lean (was 14-17), pelvis bob x0.6; the loadout keeps G6 idle_combat_main_hand_melee and idle_combat_two_handed_melee (authored grips).",
     "source": "Modular RPG Characters by System G6 (Qoma); Universal Animation Library by Quaternius",
     "url": "https://opengameart.org/content/modular-rpg-characters",
     "registryKey": "free:system-g6-modular-rpg-characters"

@@ -45,3 +45,6 @@ body.compact #credits { font-size: 9px; bottom: 3px; }
 #banner.top { top: 12%; }
 #banner.top b { font-size: 18px; color: #ffb19a; }
 body.compact #banner.top { top: 9%; }
+/* round 5 (#27d): the comparison view keeps only the PROVISIONAL label; diagnostics, HUD and panel are out of the picture */
+body.clean #stamp { padding: 3px 7px; } body.clean #stamp > :not(#prov) { display: none !important; }
+body.clean #hud, body.clean #people, body.clean #tag, body.clean .ptag { display: none !important; }
