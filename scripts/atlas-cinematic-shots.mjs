@@ -111,6 +111,7 @@ async function spriteVisible(name, x, y) {
   let changed = 0; for (let i = 0; i < on.px.length; i += 4) if (Math.abs(on.px[i] - off.px[i]) + Math.abs(on.px[i + 1] - off.px[i + 1]) + Math.abs(on.px[i + 2] - off.px[i + 2]) > 40) changed++;
   return {changedPixels: changed, share: +(changed / (on.w * on.h)).toFixed(3)};
 }
+const settleShot = async name => { await run('await settle();'); await shot(name); };
 const click = async (x, y) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', {type, x, y, button: 'left', clickCount: 1}); };
 const PRELUDE = `const $q=s=>document.querySelector(s),$a=s=>[...document.querySelectorAll(s)],sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const api=async p=>{const r=await fetch(p,{headers:{Authorization:'Bearer '+sessionStorage.getItem('token')}});return r.json();};
@@ -131,12 +132,39 @@ async function step(name, code, expect) {
 try {
   await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: phone ? 2 : 1, mobile: phone});
   await send('Page.navigate', {url: base + '/'}); await sleep(1500);
-  await run(`sessionStorage.setItem('token',${JSON.stringify(joined.token)});sessionStorage.setItem('io.opened','1');`);
+  await run(`sessionStorage.setItem('token',${JSON.stringify(joined.token)});sessionStorage.setItem('io.opened','1');localStorage.setItem('io.nav.away','Military');`); // a previous visit ended on Military: the atlas offers "Continue" (#14a)
   await send('Page.navigate', {url: base + '/' + arg('query', '')}); await sleep(2500);
   // 1. where the game opens, untouched apart from dismissing the one-time notices
   await step('first view after sign-in', `const t0=performance.now();for(let i=0;i<80&&!window.IronNav?.current;i++)await sleep(250);dismiss();for(let i=0;i<60&&!$q('.ioRealmLabel');i++)await sleep(250);if(M())await settle();else await sleep(2000);
     const sec=$a('main > section').find(s=>!s.hidden),a=$q('.ioAtlas')?.getBoundingClientRect();return {coldStartMs:Math.round(performance.now()-t0),page:sec?.dataset.page,hash:location.hash,atlasShare:a&&a.width?Math.round(a.width*a.height/(innerWidth*innerHeight)*100):0,zoom:M()?.getZoom(),base:globalThis.__ioAtlasBaseZoom};`);
   await shot('1-first');
+  // 1b. map-first shell (#14a): how much of the view is map, the HUD, your own medallion, Continue, Browse, Return
+  await step('map-first: the map fills the view; HUD from server data; your medallion; Continue offered', `for(let i=0;i<40&&!$q('.ioAtlasHud .ioHudWhere')?.textContent;i++)await sleep(250);
+    const a=$q('.ioAtlasPage')?.getBoundingClientRect(),dbg=globalThis.__ioAtlasDebug?.(),me=$q('.ioSelf'),r=me?.getBoundingClientRect(),hud=$q('.ioAtlasHud'),chip=$q('.ioResume');
+    const covered=me&&r.width?document.elementFromPoint(r.x+r.width/2,r.y+r.height/3)?.closest('.ioSelf')===me:false;
+    return {mapShare:a?Math.round(a.width*a.height/(innerWidth*innerHeight)*100):0,mapFirst:document.body.classList.contains('ioMapFirst'),rail:Math.round($q('.ioRail')?.getBoundingClientRect().width??0),
+      hud:{where:$q('.ioHudWhere')?.textContent,region:$q('.ioHudRegion')?.textContent,sky:$q('.ioHudSky')?.textContent,road:$q('.ioHudRoad')?.textContent,gaps:hud?.dataset.gaps},
+      self:dbg?.self??null,selfClickable:covered,selfLabel:me?.getAttribute('aria-label'),face:me?.querySelector('.ioSelfFace')?.firstElementChild?.tagName,
+      resume:chip&&!chip.hidden?chip.textContent:null,crumb:$q('.ioCrumb')?.textContent};`,
+    v => v.mapFirst && v.mapShare >= (phone ? 75 : 85) && v.hud.where && v.hud.sky && v.self && v.selfClickable && /Armies/.test(v.resume ?? '')); // 'Military' is the Armies page
+  await shot('1b-mapfirst');
+  await step('map-first: Browse settlements lists places and shows one (navigation only)', `$q('.ioHudBrowse').click();await sleep(400);const items=$a('.ioBrowseItem');const open=!$q('.ioAtlasBrowse').hidden;
+    const f=$q('.ioBrowseFind');f.value=items[0]?.firstChild.textContent.slice(0,4)??'';f.dispatchEvent(new Event('input'));await sleep(100);const filtered=$a('.ioBrowseItem').length;f.value='';f.dispatchEvent(new Event('input'));
+    return {open,items:items.length,regions:$a('.ioBrowseRegion').length,filtered};`, v => v.open && v.items > 3 && v.filtered >= 1);
+  await shot('1c-browse');
+  await step('map-first: picking a settlement flies there and opens its sheet; nothing changes in the game', `const s0=await api('/state');const b=$a('.ioBrowseItem').find(x=>!/village/.test(x.lastChild.textContent))??$a('.ioBrowseItem')[0];const name=b.firstChild.textContent;b.click();
+    for(let i=0;i<40&&!$q('.ioKitSheet h3');i++)await sleep(200);await sleep(600);const sheet=$q('.ioKitSheet h3')?.textContent;const s1=await api('/state');await closeSheets();
+    return {name,sheet,closed:$q('.ioAtlasBrowse').hidden,sameDay:s0.day===s1.day,sameTravel:JSON.stringify(s0.travel??null)===JSON.stringify(s1.travel??null),sameGold:s0.actor.gold===s1.actor.gold};`,
+    v => v.sheet === v.name && v.closed && v.sameDay && v.sameTravel && v.sameGold);
+  await step('map-first: Return to my location recentres on you (camera only)', `const m=M();m.jumpTo({center:[12,-8],zoom:(globalThis.__ioAtlasBaseZoom??2.3)+1});await sleep(400);$q('.ioHudHome').click();await new Promise(r=>m.once('moveend',r));await sleep(300);
+    const c=m.getCenter().toArray(),p=globalThis.__ioAtlasDebug().self?.lngLat;return {center:c.map(x=>+x.toFixed(3)),self:p,off:p?+Math.hypot(c[0]-p[0],c[1]-p[1]).toFixed(3):null};`, v => v.off != null && v.off < .05);
+  await settleShot('1d-home');
+  await step('map-first: your medallion opens your character; the rail opens over the map', `$q('.ioSelf').click();for(let i=0;i<20&&window.IronNav.current!=='Overview';i++)await sleep(100);const opened=window.IronNav.current;const mf=document.body.classList.contains('ioMapFirst');
+    window.IronNav.go('Map');await sleep(600);let rail=null;if(innerWidth>=900){$q('.ioRailToggle').click();await sleep(300);rail={open:document.body.classList.contains('ioRailOpen'),w:Math.round($q('.ioRail').getBoundingClientRect().width)};}
+    return {opened,mapFirstOnProfile:mf,rail,resumeAfterLeaving:!$q('.ioResume')||$q('.ioResume').hidden};`, v => v.opened === 'Overview' && !v.mapFirstOnProfile && (!v.rail || (v.rail.open && v.rail.w >= 240)) && v.resumeAfterLeaving);
+  if (!phone) { await shot('1e-rail-open'); await run(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));await sleep(300);`); }
+  const mapfirstOnly = arg('only', null) === 'mapfirst';
+  if (!mapfirstOnly) {
   // 2. continent
   await step('continent', `if(!window.IronNav.go('Map'))throw Error('no Map');for(let i=0;i<120&&!(M()&&$q('.ioRealmLabel'));i++)await sleep(250);await sleep(1500);const m=M();const b0=globalThis.__ioAtlasBaseZoom??2.3;m.jumpTo({center:[0,0],zoom:b0});await settle();
     const a=$q('.ioAtlas').getBoundingClientRect();return {band:$q('.ioAtlas').dataset.zoomBand,atlasShare:Math.round(a.width*a.height/(innerWidth*innerHeight)*100),realms:$a('.ioRealmLabel').filter(e=>e.style.visibility!=='hidden').length,clusters:$a('.ioCluster').length,movers:$a('.ioActivity').length,settlementSymbols:m.queryRenderedFeatures({layers:['settlementArt']}).length,placeLabels:$a('.ioPlaceLabel').filter(e=>e.style.visibility!=='hidden').length,terrain:$q('.ioAtlas').dataset.terrain};`);
@@ -197,6 +225,7 @@ try {
     globalThis.__ioAtlasShowSettlement?.(q.id);for(let i=0;i<30&&!$q('.ioKitSheet .ioSheetFoot button');i++)await sleep(200);const v=[...$a('.ioKitSheet .ioSheetFoot button')].find(x=>/^View /.test(x.textContent));const label=v?.textContent;v?.click();await sleep(2500);const sec=$a('main > section').find(s=>!s.hidden);return {place:q.name,action:label,page:sec?.dataset.page,hash:location.hash};`, v => v.action && v.page && v.page !== 'Map');
   await shot('11-enter');
   await run(`if(window.IronNav)window.IronNav.go('Map');await sleep(1500);`);
+  } // end of the full capture (skipped with --only mapfirst)
   // fps while zooming and panning: the browser tour's motion, from the kingdoms zoom
   // the living-atlas tour's motion from LOCAL zoom (the tour measured 1 fps here): fps, long tasks and a CPU profile
   if (arg('closefps', null)) {
