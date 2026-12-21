@@ -2,7 +2,7 @@
 // priority and collision with the selected and nearby capitals always named, Yamamah glyph contrast. Display only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {tintPixels, namePriority, keyCapitals, placeLabels, GLYPH_STYLE, glyphShapes} from '../atlas-client.js';
+import {tintPixels, namePriority, keyCapitals, nameSpacing, placeLabels, GLYPH_STYLE, glyphShapes} from '../atlas-client.js';
 import {STYLES} from '../regional-styles.js';
 
 test('realm tint: soft gradient between realms on the cell edge, no cells; stops at the painted coast', () => {
@@ -38,6 +38,17 @@ test('names: the selected place, then the capitals near you and the middle of th
   assert.equal(keyPick.get('k').side, 'bottom', 'key capital named on its preferred side');
   const rest = placeLabels([{...other, sides: ['bottom']}], {width: 390, height: 600, pad: 8, obstacles: [keyPick.get('k').box]});
   assert.equal(rest.get('o'), null, 'the colliding lesser name waits for room');
+});
+
+test('a name never collides with its own glyph (the first capture batch showed 0 names on a phone kingdom view)', () => {
+  for (const [compact, phone] of [[true, true], [false, true], [false, false]]) {
+    const {half, pad, gap} = nameSpacing(compact, phone), x = 200, y = 300;
+    const own = {l: x - half, t: y - half, r: x + half, b: y + half};
+    for (const side of ['bottom', 'top', 'right', 'left']) {
+      const p = placeLabels([{id: 'a', x, y, w: 90, h: 14, gap, priority: 0, sides: [side]}], {width: 400, height: 600, pad, obstacles: [own]});
+      assert.ok(p.get('a'), `placed on ${side} (compact ${compact}, phone ${phone})`);
+    }
+  }
 });
 
 test('Yamamah glyphs read on sand: a dark parapet and doorway in its own timber colour', () => {

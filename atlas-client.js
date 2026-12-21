@@ -363,11 +363,16 @@ export function placeLabels(cands, {width, height, obstacles = [], pad = 2, edge
   }
   return out;
 }
-// Marker offset (anchor 'center') that puts a w x h label on the chosen side of its point.
 // Settlement-name priority (lane #31 follow-up): the place you selected first, then the capitals near you and near
 // the middle of the view, then by type and rank. Collision decides the rest; nothing is suppressed by type.
 export function namePriority(type, order = 0, {selected = false, key = false} = {}) {
   return selected ? -2e6 : key ? -1e6 + order : (TYPE_RANK[type] ?? 9) * 1000 + order;
+}
+// Glyph keep-out (half size), collision padding and label gap: a name must clear other glyphs but never its own,
+// so the gap always exceeds the keep-out plus padding. A phone continent view spaces names further apart.
+export function nameSpacing(compact, phone) {
+  const half = compact ? 7 : 4, pad = compact ? 4 : phone ? 3 : 2;
+  return {half, pad, gap: half + pad + (compact ? 2 : 1)};
 }
 // The capitals that must stay legible: the nearest to you and the nearest to the middle of the view (screen px).
 export function keyCapitals(cands, {self = null, centre = null} = {}) {
@@ -384,6 +389,7 @@ export function realmShifts(w, h) {
   for (const k of [1, 2, 3]) for (const [dx, dy] of [[0, 1.4 * h * k], [w * .4 * k, 0], [0, -1.4 * h * k], [-w * .4 * k, 0], [w * .4 * k, 1.4 * h * k], [-w * .4 * k, 1.4 * h * k]]) out.push([Math.round(dx), Math.round(dy)]);
   return out;
 }
+// Marker offset (anchor 'center') that puts a w x h label on the chosen side of its point.
 export function labelOffset(side, w, h, gap = 8) {
   return side === 'top' ? [0, -(gap + h / 2)] : side === 'right' ? [gap + w / 2, 0] : side === 'left' ? [-(gap + w / 2), 0] : side === 'center' ? [0, 0] : [0, gap + h / 2];
 }
@@ -1088,7 +1094,8 @@ export async function mountAtlas(ctx) {
     const realms = layerState.borders ? realmLabels : [];
     // every kingdom keeps its name on screen: centred on its heartland, else just below or above it, clear of the controls
     // the selected place and the nearby capitals are named first, clear only of the controls: always legible
-    const compact = phone() && host.dataset.zoomBand === 'continent', half = compact ? 9 : 4, gap = compact ? 12 : 8;
+    // a label must clear other glyphs but never its own: its gap stays wider than the glyph keep-out plus padding
+    const compact = phone() && host.dataset.zoomBand === 'continent', {half, pad, gap} = nameSpacing(compact, phone());
     const cands = [], dots = [];
     for (const [id, m] of nameLabels) {
       const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement());
@@ -1109,7 +1116,7 @@ export async function mountAtlas(ctx) {
     for (const m of peopleMarkers.values()) { const r = m.getElement().getBoundingClientRect(); if (r.width) movers.push({l: r.left - origin.left, t: r.top - origin.top, r: r.right - origin.left, b: r.bottom - origin.top}); }
     const placedRealms = [...realmPick.values()].filter(Boolean).map(v => v.box);
     // everyone else: by priority, clear of controls, kingdom names, movers, glyphs and the key names (wider spacing on a phone continent)
-    const pick = placeLabels(cands.filter(c => !key.has(c.id)), {width, height, obstacles: [...chrome, ...keyBoxes, ...placedRealms, ...movers, ...dots], pad: compact ? 8 : phone() ? 3 : 2});
+    const pick = placeLabels(cands.filter(c => !key.has(c.id)), {width, height, obstacles: [...chrome, ...keyBoxes, ...placedRealms, ...movers, ...dots], pad});
     for (const [id, v] of keyPick) pick.set(id, v);
     let shown = 0;
     for (const [id, m] of nameLabels) {
