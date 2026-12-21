@@ -17,6 +17,7 @@
 // check many people (weekly NPC mentoring, the 28-day institution recruitment pass) run inside
 // withApprenticeshipIndex, which builds the index once and keeps it exact through note/forget calls.
 import {society} from './society-common.js';
+import {displayName} from './npc-identity.js';
 
 const LIVE_BOND = new Set(['proposed', 'active']);
 export const KIND_ORDER = Object.freeze({institution: 0, advancement: 1, mentorship: 2});
@@ -153,7 +154,7 @@ function close(w, e) {
 
 // Everything a person is involved in, from all three systems (names resolved for display).
 export function apprenticeshipView(w, id) {
-  const name = x => w.actors?.[x]?.name ?? null;
+  const name = x => displayName(w, w.actors?.[x]) ?? null;
   const show = e => ({...e, studentName: name(e.student), mentorName: e.mentor ? name(e.mentor) : null,
     institutionName: e.institution ? w.institutions?.records?.[e.institution]?.name ?? null : null});
   const all = apprenticeships(w);

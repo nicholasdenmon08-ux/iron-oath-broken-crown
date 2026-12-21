@@ -11,6 +11,7 @@ import {paths} from './profession-progression.js';
 import {localDemand} from './professional-work.js';
 import {socialTrust} from './social-memory.js';
 import {draw} from './variation.js';
+import {displayName} from './npc-identity.js';
 import {society, refuse, Refusal, isMinor, isCaptive, isAutonomousNpc, moveGold, balance, adjustTrust, regionIndex} from './society-common.js';
 
 export const EMPLOYER_TYPES = ['household', 'enterprise', 'institution'];
@@ -33,7 +34,7 @@ export function resolveEmployer(w, ref) {
   if (ref.type === 'household') {
     const a = w.actors[ref.id];
     if (!a?.alive || isMinor(w, a) || isCaptive(w, a.id)) return null;
-    return {ref, name: a.name + "'s household", authority: a.id, region: a.regionId, payer: 'actor:' + a.id, contact: a.id};
+    return {ref, name: displayName(w, a) + "'s household", authority: a.id, region: a.regionId, payer: 'actor:' + a.id, contact: a.id};
   }
   if (ref.type === 'enterprise') {
     const e = w.enterprises?.records?.[ref.id], o = w.actors[e?.owner];
@@ -63,22 +64,22 @@ export function employmentEligibility(w, ref, workerId, terms = {}) {
   if (emp && emp.authority === t.id) add('self', 'You cannot employ yourself');
   if (!Object.hasOwn(professions, p ?? '')) add('profession', 'Unknown profession');
   else {
-    if (!t.professions?.[p]?.active) add('skill', `${t.name} does not practise as a ${p}`);
+    if (!t.professions?.[p]?.active) add('skill', `${displayName(w, t)} does not practise as a ${p}`);
     const d = duties(p).find(d => d.id === terms.duty);
     if (!d) add('duty', 'Choose one of the duties of this profession');
-    else if (tier(t, p) < d.requiredTier) add('skill', `${t.name} lacks the experience for "${d.name}"`);
+    else if (tier(t, p) < d.requiredTier) add('skill', `${displayName(w, t)} lacks the experience for "${d.name}"`);
   }
   if (!Number.isSafeInteger(terms.wage) || terms.wage < 1 || terms.wage > 100) add('wage', 'Weekly wage must be 1 to 100 gold');
   if (!TERMS.includes(terms.term)) add('term', 'Choose a term of ' + TERMS.join(', ') + ' days');
   if (emp) {
-    if (t.regionId !== emp.region) add('distance', `${t.name} lives too far away; they must be in the same region`);
-    if (socialTrust(t, emp.contact) < MIN_TRUST) add('trust', `${t.name} does not trust ${emp.name} enough to work for them`);
+    if (t.regionId !== emp.region) add('distance', `${displayName(w, t)} lives too far away; they must be in the same region`);
+    if (socialTrust(t, emp.contact) < MIN_TRUST) add('trust', `${displayName(w, t)} does not trust ${emp.name} enough to work for them`);
     if (Number.isSafeInteger(terms.wage) && balance(w, emp.payer) < terms.wage) add('funds', `${emp.name} cannot afford the first wage`);
     const staff = Object.values(society(w).employment.contracts).filter(c => live(c) && key(c.employer) === key(ref)).length;
     if (staff >= CAPACITY[ref.type]) add('capacity', `${emp.name} has no vacant positions`);
     if (Object.values(society(w).employment.contracts).some(c => c.status === 'offered' && c.worker === t.id && key(c.employer) === key(ref))) add('duplicate', 'An offer is already pending');
   }
-  if (currentEmployment(w, t.id) || w.advancement?.jobs?.[t.id]) add('employed', `${t.name} is already employed`);
+  if (currentEmployment(w, t.id) || w.advancement?.jobs?.[t.id]) add('employed', `${displayName(w, t)} is already employed`);
   return reasons;
 }
 
@@ -250,7 +251,7 @@ export function employmentView(w, id) {
     const emp = resolveEmployer(w, c.employer);
     if (c.worker !== id && emp?.authority !== id) continue;
     rows.push({id: c.id, role: c.worker === id ? 'employee' : 'employer', employer: {...c.employer, name: emp?.name ?? 'Dissolved employer'},
-      worker: c.worker, workerName: w.actors[c.worker]?.name ?? null, profession: c.profession, duty: duties(c.profession).find(d => d.id === c.duty)?.name ?? null,
+      worker: c.worker, workerName: displayName(w, w.actors[c.worker]) ?? null, profession: c.profession, duty: duties(c.profession).find(d => d.id === c.duty)?.name ?? null,
       wage: c.wage, term: c.term, status: c.status, offered: c.offered, expires: c.status === 'offered' ? c.expires : null, start: c.start ?? null, ends: c.ends ?? null,
       nextPay: c.status === 'active' ? c.nextPay : null, paid: c.paid, reason: c.reason ?? null});
   }
