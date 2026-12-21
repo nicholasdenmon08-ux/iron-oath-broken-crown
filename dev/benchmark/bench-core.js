@@ -48,9 +48,9 @@ export function sunAt(hour, season = 'spring') {
 
 // Light look per light set (PROVISIONAL, to be tuned against reference boards A and B). Colours are linear-ish hex.
 export const LOOKS = Object.freeze({
-  day: {sun: 0xfff1dc, sunLux: 3.0, sky: 0xbfd4e6, ground: 0x5a5036, fill: .9, exposure: .62, fog: 0xc3cfd8, fogDensity: .00055, turbidity: 4, rayleigh: 1.2, clouds: .25, warm: .02, cool: .02, sat: .95},
-  evening: {sun: 0xffb36b, sunLux: 2.6, sky: 0x9bb3d6, ground: 0x4a3a2a, fill: .55, exposure: .72, fog: 0xd9b48c, fogDensity: .0008, turbidity: 7, rayleigh: 2.6, clouds: .3, warm: .06, cool: .05, sat: 1.02},
-  overcast: {sun: 0xdfe4e8, sunLux: .35, sky: 0xc9cfd3, ground: 0x4c4c44, fill: 1.25, exposure: .7, fog: 0xa9b0b4, fogDensity: .0032, turbidity: 12, rayleigh: .6, clouds: .95, warm: 0, cool: .03, sat: .74},
+  day: {sun: 0xfff1dc, sunLux: 3.0, sky: 0xbfd4e6, ground: 0x6a5e40, fill: 1.1, exposure: .66, fog: 0xc3cfd8, fogDensity: .00055, turbidity: 4, rayleigh: 1.2, clouds: .25, warm: .02, cool: .02, sat: .95},
+  evening: {sun: 0xffb36b, sunLux: 2.6, sky: 0x9bb3d6, ground: 0x6a5238, fill: .95, exposure: .8, fog: 0xd9b48c, fogDensity: .0008, turbidity: 7, rayleigh: 2.6, clouds: .3, warm: .06, cool: .05, sat: 1.02},
+  overcast: {sun: 0xdfe4e8, sunLux: .35, sky: 0xc9cfd3, ground: 0x5c5c52, fill: 1.6, exposure: .78, fog: 0xa9b0b4, fogDensity: .0032, turbidity: 12, rayleigh: .6, clouds: .95, warm: 0, cool: .03, sat: .74},
   night: {sun: 0x9fb4ff, sunLux: .08, sky: 0x1b2438, ground: 0x0c0d10, fill: .25, exposure: .5, fog: 0x1a2030, fogDensity: .0016, turbidity: 2, rayleigh: .3, clouds: .3, warm: 0, cool: .1, sat: .6},
 });
 

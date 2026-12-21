@@ -242,7 +242,7 @@ async function main() {
           c *= exposure / 0.6; return clamp(O * fit(I * c), 0., 1.); }
         vec3 oetf(vec3 c){ return mix(pow(c, vec3(1./2.4))*1.055-0.055, c*12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
         void main(){ vec3 c = aces(texture2D(tDiffuse, vUv).rgb); float l = dot(c, vec3(.2126,.7152,.0722));
-          c += vec3(warm, warm*.45, -warm*.5) * smoothstep(.35, 1., l) + vec3(-cool*.4, 0., cool) * (1. - smoothstep(0., .4, l));
+          c *= vec3(1.) + vec3(warm, warm*.45, -warm*.5) * smoothstep(.35, 1., l) + vec3(-cool*.5, -cool*.15, cool) * (1. - smoothstep(0., .4, l)); // multiplicative: black stays black
           c = mix(vec3(l), c, sat); vec2 d = vUv - .5; c *= 1. - .22 * pow(length(d) * 1.3, 2.4);
           gl_FragColor = vec4(oetf(clamp(c, 0., 1.)), 1.); }`}));
     postScene.add(grade);

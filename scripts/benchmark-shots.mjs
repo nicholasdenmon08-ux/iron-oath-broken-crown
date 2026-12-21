@@ -36,7 +36,7 @@ const fixture = await createFixture({root: here, log: (k, v) => console.log(k, J
 
 // --- Chrome on the GPU ---
 const cport = await freePort(), profile = mkdtempSync(join(tmpdir(), 'iron-bench-chrome-'));
-const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=' + cport, '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', 'about:blank'], {stdio: 'ignore'});
+const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=' + cport, '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.argv.includes('--uncapped') ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []), 'about:blank'], {stdio: 'ignore'});
 const reap = () => { try { chrome.kill('SIGKILL'); } catch {} };
 process.on('exit', reap);
 let target; for (let i = 0; i < 80 && !target; i++) { try { target = (await (await fetch(`http://127.0.0.1:${cport}/json/list`)).json()).find(t => t.type === 'page'); } catch {} if (!target) await sleep(250); }
