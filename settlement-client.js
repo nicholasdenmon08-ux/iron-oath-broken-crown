@@ -52,14 +52,15 @@ if (typeof document !== 'undefined' && !document.getElementById('ioTownPeopleCss
 // once loaded; a 404 (no portrait, or not visible to you) keeps the unique procedural portrait. One request per
 // person per page; the image keeps its own capability URL.
 const faces = new Map();
-// "Ser Aldric Mcray" -> "Ser Aldric"; "Anselm Vosper" -> "Anselm". Buttons stay short without cutting a title off.
+// "Ser Aldric McCray" -> "Ser Aldric"; "Anselm Vosper" -> "Anselm". Buttons stay short without cutting a title off.
 const TITLES = /^(Ser|Sir|Lord|Lady|Dame|Brother|Sister|Father|Mother|Master|Mistress|King|Queen|Prince|Princess)$/;
 const shortName = n => { const w = String(n ?? '').split(' '); return TITLES.test(w[0]) && w[1] ? w[0] + ' ' + w[1] : w[0]; };
-// Why speaking is not possible now, from the same rule the server applies (social-memory.js), or null.
+// Why speaking is not possible now, or null: the server's own decision (conversation-access.js) and its reason.
 const talkBlocked = p => { const t = p?.talk; if (!t) return null;
   if (t.minor) return 'Conversations with minors are not available.';
   if (t.today) return 'You have already spoken today. Again tomorrow.';
-  if (t.trust < t.needed) return 'Needs trust ' + t.needed + ' (currently ' + t.trust + '). Trust grows through hospitality, shared meals and introductions.';
+  if (t.allowed === false) return t.reason + (t.code === 'trust' && t.needed ? ' (needs trust ' + t.needed + ', currently ' + t.trust + ')' : '');
+  if (t.allowed == null && t.trust < t.needed) return 'Needs trust ' + t.needed + ' (currently ' + t.trust + '). Trust grows through hospitality, shared meals and introductions.';
   return null; };
 // A visible but unavailable action: disabled button plus the reason and what unlocks it, linked for screen readers.
 let whyN = 0;
@@ -207,12 +208,15 @@ async function createInstance(host, ctx) {
     }
     const j = ex?.journey;
     if (j) {
-      // #21 travelling state from the journey record (exploration.js: destination, departed, due, route {from, to, days, via})
-      const to = j.route?.to ?? view.establishments.find(e => e.id === j.destination)?.name ?? (j.destination === view.place.id ? view.place.name : 'your destination');
+      // #21 travelling state from the journey record (exploration.js: destination, departed, due) and the named journey
+      // in /state (army.journey.destinationName). route.from/to/via are road-network node ids: never shown to players.
+      const named = window.__ioLastState?.army?.journey ?? ctx.state?.army?.journey ?? null;
+      const to = j.destinationName ?? named?.destinationName ?? view.establishments.find(e => e.id === j.destination)?.name ?? (j.destination === view.place.id ? view.place.name : 'your destination');
       const total = Math.max(1, (j.due ?? view.day) - (j.departed ?? view.day)), done = Math.min(total, Math.max(0, view.day - (j.departed ?? view.day))), left = Math.max(0, (j.due ?? view.day) - view.day);
       const card = el('div', {className: 'ioTownTravel ioCard'}); card.setAttribute('role', 'status');
       card.append(el('h4', {textContent: 'Travelling to ' + to}));
-      card.append(el('p', {className: 'ioNote', textContent: [j.route?.from ? 'From ' + j.route.from : null, j.route?.via ? 'by way of ' + j.route.via : null].filter(Boolean).join(' ') || 'On the road.'}));
+      const from = j.originName ?? named?.originName ?? null;
+      card.append(el('p', {className: 'ioNote', textContent: (from ? 'From ' + from + '. ' : '') + 'You are on the road: towns, people and buildings open again when you arrive.'}));
       const bar = el('div', {className: 'ioTownTrip'}); for (const [k, x] of [['role', 'progressbar'], ['aria-valuemin', '0'], ['aria-valuemax', String(total)], ['aria-valuenow', String(done)], ['aria-label', 'Journey progress']]) bar.setAttribute(k, x);
       const fill = el('span'); fill.style.width = Math.round(100 * done / total) + '%'; bar.append(fill); card.append(bar);
       card.append(el('p', {textContent: 'Day ' + done + ' of ' + total + ' on the road · arrives on day ' + j.due + (left ? ' · ' + left + (left === 1 ? ' day' : ' days') + ' to go' : ' · arriving today') + ' (today is day ' + view.day + ').'}));
@@ -329,12 +333,12 @@ async function createInstance(host, ctx) {
   function speakButton(parent, p) {
     const why = talkBlocked(p);
     if (why) { disabledAction(parent, 'Speak with ' + shortName(p.name), why); return; }
-    const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Speak with ' + shortName(p.name)});
+    const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Speak with ' + shortName(p.name), title: p.talk?.reason ?? ''});
     const out = el('div', {className: 'ioTownTalk', role: 'log', 'aria-live': 'polite'});
     b.onclick = async () => {
       b.disabled = true; out.replaceChildren(el('p', {className: 'ioNote', textContent: 'You approach ' + p.name + '…'}));
       scene()?.events.emit('io-approach', p.id);
-      try { const r = await api('/tavern-conversation', {other: p.id}); out.replaceChildren(...(r.result?.dialogue ?? [p.name + ' nods to you.']).map(t => el('p', {textContent: t})));
+      try { const r = await api('/tavern-conversation', {other: p.id}); out.replaceChildren(...(r.result?.access?.reason ? [el('p', {className: 'ioNote', textContent: r.result.access.reason})] : []), ...(r.result?.dialogue ?? [p.name + ' nods to you.']).map(t => el('p', {textContent: t})));
         // the persistent outcome: their memory of you (social-memory.js) and your journal entry (action-journal.js)
         try { const v2 = await api('/settlement?place=' + encodeURIComponent(view.place.id)), q = v2.people.find(x => x.id === p.id); if (q) { const k = q.acquaintance; out.append(el('p', {className: 'ioTownOutcome', textContent: p.name + ' will remember this. ' + regard(q.trust) + (k ? ' You have now spoken ' + (k.meetings === 1 ? 'once' : k.meetings + ' times') + '.' : '') + ' Recorded in your journal: Conversation with ' + p.name + ', day ' + v2.day + '.'})); } } catch {}
         ctx.onChanged?.(); }

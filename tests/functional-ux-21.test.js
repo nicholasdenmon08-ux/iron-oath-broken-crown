@@ -205,6 +205,8 @@ test('travelling is one explicit state in the settlement view; counts distinguis
   assert.match(src, /if \(!travelling\) head\.append\(el\('p', \{className: 'ioTownStatus/, 'no "Visited today" while on the road');
   assert.match(src, /'Day ' \+ done \+ ' of ' \+ total \+ ' on the road · arrives on day ' \+ j\.due/);
   assert.match(src, /'Travelling to ' \+ to/);
+  assert.doesNotMatch(src, /j\.route\?\.(to|from|via)/, 'route node ids are never shown');
+  assert.match(src, /named\?\.destinationName/);
   assert.doesNotMatch(src, /'Turn back and stay here'/);
   assert.match(src, /'notable person', 'notable people'\) \+ ' here now'/);
   assert.match(src, /'about ' \+ Number\(r\.population\)\.toLocaleString\(\) \+ ' people in ' \+ r\.name/);

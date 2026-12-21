@@ -16,6 +16,7 @@
 // never shown to anyone but the traveller.
 import {observedRegions} from './visibility.js';
 import {hiddenHeirs} from './heir-privacy.js';
+import {isMinor} from './society-common.js';
 
 export const SCOUT_DAYS = 14;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -38,7 +39,9 @@ export function atlasSight(w, viewerId) {
   const lord = w.fealty?.[viewerId]?.lord;
   if (lord && lord !== viewerId) allies.add(lord);
   for (const [id, f] of Object.entries(w.fealty ?? {})) if (f?.lord === viewerId && id !== viewerId) allies.add(id);
-  return {viewerId, viewer, seen, allyRegions, allies, hidden: hiddenHeirs(w, viewerId)};
+  // minor: the canonical check (age, provisional age, the account's age band: 'minor' or 'unknown'), so the atlas
+  // names exactly who the rest of the game treats as an adult. Bound to this world; never sent to clients.
+  return {viewerId, viewer, seen, allyRegions, allies, hidden: hiddenHeirs(w, viewerId), minor: a => isMinor(w, a)};
 }
 
 // 'own' | 'allied' | null (a relation, before position is considered).
@@ -85,9 +88,10 @@ export function destinationKnown(sight, relation, destinationRegion) {
   return relation === 'own' || relation === 'allied' || (!!destinationRegion && sight.seen.has(destinationRegion));
 }
 
-// May this viewer see a commander's or traveller's name? Adults only, never concealed heirs.
+// May this viewer see a commander's or traveller's name? Adults only (the canonical isMinor: recorded age,
+// provisional age and account age band), never concealed heirs. A sight built without the check fails closed.
 export function nameable(sight, actor) {
-  return !!actor && actor.alive !== false && actor.age >= 18 && !sight.hidden.has(actor.id);
+  return !!actor && actor.alive !== false && actor.age >= 18 && typeof sight.minor === 'function' && !sight.minor(actor) && !sight.hidden.has(actor.id);
 }
 
 // Stale sightings: armies the viewer's scouts or agents reported, newest report per army.

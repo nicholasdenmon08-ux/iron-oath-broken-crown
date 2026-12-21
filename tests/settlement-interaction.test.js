@@ -42,7 +42,10 @@ test('anyone present can be approached in the street; refusals say why; minors a
   assert.ok(r.dialogue.length >= 1 && r.dialogue[0].startsWith(other.name + ':'));
   assert.throws(() => tavernConversation(w, me.id, other.id), /already caught up/);
   const wary = v.people.find(p => p.present && p.kind === 'npc' && p.id !== other.id);
-  if (wary) { w.actors[wary.id].trust = {[me.id]: 5}; assert.throws(() => tavernConversation(w, me.id, wary.id), /wary of you/); }
+  // owner canon A (2026-12-20): a fellow citizen talks at any trust; a foreigner needs trust (conversation-access.js)
+  if (wary) { w.actors[wary.id].trust = {[me.id]: 5}; const realm = w.actors[me.id].realm; w.actors[me.id].realm = 'a foreign realm';
+    assert.throws(() => tavernConversation(w, me.id, wary.id), /wary of you/); w.actors[me.id].realm = realm;
+    assert.equal(tavernConversation(w, me.id, wary.id).access.tier, 'guarded', 'a low-trust fellow citizen still talks'); }
   const away = Object.values(w.actors).find(a => a.alive && a.age >= 18 && a.regionId !== me.regionId);
   assert.throws(() => tavernConversation(w, me.id, away.id), /not here/);
   const child = Object.values(w.actors).find(a => a.alive && a.age < 18);
