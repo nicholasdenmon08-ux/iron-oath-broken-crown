@@ -383,7 +383,7 @@ All Fab items below are under the Fab Standard License (the listing JSON `licens
 | Shao-Khan Knight Errant | Fab Standard (noAI) | ✅ | ✅ if extraction is restricted | ❌ | Formats: UE, FBX | — |
 | Novozhilov EK05 / European Knights Pack | Fab Standard (noAI) | ✅ | ✅ if extraction is restricted | ❌ | Formats: UE, Unity, FBX. Nothing on web. Contact email is in the listing. | Protection adequacy |
 | Naked Singularity Dark Knight | Fab Standard (noAI) | ✅ | ✅ if extraction is restricted | ❌ | "Unity format included"; "Source .FBX files are available" | — |
-| SDKwarrior Crusader Knights | Fab Standard | ✅ | ✅ if extraction is restricted | ❌ | Formats: UE, Unity only | Possible UE-Only designation? (No: Unity is listed, so it is not UE-only in practice.) |
+| SDKwarrior Crusader Knights | Fab Standard | ✅ | ✅ if extraction is restricted | ❌ | Formats: UE, Unity only | — (Unity is also listed) |
 | TalkingDrums Gothic Knight | Fab Standard | ✅ | ⚠️ | ❌ | **Unreal-only format**, APEX cloth | **Is it "UE-Only Content"?** If so, even (a) via Blender would be barred ("Projects built using creator tools other than Unreal Engine"). |
 | Quantum Modular Medieval Knights | Fab Standard (noAI) | ✅ | ✅ if extraction is restricted (non-MetaHuman parts) | ❌ | Formats: UE, MetaHuman, FBX, Maya | MetaHuman heads in a web client |
 | Quantum Free Sample | Fab Standard | ✅ | ✅ if extraction is restricted | ❌ | modern character | — |
