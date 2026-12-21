@@ -22,7 +22,7 @@ test('the join story still lands in an accessible live region before the pages',
   assert.match(html, /import\('\/nav-shell\.js\?v=8'\)/, 'shell cache key bumped with the CSS change');
 });
 
-test('under the shell a non-empty #status is a fixed card below the bar and breadcrumb, not in flow', () => {
+test('desktop and map-first: a non-empty #status is a fixed card below the bar and breadcrumb, not in flow', () => {
   assert.match(src, /body\.ioShell #status:not\(:empty\)\{position:fixed;/);
   assert.match(src, /body\.ioShell #status:empty\{position:absolute;width:1px;height:1px;/, 'empty: takes no space but stays rendered for announcements');
   assert.doesNotMatch(src, /#status[^{~ ,>+]*\{[^}]*display:none/, 'never display:none the live region itself');
@@ -31,6 +31,17 @@ test('under the shell a non-empty #status is a fixed card below the bar and brea
   assert.ok(px(src, 'body.ioShell #status:not(:empty)', 'left') >= px(src, '.ioRail', 'width'), 'desktop card clears the rail');
   const mfCrumb = src.match(/body\.ioMapFirst \.ioCrumb\{top:(\d+)px;[^}]*height:(\d+)px/);
   assert.ok(px(src, 'body.ioMapFirst #status:not(:empty)', 'top') >= Number(mfCrumb[1]) + Number(mfCrumb[2]), 'map-first card clears the floating crumb');
+  assert.ok(px(src, 'body.ioMapFirst #status:not(:empty)', 'left') >= 64, 'map-first card clears the icon rail');
+});
+
+test('phone (max-width 899px): the card clears the 52px bar and crumb, spans the screen and the close button sits inside it', () => {
+  assert.ok(phone.startsWith('@media (max-width:899px)'));
+  const top = px(phone, 'body.ioShell #status:not(:empty),body.ioMapFirst #status:not(:empty)', 'top');
+  assert.equal(px(phone, '.ioTop', 'height'), 52);
+  assert.equal(px(phone, 'body.ioShell #status:not(:empty),body.ioMapFirst #status:not(:empty)', 'left'), 10);
+  assert.equal(px(phone, 'body.ioShell #status:not(:empty),body.ioMapFirst #status:not(:empty)', 'right'), 10);
+  const xTop = px(phone, '.ioStatusX,body.ioMapFirst .ioStatusX', 'top');
+  assert.ok(xTop > top && xTop < top + 40, 'close button inside the card');
   const pCrumb = phone.match(/\.ioCrumb\{display:flex;position:fixed;top:(\d+)px;[^}]*height:(\d+)px/);
   assert.ok(px(phone, 'body.ioShell #status:not(:empty),body.ioMapFirst #status:not(:empty)', 'top') >= Number(pCrumb[1]) + Number(pCrumb[2]), 'phone card clears bar + crumb');
 });
