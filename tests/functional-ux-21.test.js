@@ -286,3 +286,17 @@ test('realm cards: live where seen, last report for distant holdings, honest fog
   assert.match(fog, /^No recent report\. You neither hold Westmark nor stand in it/); assert.doesNotMatch(fog, /unknown|undefined/);
   assert.match(read('visibility.js'), /seen\.has\(id\)\?\{id,name,realm,owner,terrain,unrest:r\.unrest,loyalty:r\.loyalty/);
 });
+
+test('household: each family control names its feature and mirrors the server rule; the chronicle is said in words', async () => {
+  const {HOUSE_RULES, chronicleLine} = await import('../integration-ui.js');
+  const dyn = read('dynasty.js'), life = read('life.js');
+  assert.match(dyn, new RegExp('account\\.characters\\.length>=' + HOUSE_RULES.maxCharacters + '\\)throw Error\\(\'character limit\'\\)'));
+  assert.match(dyn, new RegExp('parent\\.age<' + HOUSE_RULES.adultAge + '\\)throw Error\\(\'adult parent required\'\\)'));
+  assert.match(life, new RegExp('expires:Date\\.now\\(\\)\\+' + HOUSE_RULES.inviteHours * 3600000));
+  assert.match(life, /check\(w\.houses\[old\]\.members\.length===1&&old!==invite\.house,'house already established'\)/);
+  const ui = read('integration-ui.js');
+  for (const label of ['Add a child to your line…', 'Invite a family member', 'Join a family member’s house…', 'Your characters', 'Your house']) assert.ok(ui.includes(label), label);
+  assert.deepEqual(chronicleLine({day: 4, type: 'birth', name: 'Alys Thornvale'}), {day: 4, kind: 'Birth', text: 'Alys Thornvale was born'});
+  assert.equal(chronicleLine({day: 9, type: 'death', name: 'Old Tom'}).text, 'Old Tom died');
+  assert.match(read('chronicles.js'), /record\('birth'.*record\('death'.*record\('coming-of-age'.*record\('marriage'/s);
+});

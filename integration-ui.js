@@ -160,6 +160,89 @@ function warChestControls(ctx, section) {
 
 // Family links (dynasty.js linkFamily), #21: three long buttons per house member, including the player themself
 // (always refused: "invalid family link"), become one compact row per relative. The buttons keep their handlers.
+// Household (#21, owner feedback): each family control said only "Create descendant", "Create family invitation" or
+// "Join family". Each is shown here next to what it acts on, saying which feature it is and what the server's rule
+// is (dynasty.js createDescendant: an adult parent, at most 5 characters per account; life.js inviteHouse/joinHouse:
+// a one-time code valid 24 hours, joining only while your house has no other member). Data: s.characters (your
+// account's characters), s.house.members (accounts in your house, by their current character's name).
+const initials = n => String(n ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+function tile(c, parent, name, lines, extra) {
+  const t = c.el('div', '', parent); t.className = 'ioTile' + (extra ? ' ' + extra : '');
+  const av = c.el('span', initials(name), t); av.className = 'ioAvatar'; av.setAttribute('aria-hidden', 'true');
+  const body = c.el('div', '', t); const n = c.el('strong', name, body); n.className = 'ioTileName';
+  for (const l of lines.filter(Boolean)) { const p = c.el('span', l, body); p.className = 'ioTileLine'; }
+  return t;
+}
+export const HOUSE_RULES = {maxCharacters: 5, adultAge: 18, inviteHours: 24};
+function householdCards(ctx, section) {
+  const {s} = ctx, c = controls(ctx), a = s.actor ?? {};
+  const raw = b => (b.dataset.ioRaw ?? b.textContent).trim();
+  const own = [...section.querySelectorAll(':scope > button')];
+  const play = own.filter(b => /^Play as /.test(raw(b))), create = own.find(b => raw(b) === 'Create descendant');
+  const invite = own.find(b => raw(b) === 'Create family invitation'), join = own.find(b => raw(b) === 'Join family');
+  const members = s.house?.members ?? [], chars = s.characters ?? [];
+  const namesP = [...section.querySelectorAll(':scope > p')].find(p => p.textContent.trim() === members.map(m => m.name).join(', '));
+  const first = section.querySelector(':scope > h2') ?? section.querySelector('.pageHero');
+  const wrap = c.el('div', '', section); wrap.className = 'ioHousehold'; first ? first.after(wrap) : section.prepend(wrap);
+  // your characters
+  const mine = c.el('div', '', wrap); mine.className = 'ioCard ioHouseChars';
+  c.heading(mine, 'Your characters');
+  c.note(mine, 'The characters on your account. You play one at a time; the others live on in the world. ' + chars.length + ' of ' + HOUSE_RULES.maxCharacters + ' places used.');
+  const grid = c.el('div', '', mine); grid.className = 'ioTiles';
+  for (const ch of chars) {
+    const t = tile(c, grid, ch.name, [ch.alive ? 'Age ' + ch.age : 'Died', ch.id === a.id ? 'Playing now' : null], ch.id === a.id ? 'ioCurrent' : ch.alive ? '' : 'ioGone');
+    const b = play.find(x => raw(x) === 'Play as ' + ch.name); if (b) { b.textContent = 'Play as ' + ch.name.split(' ')[0]; b.dataset.ioKey = raw(b); b.setAttribute('aria-label', raw(b)); t.append(b); }
+  }
+  for (const b of play) if (b.isConnected && b.parentElement === section) grid.append(b);
+  if (create) {
+    const row = c.el('div', '', mine); row.className = 'ioHouseAct';
+    create.dataset.ioKey = 'Create descendant'; create.textContent = 'Add a child to your line…'; row.append(create);
+    c.note(row, 'A newborn child of ' + a.name + ' joins your account as a new character. You will be asked for their name.');
+    if (chars.length >= HOUSE_RULES.maxCharacters) gate(create, 'Your account already has ' + HOUSE_RULES.maxCharacters + ' characters, the most it can hold.');
+  } else if ((a.age ?? 0) < HOUSE_RULES.adultAge) c.note(mine, 'Children can join your line once ' + a.name + ' is an adult (18).');
+  // your house: other players' accounts
+  const house = c.el('div', '', wrap); house.className = 'ioCard ioHouseMembers';
+  c.heading(house, 'Your house');
+  const others = members.filter(m => m.name !== a.name);
+  c.note(house, others.length ? 'Players in your house, each on their own account, shown by the character they play now.' : 'Only you so far. A house can bring together family members who each play on their own account.');
+  const mg = c.el('div', '', house); mg.className = 'ioTiles';
+  for (const m of members) tile(c, mg, m.name, [m.name === a.name ? 'You' : 'Family member'], m.name === a.name ? 'ioCurrent' : '');
+  namesP?.remove();
+  const acts = c.el('div', '', house); acts.className = 'ioHouseActs';
+  if (invite) {
+    const row = c.el('div', '', acts); row.className = 'ioHouseAct';
+    invite.dataset.ioKey = 'Create family invitation'; invite.textContent = 'Invite a family member'; row.append(invite);
+    c.note(row, 'Makes a private one-time code, valid for ' + HOUSE_RULES.inviteHours + ' hours. Share it only with your family; when they enter it on their own account, they join your house.');
+  }
+  if (join) {
+    const row = c.el('div', '', acts); row.className = 'ioHouseAct';
+    join.dataset.ioKey = 'Join family'; join.textContent = 'Join a family member’s house…'; row.append(join);
+    c.note(row, 'Enter the code a family member gave you. You can join only while your own house has no other members.');
+    if (others.length) gate(join, 'Your house already has other members, so you cannot leave it to join another.');
+  }
+}
+// Family chronicle (chronicles.js familyChronicle): births, deaths, comings of age and marriages in your bloodline,
+// recorded on the day they happen. Said in words, newest first; the empty state says what will appear.
+const CHRONICLE = {birth: ['Birth', n => n + ' was born'], death: ['Death', n => n + ' died'], 'coming-of-age': ['Coming of age', n => n + ' came of age'], marriage: ['Marriage', n => n + ' married']};
+export function chronicleLine(e) { const [kind, say] = CHRONICLE[e.type] ?? [String(e.type ?? 'Event').replace(/-/g, ' '), n => n]; return {day: e.day, kind, text: say(e.name ?? 'Someone')}; }
+function familyChronicleList(ctx, section) {
+  const {s} = ctx, c = controls(ctx), list = s.chronicles ?? [];
+  for (const p of [...section.querySelectorAll(':scope > p')]) if (/^Day \d+ — /.test(p.textContent)) p.remove();
+  const box = c.el('div', '', section); box.className = 'ioCard ioChronicle';
+  if (!list.length) {
+    c.heading(box, 'Nothing recorded yet');
+    c.note(box, 'Births, deaths, marriages and comings of age in your bloodline (you, your parents and their line, and your children) are written here on the day they happen. Your house has none since you arrived.');
+    return;
+  }
+  const ol = c.el('ol', '', box); ol.className = 'ioTimeline';
+  for (const e of [...list].sort((x, y) => (y.day ?? 0) - (x.day ?? 0) || (y.id ?? 0) - (x.id ?? 0)).slice(0, 60)) {
+    const l = chronicleLine(e), li = c.el('li', '', ol); li.className = 'ioTimelineItem ioChron-' + String(e.type).replace(/[^a-z-]/g, '');
+    const d = c.el('span', 'Day ' + l.day, li); d.className = 'ioTimelineDay';
+    const k = c.el('strong', l.kind, li); k.className = 'ioTimelineKind';
+    c.el('span', ' — ' + l.text + '.', li);
+  }
+  if (list.length > 60) c.note(box, 'The 60 most recent of ' + list.length + ' entries.');
+}
 function familyLinkRows(ctx, section) {
   const {s} = ctx;
   const groups = new Map();
@@ -927,6 +1010,10 @@ const UX21_CSS = `.ioTownTravelling .ioTownStage,.ioTownTravelling .ioTownPanel,
 .ioTownBrowse>summary{cursor:pointer;padding:6px 0;color:#d8c6a0}.ioTownBrowse select{max-width:100%}
 .ioFamilyLink{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ioFamilyLink button{margin:0}
 .ioWarChest .ioWhy:empty{display:none}.ioWhy[hidden]{display:none!important}
+.ioTiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:.5rem;margin:.5rem 0}.ioTile{display:flex;gap:.6rem;align-items:center;padding:.5rem .6rem;border:1px solid rgba(214,177,94,.3);border-radius:10px;background:rgba(255,255,255,.03);flex-wrap:wrap}
+.ioTile.ioCurrent{border-color:var(--io-gold,#d6b15e)}.ioTile.ioGone{opacity:.6}.ioAvatar{flex:none;width:2.4rem;height:2.4rem;border-radius:50%;display:grid;place-items:center;background:rgba(214,177,94,.18);color:var(--io-gold,#d6b15e);font-weight:700}
+.ioTile>div{display:flex;flex-direction:column;min-width:0;flex:1}.ioTileLine{font-size:.85em;opacity:.85}.ioTile>button{flex-basis:100%}.ioHouseAct{margin:.6rem 0}.ioHouseAct .ioNote{margin:.25rem 0 0}
+.ioTimeline{list-style:none;padding:0;margin:.4rem 0}.ioTimelineItem{padding:.35rem 0 .35rem .8rem;border-left:2px solid rgba(214,177,94,.4)}.ioTimelineDay{display:inline-block;min-width:4.5rem;opacity:.8}.ioTimelineKind{color:var(--io-gold,#d6b15e)}
 .ioTripActs{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-start}.ioTripOffer{flex:1 1 15rem;min-width:0}.ioTripOffer>button{width:100%}.ioTripOffer .ioNote{margin:.3rem 0 0;font-size:.9em}.ioTripOutcome{margin:.6rem 0}
 .ioTownTravelling .ioTownHead>h3,.ioTownTravelling .ioCinematic,.ioTownTravelling .ioTownContext{display:none!important}`;
 export function enhance(ctx) {
@@ -950,7 +1037,8 @@ export function enhance(ctx) {
   const market = sectionOf(main, 'Market'); if (market) { marketCards(wrapped, market); productionControls(wrapped, market); }
   const trading = sectionOf(main, 'Trading houses') ?? market; if (trading) commerceControls(wrapped, trading);
   const guilds = sectionOf(main, 'Guilds & contracts') ?? sectionOf(main, 'Professions'); if (guilds) { institutionControls(wrapped, guilds); livelihoodControls(wrapped, guilds); knowledgeControls(wrapped, guilds); }
-  const family = sectionOf(main, 'Family'); if (family) { familyLinkRows(wrapped, family); familyGrantControls(wrapped, family); }
+  const family = sectionOf(main, 'Family'); if (family) { householdCards(wrapped, family); familyLinkRows(wrapped, family); familyGrantControls(wrapped, family); }
+  const chronicle = sectionOf(main, 'Family chronicles'); if (chronicle) familyChronicleList(wrapped, chronicle);
   const people = sectionOf(main, 'People of the realm') ?? sectionOf(main, 'Family'); if (people) societyControls(wrapped, people);
   const realm = sectionOf(main, 'Governance') ?? sectionOf(main, 'Realm'); if (realm) rulerControls(wrapped, realm);
   const notes = {'Succession and councils': 'Claims need a bloodline tie to a realm’s ruling house; allegiance requests need a lord who will accept you. Unavailable choices explain why when pressed.',
