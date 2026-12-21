@@ -17,7 +17,7 @@
 
 ## 0. Answer in one paragraph
 
-**On these two gaps, acquisition saves about 9 / 18 / 31 h at no cost and without accounts (Path 1). It does not move the 210 h estimate much.**
+**On these two gaps, acquisition saves about 8.5 / 17 / 29 h at no cost and without accounts (Path 1). It does not move the 210 h estimate much.**
 
 - No free asset with a web-and-TV licence reaches Board C (cinematic close-up) for a stone gatehouse.
 - No free asset with a web-and-TV licence provides a horse with rider clips.
@@ -192,8 +192,8 @@ Ranks 1, 2, 5, 6, 7 and 9 need no account. Ranks 3, 4 and 8 depend on a decision
 
 **Saved (ESTIMATE):**
 - G1: 4 / 7.5 / 12 (A1, A2, A5)
-- G7: 5 / 11 / 19 (B1, B3, procedural rider, B4 if it arrives; without B4: 4 / 8 / 14)
-- **Total: ≈ 9 / 18 / 31 h** (the sum of the rank 1, 2, 5, 6, 7 and 9 rows; no account needed)
+- G7: 4.5 / 10 / 17 (B1, B3, procedural rider, B4 if it arrives; without B4: 3.5 / 7 / 12)
+- **Total: ≈ 8.5 / 17 / 29 h** (B1 revised down after the audit) (the sum of the rank 1, 2, 5, 6, 7 and 9 rows; no account needed)
 
 **Remaining work after adoption (ESTIMATE):**
 - **G1 ≈ 26 / 37 / 58 h:**
@@ -202,7 +202,7 @@ Ranks 1, 2, 5, 6, 7 and 9 need no account. Ranks 3, 4 and 8 depend on a decision
   - 20 m curtain module, 48-segment drum tower, Poly Haven material swap;
   - LOD1 bake;
   - captures for the artistic gate.
-- **G7 ≈ 25 / 34 / 51 h:**
+- **G7 ≈ 25.5 / 35 / 53 h:**
   - Rigify horse on the Lyndon mesh, decimated to ≤ 5k;
   - re-weighting;
   - hand-keyed walk, trot and canter (gallop optional);
@@ -216,7 +216,7 @@ Ranks 1, 2, 5, 6, 7 and 9 need no account. Ranks 3, 4 and 8 depend on a decision
 
 **What it adds to Path 1.** A3 CC0 scans (Menlo gate, Roscommon gate jamb, Renvyle) baked into stone trims, and B5 abhayexe as LOD1 or placeholder after visual approval.
 - Extra saving: **+3 / 7 / 14 h**.
-- **Total ≈ 12 / 25 / 45 h**.
+- **Total ≈ 11.5 / 24 / 43 h**.
 - Each CC-BY item adds a credits entry (attribution plan, §1).
 - The account itself costs nothing, but the standing brief forbids sign-ups, so this needs Nicholas.
 
