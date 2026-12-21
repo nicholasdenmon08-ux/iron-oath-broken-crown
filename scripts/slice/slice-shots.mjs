@@ -72,7 +72,7 @@ const shot = async (name, extra = null) => { const file = join(out, name + '.jpg
 // The server's own truth for the player, on the same day: /state (the region they are in and its weather; the
 // road-encounter dialogue reads exactly this) and, while travelling, /travel/scene (the region under the party).
 let truth = async () => null;
-const report = {lane: 27, round: '27d-r5', consistency: [], mismatches: [], status: 'PROVISIONAL \u2014 not accepted (engineering capture; art approval Merlin/Rowan, final acceptance Nicholas)', build: BUILD, viewport: [W, H, DPR], phone: PHONE, uncapped: UNCAPPED, runs: [], shots: [], console: log, fixture: null};
+const report = {lane: 27, round: '27c', consistency: [], mismatches: [], roundNote: '27d-r5', status: 'PROVISIONAL \u2014 not accepted (engineering capture; art approval Merlin/Rowan, final acceptance Nicholas)', build: BUILD, viewport: [W, H, DPR], phone: PHONE, uncapped: UNCAPPED, runs: [], shots: [], console: log, fixture: null};
 
 const fixture = await createFixture({root: here, log: (k, v) => console.log('fixture', k, JSON.stringify(v).slice(0, 300))});
 const call = (p, b) => fixture.call(p, b ? {body: b} : {});

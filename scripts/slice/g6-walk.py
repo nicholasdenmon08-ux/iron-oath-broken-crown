@@ -23,6 +23,29 @@ for u, s in (('l', 'L'), ('r', 'R')):
     U2G.update({'clavicle_' + u: 'shoulder_' + s, 'upperarm_' + u: 'arm_upper_' + s, 'lowerarm_' + u: 'arm_lower_' + s,
                 'hand_' + u: 'palm_' + s, 'thigh_' + u: 'leg_upper_' + s, 'calf_' + u: 'leg_lower_' + s, 'foot_' + u: 'foot_' + s})
 
+# Round 5 (#27d, Rowan: "no crouched, bent-knee walk"): the retargeted UAL walk leaned the G6 torso 14-17 degrees
+# forward (G6 idle -2, run 7) and dropped the pelvis up to 5% of hip height, which read as a crouch. The torso chain
+# (pelvis, torso) is turned upright about the body's lateral axis so the mean pelvis-to-head lean over the cycle is
+# LEAN_DEG forward (a natural walking lean), and the pelvis bob is scaled by BOB. Legs, arms and head keep their own
+# world rotations from the source (they are keyed in world space), so the stride itself is unchanged.
+UPRIGHT_BONES = ('pelvis', 'torso')
+LEAN_DEG, BOB = 4.0, 0.6
+
+
+def lean(arm, act, fr, fwd):
+    sc = bpy.context.scene
+    set_action(arm, act)
+    acc, n = Vector((0, 0, 0)), 0
+    for f in range(fr[0], fr[1] + 1):
+        sc.frame_set(f)
+        acc += (wh_pose(arm, 'head') - wh_pose(arm, 'pelvis')).normalized(); n += 1
+    d = (acc / n).normalized()
+    return d, math.degrees(math.atan2(d.dot(fwd), d.z))
+
+
+def wh_pose(arm, b):
+    return arm.matrix_world @ arm.pose.bones[b].head
+
 
 def import_glb(path):
     before, acts = set(bpy.data.objects), set(bpy.data.actions)
@@ -57,7 +80,7 @@ def depth(b):
     return 0 if b.parent is None else 1 + depth(b.parent)
 
 
-def retarget(srcA, dst, act, name):
+def retarget(srcA, dst, act, name, upright=None, bob=1.0):
     sc = bpy.context.scene
     set_action(srcA, act)
     set_action(dst, None)
@@ -84,9 +107,11 @@ def retarget(srcA, dst, act, name):
             delta = Ms.to_quaternion() @ Rs.to_quaternion().inverted()
             Rd = dw @ dst.data.bones[dn].matrix_local
             rot = delta @ corr[dn] @ Rd.to_quaternion()
+            if upright is not None and dn in UPRIGHT_BONES:
+                rot = upright @ rot
             dpb = dst.pose.bones[dn]
             if dn == 'pelvis':  # in place: only the vertical bob, scaled by hip height
-                loc = Rd.translation + Vector((0, 0, (Ms.translation.z - Rs.translation.z) * scale))
+                loc = Rd.translation + Vector((0, 0, (Ms.translation.z - Rs.translation.z) * scale * bob))
             else:
                 loc = (dw @ dpb.matrix).translation
             dpb.matrix = dw.inverted() @ Matrix.LocRotScale(loc, rot, Vector((1, 1, 1)))
@@ -133,7 +158,7 @@ LOADOUT = {'male': ['human_male_head_default', 'human_male_heavy_armor', 'human_
                     'wep_shield_old', 'wep_main_hand_sword_old', 'wep_two_handed_sword'],
            'female': ['human_female_head_default', 'human_female_heavy_armor', 'human_female_heavy_boots', 'human_female_heavy_gloves', 'human_female_heavy_helmet',
                       'wep_shield_old', 'wep_main_hand_sword_old', 'wep_two_handed_sword']}
-KEEP = ('_idle', '_run')
+KEEP = ('_idle', '_run', '_idle_combat_main_hand_melee', '_idle_combat_two_handed_melee')  # round 5: the authored grips
 
 
 def prune_loadout(sex, garm, gobjs, gacts, tmp):
@@ -172,7 +197,16 @@ for name in names:
     uf = math.copysign(1, (wh(uarm, 'ball_l') - wh(uarm, 'foot_l')).y)
     if gf != uf:
         uarm.rotation_mode = 'XYZ'; uarm.rotation_euler.z += math.pi; bpy.context.view_layer.update()
-    act, fr, mapped, rested = retarget(uarm, garm, walk, 'human_%s_walk' % sex)
+    act, fr, mapped, rested = retarget(uarm, garm, walk, 'human_%s_walk' % sex, bob=BOB)
+    fwd = (wh(garm, 'toes_L') - wh(garm, 'foot_L')); fwd.z = 0; fwd.normalize()
+    d0, lean0 = lean(garm, act, fr, fwd)
+    target = (Vector((0, 0, 1)) * math.cos(math.radians(LEAN_DEG)) + fwd * math.sin(math.radians(LEAN_DEG))).normalized()
+    side = fwd.cross(Vector((0, 0, 1))).normalized()
+    d0p = (d0 - side * d0.dot(side)).normalized()  # sagittal component only: no sideways tilt is introduced
+    upright = d0p.rotation_difference(target)
+    bpy.data.actions.remove(act)
+    act, fr, mapped, rested = retarget(uarm, garm, walk, 'human_%s_walk' % sex, upright=upright, bob=BOB)
+    _, lean1 = lean(garm, act, fr, fwd)
     for o in uobjs:
         bpy.data.objects.remove(o, do_unlink=True)
     for a in uacts:
@@ -180,7 +214,7 @@ for name in names:
     set_action(garm, None)
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, name), export_format='GLB', export_image_format='AUTO', export_extras=True,
                               export_animations=True, export_animation_mode='ACTIONS', export_skins=True, export_yup=True)
-    report['files'][name] = {'actions': [a.name for a in bpy.data.actions], 'frames': fr, 'mappedBones': mapped, 'restBones': rested, 'facingFlip': gf != uf, **({'loadoutMeshes': kept} if kept else {})}
+    report['files'][name] = {'actions': [a.name for a in bpy.data.actions], 'frames': fr, 'mappedBones': mapped, 'restBones': rested, 'facingFlip': gf != uf, 'leanDeg': {'before': round(lean0, 2), 'after': round(lean1, 2), 'target': LEAN_DEG}, 'bob': BOB, **({'loadoutMeshes': kept} if kept else {})}
     print('G6WALK', name, json.dumps(report['files'][name]))
 json.dump(report, open(os.path.join(out, 'walk-report.json'), 'w'), indent=1)
 print('G6WALK_DONE', json.dumps(report.get('speed')))

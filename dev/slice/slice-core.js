@@ -462,7 +462,7 @@ export function bannerPlan(arms, w = 1, h = 1) {
 }
 
 // ---------- round 5 (#27d): equipment grips on the G6 sockets ----------
-const RELAXED_GRIPS = {wep_shield_old: [0.04756, 0.41064, 0.5595, 0.71838], wep_main_hand_sword_old: [-0.62354, -0.66892, -0.35922, -0.18628]}; // grip-fit.mjs output (PLACEHOLDER)
+const RELAXED_GRIPS = {wep_shield_old: [0.09574,0.47195,0.55319,0.67976], wep_main_hand_sword_old: [-0.62354,-0.66892,-0.35922,-0.18628]}; // scripts/slice/grip-fit.mjs on slice27d-g6-walk-r5/g6_male_loadout.glb (shield splay 10 deg); worst clipping over idle + 16 walk frames: shield 1, sword 0 body vertices
 // System G6 authored its palm sockets (wep_pos_R / wep_pos_L) for its combat idles. In the relaxed idle, the walk and
 // the run the same socket points the one-handed sword straight ahead like a lance and lays the shield flat like a
 // plank (Rowan: "edge-on like a plank"). scripts/slice/grip-fit.mjs derives a RELAXED socket-local rotation per item,
