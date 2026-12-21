@@ -133,4 +133,5 @@ Rowan approved this reversible visual follow-up (mailbox 7905164347). It is disp
   - hedges are broken and uneven along their length, and lighter.
 
   The cache keys are now `raster.png?v=8` and `raster-tile ?v=5`. This was checked offline with `paintExtent` at detail-tile resolution, not yet in a browser.
-- **Coast staircase.** The painted coast in both the tiles and the raster is smooth when rendered offline. The staircase seen at local zoom therefore comes from a client overlay; the realm tint is ruled out because it was masked and looked identical. The open candidates are the season ground layer's raster sea mask and the DEM hillshade. This needs one more capture to settle.
+- **Coast staircase: resolved.** The verification batch's `--diag` shots narrowed the staircase to `terrainDetail`. It came from the binary land/sea test at detail-tile resolution, seen overzoomed or far off in a tilted view. Hiding the season ground, the hillshade/snowline, the tint or the coast lines did not remove it. The fix (`atlas-tiles.js`, TILE_VERSION 2, `raster-tile ?v=6`) anti-aliases shore pixels with four sub-samples; inland pixels are unchanged.
+- **Names on a slow phone.** After a jump, the placed symbols can still belong to the previous view. `applyZoomBand` now retries every 500 ms, up to 8 times, and does one more check when the map goes idle.
