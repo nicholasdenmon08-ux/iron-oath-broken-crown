@@ -115,13 +115,20 @@ function summarise(w, start, goal, steps, mode, party) {
   for (const r of regions) { const q = w.regions[r]; if ((q?.banditStrength ?? 0) > 40) risks.push({kind: 'bandits', text: 'Bandits reported on the roads of ' + q.name}); if (q?.weather?.travel < 100) risks.push({kind: 'weather', text: (q.weather.condition ?? 'Weather') + ' slows travel in ' + q.name}); }
   for (let i = 1; i < regions.length; i++) if (hostile(w, regions[i - 1], regions[i])) risks.push({kind: 'hostile-border', text: 'The border into ' + w.regions[regions[i]].name + ' is at war'});
   const main = Object.entries(classes).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'road';
+  // Straight-line distance and compass heading, so a winding road can be shown and explained, not hidden.
+  const straight = Math.hypot(to.x - from.x, to.y - from.y), detour = straight > 0 ? length / straight : 1;
   return {
     model: TRAVEL_MODEL_VERSION, mode, from: start, to: goal, fromName: w.geography.places[start]?.name, toName: w.geography.places[goal]?.name,
     days, food, toll, length: Math.round(length * 10) / 10, mainRoad: main, via: [start, ...steps.map(s => s.forward ? s.e.b : s.e.a)],
     crossings, passes: notes.passes.length, highestPass: notes.passes.length ? Math.max(...notes.passes) : 0, regions, risks,
     edges: steps.map(s => s.e.i), endpoints: [[from.x, from.y], [to.x, to.y]],
+    straight: Math.round(straight * 10) / 10, detour: Math.round(detour * 100) / 100, heading: compass(to.x - from.x, to.y - from.y),
   };
 }
+
+// Compass point of a displacement in world coordinates (x grows east, y grows south on the atlas).
+const POINTS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
+export function compass(dx, dy) { return dx || dy ? POINTS[((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8] : null; }
 
 // Kingdom seat used when an army marches "to a kingdom": the place its ruler holds court, else its first city.
 export function seatOf(w, regionId) {

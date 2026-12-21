@@ -12,6 +12,11 @@ export function routeChips(r) {
     c.ford ? chip('ford', c.ford, c.ford === 1 ? 'ford' : 'fords') : null, c.ferry ? chip('ferry', c.ferry, c.ferry === 1 ? 'ferry' : 'ferries') : null,
     r.passes ? chip('pass', r.highestPass + ' m', r.passes === 1 ? 'pass' : 'passes', 'warn') : null].filter(Boolean);
 }
+// A road much longer than the straight line is a detour: say so, and say which way it goes.
+export function detourNote(r) {
+  if (!r || r.local || !(r.detour >= 1.6)) return null;
+  return 'The road winds: about ' + (Math.round(r.detour * 10) / 10) + ' times the straight-line distance' + (r.waypoints?.length ? ', by way of ' + r.waypoints.join(', ') : '') + ', because no shorter road joins the two.';
+}
 const showOnAtlas = geometry => window.dispatchEvent(new CustomEvent('io:route-preview', {detail: geometry ?? null}));
 
 // opts: {to, name, mode: 'foot'|'army', api(path, body?), done()}
@@ -25,7 +30,8 @@ export async function confirmTravel({to, name, mode = 'foot', api, done}) {
   const r = p.route;
   box.setBody(consequence({
     chips: r ? routeChips(r) : [],
-    notes: r ? ['From ' + r.from + ' to ' + r.to + (r.kingdoms?.length > 1 ? ', through ' + r.kingdoms.join(' and ') : '') + '.',
+    notes: r ? ['From ' + r.from + ' to ' + r.to + (r.heading && !r.local ? ', heading ' + r.heading : '') + (r.kingdoms?.length > 1 ? ', through ' + r.kingdoms.join(' and ') : '') + '.',
+      ...(detourNote(r) ? [detourNote(r)] : []),
       r.local ? 'Inside the same settlement: you are there at once, the day does not pass.' : mode === 'army' ? 'Your soldiers march with you; provisions are taken when you set out.' : 'Provisions are taken when you set out; you arrive in ' + plural(r.days, 'day') + ' if nothing delays you.'] : [],
     risks: r?.risks ?? [], why: p.ok ? null : p.why}));
   box.setActions([{label: 'Cancel', close: true}, {label: mode === 'army' ? 'Give the order' : r?.local ? 'Walk there' : 'Set out', primary: true, disabled: !p.ok, why: p.why,
