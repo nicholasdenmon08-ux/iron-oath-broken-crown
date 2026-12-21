@@ -159,3 +159,34 @@ Mounted-rider clips are the one place where acquisition changes the result, beca
   - Every purchase and the Town House are baked-only; the live corridor stays on our recipes.
   - The Unreal-only packs, though better rated, add export friction.
   - CODEMA stays excluded.
+
+---
+
+## 5. Civilian characters (villagers, merchants, named non-combatants)
+
+**At sprite size:** what reads is the silhouette (hood, apron, skirt length, hat), clothing colour blocks, skin tone and hair shape (including **Stevenson locs**, a canon requirement), posture and gait.
+
+**Why the adapt path matters most here.**
+- Civilians need **many variants** and **named people** (benchmark G9: 10 / 16 / 30 h).
+- They must share one rig with the UAL clips.
+- Named minors must never be depicted.
+- Purchased packs give few variants per dollar, and none provide locs.
+
+| Path | Candidate (preview) | Price and contents | (a) Baked | (b) Live | Fit (close-up / sprite size) | Rig, animation, customisation | Mobile live (`npc` ≤ 3k, `hero` ≤ 12k) | Hours vs custom |
+|---|---|---|---|---|---|---|---|---|
+| Buy | **General Rabbit, "Modular Medieval NPC – Male – MetaHuman-compatible"**: https://www.fab.com/listings/9b168f0e-afa1-42d9-a3b7-fd1aaeeb750d | $159.99 / $499.99. QUOTED: "8 Unique Cloth Meshes 6 Unique Pants Meshes 4 Unique Shoe Meshes 4 Unique Head Meshes 3 Hair Styles … easy recoloring … NoAI". Blender, FBX; 1.9 GB; ★5.0 from 2 ratings. | ✅ | ⚠️ written permission | Realistic peasant and merchant silhouettes; **male only**; no locs | Built for the MetaHuman body, so refitting the clothing to MPFB takes 15–25 h. **The licence position on MetaHuman bodies outside Unreal is unverified; use only the clothing meshes.** | Heavy (MetaHuman-grade) | 25–40 h; saves little against MPFB for variety |
+| Buy | Dimentrius3dArtist, "Medieval peasant": https://www.fab.com/listings/5a380cae-b661-4cdc-8b77-dcbc366ae81f | $19.99 / $29.99. QUOTED: "Original design (noAI). Support UE5 skeleton … 93 blend shapes … Number of Animations: 27 … Vertex counts of characters: 17314 … armor x4090 body x4090". FBX and Unreal. | ✅ | ⚠️ | One peasant man, with 27 clips (mostly combat) | UE5 skeleton; UAL mapping is routine (4–8 h) | 17k verts → `npc` 3k is a large cut | 8–14 h for **one** baked peasant variant |
+| Buy | Atlant Games, "ROG Modular Medieval Accessories and Robes": https://www.fab.com/listings/0b3c5cba-48aa-4faa-a66e-27b8345e0452 (plus the ROG Clothing pack, $199.99) | $199.99; ★4.74 from 58 ratings; "cloaks, robes and heraldry"; **Unreal only**; 4.7 GB. A free "Scout Base Set" exists. | ✅ | ⚠️ | High-quality realistic medieval clothing | Unreal-only and fitted to their bodies: export plus refit 20–35 h | Heavy | Not preferred (price, engine) |
+| Buy | Rebel Front Studios, "Medieval Peasant Villager Character Bundle 1/2" ($89.99 each); Polyphoria "Medieval Villager Vol. 1" ($169.99, ★2.0) | MetaHuman-only | ✅ | ⚠️ / unverified (MetaHuman terms) | Realistic | MetaHuman pipeline only | Heavy | Rejected (MetaHuman lock-in, unverified terms) |
+| Free | Sketchfab CC-BY: "Girl with clothes. Worker set" (cattleya, 2,469 faces, 1 clip): https://sketchfab.com/3d-models/4cf10e2dde6d4b12b6dccd25a4cf3b77; chambersu1996 "linen tunic" / "wool tunic" garments (~31–43k faces) | $0 | ✅ credit | ✅ credit | Stylised or unverified; garments are fitted to another body | Refit needed | ✅ (worker set) | Needs a free Sketchfab account; low value |
+| Adapt | **MPFB2 + MakeHuman CC0 system assets** (african skins young, middle-aged and old; `afro01`), **Skins 02** (Mindfront middle-aged African male), **Suits 02** (monk robes ×4, Viking tunic, pants, boots), **CC-BY packs** (medieval boots, asymmetric tunic and sash, peasant blouse, ladies' apron) + **in-house locs generator** + UAL1 clips + House colours | $0; review #20 rows 5, 6, 10, 12, 4 | ✅ | ✅ (CC-BY credits) | Sprite-grade now. Realistic enough at 96 × 128. Close-up faces are the limit. | **Native MPFB `game_engine` rig; UAL1 already retargeted**; unlimited variants; locs satisfy canon | ✅ (MPFB proxies) | **10 / 16 / 30 h** for named people (G9), plus **16–24 h** for the locs generator |
+| Adapt | Quaternius Universal Base Characters and Modular Outfits (CC0) | $0 | ✅ | ✅ | Stylised: off-style | Own rig ≠ MPFB | ✅ | Rejected |
+| Custom | Hand-modelled civilians and clothing | $0 | ✅ | ✅ | — | — | ✅ | ~20–40 h per outfit family (cloth is the cost, as lane #9 found) |
+
+**Recommendation: civilians.**
+- **Adapt:** MPFB plus the MakeHuman CC0 and CC-BY clothing, the locs generator and UAL1. It is the only path that gives many variants and named people on one rig, keeps Stevenson locs in canon, and is clean for both baked and live use.
+- **No purchase recommended.**
+  - If Nicholas wants realistic close-up clothing for portraits, the General Rabbit kit ($159.99) is the best Blender-ready option. It is male only, its clothing needs refitting, and its MetaHuman body terms are unverified, so it is baked-only and **not** worth the price for sprites.
+- **Trade-offs:**
+  - MPFB faces and cloth fall short of cinematic quality in close-up.
+  - Every purchase is baked-only and fitted to another body.
