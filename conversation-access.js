@@ -25,8 +25,15 @@ export const TALK_TRUST = 25;
 export const UNREST_REFUSE = 70;
 // Fealty grievance: the same thresholds rebellion.js uses for a vassal to turn rebel.
 const GRIEVANCES = 2, GRIEVANCE_LOYALTY = 30;
-// Rebels and sworn rivals will still speak with someone they trust this much.
-const HOSTILE_PARLEY = 60;
+// Parley (owner, 2026-12-20: enemy parley is context-dependent; 60 is the tested proposal). A rebel against you,
+// or someone whose realm is at war with yours, will still parley, guardedly, with someone they personally trust
+// this much. Sworn rivals are not refused at all: they talk in the guarded tier.
+export const HOSTILE_PARLEY = 60;
+// Loyalty of a region you hold authority in, at or below which its people refuse you (PROVISIONAL, owner
+// 2026-12-20: unrest, legitimacy and loyalty all affect access to a lord; scripts/lord-access-sim.mjs reports
+// how often these thresholds refuse on seeded worlds). Legitimacy is the lordship record itself: oath, holding,
+// crown or household; a renounced oath or a rebel coalition is no legitimacy at all (the 'rebel' relation).
+export const LOYALTY_REFUSE = 25;
 // Privileged requests keep trust gates; rank never lowers them. The values mirror the systems that act on
 // them (employment.js MIN_TRUST, relationships.js FRIEND_TRUST and INTRODUCER_TRUST, intelligence.js agent
 // recruitment at 50); tests/conversation-access.test.js checks they stay in step.
@@ -87,7 +94,8 @@ export function unrestFor(w, a, b, rel) {
   const holdsHere = rel.relation === 'subject' || r.owner === a.id || high &&
     Object.values(w.geography?.places ?? {}).some(p => p.region === r.id && (p.owner === a.id || p.governor === a.id)) ||
     Object.values(w.fiefdoms ?? {}).some(f => f.regionId === r.id && f.lords?.includes(a.id));
-  return {region: r.id, regionName: r.name ?? r.id, level, high, relevant: high && holdsHere, holdsHere};
+  const loyalty = Number.isFinite(r.loyalty) ? r.loyalty : 50;
+  return {region: r.id, regionName: r.name ?? r.id, level, high, relevant: high && holdsHere, holdsHere, loyalty, disloyal: holdsHere && loyalty <= LOYALTY_REFUSE};
 }
 
 // How they address you and how much deference they show (0-100): rank, legitimacy (a real lordship record),
@@ -95,7 +103,8 @@ export function unrestFor(w, a, b, rel) {
 function registerOf(w, a, b, rel, unrest) {
   const region = w.regions?.[b.regionId], ruler = region?.owner === a.id;
   const deference = clamp(50 + (rankOf(a) - rankOf(b)) * 12 + Math.min(15, (a.renown ?? 0) / 10) +
-    (rel.relation === 'subject' ? 20 : rel.relation === 'liege' ? -20 : rel.relation === 'rebel' ? -40 : 0) - (unrest.high && unrest.holdsHere ? 15 : 0));
+    (rel.relation === 'subject' ? 20 : rel.relation === 'liege' ? -20 : rel.relation === 'rebel' ? -40 : 0) - (unrest.high && unrest.holdsHere ? 15 : 0) +
+    (unrest.holdsHere ? Math.round(((unrest.loyalty ?? 50) - 50) / 5) : 0));
   const address = {subject: ruler ? 'Your Grace' : 'my liege', liege: 'my sworn one', 'fellow-noble': 'my peer', citizen: rankOf(a) > rankOf(b) ? 'your honour' : 'neighbour',
     foreign: 'traveller', 'foreign-lord': rankOf(a) >= 3 ? 'my peer from abroad' : 'stranger', rebel: rankOf(a) >= 3 ? 'my former lord' : 'you'}[rel.relation];
   return {register: rel.relation, address, deference: Math.round(deference)};
@@ -112,9 +121,14 @@ export function conversationAccess(w, viewerId, otherId, opts = {}) {
   if (a.age < 18 || b.age < 18 || a.provisionalAge === true || b.provisionalAge === true)
     return {allowed: false, tier: 'refused', code: 'minor', reason: 'Conversations with minors are not available'};
   const name = b.name, trust = Math.round(trustIn(b, viewerId)), rel = relationOf(w, a, b, opts), unrest = unrestFor(w, a, b, rel);
-  const base = {relation: rel.relation, lordship: rel.lordship.map(l => l.text), trust, unrest: {region: unrest.region, regionName: unrest.regionName, level: unrest.level, high: unrest.high, relevant: unrest.relevant}, ...registerOf(w, a, b, rel, unrest)};
-  const done = (allowed, tier, code, reason, needed = null) => ({allowed, tier, code, reason, needed, ...base, privileged: privilegedSummary(w, a, b, rel, trust, allowed)});
+  const base = {relation: rel.relation, lordship: rel.lordship.map(l => l.text), trust, unrest: {region: unrest.region, regionName: unrest.regionName, level: unrest.level, high: unrest.high, relevant: unrest.relevant, loyalty: unrest.loyalty}, ...registerOf(w, a, b, rel, unrest)};
   const rival = b.relationships?.[viewerId]?.bond === 'rival';
+  // a sworn rival talks, but never more openly than guarded (owner, 2026-12-20)
+  const done = (allowed, tier, code, reason, needed = null) => {
+    if (allowed && rival && tier !== 'guarded') { tier = 'guarded'; reason += ' They regard you as a rival and stay guarded.'; }
+    else if (allowed && rival) reason += ' They regard you as a rival.';
+    return {allowed, tier, code, reason, needed, ...base, rival, privileged: privilegedSummary(w, a, b, rel, trust, allowed)};
+  };
 
   // Players and Rowan: consent (checked by the caller) plus the long-standing trust gate; rank and realm do
   // not compel another person (or Rowan) to talk.
@@ -123,16 +137,18 @@ export function conversationAccess(w, viewerId, otherId, opts = {}) {
     return done(true, 'conversation', 'consent', name + ' will talk if they agree to.', TALK_TRUST);
   }
   // Hostility that is about you.
-  if (rel.relation === 'rebel' && trust < HOSTILE_PARLEY)
-    return done(false, 'refused', 'rebel', name + ' has renounced your authority and will not speak with you' + (a.rank >= 3 ? ' while they stand against you' : '') + '.', HOSTILE_PARLEY);
-  if (realmsAtWar(w, a, b) && trust < HOSTILE_PARLEY)
-    return done(false, 'refused', 'war', name + ' will not speak with someone from ' + a.realm + ' while ' + b.realm + ' and ' + a.realm + ' are at war.', HOSTILE_PARLEY);
-  if (rival && trust < TALK_TRUST)
-    return done(false, 'refused', 'rival', name + ' regards you as a rival and turns away.', TALK_TRUST);
+  if (rel.relation === 'rebel')
+    return trust < HOSTILE_PARLEY ? done(false, 'refused', 'rebel', name + ' has renounced your authority and will not speak with you' + (a.rank >= 3 ? ' while they stand against you' : '') + '.', HOSTILE_PARLEY)
+      : done(true, 'guarded', 'parley', name + ' stands against your authority, but trusts you enough to parley.', HOSTILE_PARLEY);
+  if (realmsAtWar(w, a, b))
+    return trust < HOSTILE_PARLEY ? done(false, 'refused', 'war', name + ' will not speak with someone from ' + a.realm + ' while ' + b.realm + ' and ' + a.realm + ' are at war.', HOSTILE_PARLEY)
+      : done(true, 'guarded', 'parley', b.realm + ' and ' + a.realm + ' are at war, but ' + name + ' trusts you enough to parley.', HOSTILE_PARLEY);
   // Unrest that is about you: your rule, or your own vassal's grievances.
   const oath = w.fealty?.[b.id];
   if (rel.relation === 'subject' && oath?.lord === viewerId && (oath.grievances ?? 0) >= GRIEVANCES && (oath.loyalty ?? 100) <= GRIEVANCE_LOYALTY)
     return done(false, 'refused', 'grievance', name + ' has unanswered grievances against you (' + oath.grievances + ') and will not speak until they are addressed.');
+  if (unrest.disloyal)
+    return done(false, 'refused', 'loyalty', 'Loyalty in ' + unrest.regionName + ' has fallen to ' + unrest.loyalty + ', and you hold authority here: ' + name + ' will not talk with you until you win the people back.');
   if (unrest.relevant)
     return done(false, 'refused', 'unrest', 'Unrest in ' + unrest.regionName + ' runs high (' + unrest.level + '), and you hold authority here: ' + name + ' blames those who rule and will not talk with you until it eases.');
   const unrelated = unrest.high ? ' Unrest runs high in ' + unrest.regionName + ', but ' + name + ' does not hold you to blame.' : '';
