@@ -9,7 +9,7 @@ import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_IC
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
 import {mountRerouteBanner} from './reroute-banner.js?v=1';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=20';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=21';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
 import {styleFor} from './regional-styles.js?v=2';
 import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=1';

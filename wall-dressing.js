@@ -16,7 +16,7 @@
 //  - civic: names the town hall only (no hall dressing is drawn; the window banners and roof flag were dropped).
 // TOWER_GAP: the baked tower sprite is 123 world px wide and a tile along a run moves 32 px across the screen, so
 // towers closer than 123 / 32 = 3.84 tiles overlap on screen.
-export const SETBACK = .5, TOWER_R = 1.2, FLANK = .95, TOWER_GAP = 3.9, GATE_ZONE = 2.5, WALL_HALF = .4, CLEAR = .1;
+export const SETBACK = .5, TOWER_R = 1.2, FLANK = .95, FLANK_SLIDE = 1.5, TOWER_GAP = 3.9, GATE_ZONE = 2.5, WALL_HALF = .4, CLEAR = .1;
 export const MIN_TOWER_GAP = TOWER_GAP;
 
 const sideOf = (run, [c0, r0, c1, r1]) => run.a[1] === run.b[1] ? (run.a[1] === r0 ? 'n' : 's') : (run.a[0] === c0 ? 'w' : 'e');
@@ -44,13 +44,19 @@ export function wallDressing(L) {
     return {run: g.i, side: g.side, lo, hi, centre: pointOn(g.side, (lo + hi) / 2), out: OUT[g.side]};
   });
   const corners = [[c0 - S, r0 - S], [c1 + S, r0 - S], [c1 + S, r1 + S], [c0 - S, r1 + S]].map(p => ({at: p, role: 'corner'}));
-  const flankers = gates.flatMap(g => [{at: pointOn(g.side, g.lo - FLANK), role: 'gate', side: g.side}, {at: pointOn(g.side, g.hi + FLANK), role: 'gate', side: g.side}]);
-  const fixed = [...corners, ...flankers];
   const clearOfHouses = p => fp.every(([x0, y0, x1, y1]) => rectDist(p, x0, y0, x1, y1) >= TOWER_R + CLEAR);
+  // a corner or flanker is never drawn on a house (some forts have a house over the wall line): a flanker slides
+  // away from its gate, up to FLANK_SLIDE tiles, and is otherwise skipped; a corner tower on a house is skipped
+  const dropped = [];
+  const flankers = gates.flatMap(g => [[g.lo - FLANK, -1], [g.hi + FLANK, 1]].map(([t0, dir]) => {
+    for (let k = 0; k * .25 <= FLANK_SLIDE + 1e-9; k++) { const p = pointOn(g.side, t0 + dir * k * .25); if (clearOfHouses(p)) return {at: p, role: 'gate', side: g.side}; }
+    dropped.push(pointOn(g.side, t0)); return null;
+  }).filter(Boolean));
+  const fixed = [...corners.filter(c => clearOfHouses(c.at) || (dropped.push(c.at), false)), ...flankers];
   const inGateZone = (side, t) => gates.some(g => g.side === side && t > g.lo - FLANK - GATE_ZONE - 1e-6 && t < g.hi + FLANK + GATE_ZONE + 1e-6);
   const clearOfGates = (side, t) => gates.every(g => g.side !== side || t < g.lo - FLANK - TOWER_GAP + 1e-6 || t > g.hi + FLANK + TOWER_GAP - 1e-6);
   const spaced = (p, list) => list.every(o => Math.hypot(o.at[0] - p[0], o.at[1] - p[1]) >= TOWER_GAP - 1e-6);
-  const towers = [...fixed], moved = [], dropped = [], merged = [];
+  const towers = [...fixed], moved = [], merged = [];
   const cornerSet = new Set([[c0, r0], [c1, r0], [c1, r1], [c0, r1]].map(p => p.join(',')));
   for (const t of W.towers) {
     if (cornerSet.has(t.join(','))) continue;

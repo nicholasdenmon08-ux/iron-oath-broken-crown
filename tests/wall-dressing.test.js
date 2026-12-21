@@ -178,3 +178,22 @@ test('gates: at most 2 flank towers in each gate area and no drawn tower within 
   }
   assert.ok(n >= 100, 'walled towns checked: ' + n);
 });
+
+// Lane 34b follow-up: corner and gate-flank towers are never drawn on a house that already overlaps the wall line
+// (Castle Elderwoodgate and Castle Windenhaven got one more overlap than the plain layout). Per town, never worse.
+test('forts: no walled town has more wall/tower/house intersections than its plain layout', () => {
+  const me = Object.values(world.actors).find(a => a.alive && a.age >= 25);
+  let n = 0, before = 0, after = 0; const worse = [];
+  for (const id of Object.keys(world.geography.places)) {
+    let vv; try { vv = settlementView(world, me.id, id); } catch { continue; } if (!vv?.place) continue;
+    const LL = isoLayout(vv, settlementMap(vv)), W = LL.walls; if (W?.kind !== 'curtain' || W.low) continue; n++;
+    const towersBefore = JSON.stringify(W.towers);
+    const [c0, r0] = W.rect, side = r => r.a[1] === r.b[1] ? (r.a[1] === r0 ? 'n' : 's') : (r.a[0] === c0 ? 'w' : 'e');
+    const b = dressingReport(LL, {towers: W.towers.map(at => ({at})), runs: W.runs.map((r, i) => ({...r, i, side: side(r)}))}).issues.length, a = dressingReport(LL).issues.length;
+    before += b; after += a; if (a > b) worse.push(id + ' ' + b + ' -> ' + a);
+    assert.equal(JSON.stringify(W.towers), towersBefore, id + ': world towers untouched');
+  }
+  assert.equal(n, 384, 'every seeded walled town checked');
+  assert.deepEqual(worse, [], 'no town worse than its plain layout');
+  assert.ok(after < before, 'intersections ' + before + ' -> ' + after);
+});

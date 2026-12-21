@@ -26,5 +26,6 @@ The NPC watch patrol still uses the layout's tower list. The dressing applies to
 
 - The dressing takes about 1–3 ms per layout and is memoised per layout object. It adds 1 Graphics object (the approach spur) and changes the tower count by at most 2 per gate.
 - Westmark draws 22 towers (20 world towers): 4 corners, 4 gate flankers and 14 intermediate towers. 1 was moved and 2 were merged into gate flankers. The world's tower list, which the watch patrols, is unchanged. The tests find no wall, tower or house intersections there.
-- Across all 384 curtain-walled towns of the seeded world, intersections drop from 440 to 116. Two forts go from 2 to 3 because a house already overlaps the wall line at a gate or corner. Those need layout work, not presentation.
+- Corner and gate-flank towers are never drawn on a house. Some forts have a house over the wall line; there a flanker slides up to 1.5 tiles away from its gate (`FLANK_SLIDE`) and is otherwise skipped, and a corner tower on a house is skipped. Drawing only: the world's tower list is unchanged.
+- Across all 384 curtain-walled towns of the seeded world, intersections drop from 440 to 52: 147 towns better, 237 the same, none worse (a test checks this per town). The houses that overlap the wall line itself need layout work, not presentation.
 - The spur is flat drawing. A proper paved gate apron or a gatehouse sprite would need new art; no render was submitted.
