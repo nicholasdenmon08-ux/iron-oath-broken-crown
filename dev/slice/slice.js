@@ -445,6 +445,21 @@ async function build3d(loaded, corridor) {
   // round 2 (captures): a fixed close view of the i-th drawn person, 3 m off their shoulder; null when nobody is drawn
   slice.viewPerson = async (i = 0) => { const f = [...figures.values()][i]; if (!f) return null; const p = f.root.position; station = 'person'; stationOffset = null;
     camera.position.set(p.x + 2.2, p.y + 1.7, p.z + 2.2); camera.fov = 45; camera.updateProjectionMatrix(); camera.lookAt(p.x, p.y + 1.1, p.z); stamp(); await frames(4); return {key: f.person.key, preset: f.preset}; };
+  // Round 3 (#27c, item 4): a close look at one System G6 crowd preset (default the armoured guard_heavy), DEV ONLY and
+  // PROVISIONAL. It is a model preview placed beside the road, not a person: nothing is sent to the server, it has no
+  // name and never enters the people panel, and the stamp says so. Live-world figures still come only from the server.
+  let preview = null;
+  slice.previewPreset = async (preset = 'guard_heavy', gender = 'male') => {
+    const id = `slice:g6-crowd:g6_${gender}_${preset}`; if (!C.CROWD_PRESETS.includes(preset) || !S.models.has(id)) return null;
+    if (preview) world.remove(preview.root);
+    preview = await figure(id, 0x888888, 1.8); preview.preset = gender + ' ' + preset; world.add(preview.root);
+    const a = C.pointAlong(route, Math.min(routeLen, drawnAt + 9 * facing)), side = [-a.dir[1], a.dir[0]], x = a.p[0] + side[0] * 3.2, z = a.p[1] + side[1] * 3.2;
+    preview.root.position.set(x, height(x, z), z); preview.root.rotation.y = Math.atan2(-side[0], -side[1]) + .45; play(preview, 'idle', 0, 0); focusShadow([x, z]);
+    const cx = x - side[0] * 2.6 + a.dir[0] * -.9 * facing, cz = z - side[1] * 2.6 + a.dir[1] * -.9 * facing;
+    station = 'preset'; stationOffset = null; camera.position.set(cx, height(cx, cz) + 1.55, cz); camera.fov = 34; camera.updateProjectionMatrix(); camera.lookAt(x, height(x, z) + 1.05, z);
+    partyKey.position.set(cx, height(cx, cz) + 2.2, cz); stamp(); await frames(6); return {preset: preview.preset, glb: preview.glb, clips: preview.clips};
+  };
+  slice.clearPreview = () => { if (preview) world.remove(preview.root); preview = null; slice.freeCamera(); };
   // ---------- loop ----------
   function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (rt) { const pr = renderer.getPixelRatio(); rt.setSize(Math.round(w * pr), Math.round(h * pr)); } if (station && C.STATION_IDS.includes(station)) slice.setStation(station); }
   addEventListener('resize', resize); resize();
@@ -462,6 +477,7 @@ async function build3d(loaded, corridor) {
     play(hero, mounted ? 'ride' : gaitNow.gait, gaitNow.speed, t); hero.mixer?.update(dt); if (mounted && hero.mixer) seat();
     if (horse?.mixer) { const c = gaitNow.gait === 'canter' ? horse.clips.run : gaitNow.speed > 0 ? horse.clips.walk : horse.clips.idle; if (c && horse.cur !== c) { horse.mixer.stopAllAction(); horse.mixer.clipAction(c).play(); horse.cur = c; } horse.mixer.update(dt * Math.max(.3, C.clipRate(gaitNow.speed, gaitNow.gait === 'canter' ? 6 : 2.1))); }
     else if (horse) { const w = t * 7 * Math.max(.4, gaitNow.speed / 2.1), amp = gaitNow.speed > 0 ? .45 : 0; horse.root.userData.legs.forEach((l, i) => { l.rotation.x = Math.sin(w + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * amp; }); }
+    if (preview?.mixer) preview.mixer.update(dt);
     for (const f of figures.values()) f.dt = dt;
     placePeople();
     for (const f of figures.values()) { const sp = f.speed ?? 0; play(f, sp > .2 ? (sp > 3 ? 'run' : 'walk') : 'idle', sp, t); f.mixer?.update(dt); }
@@ -470,7 +486,7 @@ async function build3d(loaded, corridor) {
     _v.subVectors(camera.position, party.position).setY(0); if (_v.lengthSq() < 1e-6) _v.set(1, 0, 0); _v.normalize();
     if (precip) { precip.mat.uniforms.uTime.value = t; precip.mat.uniforms.uCam.value.copy(camera.position); }
     if (dome.visible) { dome.position.copy(camera.position); const fl = W.lightning && !FREEZE ? C.lightningFlash(t, corridor.id.length) : 0; dome.material.uniforms.flash.value = fl; hemi.intensity = (hemi.userData.base ?? hemi.intensity) * (1 + 2.5 * fl); slice.lastFlash = fl > 0 ? t : slice.lastFlash; }
-    partyKey.position.copy(party.position).addScaledVector(_v, 2.5).setY(party.position.y + 1.8); partyRim.position.copy(party.position).addScaledVector(_v, -2.2).setY(party.position.y + 2.6);
+    if (station !== 'preset') partyKey.position.copy(party.position).addScaledVector(_v, 2.5).setY(party.position.y + 1.8); partyRim.position.copy(party.position).addScaledVector(_v, -2.2).setY(party.position.y + 2.6);
   }
   function frame(t) {
     const dt = Math.min(.1, clock.getDelta()); step(t / 1000, dt); render();
@@ -484,7 +500,7 @@ async function build3d(loaded, corridor) {
   }
   function stamp() {
     const snap = S.snap, j = snap.journey, hour = C.fractionalHour(snap), p = snap.presentation ?? {};
-    $('what').textContent = `Lane #27 vertical slice \u00b7 ${corridor.label} \u00b7 ${tier.name} [${TIER_PICK.reason}] (WebGL2) \u00b7 ${station ? station + ' ' + (C.STATION_NAMES[station] ?? 'close view') + (fitted?.id === station && (fitted.back > 0 || fitted.fov > 0) ? ` (fitted to ${fitted.aspect}: fov ${fitted.fov.toFixed(0)}\u00b0, back ${fitted.back} m)` : '') : S.camera === 'first' ? 'first person' : 'third person'} \u00b7 ${mounted ? 'mounted' : 'on foot'}`;
+    $('what').textContent = `Lane #27 vertical slice \u00b7 ${corridor.label} \u00b7 ${tier.name} [${TIER_PICK.reason}] (WebGL2) \u00b7 ${station === 'preset' && preview ? 'PROVISIONAL PRESET PREVIEW: G6 ' + preview.preset + ' (a model, not a person in the world)' : station ? station + ' ' + (C.STATION_NAMES[station] ?? 'close view') + (fitted?.id === station && (fitted.back > 0 || fitted.fov > 0) ? ` (fitted to ${fitted.aspect}: fov ${fitted.fov.toFixed(0)}\u00b0, back ${fitted.back} m)` : '') : S.camera === 'first' ? 'first person' : 'third person'} \u00b7 ${mounted ? 'mounted' : 'on foot'}`;
     $('truth').textContent = `server: day ${snap.day} \u00b7 ${hour.toFixed(2)} h ${snap.light.phase} \u00b7 ${snap.weather.condition}/${snap.weather.season}${snap.weatherSource === 'state' ? ' (today, from /state)' : ''} \u00b7 sky ${W.mode === 'flat' ? W.condition + ' dome' : 'physical'} \u00b7 light ${set} \u00b7 sun ${sunInfo.elevation.toFixed(1)}\u00b0 \u00b7 progress ${(j.progress * 100).toFixed(1)}% \u2192 ${j.destinationName ?? '?'}${S.ended ? ' (journey ended)' : ''} \u00b7 pace ${p.moving ? (p.walkSpeed * (p.animationRate || 1)).toFixed(2) + ' m/s' : 'resting'} \u00b7 stage ${STAGE.toFixed(0)} m/unit${onCorridor ? '' : ' \u00b7 NOT ON CORRIDOR'} \u00b7 castle ${castleProxy ? 'PROXY (kit models unavailable)' : 'Kenney kit'} \u00b7 town ${townCount} Quaternius pieces \u00b7 figure ${hero.glb ? 'GLB' : 'MANNEQUIN placeholder'} \u00b7 crowd ${figures.size}${crowdCapped ? ' (+' + crowdCapped + ' in panel only)' : ''} \u00b7 ${precip ? precip.kind + ' ' + precip.drops + ' streaks' : 'no precipitation drawn'} \u00b7 road ${slice.road?.surface ?? '?'}${mounted ? ' \u00b7 horse ' + (horse.mixer ? 'GLB' : 'PROXY placeholder') : ''} \u00b7 ${FREEZE ? 'frozen snapshot' : 'live'} \u00b7 build ${BUILD}`;
   }
   // ---------- warm-up behind the veil (as #26 round 3) ----------

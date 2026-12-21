@@ -107,3 +107,12 @@ test('captures record the scene\'s and the dialogue\'s day, region and condition
   assert.match(S, /r\.forcedWeather = \{condition: L\.force/, 'a forced fixture weather is recorded');
   assert.match(SRC, /slice\.refresh = async \(\) => \{ await refresh\(\)/);
 });
+
+test('the G6 preset preview is dev only, PROVISIONAL, and never a person in the world', () => {
+  const body = SRC.slice(SRC.indexOf('slice.previewPreset = async'), SRC.indexOf('slice.clearPreview'));
+  assert.ok(body.length > 100);
+  assert.doesNotMatch(body, /api\(|fetch\(|S\.people|figures\.set|choose\(/, 'no request, no entry in the people panel or the crowd');
+  assert.match(body, /C\.CROWD_PRESETS\.includes\(preset\)/, 'only the four G6 presets');
+  assert.match(SRC, /'PROVISIONAL PRESET PREVIEW: G6 ' \+ preview\.preset \+ ' \(a model, not a person in the world\)'/);
+  assert.ok(C.CROWD_PRESETS.includes('guard_heavy'));
+});
