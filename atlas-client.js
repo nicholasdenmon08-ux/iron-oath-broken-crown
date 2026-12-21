@@ -184,7 +184,7 @@ export function groundPixels(codes, cols, rows, season = null, {scale = 3, light
   const W = cols * scale, H = rows * scale, ground = new Uint8ClampedArray(W * H * 4), veil = new Uint8ClampedArray(W * H * 4);
   const wash = SEASON_WASH[season];
   // sharp classes (land, snow caps, the seasonal wash) and soft, region-wide weather classes
-  const L = coverage(codes, cols, rows, c => c > 0, 0), CAP = coverage(codes, cols, rows, c => c === 1, 0), WASH = coverage(codes, cols, rows, c => c === 7, 0);
+  const L = coverage(codes, cols, rows, c => c > 0, 0), CAP = coverage(codes, cols, rows, c => c === 1, 1), WASH = coverage(codes, cols, rows, c => c === 7, 0);
   const SNOW = coverage(codes, cols, rows, c => c === 2, 2), MUD = coverage(codes, cols, rows, c => c === 3, 2), DRY = coverage(codes, cols, rows, c => c === 4, 2), FOG = coverage(codes, cols, rows, c => c === 5, 3), FROST = coverage(codes, cols, rows, c => c === 6, 2);
   const busy = new Uint8Array(cols * rows); for (let k = 0; k < busy.length; k++) busy[k] = (CAP[k] || SNOW[k] > .002 || MUD[k] > .002 || DRY[k] > .002 || FOG[k] > .002 || FROST[k] > .002 || (L[k] && !WASH[k])) ? 1 : 0;
   const idx = (i, j) => (j < 0 ? 0 : j >= rows ? rows - 1 : j) * cols + (i < 0 ? 0 : i >= cols ? cols - 1 : i);
@@ -208,7 +208,7 @@ export function groundPixels(codes, cols, rows, season = null, {scale = 3, light
     const cap = bil(CAP, a0, b0, fu, fv);
     if (cap > 0) { // snow caps follow the relief: white on lit slopes, blue-grey in shadow, a ragged edge down the ridges
       const s = cap + (lum - .5) * .75 + (vnoise(u * 1.7 + 41, v * 1.7) - .5) * .4 + (vnoise(u * 5, v * 5) - .5) * .16;
-      over(ground, k, snowColour, smooth(.45, .72, s) * (light ? .74 : .6));
+      over(ground, k, snowColour, smooth(.4, .78, s) * (light ? .74 : .6));
     }
     const snow = bil(SNOW, a0, b0, fu, fv), mud = bil(MUD, a0, b0, fu, fv), dry = bil(DRY, a0, b0, fu, fv), fog = bil(FOG, a0, b0, fu, fv), frost = bil(FROST, a0, b0, fu, fv);
     if (snow > 0) over(ground, k, snowColour, snow * (.22 + .34 * smooth(.3, .8, lum + (vnoise(u * 2.3, v * 2.3 + 3) - .5) * .5))); // fresh snowfall: a dusting that settles on the lit ground first
