@@ -364,6 +364,17 @@ export function placeLabels(cands, {width, height, obstacles = [], pad = 2, edge
   return out;
 }
 // Marker offset (anchor 'center') that puts a w x h label on the chosen side of its point.
+// Settlement-name priority (lane #31 follow-up): the place you selected first, then the capitals near you and near
+// the middle of the view, then by type and rank. Collision decides the rest; nothing is suppressed by type.
+export function namePriority(type, order = 0, {selected = false, key = false} = {}) {
+  return selected ? -2e6 : key ? -1e6 + order : (TYPE_RANK[type] ?? 9) * 1000 + order;
+}
+// The capitals that must stay legible: the nearest to you and the nearest to the middle of the view (screen px).
+export function keyCapitals(cands, {self = null, centre = null} = {}) {
+  const caps = cands.filter(c => c.rank === 0), out = new Set();
+  for (const p of [self, centre]) { if (!p) continue; let best = null, bd = Infinity; for (const c of caps) { const d = Math.hypot(c.x - p[0], c.y - p[1]); if (d < bd) { bd = d; best = c; } } if (best) out.add(best.id); }
+  return out;
+}
 // Realm names: centred, else nudged below, above or to either side of the heartland (never dropped for a control).
 export const REALM_LABEL_SIDES = Object.freeze(['center', 'bottom', 'top', 'right', 'left']);
 // ...and if a control covers the whole heartland (the HUD over Yamamah on a desktop), the name walks away from it,
@@ -430,7 +441,7 @@ export const GLYPH_TIERS = Object.freeze({village: 4.2, fiefdom: 3.8, religious:
 // Building tradition per kingdom, the first colour of each palette in regional-styles.js (tests keep them equal).
 export const GLYPH_STYLE = Object.freeze({
   Ashford: {roof: '#9c4a32', roof2: '#b8975a', wall: '#efe6d2', stone: '#a89f8f', form: 'pitched', defence: 'stone'},
-  Yamamah: {roof: '#d9b98a', roof2: '#c8a978', wall: '#d9b98a', stone: '#c8a978', form: 'flat', defence: 'mudbrick'},
+  Yamamah: {roof: '#d9b98a', roof2: '#c8a978', wall: '#d9b98a', stone: '#c8a978', trim: '#5a3e26', form: 'flat', defence: 'mudbrick'}, // trim: its timber, for parapets on sand
   Northreach: {roof: '#3e444c', roof2: '#4a3a2c', wall: '#2a2420', stone: '#7d7f80', form: 'steep', defence: 'fieldstone'},
   Valewood: {roof: '#5a5a3a', roof2: '#8a7a4a', wall: '#5a4430', stone: '#8a8676', form: 'pitched', defence: 'palisade'},
   Dunmere: {roof: '#8a7c50', roof2: '#9a8a5a', wall: '#cfc4a6', stone: '#8a8878', form: 'low', defence: 'palisade'},
@@ -445,7 +456,7 @@ export function glyphShapes(type, tier, style = 'Ashford') {
   const dot = (x, y, r, fill) => out.push({k: 'dot', x, y, r, fill});
   // one house in the kingdom's tradition: flat roofs with a parapet in Yamamah, steep in Northreach, low reed eaves in Dunmere
   const house = (x, y, w, h, roof = K.roof) => {
-    if (K.form === 'flat') { rect(x, y - 2, w, h + 2, K.wall); rect(x - 1, y - 4, w + 2, 3, K.stone); return; }
+    if (K.form === 'flat') { rect(x, y - 2, w, h + 2, K.wall); rect(x - 1, y - 4, w + 2, 3, K.trim ?? K.stone); rect(x + w * .3, y + h * .35, Math.max(2, w * .22), h * .5, K.trim ?? '#3a2a1a'); return; } // dark parapet and doorway read on sand
     rect(x, y, w, h, K.wall);
     const rise = K.form === 'steep' ? h * 1.15 : K.form === 'low' ? h * .5 : h * .75, eave = K.form === 'low' ? 3 : 2;
     poly([[x - eave, y + (K.form === 'low' ? 2 : 0)], [x + w / 2, y - rise], [x + w + eave, y + (K.form === 'low' ? 2 : 0)]], roof);
@@ -453,7 +464,7 @@ export function glyphShapes(type, tier, style = 'Ashford') {
   const tower = (x, y, w, h, wall = K.stone, cap = true) => {
     rect(x, y, w, h, wall);
     if (!cap) return;
-    if (K.defence === 'mudbrick') { for (let k = x; k < x + w - 1; k += 4) rect(k, y - 3, 2.4, 3, wall); }
+    if (K.defence === 'mudbrick') { for (let k = x; k < x + w - 1; k += 4) rect(k, y - 3, 2.4, 3, K.trim ?? wall); }
     else if (K.defence === 'palisade') poly([[x - 1.5, y], [x + w / 2, y - w * .7], [x + w + 1.5, y]], K.roof2);
     else poly([[x - 2, y], [x + w / 2, y - w * (K.form === 'steep' ? 1.2 : .9)], [x + w + 2, y]], K.defence === 'fieldstone' ? K.roof : K.roof);
   };
@@ -500,6 +511,8 @@ function drawGlyph(shapes) {
   // contact shadow leaning away from the atlas's sun, only under drawn buildings (as settlementIcon)
   if (big) { const gr = g.createRadialGradient(0, 0, 1, 0, 0, 30); gr.addColorStop(0, 'rgba(16,12,8,.55)'); gr.addColorStop(.6, 'rgba(16,12,8,.25)'); gr.addColorStop(1, 'rgba(16,12,8,0)');
     g.save(); g.translate(32 + SHADOW_VECTOR[0] * 5, 54 + SHADOW_VECTOR[1] * 2); g.scale(1, .26); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 30, 0, Math.PI * 2); g.fill(); g.restore(); }
+  // a dark outer edge under the parchment halo, so light (sand, whitewash) glyphs separate from light ground too
+  g.strokeStyle = 'rgba(18,12,6,.55)'; g.lineWidth = big ? 9 : 8; for (const sh of shapes) { path(sh); g.stroke(); }
   g.strokeStyle = '#f4e8c8'; g.lineWidth = big ? 6 : 5; for (const sh of shapes) { path(sh); g.stroke(); }
   for (const sh of shapes) { path(sh); g.fillStyle = sh.fill; g.fill(); g.strokeStyle = '#24170c'; g.lineWidth = big ? 2 : 1.8; g.stroke(); }
   return g.getImageData(0, 0, S, S);
@@ -664,6 +677,29 @@ async function rasterSource(width) {
   ctx.putImageData(im, 0, 0);
   return c.toDataURL('image/png');
 }
+// Realm tint drawn `scale` times finer than the 2-league territory grid (lane #31 follow-up, display only): each
+// pixel blends the realm colours of the four nearest cells, so realm edges are a soft gradient centred on the same
+// cell edges the border lines follow (no warp: tint and borders keep agreeing, nothing is moved), instead of
+// square cells. With `sea` (the painted coast at this size, from the terrain raster) the tint stops at the
+// painted shore rather than on a 2-league staircase. Contested realms keep their diagonal stripes.
+export function tintPixels(grid, cols, rows, colors, contested = new Set(), {scale = 4, sea = null, px = null, from = 0, to = rows * scale} = {}) {
+  const W = cols * scale, H = rows * scale; px ??= new Uint8ClampedArray(W * H * 4);
+  const at = (i, j) => grid[(j < 0 ? 0 : j >= rows ? rows - 1 : j) * cols + (i < 0 ? 0 : i >= cols ? cols - 1 : i)] ?? 0;
+  for (let Y = from; Y < Math.min(H, to); Y++) for (let X = 0; X < W; X++) {
+    const u = (X + .5) / scale - .5, v = (Y + .5) / scale - .5, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
+    let r = 0, g = 0, b = 0, a = 0, land = 0;
+    for (const [di, dj, w] of [[0, 0, (1 - fu) * (1 - fv)], [1, 0, fu * (1 - fv)], [0, 1, (1 - fu) * fv], [1, 1, fu * fv]]) {
+      const idx = at(i0 + di, j0 + dj), rgb = colors.get(idx); if (!rgb || !w) continue;
+      const striped = contested.has(idx) && (Math.floor((X + Y) / scale) % 4 < 2), c = striped ? [150, 40, 30] : rgb, al = striped ? 70 : 46;
+      r += c[0] * al * w; g += c[1] * al * w; b += c[2] * al * w; a += al * w; land += w;
+    }
+    if (!a) continue;
+    const k = (Y * W + X) * 4;
+    if (sea) { if (sea[Y * W + X]) continue; a /= land; } // the painted coast decides where land ends
+    px[k] = r / (a * (sea ? land : 1)); px[k + 1] = g / (a * (sea ? land : 1)); px[k + 2] = b / (a * (sea ? land : 1)); px[k + 3] = a;
+  }
+  return {width: W, height: H, px};
+}
 function tintImage(political) {
   const {cols, rows, data} = political.grid;
   const grid = decodeGrid(data, cols * rows);
@@ -799,7 +835,7 @@ body:has(.ioAtlasBrowse:not([hidden])) .ioResume{display:none} /* HUD and list s
   .ioAtlasBrowse,body.ioMapFirst .ioAtlasBrowse{left:0;right:0;top:auto;bottom:0;width:auto;max-height:70%;border-radius:14px 14px 0 0;padding:10px 14px 18px}
   .ioSelfFace{width:34px;height:34px}
 }
-@media (max-width:600px){.ioAtlasLegend{top:62px!important;font-size:11.5px!important;max-width:calc(100% - 28px)!important}.ioAtlasCompass{display:none}.ioAtlasBar{max-width:calc(100% - 28px)}.ioRealmLabel{letter-spacing:.2em!important;font-size:13px!important}.ioRealmArms{width:20px!important;height:20px!important}.ioAtlas[data-zoom-band=continent] .ioRealmLabel{letter-spacing:.1em!important;font-size:11px!important;gap:3px!important;padding:2px 3px!important}.ioAtlas[data-zoom-band=continent] .ioRealmArms{width:13px!important;height:13px!important}.ioLayersPanel{width:min(250px,calc(100vw - 40px))}}
+@media (max-width:600px){.ioAtlasLegend{top:62px!important;font-size:11.5px!important;max-width:calc(100% - 28px)!important}.ioAtlasCompass{display:none}.ioAtlasBar{max-width:calc(100% - 28px)}.ioRealmLabel{letter-spacing:.2em!important;font-size:13px!important}.ioRealmArms{width:20px!important;height:20px!important}.ioAtlas[data-zoom-band=continent] .ioRealmLabel{letter-spacing:.1em!important;font-size:11px!important;gap:3px!important;padding:2px 3px!important}.ioAtlas[data-zoom-band=continent] .ioRealmArms{width:13px!important;height:13px!important}.ioAtlas[data-zoom-band=continent] .ioPlaceLabel{font-size:11px!important;letter-spacing:.01em!important;-webkit-text-stroke:3.5px #0c0805f0!important;color:#f6ead0!important}.ioLayersPanel{width:min(250px,calc(100vw - 40px))}}
 @media (prefers-reduced-motion: reduce){.ioActivity.ioMoving svg,.ioAtlasMist{animation:none}}`;
 function injectAtlasStyles() {
   if (document.getElementById('ioAtlasNightCss')) return;
@@ -923,7 +959,8 @@ export async function mountAtlas(ctx) {
     return {...q, region, regionName: regionName(region)};
   }
   // Selection: a gold ring stays on the place (or person) you picked, so the sheet and the map agree.
-  function select(lngLat) { map.getSource('io-selected')?.setData({type: 'FeatureCollection', features: lngLat ? [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: lngLat}}] : []}); }
+  let selectedId = null;
+  function select(lngLat) { if (!lngLat) selectedId = null; map.getSource('io-selected')?.setData({type: 'FeatureCollection', features: lngLat ? [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: lngLat}}] : []}); }
   let anchorBins = null;
   function onSettlement(pos) {
     if (!pos) return false;
@@ -934,7 +971,7 @@ export async function mountAtlas(ctx) {
   }
   function showSettlement(id) {
     const q = placeInfo(id); if (!q) return;
-    select(coord(q.mapX ?? q.x, q.mapY ?? q.y));
+    select(coord(q.mapX ?? q.x, q.mapY ?? q.y)); selectedId = q.id; arrangeLabels();
     const realm = political?.realms.find(r => r.regions.includes(q.region));
     const lines = [q.type.replace(/^./, c => c.toUpperCase()) + ' in ' + q.regionName, realm ? 'Held by ' + (realm.ownerName ?? realm.name) : ''].filter(Boolean);
     const r = (state?.regions ?? []).find(x => x.id === q.region);
@@ -990,6 +1027,24 @@ export async function mountAtlas(ctx) {
     const q = (mapData.places ?? []).find(p => p.id === to);
     return q ? [{label: 'Show ' + (q.name ?? 'its destination') + ' on the map', run: () => flyTo(q)}] : [];
   }
+  // the smooth realm tint replaces the cell image once the first frame is up (idle time, same size as the ground
+  // layer so the painted-coast sample is shared); a newer political state cancels an older pass
+  let tintJob = 0;
+  async function smoothTint(p) {
+    const job = ++tintJob, {cols, rows, data} = p.grid, scale = host.clientWidth < 600 ? 4 : 6;
+    await new Promise(r => (globalThis.requestIdleCallback ?? (f => setTimeout(f, 50)))(r, {timeout: 1500}));
+    const light = await terrainLight(cols * scale, rows * scale); if (job !== tintJob) return;
+    const t0 = performance.now(), colors = new Map(p.realms.map(r => [r.index, hexToRgb(r.color)]));
+    const contested = new Set(p.contested.flatMap(c => p.realms.filter(r => r.regions.includes(c.region)).map(r => r.index)));
+    const grid = decodeGrid(data, cols * rows), W = cols * scale, H = rows * scale, px = new Uint8ClampedArray(W * H * 4), idle = globalThis.requestIdleCallback ?? (f => setTimeout(f, 16));
+    let busy = 0;
+    for (let y = 0; y < H; y += 40) { await new Promise(r => idle(r, {timeout: 400})); if (job !== tintJob) return; const t1 = performance.now(); tintPixels(grid, cols, rows, colors, contested, {scale, sea: light?.sea ?? null, px, from: y, to: y + 40}); busy += performance.now() - t1; }
+    const out = {width: W, height: H, px};
+    const c = document.createElement('canvas'); c.width = out.width; c.height = out.height; const g = c.getContext('2d'), im = g.createImageData(out.width, out.height); im.data.set(out.px); g.putImageData(im, 0, 0);
+    if (job !== tintJob) return;
+    map.getSource('realmTint')?.updateImage({url: c.toDataURL('image/png'), coordinates: ATLAS_EXTENT});
+    globalThis.__ioAtlasTint = {ms: Math.round(busy), totalMs: Math.round(performance.now() - t0), size: [out.width, out.height], coast: !!light?.sea};
+  }
   function renderPolitical(p) {
     if (!p) return;
     political = p;
@@ -997,6 +1052,7 @@ export async function mountAtlas(ctx) {
     const url = tintImage(p);
     if (map.getSource('realmTint')) map.getSource('realmTint').updateImage({url, coordinates: ATLAS_EXTENT});
     else { map.addSource('realmTint', {type: 'image', url, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'realmTint', type: 'raster', source: 'realmTint', paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0}}, 'provinceBorders'); }
+    smoothTint(p);
     for (const m of realmLabels) m.remove();
     realmLabels.length = 0;
     for (const realm of p.realms) {
@@ -1031,20 +1087,30 @@ export async function mountAtlas(ctx) {
     const chrome = chromeBoxes(origin);
     const realms = layerState.borders ? realmLabels : [];
     // every kingdom keeps its name on screen: centred on its heartland, else just below or above it, clear of the controls
-    const realmPick = placeLabels(realms.map((m, i) => { const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement(), true); return {id: 'realm-' + i, x: p.x, y: p.y, w, h, priority: i, sides: REALM_LABEL_SIDES, gap: 2, shifts: realmShifts(w, h)}; }), {width, height, obstacles: chrome, pad: 4});
+    // the selected place and the nearby capitals are named first, clear only of the controls: always legible
+    const compact = phone() && host.dataset.zoomBand === 'continent', half = compact ? 9 : 4, gap = compact ? 12 : 8;
+    const cands = [], dots = [];
+    for (const [id, m] of nameLabels) {
+      const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement());
+      cands.push({id, x: p.x, y: p.y, w, h, gap, rank: m._ioRank, type: m._ioType, order: m._ioOrder ?? 0});
+      dots.push({l: p.x - half, t: p.y - half, r: p.x + half, b: p.y + half}); // the glyph itself (bigger on a phone continent)
+    }
+    const me = selfPosition(), meXY = me ? map.project(me) : null;
+    const key = keyCapitals(cands, {self: meXY ? [meXY.x, meXY.y] : null, centre: [width / 2, height / 2]});
+    if (selectedId && nameLabels.has(selectedId)) key.add(selectedId);
+    for (const c of cands) c.priority = namePriority(c.type, c.order, {selected: c.id === selectedId, key: key.has(c.id)});
+    const keyPick = placeLabels(cands.filter(c => key.has(c.id)), {width, height, obstacles: chrome, pad: 3});
+    const keyBoxes = [...keyPick.values()].filter(Boolean).map(v => v.box);
+    const realmPick = placeLabels(realms.map((m, i) => { const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement(), true); return {id: 'realm-' + i, x: p.x, y: p.y, w, h, priority: i, sides: REALM_LABEL_SIDES, gap: 2, shifts: realmShifts(w, h)}; }), {width, height, obstacles: [...chrome, ...keyBoxes], pad: 4});
     realms.forEach((m, i) => { const v = realmPick.get('realm-' + i), el = m.getElement(); el.style.visibility = v ? 'visible' : 'hidden'; if (v) { const [w, h] = sizeOf(el, true), o = labelOffset(v.side, w, h, 2), s = v.shift ?? [0, 0]; m.setOffset([o[0] + s[0], o[1] + s[1]]); el.dataset.side = v.side; } });
     const movers = [];
     const moverSize = host.dataset.zoomBand === 'continent' ? 26 : 34;
     for (const entry of markers.values()) { if (moverSize === 26 && entry.item?.kind === 'traveller') continue; const p = map.project(entry.marker.getLngLat()); if (p.x > -40 && p.y > -40 && p.x < width + 40 && p.y < height + 40) movers.push({l: p.x - moverSize / 2, t: p.y - moverSize / 2, r: p.x + moverSize / 2, b: p.y + moverSize / 2}); }
     for (const m of peopleMarkers.values()) { const r = m.getElement().getBoundingClientRect(); if (r.width) movers.push({l: r.left - origin.left, t: r.top - origin.top, r: r.right - origin.left, b: r.bottom - origin.top}); }
-    const cands = [], dots = [];
-    for (const [id, m] of nameLabels) {
-      const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement());
-      cands.push({id, x: p.x, y: p.y, w, h, priority: (TYPE_RANK[m._ioType] ?? 9) * 1000 + (m._ioOrder ?? 0)});
-      dots.push({l: p.x - 4, t: p.y - 4, r: p.x + 4, b: p.y + 4});
-    }
     const placedRealms = [...realmPick.values()].filter(Boolean).map(v => v.box);
-    const pick = placeLabels(cands, {width, height, obstacles: [...chrome, ...placedRealms, ...movers, ...dots], pad: phone() ? 3 : 2});
+    // everyone else: by priority, clear of controls, kingdom names, movers, glyphs and the key names (wider spacing on a phone continent)
+    const pick = placeLabels(cands.filter(c => !key.has(c.id)), {width, height, obstacles: [...chrome, ...keyBoxes, ...placedRealms, ...movers, ...dots], pad: compact ? 8 : phone() ? 3 : 2});
+    for (const [id, v] of keyPick) pick.set(id, v);
     let shown = 0;
     for (const [id, m] of nameLabels) {
       const v = pick.get(id), el = m.getElement();
@@ -1525,7 +1591,7 @@ export async function mountAtlas(ctx) {
       wanted.add(q.id);
       const have = nameLabels.get(q.id); if (have) { have._ioOrder = order; return; }
       const el = document.createElement('div'); el.className = 'ioPlaceLabel ioPlace-' + q.type; el.textContent = q.name; el.style.visibility = 'hidden';
-      const m = opaqueOnTerrain(new maplibregl.Marker({element: el, anchor: 'center', opacityWhenCovered: '1'})).setLngLat(c).addTo(map); m._ioType = q.type; m._ioOrder = order;
+      const m = opaqueOnTerrain(new maplibregl.Marker({element: el, anchor: 'center', opacityWhenCovered: '1'})).setLngLat(c).addTo(map); m._ioType = q.type; m._ioOrder = order; m._ioRank = q.rank ?? 5;
       nameLabels.set(q.id, m);
     });
     for (const [id, m] of nameLabels) if (!wanted.has(id)) { m.remove(); nameLabels.delete(id); }
