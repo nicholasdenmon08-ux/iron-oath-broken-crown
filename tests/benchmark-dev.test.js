@@ -126,3 +126,9 @@ test('HTTP: the benchmark page, its core and the corridor are served only with t
     } finally { await s.stop(); }
   }
 });
+
+test('benchmark looks: every light set defines the round-3 lights; golden stays brighter than round 2', () => {
+  for (const [k, L] of Object.entries(C.LOOKS)) for (const f of ['fill', 'exposure', 'bounce', 'partyKey', 'partyRim', 'passage']) assert.ok(Number.isFinite(L[f]) && L[f] >= 0, `${k}.${f}`);
+  assert.ok(C.LOOKS.evening.exposure > .8 && C.LOOKS.evening.fill > .95, 'evening lift over round 2 (.8 exposure, .95 fill)');
+  assert.equal(C.LOOKS.night.partyRim, 0, 'no invented rim at night');
+});

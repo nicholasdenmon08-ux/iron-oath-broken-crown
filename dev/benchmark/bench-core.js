@@ -47,11 +47,14 @@ export function sunAt(hour, season = 'spring') {
 }
 
 // Light look per light set (PROVISIONAL, to be tuned against reference boards A and B). Colours are linear-ish hex.
+// Round 3 (lighting pass): more foreground/midground fill and exposure for golden/evening; `bounce` is a sky-and-ground
+// bounce from opposite the sun (no shadows); `partyKey`/`partyRim` are short-range character lights that follow the
+// camera so the party reads against a low sun; `passage` is bounce inside the gate passage (candela; short range).
 export const LOOKS = Object.freeze({
-  day: {sun: 0xfff1dc, sunLux: 3.0, sky: 0xbfd4e6, ground: 0x6a5e40, fill: 1.1, exposure: .66, fog: 0xc3cfd8, fogDensity: .00055, turbidity: 4, rayleigh: 1.2, clouds: .25, warm: .02, cool: .02, sat: .95},
-  evening: {sun: 0xffb36b, sunLux: 2.6, sky: 0x9bb3d6, ground: 0x6a5238, fill: .95, exposure: .8, fog: 0xd9b48c, fogDensity: .0008, turbidity: 7, rayleigh: 2.6, clouds: .3, warm: .06, cool: .05, sat: 1.02},
-  overcast: {sun: 0xdfe4e8, sunLux: .35, sky: 0xc9cfd3, ground: 0x5c5c52, fill: 1.6, exposure: .78, fog: 0xa9b0b4, fogDensity: .0032, turbidity: 12, rayleigh: .6, clouds: .95, warm: 0, cool: .03, sat: .74},
-  night: {sun: 0x9fb4ff, sunLux: .08, sky: 0x1b2438, ground: 0x0c0d10, fill: .25, exposure: .5, fog: 0x1a2030, fogDensity: .0016, turbidity: 2, rayleigh: .3, clouds: .3, warm: 0, cool: .1, sat: .6},
+  day: {sun: 0xfff1dc, sunLux: 3.0, sky: 0xbfd4e6, ground: 0x7a6a4a, fill: 1.25, exposure: .72, bounce: .35, partyKey: 3, partyRim: 2, passage: 5, fog: 0xc3cfd8, fogDensity: .00055, turbidity: 4, rayleigh: 1.2, clouds: .25, warm: .02, cool: .02, sat: .95},
+  evening: {sun: 0xffb36b, sunLux: 2.6, sky: 0x9bb3d6, ground: 0x84664a, fill: 1.35, exposure: .95, bounce: .7, partyKey: 5, partyRim: 4, passage: 8, fog: 0xd9b48c, fogDensity: .0008, turbidity: 7, rayleigh: 2.6, clouds: .3, warm: .06, cool: .05, sat: 1.02},
+  overcast: {sun: 0xdfe4e8, sunLux: .35, sky: 0xc9cfd3, ground: 0x5c5c52, fill: 1.6, exposure: .78, bounce: 0, partyKey: 2, partyRim: 0, passage: 4, fog: 0xa9b0b4, fogDensity: .0032, turbidity: 12, rayleigh: .6, clouds: .95, warm: 0, cool: .03, sat: .74},
+  night: {sun: 0x9fb4ff, sunLux: .08, sky: 0x1b2438, ground: 0x0c0d10, fill: .25, exposure: .5, bounce: 0, partyKey: .5, partyRim: 0, passage: 1, fog: 0x1a2030, fogDensity: .0016, turbidity: 2, rayleigh: .3, clouds: .3, warm: 0, cool: .1, sat: .6},
 });
 
 // Tiers (spec 2.6). Only High and Standard are built in this round (WebGL2). Budgets are the pass/fail numbers the

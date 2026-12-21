@@ -62,14 +62,17 @@ try {
       const base = fixture.base;
       await send('Page.navigate', {url: base + '/manifest.webmanifest'}); await sleep(500); // any same-origin page without the benchmark, just to store the token
       await evaluate(`localStorage.setItem('token', ${JSON.stringify(fixture.token)})`);
-      await send('Page.navigate', {url: `${base}/dev/benchmark/?tier=${tier}&corridor=${CORRIDOR}&freeze=1&station=S1&build=${encodeURIComponent(BUILD)}`});
+      await send('Page.navigate', {url: `${base}/dev/benchmark/?tier=${tier}&corridor=${CORRIDOR}&freeze=1&station=S1&build=${encodeURIComponent(BUILD)}${report.uncapped ? '&uncapped=1' : ''}`});
       const info = await evaluate(`(async()=>{for(let i=0;i<200&&!window.__bench?.ready;i++)await new Promise(r=>setTimeout(r,100));return await window.__bench.ready;})()`, 180000);
       report.machine ??= info.gpu;
       const run = {light: L.id, tier, info: {...info, stations: undefined}, shots: {}, perf: null};
-      run.startup = await evaluate(`window.__bench.startup`); run.overlay = {};
-      for (const st of STATIONS) { await evaluate(`window.__bench.setStation('${st}')`); await evaluate(`window.__bench.frames(45)`); run.overlay[st] = await evaluate(`window.__bench.overlay()`); run.shots[st] = await shot(join(out, `${L.id}-${tier}-${st}.jpg`)); }
+      // Measure first, so every station's stamp carries the measured fly-through (never an instantaneous fps).
       await evaluate(`window.__bench.frames(60)`);
       run.perf = await evaluate(`window.__bench.measure(10000)`, 60000);
+      run.overlay = {};
+      for (const st of STATIONS) { await evaluate(`window.__bench.setStation('${st}')`); await evaluate(`window.__bench.frames(45)`); run.overlay[st] = await evaluate(`window.__bench.overlay()`); run.shots[st] = await shot(join(out, `${L.id}-${tier}-${st}.jpg`)); }
+      run.startup = await evaluate(`window.__bench.startup`);
+      console.log('startup', L.id, tier, JSON.stringify({...run.startup, frames: run.startup.frames.slice(0, 12)}));
       console.log(L.id, tier, JSON.stringify(run.perf));
       report.runs.push(run);
       } catch (e) { report.runs.push({light: L.id, tier, error: String(e?.message ?? e), console: log.slice(-10)}); console.error(L.id, tier, e); }

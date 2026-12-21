@@ -72,10 +72,11 @@ async function main() {
   let texBytes = 0; // texture memory estimate (engineering gate): our textures + shadow map + render targets
 
   // ---------- procedural textures (own work) ----------
+  const texList = []; // uploaded one per frame behind the veil (startup hitch fix)
   function canvasTex(size, draw, {srgb = true, repeat = 1} = {}) {
     const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); draw(x, size, C.rng('tex:' + draw.name + size));
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace; texBytes += size * size * 4 * 1.33; return t;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace; texBytes += size * size * 4 * 1.33; texList.push(t); return t;
   }
   const T = S.texture;
   function stone(x, n, r) { x.fillStyle = '#8b8d8a'; x.fillRect(0, 0, n, n); const rows = 16; for (let j = 0; j < rows; j++) { let cx = -r() * 40; const hgt = n / rows; while (cx < n) { const w = n / 6 * (.6 + r() * .8), v = 118 + r() * 46 | 0, t = r() * 10 - 5; x.fillStyle = `rgb(${v + t},${v + t + 2},${v - 2})`; x.fillRect(cx + 2, j * hgt + 2, w - 4, hgt - 4); if (r() < .25) { x.fillStyle = 'rgba(70,90,50,.18)'; x.fillRect(cx + 2, j * hgt + hgt * .5, w * r(), hgt * .5 - 2); } cx += w; } } for (let i = 0; i < n * 8; i++) { x.fillStyle = `rgba(0,0,0,${r() * .08})`; x.fillRect(r() * n, r() * n, 2, 2); } const gr = x.createLinearGradient(0, n, 0, n * .55); gr.addColorStop(0, 'rgba(40,45,30,.28)'); gr.addColorStop(1, 'rgba(40,45,30,0)'); x.fillStyle = gr; x.fillRect(0, 0, n, n); }
@@ -143,6 +144,7 @@ async function main() {
   }
 
   // ---------- Castle Delmont: MASSING PROXY (own primitives; the cinematic master is gap G1) ----------
+  let passageLight;
   {
     const gd = C.pointAlong(road, R + 2).dir, group = new THREE.Group(), y0 = castleBase - 1.5, W = 9 + 1.5, parts = [], wood = [];
     const wallRun = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0); parts.push(box(L, W, 2.6, (x0 + x1) / 2, y0, (z0 + z1) / 2, ry)); for (let s = 1.2; s < L - 1; s += 2.2) { const t = s / L; parts.push(box(1.1, 1.1, .7, x0 + (x1 - x0) * t, y0 + W, z0 + (z1 - z0) * t + 0, ry)); } };
@@ -155,6 +157,7 @@ async function main() {
     for (const s of [-1, 1]) wood.push(box(.25, 4.6, 2.1, R + 3.2, y0 + 1.5, s * 1.9, s * 1.2)); // gate leaves, opened against the walls
     group.add(Object.assign(new THREE.Mesh(merged(parts, 3), M.stone), {castShadow: true, receiveShadow: true}), Object.assign(new THREE.Mesh(merged(wood, 2), M.oak), {castShadow: true, receiveShadow: true}));
     const court = new THREE.PlaneGeometry(2 * R - 3, 2 * R - 3); court.rotateX(-Math.PI / 2); court.translate(0, castleBase + .05, 0); group.add(Object.assign(new THREE.Mesh(worldUV(court, 5), M.road), {receiveShadow: true}));
+    passageLight = new THREE.PointLight(0xffd9b0, 0, 16, 2); passageLight.position.set(R - .3, y0 + 1.5 + 2.8, 0); group.add(passageLight); // bounce from the sunlit road into the passage (light only)
     group.position.set(castle[0], 0, castle[1]); group.rotation.y = Math.atan2(-gd[1], gd[0]); world.add(group);
   }
 
@@ -214,6 +217,8 @@ async function main() {
   // ---------- sky, sun, fill, fog ----------
   const sky = new Sky(); sky.scale.setScalar(S.far * 1.8); world.add(sky);
   const sun = new THREE.DirectionalLight(0xffffff, 2), hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1); world.add(sun, sun.target, hemi);
+  const bounce = new THREE.DirectionalLight(0xffffff, 0); world.add(bounce, bounce.target); // opposite the sun, no shadows
+  const partyKey = new THREE.PointLight(0xfff0e0, 0, 8, 2), partyRim = new THREE.PointLight(0xffffff, 0, 8, 2); world.add(partyKey, partyRim);
   sun.castShadow = true; sun.shadow.mapSize.set(S.shadow, S.shadow); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04; texBytes += S.shadow * S.shadow * 4;
   let sunInfo;
   function applyLight() {
@@ -223,10 +228,12 @@ async function main() {
     const lift = Math.max(0, Math.sin(Math.max(0, sunInfo.elevation) * Math.PI / 180));
     sun.color.setHex(L.sun); sun.intensity = L.sunLux * (set === 'overcast' ? 1 : Math.min(1, .25 + lift * 2.2)); sun.userData.dir = d;
     hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.ground); hemi.intensity = L.fill;
+    bounce.color.setHex(L.ground).lerp(new THREE.Color(L.sun), .35); bounce.intensity = L.bounce ?? 0; bounce.userData.dir = new THREE.Vector3(-d.x, 0, -d.z).normalize().setY(.35).normalize();
+    partyKey.intensity = L.partyKey ?? 0; partyRim.color.setHex(L.sun); partyRim.intensity = L.partyRim ?? 0; if (passageLight) passageLight.intensity = L.passage ?? 0;
     world.fog = new THREE.FogExp2(L.fog, L.fogDensity); renderer.toneMappingExposure = L.exposure;
     if (grade) Object.assign(grade.material.uniforms, {exposure: {value: L.exposure}, warm: {value: L.warm}, cool: {value: L.cool}, sat: {value: L.sat}});
   }
-  function focusShadow(p) { const d = sun.userData.dir; sun.target.position.set(p[0], height(p[0], p[1]), p[1]); sun.position.copy(sun.target.position).addScaledVector(d, 600); const c = sun.shadow.camera, h = S.shadowBox / 2; Object.assign(c, {left: -h, right: h, top: h, bottom: -h, near: 10, far: 1400}); c.updateProjectionMatrix(); }
+  function focusShadow(p) { const d = sun.userData.dir; sun.target.position.set(p[0], height(p[0], p[1]), p[1]); sun.position.copy(sun.target.position).addScaledVector(d, 600); const c = sun.shadow.camera, h = S.shadowBox / 2; Object.assign(c, {left: -h, right: h, top: h, bottom: -h, near: 10, far: 1400}); c.updateProjectionMatrix(); bounce.target.position.copy(sun.target.position); bounce.position.copy(sun.target.position).addScaledVector(bounce.userData.dir, 300); }
 
   // ---------- High tier: own grade pass (exposure, ACES as three's, split-tone, saturation, vignette, sRGB) ----------
   let rt = null, grade = null; const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -256,27 +263,38 @@ async function main() {
   let station = null, fly = null;
   const st = () => C.stations({road, castle, town, party: partyAt, castleRadius: R});
   function setCamera(pos, h, look, lookH, fov) { camera.position.set(pos[0], height(pos[0], pos[1]) + h, pos[1]); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(look[0], height(look[0], look[1]) + lookH, look[1]); }
-  bench.setStation = async id => { const s = st()[id]; if (!s) throw Error('unknown station ' + id); station = id; fly = null; fpsWin = []; $('stats').textContent = 'fps: measuring\u2026 (window resets on every station)'; setCamera(s.pos, s.h, s.look, s.lookH, s.fov); focusShadow(id === 'S2' ? C.pointAlong(road, roadLen * .3).p : id === 'S1' ? C.pointAlong(road, R + 25).p : partyAt); stamp(); await frames(4); return {id, name: s.name, pos: s.pos}; };
+  bench.setStation = async id => { const s = st()[id]; if (!s) throw Error('unknown station ' + id); station = id; fly = null; viewN = 0; setCamera(s.pos, s.h, s.look, s.lookH, s.fov); focusShadow(id === 'S2' ? C.pointAlong(road, roadLen * .3).p : id === 'S1' ? C.pointAlong(road, R + 25).p : partyAt); stamp(); await frames(4); return {id, name: s.name, pos: s.pos}; };
   bench.overlay = () => $('stats').textContent;
   const frames = n => new Promise(r => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
-  const startup = bench.startup = {compileMs: null, frames: []}; // first 180 frame times after load, for the engineering report
-  { const t0 = performance.now(); renderer.compile(world, camera); startup.compileMs = Math.round(performance.now() - t0); }
-  const times = []; let last = 0, fpsWin = [], recording = null, infoSum = {calls: 0, triangles: 0, n: 0};
+  // Startup (round 3 hitch fix): everything expensive happens behind the veil, so no visible frame carries it.
+  // frames = the first 180 VISIBLE frame times (round 2's first visible frame was 0.84-1.28 s on High).
+  const startup = bench.startup = {method: 'veil; one texture upload per frame; compileAsync; hidden warm renders', textures: texList.length, textureUploadMs: null, compileAsyncMs: null, parallelCompile: !!gl.getExtension('KHR_parallel_shader_compile'), warmFrames: [], toVeilLiftMs: null, frames: []};
+  const HEADLESS = q.get('uncapped') === '1';
+  let last = 0, viewN = 0, recording = null, infoSum = {calls: 0, triangles: 0, n: 0};
+  // The stamp never shows an instantaneous fps: only the measured fly-through, plus what the current view draws.
+  function statsLine() {
+    const m = bench.lastMeasure, view = `view: ${renderer.info.render.calls} calls \u00b7 ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris \u00b7 ~${memMB().toFixed(0)} MB tex`;
+    if (!m) return `frame time: not measured yet (only the measured fly-through is shown here) \u00b7 ${view} \u00b7 ${gpu}`;
+    return `fly-through ${TIER.name}, measured over ${m.frames} frames: median ${m.medianMs.toFixed(1)} ms \u00b7 p95 ${m.p95Ms.toFixed(1)} ms \u00b7 ${m.overBudgetPct.toFixed(0)}% over ${m.budgetMs.toFixed(1)} ms \u00b7 ${m.pass ? 'PASS' : 'FAIL'} (engineering only)${HEADLESS ? ' \u00b7 headless, vsync off: headroom, not a device frame rate' : ''} \u00b7 ${view} \u00b7 ${gpu}`;
+  }
   function render() {
     renderer.info.reset();
     if (rt) { renderer.setRenderTarget(rt); renderer.render(world, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam); } else renderer.render(world, camera);
   }
+  const _v = new THREE.Vector3();
+  function placePartyLights() { _v.subVectors(camera.position, party.position).setY(0); if (_v.lengthSq() < 1e-6) _v.set(1, 0, 0); _v.normalize(); partyKey.position.copy(party.position).addScaledVector(_v, 2.5).setY(party.position.y + 1.6); partyRim.position.copy(party.position).addScaledVector(_v, -2).setY(party.position.y + 2.2); }
   function frame(t) {
+    placePartyLights();
     if (fly) { const k = Math.min(1, (t - fly.t0) / fly.ms), s = R + 8 + (roadLen - R - 40) * k, a = C.pointAlong(road, s), b = C.pointAlong(road, s + 14); setCamera([a.p[0] - a.dir[1] * 2, a.p[1] + a.dir[0] * 2], 5, b.p, 1.5, 60); if ((t | 0) % 4 === 0) focusShadow(b.p); if (k >= 1) fly.done(); }
     render();
-    if (last) { const dt = t - last; fpsWin.push(dt); if (startup.frames.length < 180) startup.frames.push(Math.round(dt * 10) / 10); if (recording) { recording.push(dt); infoSum.calls += renderer.info.render.calls; infoSum.triangles += renderer.info.render.triangles; infoSum.n++; } }
+    if (last) { const dt = t - last; if (startup.frames.length < 180) startup.frames.push(Math.round(dt * 10) / 10); if (recording) { recording.push(dt); infoSum.calls += renderer.info.render.calls; infoSum.triangles += renderer.info.render.triangles; infoSum.n++; } }
     last = t;
-    if (fpsWin.length >= 30 && !bench.lastMeasure) { const f = 1000 / (fpsWin.reduce((a, b) => a + b, 0) / fpsWin.length); fpsWin = []; $('stats').textContent = `${f.toFixed(1)} fps \u00b7 ${renderer.info.render.calls} calls \u00b7 ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris \u00b7 ~${memMB().toFixed(0)} MB tex \u00b7 ${gpu}`; }
+    if (++viewN % 30 === 2) $('stats').textContent = statsLine();
     requestAnimationFrame(frame);
   }
   const memMB = () => (texBytes + rtBytes) / 1048576;
   // Engineering measurement: a fixed fly-through along the corridor (castle -> town), frame times from rAF.
-  bench.measure = (ms = 10000) => new Promise(done => { recording = []; infoSum = {calls: 0, triangles: 0, n: 0}; fly = {t0: performance.now(), ms, done: () => { fly = null; const s = C.frameStats(recording, TIER.fps); recording = null; done({...s, avgCalls: Math.round(infoSum.calls / (infoSum.n || 1)), avgTriangles: Math.round(infoSum.triangles / (infoSum.n || 1)), textureMBEstimate: Math.round(memMB() * 10) / 10, budget: TIER.budget, gpu, dpr: renderer.getPixelRatio(), size: [innerWidth, innerHeight]}); if (station) bench.setStation(station); }}; });
+  bench.measure = (ms = 10000) => new Promise(done => { recording = []; infoSum = {calls: 0, triangles: 0, n: 0}; fly = {t0: performance.now(), ms, done: () => { fly = null; const s = C.frameStats(recording, TIER.fps); recording = null; done(bench.lastMeasure = {...s, avgCalls: Math.round(infoSum.calls / (infoSum.n || 1)), avgTriangles: Math.round(infoSum.triangles / (infoSum.n || 1)), textureMBEstimate: Math.round(memMB() * 10) / 10, budget: TIER.budget, gpu, dpr: renderer.getPixelRatio(), size: [innerWidth, innerHeight], headless: HEADLESS}); if (station) bench.setStation(station); }}; });
   function stamp() {
     const j = snap.journey, hour = C.fractionalHour(snap);
     $('what').textContent = `Lane #26 cinematic benchmark \u00b7 ${corridor.label} \u00b7 tier ${TIER.name} (WebGL2) \u00b7 ${station ? station + ' ' + C.STATION_NAMES[station] : 'free'}`;
@@ -284,9 +302,15 @@ async function main() {
   }
   Object.assign(bench, {info: () => ({tier: TIER.name, corridor: corridor.id, onCorridor, roadLen: Math.round(roadLen), set, hour: C.fractionalHour(snap), phase: snap.light.phase, condition: snap.weather.condition, season: snap.weather.season, sun: sunInfo, progress: snap.journey.progress, day: snap.day, destination: snap.journey.destinationName, gpu, decor: bench.decor, stations: st()}), frames});
   if (!FREEZE) setInterval(async () => { try { const next = await api('/travel/scene'); if (!next.travelling) return note('Journey ended.'); snap = next; partyAt = placeParty(); applyLight(); stamp(); } catch {} }, 15000);
+  // ---------- warm-up behind the veil ----------
+  focusShadow(partyAt); { const s0 = st()[q.get('station') ?? 'S3'] ?? st().S3; setCamera(s0.pos, s0.h, s0.look, s0.lookH, s0.fov); }
+  { let t0 = performance.now(); for (const t of texList) { renderer.initTexture(t); await frames(1); } startup.textureUploadMs = Math.round(performance.now() - t0);
+    t0 = performance.now(); await renderer.compileAsync(world, camera); if (rt) { renderer.initRenderTarget(rt); await renderer.compileAsync(postScene, postCam); } startup.compileAsyncMs = Math.round(performance.now() - t0);
+    for (let i = 0; i < 3; i++) { const a = performance.now(); render(); await frames(1); startup.warmFrames.push(Math.round(performance.now() - a)); } // shadow map, MSAA target, first draws: hidden
+    startup.toVeilLiftMs = Math.round(performance.now()); $('veil').hidden = true; }
   stamp(); requestAnimationFrame(frame);
   await bench.setStation(q.get('station') ?? 'S3');
   // Phone QA without developer tools: ?measure=1 runs the fixed fly-through once and keeps the result on screen.
-  if (q.get('measure') === '1') { await frames(60); const r = await bench.measure(10000); bench.lastMeasure = r; $('stats').textContent = `MEASURED ${TIER.name}: median ${r.medianMs.toFixed(1)} ms \u00b7 p95 ${r.p95Ms.toFixed(1)} ms \u00b7 ${r.meanFps.toFixed(1)} fps mean \u00b7 ${r.overBudgetPct.toFixed(0)}% over ${r.budgetMs.toFixed(1)} ms \u00b7 ${r.avgCalls} calls \u00b7 ${(r.avgTriangles / 1000).toFixed(0)}k tris \u00b7 ~${r.textureMBEstimate} MB \u00b7 ${r.pass ? 'PASS' : 'FAIL'} (engineering only) \u00b7 ${gpu}`; fpsWin = []; }
+  if (q.get('measure') === '1') { await frames(60); await bench.measure(10000); $('stats').textContent = statsLine(); }
   return bench.info();
 }
