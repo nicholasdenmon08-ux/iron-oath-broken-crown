@@ -124,3 +124,9 @@ test('roadDistance: the bucketed distance equals nearestOnPoly within reach, and
   }
   assert.match(SRC, /C\.roadDistance\(road0\)/);
 });
+
+test('static kit pieces are merged per material, so draw calls do not scale with placed pieces', () => {
+  assert.match(SRC, /slice\.merged = \{castle: mergeStatic\(castleGroup\)\}/);
+  assert.match(SRC, /slice\.merged\.town = mergeStatic\(townGroup\)/);
+  assert.match(SRC, /mergeGeometries\(list, false\)/);
+});

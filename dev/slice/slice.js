@@ -98,7 +98,20 @@ async function main() {
 async function build3d(loaded, corridor) {
   const THREE = loaded.THREE, {Sky} = loaded.addons.sky, {GLTFLoader} = loaded.addons.gltf;
   const [{mergeGeometries}, SkeletonUtils] = await Promise.all([import('/vendor/three/addons/utils/BufferGeometryUtils.js'), import('/vendor/three/addons/utils/SkeletonUtils.js')]);
-  void mergeGeometries;
+  // Round 2: static kit pieces (castle, town) are merged per material and attribute layout into one mesh each,
+  // so draw calls stop scaling with the number of placed pieces (Mobile was 258 calls against a 120 budget).
+  function mergeStatic(group) {
+    group.updateMatrixWorld(true); const inv = group.matrixWorld.clone().invert(), buckets = new Map(), olds = [];
+    group.traverse(m => { if (!m.isMesh || m.isSkinnedMesh || Array.isArray(m.material)) return;
+      const g = m.geometry.clone().applyMatrix4(m.matrixWorld.clone().premultiply(inv)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
+      if (m.matrixWorld.determinant() < 0 && g.index) { const a = g.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i]; a[i] = a[i + 2]; a[i + 2] = t; } }
+      const key = m.material.uuid + '|' + Object.keys(g.attributes).sort().join(',') + '|' + !!g.index; (buckets.get(key) ?? buckets.set(key, {mat: m.material, list: []}).get(key)).list.push(g); olds.push(m); });
+    if (!olds.length) return {before: 0, after: 0};
+    const merged = []; for (const {mat, list} of buckets.values()) { const g = mergeGeometries(list, false); if (!g) return {before: olds.length, after: olds.length, failed: true}; merged.push(new THREE.Mesh(g, mat)); }
+    for (const m of olds) m.parent.remove(m); for (const c of [...group.children]) group.remove(c);
+    for (const m of merged) { m.castShadow = m.receiveShadow = true; group.add(m); }
+    return {before: olds.length, after: merged.length};
+  }
   const tier = C.sliceTierOf(TIER_NAME) ?? C.sliceTierOf('standard'), T = tier.settings;
   const snap0 = S.snap, STAGE = C.stageScale(snap0);
   // ---------- frame: stage metres around the corridor midpoint, at the server's presentation scale ----------
@@ -194,7 +207,7 @@ async function build3d(loaded, corridor) {
   const castleProxy = [...byPiece.values()].some(v => !v);
   if (castleProxy) { const b = new THREE.Mesh(new THREE.BoxGeometry(2 * R, 10, 2 * R), M.stone); b.position.y = 5; castleGroup.add(b); }
   else for (const p of layout) { const o = byPiece.get(p.piece).clone(true); o.scale.setScalar(C.TILE * p.s); o.position.set(p.x, p.y, p.z); o.rotation.y = p.ry; if (!/flag/.test(p.piece)) stoneGrade(o); castleGroup.add(o); }
-  shadows(castleGroup);
+  shadows(castleGroup); slice.merged = {castle: mergeStatic(castleGroup)};
   const gate = [castle[0] + gd[0] * 4.5 * C.TILE, castle[1] + gd[1] * 4.5 * C.TILE];
   const passageLight = new THREE.PointLight(0xffd9b0, 0, 16, 2); passageLight.position.set(gate[0], castleFlat + 3, gate[1]); world.add(passageLight);
   // Juniperwatercross outskirts: Quaternius village buildings set back along the last stretch of road, props at the verge.
@@ -210,7 +223,7 @@ async function build3d(loaded, corridor) {
       const o = await instance('slice:quaternius-village:' + s.piece); if (!o) continue;
       o.scale.setScalar(VS); o.position.set(s.x, height(s.x, s.z) - .15, s.z); o.rotation.y = s.face; townGroup.add(o); if (!s.prop) placed.push([s.x, s.z]); townCount++;
     }
-    shadows(townGroup);
+    shadows(townGroup); slice.merged.town = mergeStatic(townGroup);
   }
   // ---------- round 2: Poly Haven CC0 PBR ground on the road (cobbles at the gate approach, dirt beyond) ----------
   if (T.groundPbr) {
@@ -462,7 +475,7 @@ async function build3d(loaded, corridor) {
   if (q.get('station')) await slice.setStation(q.get('station'));
   slice.info = () => ({view: '3d', tier: tier.name, stage: STAGE, mounted, camera: S.camera, station, onCorridor, routeLen: Math.round(routeLen), drawnAt: Math.round(drawnAt * 10) / 10, targetAt: Math.round(targetAt * 10) / 10, gait: gaitNow.gait, speed: gaitNow.speed,
     set, phase: S.snap.light.phase, condition: S.snap.weather.condition, hour: C.fractionalHour(S.snap), progress: S.snap.journey.progress, ended: S.ended, castleProxy, townCount, figure: hero.glb ?? 'mannequin', clips: hero.clips ?? null, horse: horse ? (horse.mixer ? 'glb' : 'proxy') : null,
-    people: slice.people(), figures: figures.size, crowd: [...figures.values()].map(f => f.preset), crowdCapped, tierReason: TIER_PICK.reason, precipitation: precip ? {kind: precip.kind, drops: precip.drops} : null, road: slice.road, stoneGraded: gradedMats.size, firstFrameMs: slice.firstFrameMs, timings: slice.timings, shadows: renderer.shadowMap.enabled, missingModels: [...missing], inPassage, gpu, decor: slice.decor, cameraPos: camera.position.toArray().map(v => Math.round(v * 10) / 10), partyPos: party.position.toArray().map(v => Math.round(v * 10) / 10)});
+    people: slice.people(), figures: figures.size, crowd: [...figures.values()].map(f => f.preset), crowdCapped, tierReason: TIER_PICK.reason, precipitation: precip ? {kind: precip.kind, drops: precip.drops} : null, road: slice.road, stoneGraded: gradedMats.size, firstFrameMs: slice.firstFrameMs, merged: slice.merged, timings: slice.timings, shadows: renderer.shadowMap.enabled, missingModels: [...missing], inPassage, gpu, decor: slice.decor, cameraPos: camera.position.toArray().map(v => Math.round(v * 10) / 10), partyPos: party.position.toArray().map(v => Math.round(v * 10) / 10)});
   slice.measure = async (n0 = 300) => { times.length = 0; await frames(n0); return {...C.frameStats(times, tier.fps), headless: HEADLESS, gpu, tier: tier.name}; };
   slice.frames = frames;
   // Demonstration of the catch-up gait: the drawn party is set back along the road (presentation only; the server's
