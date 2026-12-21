@@ -20,6 +20,7 @@ import {hourOf, phaseOf} from './npc-schedule.js';
 import {isMinor} from './society-common.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {DAY_MS} from './world-clock.js';
+import {feminine} from './npc-identity.js';
 
 export const SCENE_VERSION = 1;
 export const SCENE_RADIUS = 4;       // map units around the party's actual position (provisional, decision 3)
@@ -113,7 +114,10 @@ export function nearbySubset(w, viewerId, live, at, radius = SCENE_RADIUS) {
     const a = byHash.get(i.id.slice(i.id.indexOf('-') + 1));
     return !!a && a.alive !== false && a.id !== viewerId && a.id !== 'rowan' && !isMinor(w, a) && !hidden.has(a.id);
   };
-  const items = live.items.filter(i => !i.own && !i.stale && MOVERS.has(i.kind) && i.id !== at.id && near(i) && safe(i)).map(i => pick(i, ITEM_FIELDS));
-  const people = (live.people ?? []).filter(p => !p.own && near(p) && safe(p)).map(p => pick(p, PERSON_FIELDS));
+  // figure: a presentation hint for the body drawn (the same reading as the person's portrait and shown name,
+  // npc-identity.js feminine); only for an entry that stands for one actor who already passed the checks above.
+  const figure = o => { if (!PERSONAL.test(o.id)) return o; const a = byHash.get(o.id.slice(o.id.indexOf('-') + 1)); return a ? {...o, figure: feminine(a.id) ? 'feminine' : 'masculine'} : o; };
+  const items = live.items.filter(i => !i.own && !i.stale && MOVERS.has(i.kind) && i.id !== at.id && near(i) && safe(i)).map(i => figure(pick(i, ITEM_FIELDS)));
+  const people = (live.people ?? []).filter(p => !p.own && near(p) && safe(p)).map(p => figure(pick(p, PERSON_FIELDS)));
   return {items, people};
 }

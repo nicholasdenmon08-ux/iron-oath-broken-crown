@@ -17,7 +17,9 @@ import {createFixture, LIGHTS as BENCH_LIGHTS, CASTLE, TOWN} from '../lib/benchm
 import {planRoute, storedRoute} from '../../travel-network.js';
 import {isMinor} from '../../society-common.js';
 // #26's golden and overcast lights, plus a clear midday at which a traveller met on the road is close by.
-const LIGHTS = {...BENCH_LIGHTS, day: {id: 'day', want: c => c === 'clear' || c === 'drought', hour: 11.75}, night: {id: 'night', want: () => true, hour: 22.3}};
+const LIGHTS = {...BENCH_LIGHTS, day: {id: 'day', want: c => c === 'clear' || c === 'drought', hour: 11.75}, night: {id: 'night', want: () => true, hour: 22.3},
+  // round 2 (#27b): falling rain or a storm, mid-afternoon
+  rain: {id: 'rain', want: c => c === 'rain' || c === 'storm', hour: 14.5}};
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const here = new URL('../..', import.meta.url).pathname, out = resolve(arg('out', join(tmpdir(), 'slice27'))), BUILD = arg('build', 'local');
@@ -45,7 +47,9 @@ ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id
   if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warn'].includes(m.params.type)) log.push(m.params.type + ': ' + m.params.args.map(a => a.value ?? a.description).join(' ').slice(0, 400)); };
 await send('Runtime.enable'); await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', {width: W, height: H, deviceScaleFactor: DPR, mobile: PHONE});
-if (PHONE) await send('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
+if (PHONE) { await send('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5}); await send('Emulation.setUserAgentOverride', {userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'}); }
+// round 2: the phone run leaves the tier to the page's device-class choice (it must pick Mobile); --tier overrides
+const TIERQ = arg('tier', PHONE ? '' : 'high'), tierQ = TIERQ ? 'tier=' + TIERQ : 'auto=1';
 const evaluate = async (expr, ms = 120000) => { const r = await Promise.race([send('Runtime.evaluate', {expression: expr, awaitPromise: true, returnByValue: true}), sleep(ms).then(() => ({timeout: true}))]); if (r.timeout) throw Error('page did not respond: ' + expr.slice(0, 80)); if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description?.split('\n')[0] ?? r.exceptionDetails.text); return r.result.value; };
 const shot = async name => { const file = join(out, name + '.jpg'), r = await send('Page.captureScreenshot', {format: 'jpeg', quality: 88}); writeFileSync(file, Buffer.from(r.data, 'base64')); report.shots.push(file); return file; };
 const report = {lane: 27, status: 'PROVISIONAL \u2014 not accepted (engineering capture; art approval Merlin/Rowan, final acceptance Nicholas)', build: BUILD, viewport: [W, H, DPR], phone: PHONE, uncapped: UNCAPPED, runs: [], shots: [], console: log, fixture: null};
@@ -89,7 +93,7 @@ try {
       if (set.status !== 200) continue;
       if (lightId === 'day') r.companions = await roadCompanions(here0 === TOWN ? CASTLE : TOWN, here0);
       await fixture.clockAt(L.hour);
-      r.open = await open('tier=high'); await evaluate('window.__slice.frames(90)');
+      r.open = await open(tierQ); await evaluate('window.__slice.frames(90)');
       r.walk = [await info()]; await shot(`${run}-third`);
       await sleep(6000); r.walk.push(await info());
       await evaluate('window.__slice.toggleCamera()'); await evaluate('window.__slice.frames(60)'); await shot(`${run}-first`); r.walk.push(await info());
@@ -103,7 +107,7 @@ try {
       // arrival through the server's own day, with the page open: the view ends the walk when the server says so,
       // and the road encounter (if the day brings one) is answered through /road-encounter from the page.
       if (run === RUNS[0]) {
-        r.arrival = {}; await open('tier=high'); await evaluate('window.__slice.frames(30)');
+        r.arrival = {}; await open(tierQ); await evaluate('window.__slice.frames(30)');
         r.arrival.advances = []; for (let i = 0; i < 4; i++) { const ex = (await call('/exploration')).data; if (!ex.journey) break; const a = await advance(1); r.arrival.advances.push({status: a.status, error: a.data?.error ?? null, day: a.data?.day ?? null}); }
         r.arrival.exploration = (({location, journey, encounter}) => ({location, journey: !!journey, encounter}))((await call('/exploration')).data);
         await evaluate('(async()=>{await window.__slice.frames(1);})()'); await sleep(16500);

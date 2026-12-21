@@ -27,7 +27,8 @@ function world() {
 const tid = a => 'traveller-' + hashString(a.id).toString(36);
 const own = (live, viewer) => live.items.find(i => i.own && i.id === tid(viewer));
 // Every key and value of `sub` appears in `sup` (the scene never adds a field the atlas lacks).
-const subsetOf = (sub, sup, what) => { assert.ok(sup, what + ': absent from the atlas payload'); for (const [k, v] of Object.entries(sub)) { assert.ok(k in sup, `${what}: field ${k} is not in the atlas`); assert.deepEqual(v, sup[k], `${what}.${k}`); } };
+// `figure` (lane #27b) is the one scene-only field: a body-shape presentation hint for an entry that stands for one actor.
+const subsetOf = (sub, sup, what) => { assert.ok(sup, what + ': absent from the atlas payload'); for (const [k, v] of Object.entries(sub)) { if (k === 'figure') { assert.ok(['feminine', 'masculine'].includes(v), what + '.figure'); continue; } assert.ok(k in sup, `${what}: field ${k} is not in the atlas`); assert.deepEqual(v, sup[k], `${what}.${k}`); } };
 
 test('parity: scene progress equals the atlas progress at the same now (within 0.5%), and both follow the clock', () => {
   const {w, viewer, travel} = world(); travel(viewer);

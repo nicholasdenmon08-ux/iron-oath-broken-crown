@@ -10,7 +10,7 @@
 // The page sends nothing except what the player chooses (approach / ignore through /road-encounter). Closing it
 // changes nothing: the journey runs on the server either way (Right of Absence).
 //
-// Query: ?tier=high|standard  &view=2d (layered fallback)  &camera=third|first  &station=S1..S6 (captures)
+// Query: ?tier=high|standard|mobile  &view=2d (layered fallback)  &camera=third|first  &station=S1..S6 (captures)
 //        &freeze=1 (one snapshot)  &build=<commit>  &uncapped=1 (headless headroom)
 import {loadThree} from '/dev/three-loader.js';
 import * as C from '/dev/slice/slice-core.js';
@@ -18,7 +18,9 @@ import {startFallback} from '/dev/slice/fallback.js';
 
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const coarse = globalThis.matchMedia?.('(pointer: coarse)').matches;
-const TIER_NAME = q.get('tier') ?? (coarse ? 'standard' : 'high');
+// Round 2: device-class hints pick the tier (a phone is Mobile, never High); ?tier= still wins.
+const TIER_PICK = C.chooseTier({query: location.search, coarse, ua: navigator.userAgent, mobileHint: navigator.userAgentData?.mobile ?? null, memory: navigator.deviceMemory ?? null, cores: navigator.hardwareConcurrency ?? null});
+const TIER_NAME = TIER_PICK.name;
 const CORRIDOR = q.get('corridor') ?? C.DEFAULT_CORRIDOR, FREEZE = q.get('freeze') === '1', BUILD = q.get('build') ?? 'local', HEADLESS = q.get('uncapped') === '1';
 if (location.hash.startsWith('#t=')) { localStorage.setItem('token', decodeURIComponent(location.hash.slice(3))); history.replaceState(null, '', location.pathname + location.search); }
 const token = localStorage.getItem('token');
@@ -94,7 +96,7 @@ async function build3d(loaded, corridor) {
   const THREE = loaded.THREE, {Sky} = loaded.addons.sky, {GLTFLoader} = loaded.addons.gltf;
   const [{mergeGeometries}, SkeletonUtils] = await Promise.all([import('/vendor/three/addons/utils/BufferGeometryUtils.js'), import('/vendor/three/addons/utils/SkeletonUtils.js')]);
   void mergeGeometries;
-  const tier = C.tierOf(TIER_NAME) ?? C.tierOf('standard'), T = tier.settings;
+  const tier = C.sliceTierOf(TIER_NAME) ?? C.sliceTierOf('standard'), T = tier.settings;
   const snap0 = S.snap, STAGE = C.stageScale(snap0);
   // ---------- frame: stage metres around the corridor midpoint, at the server's presentation scale ----------
   const anchor = [(corridor.castle.x + corridor.town.x) / 2, (corridor.castle.y + corridor.town.y) / 2], st = p => C.toStage(p, anchor, STAGE);
@@ -114,7 +116,7 @@ async function build3d(loaded, corridor) {
   // ---------- renderer ----------
   const canvas = $('view');
   const renderer = new THREE.WebGLRenderer({canvas, antialias: !T.grade && T.msaa > 0, powerPreference: 'high-performance', preserveDrawingBuffer: true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio, T.dpr)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.shadowSoft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, T.dpr)); renderer.shadowMap.enabled = false; // enabled after the first frame (round 2) renderer.shadowMap.type = T.shadowSoft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   renderer.toneMapping = T.grade ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; renderer.info.autoReset = false;
   const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), gpu = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
   const world = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, .1, T.far * 2.5);
@@ -130,6 +132,7 @@ async function build3d(loaded, corridor) {
   };
   const shadows = o => { o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
   // ---------- terrain and road (as #26, at this stage scale) ----------
+  let roadMesh = null;
   {
     const tg = new THREE.PlaneGeometry(size, size, seg, seg); tg.rotateX(-Math.PI / 2);
     const tp = tg.attributes.position, cols = new Float32Array(tp.count * 3), uvT = new Float32Array(tp.count * 2), roadDir = C.pointAlong(road0, L0 / 2).dir, fr = C.rng('fields:' + corridor.id);
@@ -145,23 +148,48 @@ async function build3d(loaded, corridor) {
     const ground = new THREE.Mesh(tg, M.ground); ground.receiveShadow = true; world.add(ground);
     const skirt = new THREE.RingGeometry(size * .7, T.far * 2, 48, 1); skirt.rotateX(-Math.PI / 2); skirt.translate(0, -1.5, 0); world.add(new THREE.Mesh(skirt, new THREE.MeshStandardMaterial({color: 0x56603c, roughness: 1})));
     const pts = []; for (let k = 1; k < roadAll.length; k++) { const a = roadAll[k - 1], b = roadAll[k], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)); for (let t = 0; t < n; t++) pts.push([a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n]); } pts.push(roadAll.at(-1));
-    const keep = pts.filter(p => Math.abs(p[0]) < size / 2 && Math.abs(p[1]) < size / 2), v = [], uv = [], idx = []; let run = 0;
+    // Round 2: UVs in metres (the materials set their own tiling) and two groups: cobbles near the gate, dirt beyond.
+    const gd0 = C.pointAlong(road0, R + 2).dir, gate0 = [castle[0] + gd0[0] * 4.5 * C.TILE, castle[1] + gd0[1] * 4.5 * C.TILE];
+    const keep = pts.filter(p => Math.abs(p[0]) < size / 2 && Math.abs(p[1]) < size / 2), v = [], uv = [], idx = [], idxC = []; let run = 0;
     keep.forEach((p, k) => { const nx = keep[Math.min(k + 1, keep.length - 1)], pv = keep[Math.max(k - 1, 0)], dx = nx[0] - pv[0], dz = nx[1] - pv[1], l = Math.hypot(dx, dz) || 1, sx = -dz / l * 2.6, sz = dx / l * 2.6; if (k) run += Math.hypot(p[0] - keep[k - 1][0], p[1] - keep[k - 1][1]);
-      for (const s of [-1, 1]) { v.push(p[0] + sx * s, height(p[0] + sx * s, p[1] + sz * s) + .1, p[1] + sz * s); uv.push(s < 0 ? 0 : 1, run / 5); }
-      if (k) idx.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k); });
-    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(idx); rg.computeVertexNormals();
-    const rm = new THREE.Mesh(rg, M.road); rm.receiveShadow = true; world.add(rm);
+      for (const s of [-1, 1]) { v.push(p[0] + sx * s, height(p[0] + sx * s, p[1] + sz * s) + .1, p[1] + sz * s); uv.push(s < 0 ? 0 : 5.2, run); }
+      if (k) (C.roadSurface(Math.hypot(p[0] - gate0[0], p[1] - gate0[1])) === 'cobble' ? idxC : idx).push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k); });
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex([...idxC, ...idx]); rg.computeVertexNormals();
+    rg.addGroup(0, idxC.length, 0); rg.addGroup(idxC.length, idx.length, 1); M.road.map.repeat.set(1 / 5.2, 1 / 5);
+    roadMesh = new THREE.Mesh(rg, [M.road, M.road]); roadMesh.receiveShadow = true; world.add(roadMesh);
+    slice.road = {cobbleQuads: idxC.length / 6, dirtQuads: idx.length / 6, surface: 'canvas'};
+  }
+  // ---------- round 2: a cheap first frame (terrain, road, flat light, fog) before models, shadows and MSAA ----------
+  {
+    const L = C.LOOKS[C.lightSet(snap0.light.phase, snap0.weather.condition)] ?? C.LOOKS.day, tmp = new THREE.HemisphereLight(L.sky, L.ground, 2.4);
+    const sp = C.serverPoint(snap0, C.serverNow(snap0, S.receivedAt, Date.now())), a = C.pointAlong(route, C.nearestOnPoly(route, st([sp.x, sp.y])).at);
+    const c = C.cameraFor(S.camera, a.p, a.dir, {mounted: snap0.journey.mode === 'mounted'});
+    world.add(tmp); world.background = new THREE.Color(L.fog); world.fog = new THREE.FogExp2(L.fog, L.fogDensity);
+    renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = c.fov; camera.updateProjectionMatrix();
+    camera.position.set(c.pos[0], height(c.pos[0], c.pos[1]) + c.h, c.pos[1]); camera.lookAt(c.look[0], height(c.look[0], c.look[1]) + c.lookH, c.look[1]);
+    renderer.render(world, camera); world.remove(tmp); world.background = null;
+    slice.firstFrameMs = Math.round(performance.now()); $('veil').classList.add('thin');
   }
   // ---------- acquired models (dev route; verified server side; PROVISIONAL) ----------
   const gltf = new GLTFLoader(), cache = new Map(), missing = new Set();
   const model = id => { if (!S.models.has(id)) { missing.add(id); return Promise.resolve(null); } if (!cache.has(id)) cache.set(id, gltf.loadAsync(S.models.get(id).url).catch(e => { missing.add(id); slice.log.push('model ' + id + ': ' + e.message); return null; })); return cache.get(id); };
   const instance = async (id, skinned = false) => { const m = await model(id); if (!m) return null; const o = skinned ? SkeletonUtils.clone(m.scene) : m.scene.clone(true); o.userData.clips = m.animations; return o; };
+  // Round 2: a neutral stone grade on the castle kit (not its flags): after the palette texture is sampled, the colour
+  // is pulled towards a cool grey of the same lightness (C.stoneGrade, same constants) and roughened. Kit palette kept.
+  const gradedMats = new Map();
+  function stoneGrade(o) {
+    o.traverse(m => { if (!m.isMesh) return; m.material = gradedMats.get(m.material.uuid) ?? (() => {
+      const g = m.material.clone(); g.roughness = Math.max(g.roughness ?? 1, .92); g.metalness = 0;
+      g.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { float l = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l * .97, l * .99, l * 1.04), ${C.STONE_GRADE.toFixed(3)}); }`); };
+      g.customProgramCacheKey = () => 'stone-grade'; gradedMats.set(m.material.uuid, g); return g; })(); });
+  }
   // Castle Delmont: Kenney Castle Kit pieces placed by C.castleLayout (nothing modelled). Local +x = out of the gate.
   const gd = C.pointAlong(road0, R + 2).dir, castleGroup = new THREE.Group(); castleGroup.position.set(castle[0], castleFlat - .3, castle[1]); castleGroup.rotation.y = Math.atan2(-gd[1], gd[0]); world.add(castleGroup);
   const layout = C.castleLayout(), byPiece = new Map(await Promise.all([...new Set(layout.map(p => p.piece))].map(async p => [p, await instance('slice:kenney-castle:' + p)])));
   const castleProxy = [...byPiece.values()].some(v => !v);
   if (castleProxy) { const b = new THREE.Mesh(new THREE.BoxGeometry(2 * R, 10, 2 * R), M.stone); b.position.y = 5; castleGroup.add(b); }
-  else for (const p of layout) { const o = byPiece.get(p.piece).clone(true); o.scale.setScalar(C.TILE * p.s); o.position.set(p.x, p.y, p.z); o.rotation.y = p.ry; castleGroup.add(o); }
+  else for (const p of layout) { const o = byPiece.get(p.piece).clone(true); o.scale.setScalar(C.TILE * p.s); o.position.set(p.x, p.y, p.z); o.rotation.y = p.ry; if (!/flag/.test(p.piece)) stoneGrade(o); castleGroup.add(o); }
   shadows(castleGroup);
   const gate = [castle[0] + gd[0] * 4.5 * C.TILE, castle[1] + gd[1] * 4.5 * C.TILE];
   const passageLight = new THREE.PointLight(0xffd9b0, 0, 16, 2); passageLight.position.set(gate[0], castleFlat + 3, gate[1]); world.add(passageLight);
@@ -179,6 +207,17 @@ async function build3d(loaded, corridor) {
       o.scale.setScalar(VS); o.position.set(s.x, height(s.x, s.z) - .15, s.z); o.rotation.y = s.face; townGroup.add(o); if (!s.prop) placed.push([s.x, s.z]); townCount++;
     }
     shadows(townGroup);
+  }
+  // ---------- round 2: Poly Haven CC0 PBR ground on the road (cobbles at the gate approach, dirt beyond) ----------
+  if (T.groundPbr) {
+    const surface = async (k) => {
+      const o = await instance(C.GROUND_MATERIALS[k].set); let src = null; o?.traverse(m => { if (m.isMesh && !src) src = m.material; }); if (!src?.map) return null;
+      const rep = 1 / C.GROUND_MATERIALS[k].tile, maps = [src.map, src.normalMap, src.aoMap, src.roughnessMap].filter(Boolean);
+      for (const t of maps) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; texList.push(t); }
+      return new THREE.MeshStandardMaterial({map: src.map, normalMap: src.normalMap, normalScale: new THREE.Vector2(.9, .9), aoMap: src.aoMap, roughnessMap: src.roughnessMap, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
+    };
+    const [cob, dirt] = await Promise.all([surface('cobble'), surface('dirt')]);
+    if (cob || dirt) { roadMesh.material = [cob ?? M.road, dirt ?? M.road]; slice.road.surface = (cob ? 'polyhaven cobble' : 'canvas') + ' + ' + (dirt ? 'polyhaven dirt' : 'canvas'); }
   }
   // ---------- hedgerows and trees (seeded decor, as #26) ----------
   const decoR = C.rng('decor:' + corridor.id), zones = [[castle, R + 18], [town, 140]], free = (x, z) => zones.every(([p, rad]) => Math.hypot(x - p[0], z - p[1]) > rad);
@@ -222,7 +261,9 @@ async function build3d(loaded, corridor) {
     for (const [k, re] of [['idle', /idle/i], ['walk', /walk/i], ['run', /run/i], ['ride', /sit|ride/i]]) { const c = find(re); if (c) actions[k] = mixer.clipAction(c); }
     o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
     const box = new THREE.Box3().setFromObject(o), h = box.max.y - box.min.y; if (h > 0) o.scale.multiplyScalar(height / h);
-    const root = new THREE.Group(); root.add(o); return {root, mixer, actions, natural: {walk: 1.4, run: 3.8}, glb: id, clips: o.userData.clips.map(c => c.name)};
+    // System G6 has idle and run but no walk: a walker plays the run clip slowed to the true pace (no foot slide).
+    const natural = {walk: 1.4, run: 3.8}; if (!actions.walk && actions.run) { actions.walk = actions.run; natural.walk = natural.run; }
+    const root = new THREE.Group(); root.add(o); return {root, mixer, actions, natural, glb: id, clips: o.userData.clips.map(c => c.name)};
   }
   function play(f, gait, speed, t) {
     if (f.mixer) {
@@ -257,13 +298,17 @@ async function build3d(loaded, corridor) {
   // People: one figure per entry the server lets this player see (nearby + own encounter). Nothing else is drawn.
   const others = new THREE.Group(); world.add(others); const figures = new Map();
   let drawnAt = 0, targetAt = 0, facing = 1, gaitNow = {gait: 'idle', speed: 0};
+  let crowdCapped = 0;
   async function syncPeople() {
-    const keep = new Set();
+    const keep = new Set(); crowdCapped = 0;
     for (const p of S.people) {
       keep.add(p.key); if (figures.has(p.key)) continue;
-      const f = await figure(KNIGHT, p.kind === 'encounter' ? 0x6f7c8a : p.kind === 'caravan' ? 0x8a7a5a : 0x7a6f8a); f.person = p; figures.set(p.key, f); others.add(f.root);
+      if (figures.size >= T.crowd) { crowdCapped++; continue; } // tier cap: the rest stay in the people panel
+      // Round 2: a System G6 crowd body chosen from the person's role or party (C.crowdPreset: never realm or ancestry)
+      const cp = C.crowdPreset(p), body = S.models.has(cp.id) ? cp.id : KNIGHT;
+      const f = await figure(body, p.kind === 'encounter' ? 0x6f7c8a : p.kind === 'caravan' ? 0x8a7a5a : 0x7a6f8a, body === KNIGHT ? 1.8 : 1.72); f.person = p; f.preset = body === cp.id ? cp.gender + ' ' + cp.preset : body ? 'knight (G6 crowd model unavailable)' : 'mannequin'; figures.set(p.key, f); others.add(f.root);
       // a traveller, not a duplicate of the player: unarmed, one of the kit's helmets or none, by a stable hash of the entry
-      { let h = 0; for (const c of p.key) h = (h * 31 + c.charCodeAt(0)) >>> 0; const heads = []; f.root.traverse(o => { if (o.userData?.io_slot === 'weapon_r') o.visible = false; if (o.userData?.io_slot === 'head') heads.push(o); }); heads.forEach((o, i) => { o.visible = i === h % (heads.length + 1); }); }
+      if (body === KNIGHT) { let h = 0; for (const c of p.key) h = (h * 31 + c.charCodeAt(0)) >>> 0; const heads = []; f.root.traverse(o => { if (o.userData?.io_slot === 'weapon_r') o.visible = false; if (o.userData?.io_slot === 'head') heads.push(o); }); heads.forEach((o, i) => { o.visible = i === h % (heads.length + 1); }); }
     }
     for (const [k, f] of figures) if (!keep.has(k)) { others.remove(f.root); figures.delete(k); }
     placePeople();
@@ -285,7 +330,7 @@ async function build3d(loaded, corridor) {
   const sky = new Sky(); sky.scale.setScalar(T.far * 2.2); world.add(sky);
   const sun = new THREE.DirectionalLight(0xffffff, 2), hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1), bounce = new THREE.DirectionalLight(0xffffff, 0); world.add(sun, sun.target, hemi, bounce, bounce.target);
   const partyKey = new THREE.PointLight(0xfff0e0, 0, 9, 2), partyRim = new THREE.PointLight(0xffffff, 0, 9, 2); world.add(partyKey, partyRim);
-  sun.castShadow = true; sun.shadow.mapSize.set(T.shadow, T.shadow); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04;
+  sun.castShadow = T.shadow > 0; if (T.shadow > 0) sun.shadow.mapSize.set(T.shadow, T.shadow); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04;
   let set, sunInfo, rt = null, grade = null; const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   if (T.grade) {
     rt = new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, samples: T.msaa});
@@ -301,6 +346,29 @@ async function build3d(loaded, corridor) {
           c = mix(vec3(l), c, sat); vec2 d = vUv - .5; c *= 1. - .16 * pow(length(d) * 1.3, 2.4); gl_FragColor = vec4(oetf(clamp(c, 0., 1.)), 1.); }`}));
     postScene.add(grade);
   }
+  // ---------- round 2: precipitation from the server's weather (C.precipitationFor: tier-scaled, off on Mobile) ----------
+  // One draw call: line streaks whose seeds live in a box that wraps around the camera; the fall, the wind and the
+  // wrap are computed in the vertex shader, so the CPU does nothing per drop.
+  let precip = null;
+  function buildPrecip() {
+    const want = C.precipitationFor(S.snap.weather.condition, tier);
+    if ((precip?.kind ?? null) === (want?.kind ?? null)) return;
+    if (precip) { world.remove(precip.mesh); precip.mesh.geometry.dispose(); precip.mesh.material.dispose(); precip = null; }
+    if (!want) return;
+    const n = want.drops, seed = new Float32Array(n * 6), end = new Float32Array(n * 2), r = C.rng('precip:' + want.kind);
+    for (let i = 0; i < n; i++) { const x = r(), y = r(), z = r(); seed.set([x, y, z, x, y, z], i * 6); end[2 * i + 1] = 1; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(seed, 3)); geo.setAttribute('aEnd', new THREE.BufferAttribute(end, 1));
+    const mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {uTime: {value: 0}, uCam: {value: new THREE.Vector3()}, uBox: {value: new THREE.Vector3(...want.box)},
+      uFall: {value: new THREE.Vector3(want.wind[0], -want.speed, want.wind[1])}, uLen: {value: want.length}, uColour: {value: new THREE.Color(want.colour)}, uOpacity: {value: want.opacity}},
+      vertexShader: `attribute float aEnd; uniform float uTime, uLen; uniform vec3 uCam, uBox, uFall; varying float vA;
+        void main(){ vec3 d = uFall * uTime, p = uCam - uBox * .5 + mod(position * uBox + d - uCam, uBox);
+          p -= normalize(uFall) * uLen * aEnd;
+          vA = (1. - smoothstep(uBox.x * .2, uBox.x * .5, length(p.xz - uCam.xz))) * (1. - .7 * aEnd);
+          gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+      fragmentShader: `uniform vec3 uColour; uniform float uOpacity; varying float vA; void main(){ gl_FragColor = vec4(uColour, uOpacity * vA); }`});
+    const mesh = new THREE.LineSegments(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 2; world.add(mesh);
+    precip = {kind: want.kind, drops: n, mesh, mat};
+  }
   let inPassage = false;
   function applyLight() {
     const snap = S.snap; set = C.lightSet(snap.light.phase, snap.weather.condition); const L = C.LOOKS[set] ?? C.LOOKS.day, hour = C.fractionalHour(snap);
@@ -313,6 +381,7 @@ async function build3d(loaded, corridor) {
     partyKey.intensity = L.partyKey; partyRim.color.setHex(L.sun); partyRim.intensity = L.partyRim; passageLight.intensity = L.passage;
     world.fog = new THREE.FogExp2(L.fog, L.fogDensity); applyExposure();
     if (grade) Object.assign(grade.material.uniforms, {warm: {value: L.warm}, cool: {value: L.cool}, sat: {value: L.sat}});
+    buildPrecip(); if (precip) precip.mat.uniforms.uOpacity.value = C.PRECIP[precip.kind].opacity * (set === 'night' ? .45 : 1);
   }
   function applyExposure() { const e = C.exposureFor(set, inPassage); renderer.toneMappingExposure = e; if (grade) grade.material.uniforms.exposure.value = e; const q = C.passageLights(C.LOOKS[set] ?? C.LOOKS.day, inPassage); partyKey.intensity = q.partyKey; partyRim.intensity = q.partyRim; hemi.intensity = q.fill; }
   function focusShadow(p) { const d = sun.userData.dir; sun.target.position.set(p[0], height(p[0], p[1]), p[1]); sun.position.copy(sun.target.position).addScaledVector(d, 600); const c = sun.shadow.camera, h = T.shadowBox / 2; Object.assign(c, {left: -h, right: h, top: h, bottom: -h, near: 10, far: 1400}); c.updateProjectionMatrix(); bounce.target.position.copy(sun.target.position); bounce.position.copy(sun.target.position).addScaledVector(bounce.userData.dir, 300); }
@@ -356,6 +425,7 @@ async function build3d(loaded, corridor) {
     if (station && stationOffset) { const o = stationOffset, px = party.position.x, pz = party.position.z; setCamera({...o, pos: [px + o.pos[0], pz + o.pos[1]], look: [px + o.look[0], pz + o.look[1]]}, true); }
     if (!station) { setCamera(C.cameraFor(S.camera, a.p, dir, {mounted})); hero.root.visible = S.camera !== 'first'; if (horse) horse.root.visible = true; if (n % 30 === 0) focusShadow(a.p); }
     _v.subVectors(camera.position, party.position).setY(0); if (_v.lengthSq() < 1e-6) _v.set(1, 0, 0); _v.normalize();
+    if (precip) { precip.mat.uniforms.uTime.value = t; precip.mat.uniforms.uCam.value.copy(camera.position); }
     partyKey.position.copy(party.position).addScaledVector(_v, 2.5).setY(party.position.y + 1.8); partyRim.position.copy(party.position).addScaledVector(_v, -2.2).setY(party.position.y + 2.6);
   }
   function frame(t) {
@@ -370,12 +440,14 @@ async function build3d(loaded, corridor) {
   }
   function stamp() {
     const snap = S.snap, j = snap.journey, hour = C.fractionalHour(snap), p = snap.presentation ?? {};
-    $('what').textContent = `Lane #27 vertical slice \u00b7 ${corridor.label} \u00b7 ${tier.name} (WebGL2) \u00b7 ${station ? station + ' ' + C.STATION_NAMES[station] : S.camera === 'first' ? 'first person' : 'third person'} \u00b7 ${mounted ? 'mounted' : 'on foot'}`;
-    $('truth').textContent = `server: day ${snap.day} \u00b7 ${hour.toFixed(2)} h ${snap.light.phase} \u00b7 ${snap.weather.condition}/${snap.weather.season} \u00b7 light ${set} \u00b7 sun ${sunInfo.elevation.toFixed(1)}\u00b0 \u00b7 progress ${(j.progress * 100).toFixed(1)}% \u2192 ${j.destinationName ?? '?'}${S.ended ? ' (journey ended)' : ''} \u00b7 pace ${p.moving ? (p.walkSpeed * (p.animationRate || 1)).toFixed(2) + ' m/s' : 'resting'} \u00b7 stage ${STAGE.toFixed(0)} m/unit${onCorridor ? '' : ' \u00b7 NOT ON CORRIDOR'} \u00b7 castle ${castleProxy ? 'PROXY (kit models unavailable)' : 'Kenney kit'} \u00b7 town ${townCount} Quaternius pieces \u00b7 figure ${hero.glb ? 'GLB' : 'MANNEQUIN placeholder'}${mounted ? ' \u00b7 horse ' + (horse.mixer ? 'GLB' : 'PROXY placeholder') : ''} \u00b7 ${FREEZE ? 'frozen snapshot' : 'live'} \u00b7 build ${BUILD}`;
+    $('what').textContent = `Lane #27 vertical slice \u00b7 ${corridor.label} \u00b7 ${tier.name} [${TIER_PICK.reason}] (WebGL2) \u00b7 ${station ? station + ' ' + C.STATION_NAMES[station] : S.camera === 'first' ? 'first person' : 'third person'} \u00b7 ${mounted ? 'mounted' : 'on foot'}`;
+    $('truth').textContent = `server: day ${snap.day} \u00b7 ${hour.toFixed(2)} h ${snap.light.phase} \u00b7 ${snap.weather.condition}/${snap.weather.season} \u00b7 light ${set} \u00b7 sun ${sunInfo.elevation.toFixed(1)}\u00b0 \u00b7 progress ${(j.progress * 100).toFixed(1)}% \u2192 ${j.destinationName ?? '?'}${S.ended ? ' (journey ended)' : ''} \u00b7 pace ${p.moving ? (p.walkSpeed * (p.animationRate || 1)).toFixed(2) + ' m/s' : 'resting'} \u00b7 stage ${STAGE.toFixed(0)} m/unit${onCorridor ? '' : ' \u00b7 NOT ON CORRIDOR'} \u00b7 castle ${castleProxy ? 'PROXY (kit models unavailable)' : 'Kenney kit'} \u00b7 town ${townCount} Quaternius pieces \u00b7 figure ${hero.glb ? 'GLB' : 'MANNEQUIN placeholder'} \u00b7 crowd ${figures.size}${crowdCapped ? ' (+' + crowdCapped + ' in panel only)' : ''} \u00b7 ${precip ? precip.kind + ' ' + precip.drops + ' streaks' : 'no precipitation drawn'} \u00b7 road ${slice.road?.surface ?? '?'}${mounted ? ' \u00b7 horse ' + (horse.mixer ? 'GLB' : 'PROXY placeholder') : ''} \u00b7 ${FREEZE ? 'frozen snapshot' : 'live'} \u00b7 build ${BUILD}`;
   }
   // ---------- warm-up behind the veil (as #26 round 3) ----------
   await syncPeople(); focusShadow([party.position.x, party.position.z]);
   step(performance.now() / 1000, 0); setCamera(C.cameraFor(S.camera, [party.position.x, party.position.z], C.pointAlong(route, drawnAt).dir.map(d => d * facing), {mounted}), true);
+  // round 2: the shadow map is switched on only now (the first frame went out without it); Mobile keeps it off
+  if (T.shadow > 0) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.shadowSoft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; world.traverse(o => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; }); }
   for (const t of texList) { renderer.initTexture(t); await frames(1); }
   await renderer.compileAsync(world, camera); if (rt) { renderer.initRenderTarget(rt); await renderer.compileAsync(postScene, postCam); }
   for (let i = 0; i < 3; i++) { render(); await frames(1); }
@@ -383,7 +455,7 @@ async function build3d(loaded, corridor) {
   if (q.get('station')) await slice.setStation(q.get('station'));
   slice.info = () => ({view: '3d', tier: tier.name, stage: STAGE, mounted, camera: S.camera, station, onCorridor, routeLen: Math.round(routeLen), drawnAt: Math.round(drawnAt * 10) / 10, targetAt: Math.round(targetAt * 10) / 10, gait: gaitNow.gait, speed: gaitNow.speed,
     set, phase: S.snap.light.phase, condition: S.snap.weather.condition, hour: C.fractionalHour(S.snap), progress: S.snap.journey.progress, ended: S.ended, castleProxy, townCount, figure: hero.glb ?? 'mannequin', clips: hero.clips ?? null, horse: horse ? (horse.mixer ? 'glb' : 'proxy') : null,
-    people: slice.people(), figures: figures.size, missingModels: [...missing], inPassage, gpu, decor: slice.decor, cameraPos: camera.position.toArray().map(v => Math.round(v * 10) / 10), partyPos: party.position.toArray().map(v => Math.round(v * 10) / 10)});
+    people: slice.people(), figures: figures.size, crowd: [...figures.values()].map(f => f.preset), crowdCapped, tierReason: TIER_PICK.reason, precipitation: precip ? {kind: precip.kind, drops: precip.drops} : null, road: slice.road, stoneGraded: gradedMats.size, firstFrameMs: slice.firstFrameMs, shadows: renderer.shadowMap.enabled, missingModels: [...missing], inPassage, gpu, decor: slice.decor, cameraPos: camera.position.toArray().map(v => Math.round(v * 10) / 10), partyPos: party.position.toArray().map(v => Math.round(v * 10) / 10)});
   slice.measure = async (n0 = 300) => { times.length = 0; await frames(n0); return {...C.frameStats(times, tier.fps), headless: HEADLESS, gpu, tier: tier.name}; };
   slice.frames = frames;
   // Demonstration of the catch-up gait: the drawn party is set back along the road (presentation only; the server's

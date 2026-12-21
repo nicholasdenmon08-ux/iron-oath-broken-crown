@@ -105,10 +105,10 @@ export function passageLights(L, inPassage) { const k = inPassage ? PASSAGE_DIM 
 // /exploration: the caller's own pending road encounter. Nothing else becomes a figure; nothing is invented.
 export function visiblePeople(scene, exploration) {
   const out = [];
-  for (const i of scene?.nearby?.items ?? []) if (Number.isFinite(i.x) && Number.isFinite(i.y)) out.push({key: i.id, kind: i.kind, source: 'nearby', label: moverLabel(i), x: i.x, y: i.y, heading: i.heading ?? null, motion: i.motion ?? null});
-  for (const p of scene?.nearby?.people ?? []) if (Number.isFinite(p.x) && Number.isFinite(p.y)) out.push({key: p.id, kind: 'person', source: 'nearby', label: p.name + (p.role ? ', ' + p.role : ''), x: p.x, y: p.y, approximate: !!p.approximate});
+  for (const i of scene?.nearby?.items ?? []) if (Number.isFinite(i.x) && Number.isFinite(i.y)) out.push({key: i.id, kind: i.kind, source: 'nearby', label: moverLabel(i), x: i.x, y: i.y, heading: i.heading ?? null, motion: i.motion ?? null, figure: i.figure ?? null});
+  for (const p of scene?.nearby?.people ?? []) if (Number.isFinite(p.x) && Number.isFinite(p.y)) out.push({key: p.id, kind: 'person', source: 'nearby', label: p.name + (p.role ? ', ' + p.role : ''), x: p.x, y: p.y, approximate: !!p.approximate, role: p.role ?? null, figure: p.figure ?? null});
   const enc = exploration?.encounter;
-  if (enc?.name) out.push({key: 'encounter', kind: 'encounter', source: 'encounter', label: enc.name + ' (' + enc.kind + ')', encounterKind: enc.kind, x: null, y: null});
+  if (enc?.name) out.push({key: 'encounter', kind: 'encounter', source: 'encounter', label: enc.name + ' (' + enc.kind + ')', encounterKind: enc.kind, x: null, y: null, figure: enc.figure ?? null});
   return out;
 }
 // Where the server says a mover is at server time t: the same interpolation as the party (never ahead of its leg).
@@ -159,3 +159,67 @@ export function castleLayout(n = 9) {
 // The town outskirts from the Quaternius village pack: buildings set back from the last stretch of road.
 export const TOWN_PIECES = Object.freeze(['house-1', 'house-2', 'house-3', 'house-4', 'inn', 'blacksmith', 'stable', 'mill', 'sawmill', 'bell-tower']);
 export const TOWN_PROPS = Object.freeze(['barrel', 'cart', 'crate', 'well', 'hay', 'marketstand-1', 'marketstand-2', 'bench-1', 'bags', 'fence']);
+
+// ---------- round 2 (lane #27b): view tiers incl. Mobile, rain, crowd bodies, ground materials ----------
+// Mobile is built for the slice only (bench-core keeps #26's benchmark tiers unchanged): no shadow map, no MSAA, no
+// grade, a coarse terrain and thin decor, no rain. A phone must never fall through to High.
+export const SLICE_TIERS = Object.freeze({
+  high: {...B.TIERS.high, settings: {...B.TIERS.high.settings, rain: 1, crowd: 12, groundPbr: true}},
+  standard: {...B.TIERS.standard, settings: {...B.TIERS.standard.settings, rain: .35, crowd: 8, groundPbr: true}},
+  mobile: {...B.TIERS.mobile, built: true,
+    settings: {dpr: 1, msaa: 0, grade: false, shadow: 0, shadowSoft: false, shadowBox: 60, texture: 256, terrainSegments: 96, trees: .2, hedge: .3, far: 1000, rain: 0, crowd: 4, groundPbr: false}},
+});
+export function sliceTierOf(name) { const t = Object.hasOwn(SLICE_TIERS, name ?? '') ? SLICE_TIERS[name] : null; return t?.built ? {name, ...t} : null; }
+// The tier for this device: ?tier= wins when it names a built tier; otherwise device-class hints. A touch-first device,
+// a phone user agent, or Client Hints saying mobile is Mobile; a small-memory or few-core desktop is Standard.
+export function chooseTier({query = '', coarse = false, ua = '', mobileHint = null, memory = null, cores = null} = {}) {
+  const asked = new URLSearchParams(String(query).replace(/^\?/, '')).get('tier');
+  if (asked && sliceTierOf(asked)) return {name: asked, reason: 'requested'};
+  if (mobileHint === true || /Android|iPhone|iPod|Mobile|Windows Phone/i.test(ua) || coarse) return {name: 'mobile', reason: mobileHint === true ? 'client-hint' : coarse ? 'coarse-pointer' : 'user-agent'};
+  if ((Number.isFinite(memory) && memory <= 4) || (Number.isFinite(cores) && cores <= 4)) return {name: 'standard', reason: 'small-device'};
+  return {name: 'high', reason: 'desktop'};
+}
+
+// Precipitation from the server's weather condition (travel scene weather.condition), scaled by the tier. One draw:
+// streaks are animated on the GPU inside a box that follows the camera. Off on Mobile; null when it is not falling.
+export const PRECIP = Object.freeze({
+  rain: {drops: 6000, speed: 15, length: .55, wind: [.9, .3], opacity: .32, colour: 0xa9b4c0},
+  storm: {drops: 12000, speed: 21, length: .8, wind: [3.2, 1.1], opacity: .42, colour: 0x9aa6b4},
+  snow: {drops: 5000, speed: 1.4, length: .06, wind: [.5, .2], opacity: .75, colour: 0xf2f4f7},
+});
+export function precipitationFor(condition, tier) {
+  const p = PRECIP[condition], k = tier?.settings?.rain ?? 0;
+  if (!p || !(k > 0)) return null;
+  return {kind: condition, ...p, drops: Math.round(p.drops * k), box: [70, 36, 70]};
+}
+
+// Crowd bodies (lane #28's System G6 presets, CC0). Chosen from what the server says a person IS, never from realm or
+// ancestry: the office or role they hold, or the kind of party they lead. Body shape follows the server's `figure`
+// hint (the same reading as the person's portrait and name); without it, a stable hash of the entry key.
+export const CROWD_PRESETS = Object.freeze(['guard_heavy', 'soldier_medium', 'villager_a', 'villager_b']);
+const keyHash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
+export function crowdPreset(person) {
+  const h = keyHash(person?.key ?? person?.id ?? ''), role = String(person?.role ?? ''), kind = person?.kind;
+  const gender = person?.figure === 'feminine' ? 'female' : person?.figure === 'masculine' ? 'male' : h & 1 ? 'female' : 'male';
+  let preset;
+  if (/\b(Commander|Captain|Marshal|Garrison)\b/i.test(role)) preset = 'guard_heavy';
+  else if (kind === 'army' || kind === 'column') preset = 'soldier_medium';
+  else if (/\b(Ruler|Lord|Lady|Governor)\b/i.test(role)) preset = 'soldier_medium';
+  else preset = (h >>> 1) & 1 ? 'villager_b' : 'villager_a';
+  return {gender, preset, id: `slice:g6-crowd:g6_${gender}_${preset}`};
+}
+
+// Ground materials (Poly Haven CC0, 1K): cobbles at the gate approach, packed dirt on the open road; tiling in metres.
+export const GROUND_MATERIALS = Object.freeze({
+  cobble: {set: 'slice:polyhaven:cobblestone_floor_08', tile: 2.2, approach: 70},
+  dirt: {set: 'slice:polyhaven:dirt_floor', tile: 3},
+});
+// Which surface a stretch of road gets, by its distance (stage metres) from the castle gate.
+export const roadSurface = distFromGate => (distFromGate <= GROUND_MATERIALS.cobble.approach ? 'cobble' : 'dirt');
+// A neutral stone grade for the flat-coloured castle kit: pulls each colour towards a cool grey of the same lightness,
+// so walls read as stone rather than brown (the kit's palette is kept: no new geometry, no new texture).
+export const STONE_GRADE = .7;
+export function stoneGrade([r, g, b], amount = STONE_GRADE) {
+  const l = .2126 * r + .7152 * g + .0722 * b, grey = [l * .97, l * .99, l * 1.04];
+  return [r, g, b].map((v, i) => v * (1 - amount) + grey[i] * amount);
+}

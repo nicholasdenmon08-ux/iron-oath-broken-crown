@@ -2,6 +2,222 @@
  "note": "Dev slice (lane #27) model records. Metadata only: the files live under SLICE_ASSET_DIR, never in git. PROVISIONAL; approval belongs to Merlin/Rowan and Nicholas.",
  "models": [
   {
+   "id": "slice:g6-crowd:g6_female_guard_heavy",
+   "dir": "slice27b-g6-crowd",
+   "file": "g6_female_guard_heavy.glb",
+   "use": "Crowd body for observable NPCs (role-based preset, no ancestry locks), dev slice; one outfit, idle/run/pray/gathering clips",
+   "tier": "hero",
+   "sha256": "34e4b3b333498e4abd54c798e386329b7b686261d5f1b344c9596b6ffadd875f",
+   "bytes": 1064884,
+   "triangles": 3702,
+   "textureBytes": 705094,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt .7z); lane #28 rebuilt single-outfit presets on the shared 43-bone skeleton; lane #27b re-exported with a 1024 PNG atlas and 4 clips (scripts/slice/g6-crowd.py)",
+    "source": "Modular RPG Characters by System G6 (Qoma)",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-crowd:g6_female_soldier_medium",
+   "dir": "slice27b-g6-crowd",
+   "file": "g6_female_soldier_medium.glb",
+   "use": "Crowd body for observable NPCs (role-based preset, no ancestry locks), dev slice; one outfit, idle/run/pray/gathering clips",
+   "tier": "hero",
+   "sha256": "e32da3d06144087eb6ed3075dac0d571672514f4fc25fc331749890d110027ab",
+   "bytes": 1057832,
+   "triangles": 3702,
+   "textureBytes": 705094,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt .7z); lane #28 rebuilt single-outfit presets on the shared 43-bone skeleton; lane #27b re-exported with a 1024 PNG atlas and 4 clips (scripts/slice/g6-crowd.py)",
+    "source": "Modular RPG Characters by System G6 (Qoma)",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-crowd:g6_female_villager_a",
+   "dir": "slice27b-g6-crowd",
+   "file": "g6_female_villager_a.glb",
+   "use": "Crowd body for observable NPCs (role-based preset, no ancestry locks), dev slice; one outfit, idle/run/pray/gathering clips",
+   "tier": "hero",
+   "sha256": "64712b0d3581a64c654e5e993ee2a0a462634e964d626b540d4af594c19caba2",
+   "bytes": 1010516,
+   "triangles": 2800,
+   "textureBytes": 705094,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt .7z); lane #28 rebuilt single-outfit presets on the shared 43-bone skeleton; lane #27b re-exported with a 1024 PNG atlas and 4 clips (scripts/slice/g6-crowd.py)",
+    "source": "Modular RPG Characters by System G6 (Qoma)",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-crowd:g6_female_villager_b",
+   "dir": "slice27b-g6-crowd",
+   "file": "g6_female_villager_b.glb",
+   "use": "Crowd body for observable NPCs (role-based preset, no ancestry locks), dev slice; one outfit, idle/run/pray/gathering clips",
+   "tier": "hero",
+   "sha256": "080dd469c00866c78f4961c7f30db24a52eb31d7734ce9044f135339937e3387",
+   "bytes": 1024912,
+   "triangles": 3132,
+   "textureBytes": 705094,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt .7z); lane #28 rebuilt single-outfit presets on the shared 43-bone skeleton; lane #27b re-exported with a 1024 PNG atlas and 4 clips (scripts/slice/g6-crowd.py)",
+    "source": "Modular RPG Characters by System G6 (Qoma)",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-crowd:g6_male_guard_heavy",
+   "dir": "slice27b-g6-crowd",
+   "file": "g6_male_guard_heavy.glb",
+   "use": "Crowd body for observable NPCs (role-based preset, no ancestry locks), dev slice; one outfit, idle/run/pray/gathering clips",
+   "tier": "hero",
+   "sha256": "4cbcbb159703a8bfeb28cae5d6729a941c1038de5bc121895e98c4f769e538fa",
+   "bytes": 1191772,
+   "triangles": 3702,
+   "textureBytes": 833171,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt .7z); lane #28 rebuilt single-outfit presets on the shared 43-bone skeleton; lane #27b re-exported with a 1024 PNG atlas and 4 clips (scripts/slice/g6-crowd.py)",
+    "source": "Modular RPG Characters by System G6 (Qoma)",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-crowd:g6_male_soldier_medium",
+   "dir": "slice27b-g6-crowd",
+   "file": "g6_male_soldier_medium.glb",
+   "use": "Crowd body for observable NPCs (role-based preset, no ancestry locks), dev slice; one outfit, idle/run/pray/gathering clips",
+   "tier": "hero",
+   "sha256": "73814ad523226237cec0304be9d61d6d84c49407bb6f3400ea799d2f9d7f2bc9",
+   "bytes": 1184684,
+   "triangles": 3702,
+   "textureBytes": 833171,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt .7z); lane #28 rebuilt single-outfit presets on the shared 43-bone skeleton; lane #27b re-exported with a 1024 PNG atlas and 4 clips (scripts/slice/g6-crowd.py)",
+    "source": "Modular RPG Characters by System G6 (Qoma)",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-crowd:g6_male_villager_a",
+   "dir": "slice27b-g6-crowd",
+   "file": "g6_male_villager_a.glb",
+   "use": "Crowd body for observable NPCs (role-based preset, no ancestry locks), dev slice; one outfit, idle/run/pray/gathering clips",
+   "tier": "hero",
+   "sha256": "28b653654ffe869d9fc1835feeec39e3acfb43ab588e483f12ea78e6d4610fcb",
+   "bytes": 1135952,
+   "triangles": 2794,
+   "textureBytes": 833171,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt .7z); lane #28 rebuilt single-outfit presets on the shared 43-bone skeleton; lane #27b re-exported with a 1024 PNG atlas and 4 clips (scripts/slice/g6-crowd.py)",
+    "source": "Modular RPG Characters by System G6 (Qoma)",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:g6-crowd:g6_male_villager_b",
+   "dir": "slice27b-g6-crowd",
+   "file": "g6_male_villager_b.glb",
+   "use": "Crowd body for observable NPCs (role-based preset, no ancestry locks), dev slice; one outfit, idle/run/pray/gathering clips",
+   "tier": "hero",
+   "sha256": "adca0d086768bb30d8318dddf13db87a6d58fd8d1d892c1f8747193e9fa38942",
+   "bytes": 1145292,
+   "triangles": 2898,
+   "textureBytes": 833171,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (System G6 / Qoma, OpenGameArt)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt .7z); lane #28 rebuilt single-outfit presets on the shared 43-bone skeleton; lane #27b re-exported with a 1024 PNG atlas and 4 clips (scripts/slice/g6-crowd.py)",
+    "source": "Modular RPG Characters by System G6 (Qoma)",
+    "url": "https://opengameart.org/content/modular-rpg-characters",
+    "registryKey": "free:system-g6-modular-rpg-characters"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
    "id": "slice:kenney-castle:bridge-straight",
    "dir": "slice27-kenney-castle-kit",
    "file": "bridge-straight.glb",
@@ -892,6 +1108,60 @@
     "url": "https://kenney.nl/assets/castle-kit",
     "registryKey": "kenney:castle-kit",
     "zipSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:polyhaven:cobblestone_floor_08",
+   "dir": "slice27b-polyhaven-materials",
+   "file": "cobblestone_floor_08.glb",
+   "use": "Ground material carrier (1 m quad; the page tiles its PBR maps on the road and gate approach), dev slice",
+   "tier": "building",
+   "sha256": "28e074b5511e338750e5d5c8b8ca7d1c5a8320572d40cb1a97a8fa17599e6942",
+   "bytes": 1788104,
+   "triangles": 2,
+   "textureBytes": 1786407,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Poly Haven)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (Poly Haven 1K JPG set, lane #28 copy in optimized/polyhaven-cobblestone_floor_08); embedded byte-for-byte into a quad by scripts/slice/material-glb.mjs",
+    "source": "Poly Haven (cobblestone_floor_08)",
+    "url": "https://polyhaven.com/a/cobblestone_floor_08",
+    "registryKey": "polyhaven:cobblestone_floor_08"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:polyhaven:dirt_floor",
+   "dir": "slice27b-polyhaven-materials",
+   "file": "dirt_floor.glb",
+   "use": "Ground material carrier (1 m quad; the page tiles its PBR maps on the road and gate approach), dev slice",
+   "tier": "building",
+   "sha256": "8871cd1acf25951422efe938cba350062d2bff0619938a17255047f3d237eaa3",
+   "bytes": 2725288,
+   "triangles": 2,
+   "textureBytes": 2723618,
+   "maxTextureEdge": 1024,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (Poly Haven)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (Poly Haven 1K JPG set, lane #28 copy in optimized/polyhaven-dirt_floor); embedded byte-for-byte into a quad by scripts/slice/material-glb.mjs",
+    "source": "Poly Haven (dirt_floor)",
+    "url": "https://polyhaven.com/a/dirt_floor",
+    "registryKey": "polyhaven:dirt_floor"
    },
    "approval": {
     "status": "pending"
