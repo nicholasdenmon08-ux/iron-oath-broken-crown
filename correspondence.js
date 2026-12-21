@@ -8,7 +8,7 @@
 //  - Minors: only family-safe templates, and only between kin. Adult topics never involve minors.
 //  - Views: recipients see delivered letters; senders see what they sent and its expected arrival,
 //    never whether it was intercepted (that would be concealed information).
-import {planRoute, seatOf} from './travel-network.js';
+import {planRoute, seatOf, journeyPlace} from './travel-network.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {draw} from './variation.js';
 import {society, refuse, isMinor, isCaptive, isAutonomousNpc, adjustTrust, moveGold, kin} from './society-common.js';
@@ -47,6 +47,9 @@ export function renderLetter(t, choices, fromName, toName, placeName) {
 // seatOf would create geography on a world without it, so only consult it when geography exists.
 // Seats are cached with the day's routes (seatOf scans every place).
 function locationOf(w, a) {
+  // a traveller is reached (and writes from) where they are on the road today (lane #23)
+  const j = w.exploration?.journeys?.[a.id], onRoad = j && w.geography?.places ? journeyPlace(w, j) : null;
+  if (onRoad) return onRoad;
   const here = w.exploration?.locations?.[a.id];
   if (here) return here;
   if (!w.geography?.places) return a.regionId;

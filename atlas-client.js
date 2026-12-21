@@ -58,7 +58,7 @@ export function settlementActions(place, s) {
   const adult = (s.actor.age ?? 0) >= 18;
   const neighbors = new Set((s.destinations ?? []).map(d => d.id));
   if (['city', 'fiefdom', 'fortress', 'village', 'religious'].includes(place.type)) actions.push({label: 'View ' + place.name + ' (walk its streets when you are there)', open: 'settlement', place: place.id});
-  if (place.type !== 'kingdom' && place.region === here) actions.push({label: 'Travel here…', path: '/personal-travel', body: {destination: place.id}, travel: {to: place.id, name: place.name, mode: 'foot'}});
+  if (place.type !== 'kingdom' && place.region === here) actions.push({label: 'Travel here…', path: '/personal-travel', body: {destination: place.id}, travel: {to: place.id, name: place.name}});
   if (place.region !== here && neighbors.has(place.region)) {
     if (adult && s.actor.soldiers > 0 && !s.travel) actions.push({label: 'March army to ' + (place.regionName ?? 'this realm') + '…', path: '/march', body: {destination: place.region}, travel: {to: place.region, name: place.regionName ?? 'this realm', mode: 'army'}});
     actions.push({label: 'Send caravan (10 food)', path: '/route', body: {to: place.region, good: 'food', quantity: 10}});
