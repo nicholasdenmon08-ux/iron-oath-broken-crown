@@ -421,6 +421,89 @@ function activityArt(item) {
 // Pictorial settlement glyphs (task #7): small castle and town drawings in stone, timber and red roof tiles,
 // inked outline over a parchment halo so they read on any terrain. Drawn at 2x (64 px) for crisp scaling.
 export const SETTLEMENT_GLYPHS = Object.freeze(['city', 'fortress', 'fiefdom', 'religious', 'village']);
+// Settlement models that change with scale (lane #31): every type has a far and a near drawing, and the atlas swaps
+// them at a zoom relative to the continent-fit zoom: a hamlet dot becomes a cluster of houses, an estate mark its
+// hall, a chapel mark a church, a walled town a full city with towers and spires, a lone keep a castle.
+// Regional architecture is hinted by WHERE a place stands (the kingdom's building tradition in regional-styles.js:
+// roof material and colour, wall colour, roof form, defences), never by who lives there or their ancestry.
+export const GLYPH_TIERS = Object.freeze({village: 4.2, fiefdom: 3.8, religious: 3.6, city: 2.6, fortress: 2.6}); // near drawing from base + this
+// Building tradition per kingdom, the first colour of each palette in regional-styles.js (tests keep them equal).
+export const GLYPH_STYLE = Object.freeze({
+  Ashford: {roof: '#9c4a32', roof2: '#b8975a', wall: '#efe6d2', stone: '#a89f8f', form: 'pitched', defence: 'stone'},
+  Yamamah: {roof: '#d9b98a', roof2: '#c8a978', wall: '#d9b98a', stone: '#c8a978', form: 'flat', defence: 'mudbrick'},
+  Northreach: {roof: '#3e444c', roof2: '#4a3a2c', wall: '#2a2420', stone: '#7d7f80', form: 'steep', defence: 'fieldstone'},
+  Valewood: {roof: '#5a5a3a', roof2: '#8a7a4a', wall: '#5a4430', stone: '#8a8676', form: 'pitched', defence: 'palisade'},
+  Dunmere: {roof: '#8a7c50', roof2: '#9a8a5a', wall: '#cfc4a6', stone: '#8a8878', form: 'low', defence: 'palisade'},
+  Westmark: {roof: '#4a5260', roof2: '#a8946a', wall: '#f2f0ea', stone: '#8a8c8c', form: 'pitched', defence: 'stone'},
+});
+export const glyphId = (type, tier, style) => 'g-' + type + '-' + tier + '-' + style;
+// The drawing as plain shapes (64 x 64, ground line near y 54), so it is testable without a canvas.
+export function glyphShapes(type, tier, style = 'Ashford') {
+  const K = GLYPH_STYLE[style] ?? GLYPH_STYLE.Ashford, out = [], DOOR = '#3a2a1a';
+  const rect = (x, y, w, h, fill) => out.push({k: 'poly', pts: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], fill});
+  const poly = (pts, fill) => out.push({k: 'poly', pts, fill});
+  const dot = (x, y, r, fill) => out.push({k: 'dot', x, y, r, fill});
+  // one house in the kingdom's tradition: flat roofs with a parapet in Yamamah, steep in Northreach, low reed eaves in Dunmere
+  const house = (x, y, w, h, roof = K.roof) => {
+    if (K.form === 'flat') { rect(x, y - 2, w, h + 2, K.wall); rect(x - 1, y - 4, w + 2, 3, K.stone); return; }
+    rect(x, y, w, h, K.wall);
+    const rise = K.form === 'steep' ? h * 1.15 : K.form === 'low' ? h * .5 : h * .75, eave = K.form === 'low' ? 3 : 2;
+    poly([[x - eave, y + (K.form === 'low' ? 2 : 0)], [x + w / 2, y - rise], [x + w + eave, y + (K.form === 'low' ? 2 : 0)]], roof);
+  };
+  const tower = (x, y, w, h, wall = K.stone, cap = true) => {
+    rect(x, y, w, h, wall);
+    if (!cap) return;
+    if (K.defence === 'mudbrick') { for (let k = x; k < x + w - 1; k += 4) rect(k, y - 3, 2.4, 3, wall); }
+    else if (K.defence === 'palisade') poly([[x - 1.5, y], [x + w / 2, y - w * .7], [x + w + 1.5, y]], K.roof2);
+    else poly([[x - 2, y], [x + w / 2, y - w * (K.form === 'steep' ? 1.2 : .9)], [x + w + 2, y]], K.defence === 'fieldstone' ? K.roof : K.roof);
+  };
+  const wall = (x, y, w, h) => {
+    if (K.defence === 'palisade') { for (let k = x; k < x + w; k += 4) poly([[k, y + h], [k, y + 1], [k + 2, y - 2], [k + 4, y + 1], [k + 4, y + h]], '#7a5a36'); return; }
+    rect(x, y, w, h, K.stone); for (let k = x; k < x + w - 2; k += 5) rect(k, y - 3.5, 3, 3.5, K.stone);
+  };
+  const spire = (x, y, w, h) => { rect(x, y, w, h, K.stone); if (K.form === 'flat') dot(x + w / 2, y - 1, w * .62, K.roof2); else poly([[x - 1, y], [x + w / 2, y - w * 1.4], [x + w + 1, y]], K.roof); };
+  if (type === 'village') {
+    if (!tier) { dot(32, 48, 5.5, K.roof); return out; } // a hamlet: a dot in the roof colour of the country
+    house(9, 38, 15, 13); house(30, 33, 18, 18); house(47, 41, 11, 10, K.roof2); house(22, 45, 10, 8, K.roof2);
+  } else if (type === 'fiefdom') {
+    if (!tier) { rect(27, 41, 10, 10, K.wall); poly([[25, 41], [32, 35], [39, 41]], K.roof); return out; }
+    house(12, 32, 30, 20); tower(40, 24, 11, 28); rect(24, 42, 7, 10, DOOR); house(4, 42, 9, 9, K.roof2);
+  } else if (type === 'religious') {
+    if (!tier) { spire(28, 38, 8, 14); return out; }
+    rect(10, 34, 28, 18, K.stone); poly([[7, 34], [24, K.form === 'flat' ? 30 : 22], [41, 34]], K.roof); spire(37, 20, 13, 32); rect(20, 42, 6, 10, DOOR);
+  } else if (type === 'fortress') {
+    if (!tier) { tower(24, 26, 16, 26); rect(29, 43, 6, 9, DOOR); return out; } // a lone keep
+    wall(10, 34, 44, 18); tower(7, 26, 11, 26); tower(46, 26, 11, 26); tower(25, 20, 14, 18); rect(28, 43, 8, 9, DOOR);
+    poly([[32, 2], [32, 12], [33, 12], [33, 2]], '#24170c'); poly([[33, 2], [42, 5], [33, 8]], '#b3301f');
+  } else { // city
+    if (!tier) { house(18, 30, 12, 10); house(32, 28, 13, 12); wall(12, 38, 40, 14); tower(9, 32, 8, 20); tower(47, 32, 8, 20); rect(28, 44, 7, 8, DOOR); return out; } // a walled town
+    house(5, 26, 11, 10, K.roof2); house(47, 26, 12, 10, K.roof2); spire(18, 16, 8, 20); house(27, 22, 13, 14); spire(41, 12, 7, 24);
+    wall(6, 36, 52, 16); tower(3, 28, 9, 24); tower(52, 28, 9, 24); tower(27, 30, 10, 22); rect(29, 44, 6, 8, DOOR);
+  }
+  return out;
+}
+// MapLibre icon-image: an approved landmark sprite where there is one, else the regional glyph for the zoom (far
+// drawing below base + GLYPH_TIERS[type], near drawing above), else the generic glyph.
+export function glyphImage(B) {
+  const stops = [...new Set(Object.values(GLYPH_TIERS))].sort((a, b) => a - b);
+  // ['image', ['get', 'sprite']] on a feature without a sprite is an evaluation error, not a null, so coalesce never
+  // reached the glyphs and only landmark sprites were drawn: the sprite is chosen by `case` instead
+  const at = z => ['case', ['has', 'sprite'], ['image', ['get', 'sprite']], ['coalesce', ['image', ['concat', 'g-', ['get', 'type'], '-', ['match', ['get', 'type'], ...Object.entries(GLYPH_TIERS).flatMap(([t, dz]) => [t, z >= dz ? '1' : '0']), '0'], '-', ['get', 'style']]], ['image', ['concat', 'atlas-', ['get', 'type']]]]];
+  return ['step', ['zoom'], at(-Infinity), ...stops.flatMap(dz => [+(B + dz).toFixed(3), at(dz)])];
+}
+let glyphCanvas = null;
+function drawGlyph(shapes) {
+  const S = 64, c = glyphCanvas ??= Object.assign(document.createElement('canvas'), {width: S, height: S});
+  const g = c.getContext('2d', {willReadFrequently: true}); g.clearRect(0, 0, S, S); g.lineJoin = 'round'; g.lineCap = 'round'; // CPU-backed: read back 60 times
+
+  const big = shapes.length > 3, path = sh => { g.beginPath(); if (sh.k === 'dot') g.arc(sh.x, sh.y, sh.r, 0, Math.PI * 2); else sh.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
+  // contact shadow leaning away from the atlas's sun, only under drawn buildings (as settlementIcon)
+  if (big) { const gr = g.createRadialGradient(0, 0, 1, 0, 0, 30); gr.addColorStop(0, 'rgba(16,12,8,.55)'); gr.addColorStop(.6, 'rgba(16,12,8,.25)'); gr.addColorStop(1, 'rgba(16,12,8,0)');
+    g.save(); g.translate(32 + SHADOW_VECTOR[0] * 5, 54 + SHADOW_VECTOR[1] * 2); g.scale(1, .26); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 30, 0, Math.PI * 2); g.fill(); g.restore(); }
+  g.strokeStyle = '#f4e8c8'; g.lineWidth = big ? 6 : 5; for (const sh of shapes) { path(sh); g.stroke(); }
+  for (const sh of shapes) { path(sh); g.fillStyle = sh.fill; g.fill(); g.strokeStyle = '#24170c'; g.lineWidth = big ? 2 : 1.8; g.stroke(); }
+  return g.getImageData(0, 0, S, S);
+}
 function settlementIcon(type) {
   const S = 64, c = document.createElement('canvas'); c.width = S; c.height = S;
   const g = c.getContext('2d'); g.lineJoin = 'round'; g.lineCap = 'round';
@@ -762,7 +845,10 @@ export async function mountAtlas(ctx) {
 
   const ranks = settlementRanks(mapData.settlements ?? [], (mapData.places ?? []).filter(p => p.type === 'kingdom'));
   for (const q of mapData.settlements ?? []) q.rank = ranks.get(q.id) ?? 5;
-  const settlements = {type: 'FeatureCollection', features: (mapData.settlements ?? []).map(q => ({type: 'Feature', properties: {id: q.id, name: q.name, type: q.type, rank: q.rank}, geometry: {type: 'Point', coordinates: coord(q.mapX ?? q.x, q.mapY ?? q.y)}}))};
+  // the building tradition of the kingdom a place stands in (its region), for the regional glyphs
+  const kingdomOf = new Map((mapData.places ?? []).filter(p => p.type === 'kingdom').map(p => [p.id, p.name]));
+  const styleOf = q => { const k = kingdomOf.get(/^region-\d+/.exec(q.id)?.[0]); return GLYPH_STYLE[k] ? k : 'Ashford'; };
+  const settlements = {type: 'FeatureCollection', features: (mapData.settlements ?? []).map(q => ({type: 'Feature', properties: {id: q.id, name: q.name, type: q.type, rank: q.rank, style: styleOf(q)}, geometry: {type: 'Point', coordinates: coord(q.mapX ?? q.x, q.mapY ?? q.y)}}))};
   const roads = {type: 'FeatureCollection', features: (mapData.roads ?? []).map(q => ({type: 'Feature', properties: {major: q.major}, geometry: {type: 'LineString', coordinates: q.points.map(p => coord(...p))}}))};
   const empty = {type: 'FeatureCollection', features: []};
   function smoothRivers(fc) { return {...fc, features: (fc.features ?? []).map(f => f.geometry?.type === 'LineString' ? {...f, geometry: {...f.geometry, coordinates: smoothLine(f.geometry.coordinates)}} : f)}; }
@@ -1294,13 +1380,25 @@ export async function mountAtlas(ctx) {
   map.addLayer({id: 'io-legs', type: 'line', source: 'io-legs', minzoom: 3, layout: {'line-cap': 'round'}, paint: {'line-color': ['case', ['get', 'own'], '#f4e3a1', '#efe6cf'], 'line-opacity': .75, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.2, 8, 3], 'line-dasharray': [1, 1.6]}});
 
   for (const type of ['village', 'fiefdom', 'city', 'fortress', 'religious']) map.addImage('atlas-' + type, settlementIcon(type), {pixelRatio: 2});
+  // regional glyphs are drawn once the first frame is up, a few at a time in idle time (the generic glyph stands in
+  // until then, so first paint pays nothing for them); an image expression in coalesce only picks existing images
+  map.once('idle', () => {
+    const todo = SETTLEMENT_GLYPHS.flatMap(type => Object.keys(GLYPH_STYLE).flatMap(style => [0, 1].map(tier => [type, tier, style]))), made = [];
+    const idle = globalThis.requestIdleCallback ?? (f => setTimeout(() => f({timeRemaining: () => 8}), 16));
+    let busy = 0, longest = 0;
+    const step = dl => { const t0 = performance.now(); while (todo.length && (dl.timeRemaining() > 2 || made.length === 0)) { const [type, tier, style] = todo.pop(); made.push([glyphId(type, tier, style), drawGlyph(glyphShapes(type, tier, style))]); } busy += performance.now() - t0; longest = Math.max(longest, performance.now() - t0);
+      if (todo.length) return idle(step, {timeout: 500});
+      for (const [id, im] of made) if (!map.hasImage(id)) map.addImage(id, im, {pixelRatio: 2}); // all at once: one re-layout
+      globalThis.__ioAtlasGlyphs = {count: made.length, ms: Math.round(busy), longestMs: Math.round(longest)}; };
+    idle(step, {timeout: 500});
+  });
   // Scale-dependent: cities always; fortresses, then abbeys and estates, then villages appear as you close in,
   // relative to the zoom that fits the continent on this screen (so phones and desktops match).
   const B = map.cameraForBounds([[-17, -11], [17, 11]], {padding: 4})?.zoom ?? 2.3;
   // Visibility is the only lever: capitals and landmarks at the continent, provincial seats and fortresses across
   // a kingdom, villages and estates up close; symbols never overlap (higher rank wins the space).
   map.addLayer({id: 'settlementArt', type: 'symbol', source: 'settlements', filter: ['>=', ['zoom'], ['+', B, ['at', ['get', 'rank'], ['literal', RANK_ZOOM]]]],
-    layout: {'icon-image': ['coalesce', ['image', ['get', 'sprite']], ['image', ['concat', 'atlas-', ['get', 'type']]]], 'icon-allow-overlap': false, 'icon-padding': 1,
+    layout: {'icon-image': glyphImage(B), 'icon-allow-overlap': false, 'icon-padding': 1,
     'icon-anchor': ['case', ['has', 'sprite'], 'top-left', 'center'], 'icon-offset': ['case', ['has', 'sprite'], ['get', 'off'], ['literal', [0, 0]]],
     'icon-size': ['interpolate', ['linear'], ['zoom'], 1, ['*', ['coalesce', ['get', 'ss'], 1], ['match', ['get', 'type'], ['city', 'fortress'], .42, .12]], 3, ['*', ['coalesce', ['get', 'ss'], 1], ['match', ['get', 'type'], ['city', 'fortress'], .62, ['village'], .22, .38]], 5, ['*', ['coalesce', ['get', 'ss'], 1], ['match', ['get', 'type'], ['city', 'fortress'], .9, ['village'], .5, .68]], 7, ['*', ['coalesce', ['get', 'ss'], 1], ['match', ['get', 'type'], ['city', 'fortress'], 1.2, .95]], 9.5, ['*', ['coalesce', ['get', 'ss'], 1], 1.6]],
     'symbol-sort-key': ['get', 'rank']}});
