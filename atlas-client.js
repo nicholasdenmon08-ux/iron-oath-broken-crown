@@ -355,6 +355,8 @@ export function placeLabels(cands, {width, height, obstacles = [], pad = 2, edge
   return out;
 }
 // Marker offset (anchor 'center') that puts a w x h label on the chosen side of its point.
+// Realm names: centred, else nudged below, above or to either side of the heartland (never dropped for a control).
+export const REALM_LABEL_SIDES = Object.freeze(['center', 'bottom', 'top', 'right', 'left']);
 export function labelOffset(side, w, h, gap = 8) {
   return side === 'top' ? [0, -(gap + h / 2)] : side === 'right' ? [gap + w / 2, 0] : side === 'left' ? [-(gap + w / 2), 0] : side === 'center' ? [0, 0] : [0, gap + h / 2];
 }
@@ -698,7 +700,7 @@ body:has(.ioAtlasBrowse:not([hidden])) .ioResume{display:none} /* HUD and list s
   .ioAtlasBrowse,body.ioMapFirst .ioAtlasBrowse{left:0;right:0;top:auto;bottom:0;width:auto;max-height:70%;border-radius:14px 14px 0 0;padding:10px 14px 18px}
   .ioSelfFace{width:34px;height:34px}
 }
-@media (max-width:600px){.ioAtlasLegend{top:62px!important;font-size:11.5px!important;max-width:calc(100% - 28px)!important}.ioAtlasCompass{display:none}.ioAtlasBar{max-width:calc(100% - 28px)}.ioRealmLabel{letter-spacing:.2em!important;font-size:13px!important}.ioRealmArms{width:20px!important;height:20px!important}.ioLayersPanel{width:min(250px,calc(100vw - 40px))}}
+@media (max-width:600px){.ioAtlasLegend{top:62px!important;font-size:11.5px!important;max-width:calc(100% - 28px)!important}.ioAtlasCompass{display:none}.ioAtlasBar{max-width:calc(100% - 28px)}.ioRealmLabel{letter-spacing:.2em!important;font-size:13px!important}.ioRealmArms{width:20px!important;height:20px!important}.ioAtlas[data-zoom-band=continent] .ioRealmLabel{letter-spacing:.1em!important;font-size:11px!important;gap:3px!important;padding:2px 3px!important}.ioAtlas[data-zoom-band=continent] .ioRealmArms{width:13px!important;height:13px!important}.ioLayersPanel{width:min(250px,calc(100vw - 40px))}}
 @media (prefers-reduced-motion: reduce){.ioActivity.ioMoving svg,.ioAtlasMist{animation:none}}`;
 function injectAtlasStyles() {
   if (document.getElementById('ioAtlasNightCss')) return;
@@ -918,8 +920,9 @@ export async function mountAtlas(ctx) {
     if (!width || !height) return;
     const chrome = chromeBoxes(origin);
     const realms = layerState.borders ? realmLabels : [];
-    const realmPick = placeLabels(realms.map((m, i) => { const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement(), true); return {id: 'realm-' + i, x: p.x, y: p.y, w, h, priority: i, sides: ['center']}; }), {width, height, obstacles: chrome, pad: 4});
-    realms.forEach((m, i) => { m.getElement().style.visibility = realmPick.get('realm-' + i) ? 'visible' : 'hidden'; });
+    // every kingdom keeps its name on screen: centred on its heartland, else just below or above it, clear of the controls
+    const realmPick = placeLabels(realms.map((m, i) => { const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement(), true); return {id: 'realm-' + i, x: p.x, y: p.y, w, h, priority: i, sides: REALM_LABEL_SIDES, gap: 2}; }), {width, height, obstacles: chrome, pad: 4});
+    realms.forEach((m, i) => { const v = realmPick.get('realm-' + i), el = m.getElement(); el.style.visibility = v ? 'visible' : 'hidden'; if (v) { const [w, h] = sizeOf(el, true); m.setOffset(labelOffset(v.side, w, h, 2)); el.dataset.side = v.side; } });
     const movers = [];
     const moverSize = host.dataset.zoomBand === 'continent' ? 26 : 34;
     for (const entry of markers.values()) { if (moverSize === 26 && entry.item?.kind === 'traveller') continue; const p = map.project(entry.marker.getLngLat()); if (p.x > -40 && p.y > -40 && p.x < width + 40 && p.y < height + 40) movers.push({l: p.x - moverSize / 2, t: p.y - moverSize / 2, r: p.x + moverSize / 2, b: p.y + moverSize / 2}); }
