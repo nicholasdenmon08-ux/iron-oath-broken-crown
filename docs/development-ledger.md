@@ -147,3 +147,24 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
 - **What it is:** one procedural Blender model, built from canonical footprint data. It is not AI-reconstructed. TripoSR is blocked on 8 GB of memory.
 - **Where it runs:** a dev-only castle page whose flow runs atlas → settlement → gate → hall (`/settlement-interior`) → conversation (`/tavern-conversation`) → exit → atlas.
 - **Assets:** stored in Merlin's `Inbox/pilot-10`, unapproved. See `docs/pilot10-castle-delmont.md`.
+
+## Lane #11 2026-12-21: playable siege slice and battle feedback (presentation and adapter only, PROVISIONAL figures)
+- **Branch:** `siege-11`, based on 041137a. Commits 44d5e30 (slice), 4bbeee8 (capture harness), then this ledger entry.
+  **Rollback:** tag `lane11-rollback-base` (= 041137a); the lane touches only `tactical-ui.js`, `tactical/encounter.js`
+  (three read-time lines in `tacticalOverview`), and adds `tactical/present.js`, `tests/siege-slice-11.test.js`,
+  `scripts/siege-slice-shots.mjs`. No rule, save, canon, asset, renderer or route change; `server.js` untouched.
+- **What it is:** gate health meter and label, timber damage, ram distance and dashed approach line, ladders and men on
+  the wall, supply, a formation roster (true counts, morale), accessible live feedback (accepted / refused / ongoing),
+  outcome with its strategic consequence and "Return to the siege lines", camera framing on the ram and gate, grounded
+  shadows, west light and town haze with existing Phaser graphics, legible standards in the lord's arms (no crosses
+  except Halvar's). Figures never exceed real men (before: 1–2 men drew 3 figures). Display names at read time.
+- **Tests:** `tests/siege-slice-11.test.js` 7/7; full suite 990/990 (gated, 2026-12-21 10:55Z, Node 26.15.0).
+- **Capture (one gated batch, 2026-12-21 11:06–11:14Z, isolated world, RUN_CLOCK=no, headless Chrome 160, swiftshader):**
+  desktop select → march → ram (gate 63 → 59) → phone (touch) further march and rams → repulsed at dusk (gate 19/100) →
+  strategic return (128 soldiers, 1 assault counted). The ladder escalade did NOT happen in the capture (harness step
+  bug, fixed after, not re-run); it is covered by the unit test. Images and report outside the repo:
+  `lane11-shots/20261221T1056Z-4bbeee8/`.
+- **Frame time (rAF, swiftshader, shared host):** deploy 35.2 → 42.4 ms mean; one turn in 31.1 → 46.2 ms (p95 33 → 83).
+  A regression in software GL; not yet measured on a real GPU.
+- **Reported, not fixed (rules):** garrison missiles are blocked by their own wall and towers (lineOfSight treats wall
+  cells as blocking), so the garrison never shoots at a ram at the gate; foot at fatigue ≥ 70 cannot enter rough ground.

@@ -87,7 +87,9 @@ const B=()=>globalThis.__ioBattle,V=()=>B().view,mine=()=>V().units.filter(u=>u.
 const ram=()=>mine().filter(u=>u.type==='engineer').sort((a,b)=>b.count-a.count)[0];
 // The climbers: the first foot formation (swordsmen, else spearmen) that can move this turn; kept once chosen.
 const swords=()=>{const foot=mine().filter(u=>['infantry','spearmen','guard'].includes(u.type)&&!u.routed);const kept=foot.find(u=>u.id===sessionStorage.__climber);if(kept&&(kept.reach?.length||wallReach(kept).length))return kept;const pick=foot.sort((a,b)=>(a.type==='infantry'?0:1)-(b.type==='infantry'?0:1)).find(u=>u.reach?.length);if(pick)sessionStorage.__climber=pick.id;return pick??kept;};
-function stepTo(u,goal,taken=[]){const free=(u.reach??[]).filter(([x,y])=>!taken.some(t=>t[0]===x&&t[1]===y));return free.sort((p,q)=>(Math.abs(p[0]-goal[0])+Math.abs(p[1]-goal[1]))-(Math.abs(q[0]-goal[0])+Math.abs(q[1]-goal[1]))||p[1]-q[1])[0]??null;}
+// Only a step that brings the formation closer (the acceptance batch of 4bbeee8 showed tired swordsmen shuttling
+// between two cells: fatigue >= 70 leaves foot a budget of 1, and rough ground costs 2).
+function stepTo(u,goal,taken=[]){const d=c=>Math.abs(c[0]-goal[0])+Math.abs(c[1]-goal[1]);const free=(u.reach??[]).filter(([x,y])=>!taken.some(t=>t[0]===x&&t[1]===y));const best=free.sort((p,q)=>d(p)-d(q)||p[1]-q[1])[0]??null;return best&&d(best)<d([u.x,u.y])?best:null;}
 const wallReach=u=>(u?.reach??[]).filter(([x,y])=>['wall','tower'].includes(V().terrain[y*V().width+x]));
 async function endTurn(){const t=V().turn;click('End turn');await until(()=>!B()||V().turn>t||V().status!=='active',160);await sleep(1600);return {turn:V().turn,status:V().status,gate:V().siege?.gate?.hp,note:B().note,live:B().live};}`;
   const run = code => evaluate(`(async()=>{${PRELUDE}${code}})()`);
