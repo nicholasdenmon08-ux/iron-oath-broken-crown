@@ -411,3 +411,5 @@ export function canonBodyFor(label) {
 // slowed). heightsPerSecond: the clip's stance-foot speed over the source body height, measured by the script.
 export const WALK_CLIP = Object.freeze({name: /^human_(male|female)_walk$/, source: 'UAL Walk_Loop', heightsPerSecond: 0.5848}); // measured: 0.925 m/s stance-foot speed over a 1.58 m source body (walk-report.json)
 export const walkBodyId = id => String(id).replace(/^slice:g6-crowd:/, 'slice:g6-walk:');
+// The dialogue two-shot only frames a speaker this close (stage metres); farther away the chase camera stays.
+export const TALK_SHOT_MAX = 14;

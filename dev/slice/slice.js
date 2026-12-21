@@ -624,6 +624,7 @@ async function build3d(loaded, corridor) {
   function talkShot() {
     const f = S.dialogue?.key ? figures.get(S.dialogue.key) : null; if (!f || !f.root.visible) return null;
     const a = party.position, b = f.root.position, m = [(a.x + b.x) / 2, (a.z + b.z) / 2], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, side = [-dz / l, dx / l];
+    if (l > C.TALK_SHOT_MAX) return null; // final capture: a traveller far down the road gave a two-shot of hedges; keep the chase camera
     const back = Math.max(4.5, l * 1.1 + 2), base = {pos: [m[0] + side[0] * back, m[1] + side[1] * back], h: 1.75, look: m, lookH: 1.15, fov: 42};
     const yb = Math.min(a.y, b.y), corners = C.boxCorners(m, [dx / l, dz / l], l / 2 + .6, .6, yb, yb + 1.95);
     return C.fitShot(base, {aspect: camera.aspect, corners, ground: height, insets: overlays()});
