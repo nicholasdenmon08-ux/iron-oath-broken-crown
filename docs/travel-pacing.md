@@ -73,9 +73,11 @@ puts every member on land. Canonical `x/y` are unchanged (sha256 pinned in the t
 than 15 units from their manor 55 -> 0, more than 6 units 224 -> 0, farthest 46.3 -> 5.99; 158 manors and 480
 villages draw somewhere new; no manor or village draws on water or low coast.
 
-The road graph is built from drawn positions, so it is rebuilt (5,690 -> 5,532 edges; neighbour-pair detour
-median 1.18 -> 1.19, p99 3.81 -> 4.04, excessive 124 -> 115, longest extra 13.3 -> 13.3, max 2 days, one
-component). Stored edge indices of journeys under way no longer fit the new list, so `routeLegs` follows each
+The road graph is built from drawn positions, so it is rebuilt (5,690 -> 5,557 edges; neighbour-pair detour
+median 1.18 -> 1.21, p99 3.81 -> 4.12, excessive 124 -> 110, longest extra 13.3 -> 13.3, max 2 days, one
+component). Two places in the same routing cell used to be joined by a one-point edge that ended up to 1.1
+units from a marker and was not drawn (156 before, 183 after the move); such an edge is now a short drawn road
+from marker to marker, so every road ends exactly at its two markers. Stored edge indices of journeys under way no longer fit the new list, so `routeLegs` follows each
 leg by its two places instead (the direct road, else the shortest road between them). The places, their
 order and the arrival day of a journey never change; only the drawn line follows the map.
 

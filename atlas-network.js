@@ -214,6 +214,7 @@ export function buildRoadNetwork(settlements, water = new Float32Array(N), {neig
     const cells = router.route([a.x, a.y], [b.x, b.y], cls, {share}); if (!cells) return false;
     let pts = cells.map(k => { const x = k % (W + 1); return [x, (k - x) / (W + 1)]; });
     pts[0] = [a.x, a.y]; pts[pts.length - 1] = [b.x, b.y];
+    if (pts.length < 2) pts = [[a.x, a.y], [b.x, b.y]]; // two places in one routing cell: a short road from marker to marker
     // crossings where the route steps from land onto water
     const cross = [];
     for (let i = 1; i < cells.length; i++) if (water[cells[i]] > 0 && water[cells[i - 1]] === 0) {
