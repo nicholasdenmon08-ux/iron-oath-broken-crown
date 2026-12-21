@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+// Vertical slice (lane #27) capture and walk-through, PROVISIONAL. One batched run (use the heavy gate): an isolated
+// local server on a disposable world (#26's fixture: IMMERSIVE_DEV=yes, never Railway) with the slice switch on
+// (IRON_OATH_DEV_SLICE=1, NODE_ENV=development, SLICE_ASSET_DIR from the environment), and headless Chrome on this
+// Mac's GPU. Everything in the world happens through the game's own routes (/join, /household adopt, /personal-travel,
+// /road-encounter, operator advance); the only direct write is #26's fixture clock schedule.
+//
+//   SLICE_ASSET_DIR=… node scripts/slice/slice-shots.mjs --out DIR [--build <commit>] [--runs foot-golden,mounted-golden,foot-overcast]
+//        [--viewport 1600x900] [--phone] [--uncapped]
+import {spawn} from 'node:child_process';
+import {mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join, resolve} from 'node:path';
+import net from 'node:net';
+import {once} from 'node:events';
+import {createFixture, LIGHTS, CASTLE, TOWN} from '../lib/benchmark-fixture.mjs';
+
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
+const here = new URL('../..', import.meta.url).pathname, out = resolve(arg('out', join(tmpdir(), 'slice27'))), BUILD = arg('build', 'local');
+const RUNS = arg('runs', 'foot-golden,mounted-golden,foot-overcast').split(','), PHONE = process.argv.includes('--phone'), UNCAPPED = process.argv.includes('--uncapped');
+const [W, H] = arg('viewport', PHONE ? '390x844' : '1600x900').split('x').map(Number), DPR = PHONE ? 3 : 1;
+if (!process.env.SLICE_ASSET_DIR) console.warn('SLICE_ASSET_DIR is not set: the page will use proxies and placeholders');
+Object.assign(process.env, {IRON_OATH_DEV_SLICE: '1', NODE_ENV: 'development'});
+const chromePath = arg('chrome', process.env.CHROME_PATH ?? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync));
+if (!chromePath) { console.error('No Chrome found'); process.exit(2); }
+mkdirSync(out, {recursive: true});
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function freePort() { const l = net.createServer(); l.listen(0, '127.0.0.1'); await once(l, 'listening'); const p = l.address().port; await new Promise(r => l.close(r)); return p; }
+
+// --- Chrome on the GPU (as #26's capture script) ---
+const cport = await freePort(), profile = mkdtempSync(join(tmpdir(), 'iron-slice-chrome-'));
+const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=' + cport, '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...(UNCAPPED ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []), 'about:blank'], {stdio: 'ignore'});
+const reap = () => { try { chrome.kill('SIGKILL'); } catch {} };
+process.on('exit', reap);
+let target; for (let i = 0; i < 80 && !target; i++) { try { target = (await (await fetch(`http://127.0.0.1:${cport}/json/list`)).json()).find(t => t.type === 'page'); } catch {} if (!target) await sleep(250); }
+const ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+let seq = 0; const pending = new Map(), log = [];
+const send = (method, params = {}) => new Promise((r, j) => { const id = ++seq; pending.set(id, {r, j}); ws.send(JSON.stringify({id, method, params})); });
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { const {r, j} = pending.get(m.id); pending.delete(m.id); m.error ? j(Error(m.error.message)) : r(m.result); return; }
+  if (m.method === 'Runtime.exceptionThrown') log.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 400));
+  if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warn'].includes(m.params.type)) log.push(m.params.type + ': ' + m.params.args.map(a => a.value ?? a.description).join(' ').slice(0, 400)); };
+await send('Runtime.enable'); await send('Page.enable');
+await send('Emulation.setDeviceMetricsOverride', {width: W, height: H, deviceScaleFactor: DPR, mobile: PHONE});
+if (PHONE) await send('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
+const evaluate = async (expr, ms = 120000) => { const r = await Promise.race([send('Runtime.evaluate', {expression: expr, awaitPromise: true, returnByValue: true}), sleep(ms).then(() => ({timeout: true}))]); if (r.timeout) throw Error('page did not respond: ' + expr.slice(0, 80)); if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description?.split('\n')[0] ?? r.exceptionDetails.text); return r.result.value; };
+const shot = async name => { const file = join(out, name + '.jpg'), r = await send('Page.captureScreenshot', {format: 'jpeg', quality: 88}); writeFileSync(file, Buffer.from(r.data, 'base64')); report.shots.push(file); return file; };
+const report = {lane: 27, status: 'PROVISIONAL \u2014 not accepted (engineering capture; art approval Merlin/Rowan, final acceptance Nicholas)', build: BUILD, viewport: [W, H, DPR], phone: PHONE, uncapped: UNCAPPED, runs: [], shots: [], console: log, fixture: null};
+
+const fixture = await createFixture({root: here, log: (k, v) => console.log('fixture', k, JSON.stringify(v).slice(0, 300))});
+const call = (p, b) => fixture.call(p, b ? {body: b} : {});
+const advance = days => fixture.call('/operator/alpha/advance', {as: fixture.operator, body: {days}});
+async function open(qs) {
+  await send('Page.navigate', {url: fixture.base + '/manifest.webmanifest'}); await sleep(400);
+  await evaluate(`localStorage.setItem('token', ${JSON.stringify(fixture.token)})`);
+  await send('Page.navigate', {url: `${fixture.base}/dev/slice/?build=${encodeURIComponent(BUILD)}${UNCAPPED ? '&uncapped=1' : ''}&${qs}`});
+  return evaluate(`(async()=>{for(let i=0;i<300&&!window.__slice?.ready;i++)await new Promise(r=>setTimeout(r,100));return await window.__slice.ready;})()`, 240000);
+}
+const info = () => evaluate('window.__slice.info()');
+try {
+  await fixture.setup();
+  const horse = (await call('/household', {action: 'adopt', species: 'horse', name: 'Slice Mare'}));
+  report.fixture = {horseAdopt: horse.status, horseError: horse.data?.error ?? null};
+  for (const run of RUNS) {
+    const [mode, lightId] = run.split('-'), L = LIGHTS[lightId];
+    const r = {run, mode, light: lightId, steps: []}; report.runs.push(r);
+    try {
+      await fixture.stop(); await fixture.start(false);
+      // wait at the castle for the weather the light needs, then set out on the corridor, mounted or on foot
+      let here0 = (await call('/exploration')).data?.location; if (here0 !== CASTLE && here0 !== TOWN) r.steps.push({warn: 'not at a corridor end: ' + here0});
+      for (let d = 0; d < 30; d++) { const c = (await call('/state')).data.region.weather.condition; if (L.want(c)) { r.steps.push({weather: c, waited: d}); break; } await advance(1); }
+      here0 = (await call('/exploration')).data?.location;
+      const set = await call('/personal-travel', {destination: here0 === TOWN ? CASTLE : TOWN, mode});
+      r.steps.push({setOut: set.status, error: set.data?.error ?? null, from: here0});
+      if (set.status !== 200) continue;
+      await fixture.clockAt(L.hour);
+      r.open = await open('tier=high'); await evaluate('window.__slice.frames(90)');
+      r.walk = [await info()]; await shot(`${run}-third`);
+      await sleep(6000); r.walk.push(await info());
+      await evaluate('window.__slice.toggleCamera()'); await evaluate('window.__slice.frames(60)'); await shot(`${run}-first`); r.walk.push(await info());
+      await evaluate('window.__slice.toggleCamera()');
+      for (const s of ['S1', 'S6']) { await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); }
+      await evaluate('window.__slice.freeCamera()');
+      r.perf = await evaluate('window.__slice.measure(300)', 90000);
+      r.people = (await info()).people;
+      if (run === RUNS[0]) { await open('view=2d'); await sleep(1500); await shot(`${run}-fallback-2d`); r.fallback = await info(); }
+      // arrival through the server's own day, with the page open: the view ends the walk when the server says so,
+      // and the road encounter (if the day brings one) is answered through /road-encounter from the page.
+      if (run === RUNS[0]) {
+        r.arrival = {}; await open('tier=high'); await evaluate('window.__slice.frames(30)');
+        for (let i = 0; i < 4; i++) { const ex = (await call('/exploration')).data; if (!ex.journey) break; await advance(1); }
+        await evaluate('(async()=>{await window.__slice.frames(1);})()'); await sleep(16500);
+        r.arrival.info = await info(); await shot(`${run}-arrived`);
+        const enc = r.arrival.info.people.find(p => p.kind === 'encounter');
+        if (enc) { r.arrival.dialogue = await evaluate(`window.__slice.choose('encounter','approach')`); await evaluate('window.__slice.frames(30)'); await shot(`${run}-encounter-approach`); }
+        else r.arrival.note = 'no road encounter today (65% chance per arrival, server roll)';
+      }
+    } catch (e) { r.error = String(e?.stack ?? e); console.error(run, e); }
+    finally { await fixture.finish().catch(e => r.steps.push({finishError: String(e)})); }
+  }
+} catch (e) { report.error = String(e?.stack ?? e); console.error(e); }
+finally {
+  writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 1));
+  reap(); await fixture.dispose().catch(() => {}); try { rmSync(profile, {recursive: true, force: true}); } catch {}
+  console.log('report', join(out, 'report.json'), report.shots.length, 'shots');
+  process.exit(report.error ? 1 : 0);
+}

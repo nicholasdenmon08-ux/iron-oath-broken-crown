@@ -7,7 +7,7 @@ import * as B from '../benchmark/bench-core.js';
 
 export const SLICE_VERSION = 1;
 export const PROVISIONAL = 'PROVISIONAL \u2014 not accepted';
-export const {lightSet, fractionalHour, sunAt, rng, polyLength, nearestOnPoly, pointAlong, corridorRoad, roadReliefFade, frameStats, stations, STATION_IDS, STATION_NAMES, CORRIDORS, DEFAULT_CORRIDOR, RELIEF} = B;
+export const {tierOf, TIERS, lightSet, fractionalHour, sunAt, rng, polyLength, nearestOnPoly, pointAlong, corridorRoad, roadReliefFade, frameStats, stations, STATION_IDS, STATION_NAMES, CORRIDORS, DEFAULT_CORRIDOR, RELIEF} = B;
 
 // ---------- spatial compression (owner approval 2026-12-21; travel-scene.js presentationPace) ----------
 // While the party moves, one map unit is drawn as the server's stageMetresPerUnit, chosen so the true rate along

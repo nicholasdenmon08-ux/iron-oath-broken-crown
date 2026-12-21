@@ -20,7 +20,7 @@ async function freePort() { const l = net.createServer(); l.listen(0, '127.0.0.1
 export async function createFixture({root, host = '127.0.0.1', port: fixedPort = 0, log = () => {}} = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'iron-bench-world-')), worldFile = join(dir, 'world.json'), OPERATOR = 'bench-operator-' + Math.random().toString(36).slice(2) + '-0123456789abcdef';
   let server = null, port = 0, token = null;
-  const f = {dir, get base() { return 'http://' + (host === '0.0.0.0' ? '127.0.0.1' : host) + ':' + port; }, get port() { return port; }, get token() { return token; }, steps: []};
+  const f = {dir, get base() { return 'http://' + (host === '0.0.0.0' ? '127.0.0.1' : host) + ':' + port; }, get port() { return port; }, get token() { return token; }, operator: OPERATOR, steps: []};
   const note = (k, v) => { f.steps.push({k, v}); log(k, v); return v; };
   f.start = async runClock => {
     port = fixedPort || await freePort();
