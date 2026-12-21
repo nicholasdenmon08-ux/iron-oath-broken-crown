@@ -60,7 +60,7 @@ while true; do
     healthy && break                                    # still healthy: start
     rm -f $LOCK; holding=0                              # worsened: give the lock back, keep waiting
   fi
-  sleep 15; (( waited += 15 ))
+  sleep 15 & wait $! 2>/dev/null; (( waited += 15 ))   # interruptible: TERM takes effect at once
   if (( waited % 300 == 0 )); then
     healthy || { (( deferred++ )); echo "heavy.sh: deferring '$label': free $(free_pct)% load $(load1) (${waited}s)" >&2; }
     [[ -s $LOCK ]] && echo "heavy.sh: waiting for lock held by $(cat $LOCK 2>/dev/null) (${waited}s)" >&2
