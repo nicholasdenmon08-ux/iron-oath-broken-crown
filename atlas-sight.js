@@ -59,6 +59,7 @@ export function relationTo(w, sight, actorId) {
 // default length for older records that never stored their departure).
 export function dayProgress(w, t, defaultDays = 3, day = w.day) {
   if (!t || !Number.isFinite(t.due)) return 0;
+  if (t.paused) day = Math.min(day, w.day); // a party stopped on the road (exploration.js, lane #12) stands where it is until it goes on
   const d0 = Number.isFinite(t.departed) ? t.departed : t.due - defaultDays, span = Math.max(1, t.due - d0);
   return clamp((day - d0) / span, 0, 1);
 }

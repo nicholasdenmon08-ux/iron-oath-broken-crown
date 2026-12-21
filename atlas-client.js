@@ -104,7 +104,7 @@ export function describeActivity(item, regionName = id => id) {
       if (item.merchant) return (item.own ? 'Your merchant caravan' : item.shipper ? item.shipper + ' — a caravan' : 'A merchant caravan') + bound(item.to, item.eta);
       return (item.own ? 'Your ' : 'A ') + (item.kind === 'ship' ? 'merchant ship' : 'caravan') + ' carrying ' + (item.quantity ? item.quantity + ' ' : '') + item.good +
         ' from ' + regionName(item.from) + ' to ' + regionName(item.to) + ' — arrives in ' + item.eta + ' day' + (item.eta === 1 ? '' : 's');
-    case 'traveller': return (item.own ? 'You are travelling' : (item.traveller ?? 'A traveller') + ' on the road') + (item.destinationName ? ' to ' + item.destinationName + (item.eta != null ? ' (' + plural(item.eta, 'day') + ')' : '') : '');
+    case 'traveller': return (item.own ? (item.paused ? 'You are stopped on the road' : 'You are travelling') : (item.traveller ?? 'A traveller') + ' on the road') + (item.destinationName ? ' to ' + item.destinationName + (item.eta != null ? ' (' + plural(item.eta, 'day') + ')' : '') : '');
     case 'column': return (item.own ? 'Reinforcements for you' : 'A column of reinforcements') + ' — a ' + item.strength + (item.soldiers ? ' of ' + item.soldiers : '') + (item.sender ? ' sent by ' + item.sender : '') + bound(item.to, item.eta);
     case 'fleet': return (item.own ? 'Your fleet' : (item.owner ? item.owner + '’s ' : 'A ') + item.strength) + (item.own ? ' of ' + plural(item.ships, 'ship') : '') + (item.admiral ? ', admiral ' + item.admiral : '') +
       (item.sailing ? ', under sail' + (item.to ? ' to ' + regionName(item.to) + (item.eta != null ? ' (' + plural(item.eta, 'day') + ')' : '') : '') : ', in port in ' + regionName(item.region));

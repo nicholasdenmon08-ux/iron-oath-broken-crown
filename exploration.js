@@ -7,6 +7,11 @@ import {isMinor} from './society-common.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {displayName,humanize,figureHint} from './npc-identity.js';
 import {planRoute,storedRoute,nodeFor,transport,routeLegs} from './travel-network.js';
+import {conversationAccess} from './conversation-access.js';
+import {residenceOf} from './settlement-view.js';
+import {characterAbsent,controllingAccount} from './absence.js';
+import {trade as marketTrade} from './world.js';
+import {marketQuote} from './market-price.js';
 const innAdjectives=['Silver','Golden','Black','White','Red','Green','Grey','Copper','Iron','Ivory','Amber','Blue','Old','Royal','Wandering','Sleeping','Laughing','Dancing','Broken','Crooked','Quiet','Bold','Rusty','Lucky','Gentle','Wild','Humble','Gilded','Painted','Hollow','Hidden','Faithful'];
 const innSubjects=['Stag','Fox','Lion','Crown','Lantern','Harp','Oak','Raven','Hound','Swan','Pilgrim','Knight','Plough','Anchor','Falcon','Boar','Bear','Hare','Wolf','Ram','Bell','Shield','Spear','Rose','Thistle','Wren','Horse','Goose','Heron','Pike','Grail','Horseshoe','Sickle','Badger','Miller','Shepherd','Sailor','Archer','Abbott','Dragon','Wheel','Chalice','Cockerel','Owl','Hawk','Fisher','Merchant','Smith','Trout','Salmon','Apple','Pear','Acorn','Willow','Tower','Gate','Bridge','Barrel','Kettle','Anvil','Quill','Candle','Moon','Sun'];
 function venueName(p,type,used){if(type==='library')return p.name+' Library';let h=2166136261;for(const c of p.id)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;for(let i=0;i<2048;i++){const n=(h+i)%2048;const regional={yamamah:['Date Palm','Desert Rose','Falcon','Caravan','Oasis','Crescent','Jasmine','Acacia','Water Jar','Gazelle','Dune','Frankincense','Saffron','Sand Grouse','Fig Tree','Mountain Spring'],northreach:['Elk','Snow Hare','Pine','Mountain Goat','Wolf','Fir','Icefall','Raven','Frost','Bear','Peak','Hearth','Antler','Owl','Spruce','Ram'],valewood:['Oak','Fern','Hind','Hazel','Wren','Acorn','Fox','Willow','Ash','Thorn','Badger','Woodpecker','Ivy','Brook','Rowan','Beech'],dunmere:['Heron','Reed','Pike','Eel','Otter','Marsh','Rush','Swan','Kingfisher','Moor','Crane','Frog','Sedge','Watermill','Duck','Fen'],westmark:['Anchor','Gull','Sail','Harbor','Lighthouse','Dolphin','Tern','Herring','Cod','Compass','Ship','Oar','Cliff','Tide','Shell','Seahorse'],ashford:['Stag','Plough','Crown','Horseshoe','Wheat','Anvil','Miller','Shepherd','Harp','Knight','Bell','Rose','Hound','Barrel','Apple','Shield']};const pool=regional[String(p.region).toLowerCase()]??innSubjects;const name='The '+innAdjectives[n%32]+' '+pool[Math.floor(n/32)%pool.length]+(n>=32*pool.length?' of '+p.name:'');if(!used.has(name)){used.add(name);return name;}}return 'The '+p.name+' Lantern';}
@@ -24,7 +29,7 @@ export function explorationMap(w,id){
  const e=w.exploration;
  const location=g.places[e.locations[id]]?.region===a.regionId?e.locations[id]:a.regionId;
  const here=g.places[location];const contacts=here?.type==='tavern'?Object.values(w.actors).filter(b=>b.id!==id&&b.alive&&b.age>=18&&a.age>=18&&b.regionId===a.regionId&&e.locations[b.id]===location&&!e.journeys[b.id]&&!w.travel?.[b.id]&&!w.warLedger?.captives?.[b.id]).map(b=>({id:b.id,name:displayName(w,b),requiresConsent:b.kind==='player'||!!b.accountId||b.id==='rowan'})):[];
- return {location,town:localTown(w,location),venue:here?.type??null,contacts,journey:e.journeys[id]??null,encounter:e.encounters[id]?{...e.encounters[id],name:humanize(w,e.encounters[id].name),figure:figureHint(w.actors[e.encounters[id].contact])}:null,places:Object.values(g.places).filter(p=>p.region===a.regionId&&['village','city','tavern','library','fortress','religious','fiefdom'].includes(p.type)),neighborPlaces:Object.values(g.places).filter(p=>(w.regions[a.regionId].neighbors??[]).includes(p.region)&&['city','village'].includes(p.type)).map(p=>({id:p.id,name:p.name,region:w.regions[p.region].name})),neighbors:w.regions[a.regionId].neighbors??[]};
+ return {location,town:localTown(w,location),venue:here?.type??null,contacts,journey:e.journeys[id]??null,encounter:e.encounters[id]?.road?roadEncounterView(w,id):e.encounters[id]?{...e.encounters[id],name:humanize(w,e.encounters[id].name),figure:figureHint(w.actors[e.encounters[id].contact])}:null,places:Object.values(g.places).filter(p=>p.region===a.regionId&&['village','city','tavern','library','fortress','religious','fiefdom'].includes(p.type)),neighborPlaces:Object.values(g.places).filter(p=>(w.regions[a.regionId].neighbors??[]).includes(p.region)&&['city','village'].includes(p.type)).map(p=>({id:p.id,name:p.name,region:w.regions[p.region].name})),neighbors:w.regions[a.regionId].neighbors??[]};
 }
 // Why a journey cannot start, or null. Shared by the journey itself and the route preview so the player is
 // told exactly what blocks them (a pending road encounter no longer does: setting out again moves on from it).
@@ -186,6 +191,11 @@ export function cancelJourney(w,id){
  return {at:plan.to,refund:plan.refund};
 }
 export function explorationTick(w,secret){
+ if(roadConfig.enabled)return roadEncounterTick(w,secret);
+ arrivalTick(w,secret);
+}
+// The day's arrivals and the arrival encounter: the tick as it was before lane #12, unchanged.
+function arrivalTick(w,secret){
  const e=w.exploration;if(!e)return;
  for(const [id,j] of Object.entries(e.journeys)){
   const a=w.actors[id];if(!a?.alive||a.regionId!==j.origin||w.warLedger?.captives?.[id]){delete e.journeys[id];continue;}
@@ -229,4 +239,207 @@ export function venueAction(w,id,action){
  if(action==='lodging')a.health=Math.min(100,(a.health??100)+5);
  if(action==='research')a.learning=Math.min(100,(a.learning??50)+1);
  a.travelJournal??=[];a.travelJournal.push({day:w.day,place:p.id,kind:action});a.travelJournal=a.travelJournal.slice(-100);
+}
+
+// ---- Road encounters v2: mid-journey stops (lane #12) -------------------------------------------------------------
+// Behind the server switch ROAD_ENCOUNTERS_V2, OFF by default. While it is off, explorationTick runs arrivalTick
+// alone and server.js sends /road-encounter to resolveEncounter, exactly as before (tests/road-encounters-v2.test.js
+// compares N simulated days against the old code path).
+//
+// NICHOLAS DECISIONS: placeholders only, no invented rules.
+//  1. Frequency: ratePerDay, the chance per player-controlled journey per whole day on the road (a checkpoint). Config
+//     ROAD_ENCOUNTERS_V2_RATE; default 0, so nothing fires even with the switch on until it is set.
+//  2. "Help": NOT IMPLEMENTED. No choice is offered and the server refuses it (see the DECISION SLOT below).
+//  3. Patrol demands (toll, search): NOT IMPLEMENTED. A patrol only talks or lets you pass.
+export const ROAD_DECISIONS = Object.freeze({ratePerDay: 'ROAD_ENCOUNTERS_V2_RATE (default 0: nothing fires)', help: null, patrolDemands: null});
+// Safety default (not one of the three decisions; Nicholas may change it): the most world days a stop holds even a
+// PRESENT player's party before the meeting lapses and the journey goes on. An open, polling browser tab counts as
+// present, so without a cap a player who walked away from an open tab would be held for hours.
+export const ROAD_HOLD_DAYS = 1;
+let roadConfig = {enabled: false, ratePerDay: 0, holdDays: ROAD_HOLD_DAYS, now: null};
+export function configureRoadEncounters(c = {}) {
+  const rate = Number(c.ratePerDay);
+  const hold = Number(c.holdDays ?? ROAD_HOLD_DAYS);
+  roadConfig = {enabled: c.enabled === true, ratePerDay: Number.isFinite(rate) ? Math.min(1, Math.max(0, rate)) : 0, holdDays: Number.isInteger(hold) ? Math.min(7, Math.max(0, hold)) : ROAD_HOLD_DAYS,
+    now: typeof c.now === 'function' ? c.now : null};
+  return roadEncountersConfig();
+}
+export const roadEncountersConfig = () => ({enabled: roadConfig.enabled, ratePerDay: roadConfig.ratePerDay, holdDays: roadConfig.holdDays});
+export function roadEncounterConfigFromEnv(env = process.env) {
+  return {enabled: /^(1|on|yes|true)$/i.test(String(env.ROAD_ENCOUNTERS_V2 ?? '').trim()), ratePerDay: Number(env.ROAD_ENCOUNTERS_V2_RATE ?? 0) || 0,
+    holdDays: env.ROAD_ENCOUNTERS_V2_HOLD_DAYS == null || env.ROAD_ENCOUNTERS_V2_HOLD_DAYS === '' ? ROAD_HOLD_DAYS : Number(env.ROAD_ENCOUNTERS_V2_HOLD_DAYS)};
+}
+// A world saved while the switch was on and loaded with it off: every held party goes on (nothing is charged) and the
+// mid-journey stops lapse, so the old code path never meets a paused journey. Returns how many were released.
+export function releaseRoadPauses(w) {
+  const e = w.exploration; if (!e) return 0;
+  let n = 0;
+  for (const id of Object.keys(e.journeys ?? {})) if (e.journeys[id]?.paused) { resumeRoad(w, id, 'switched off'); n++; }
+  for (const [id, enc] of Object.entries(e.encounters ?? {})) if (enc?.road) { delete e.encounters[id]; n++; }
+  return n;
+}
+
+// The kind follows the real person's own active work: no invented identities.
+const ROAD_KINDS = [['soldier', 'patrol'], ['diplomat', 'messenger'], ['explorer', 'messenger'], ['merchant', 'traveling merchant'], ['scholar', 'wandering scholar'], ['clergy', 'roadside pilgrim']];
+export function roadKind(b) {
+  const on = new Set(Object.entries(b?.professions ?? {}).filter(([, v]) => v?.active).map(([k]) => k));
+  return ROAD_KINDS.find(([p]) => on.has(p))?.[1] ?? 'local storyteller';
+}
+// Who can stop a traveller: the same adults the arrival encounter draws from (no minors, no provisional ages, no
+// concealed heirs, no players, accounts or Rowan, nobody travelling or held), in the traveller's region.
+function roadContactOk(w, id, x, regionId) {
+  const e = w.exploration;
+  return !!x && x.id !== id && x.alive && x.kind === 'npc' && !x.accountId && x.id !== 'rowan' && x.age >= 18 && x.provisionalAge !== true && !isMinor(w, x) &&
+    x.regionId === regionId && !w.travel?.[x.id] && !e?.journeys?.[x.id] && !w.warLedger?.captives?.[x.id];
+}
+function roadContacts(w, id, regionId) {
+  const hidden = hiddenHeirs(w, id);
+  return Object.values(w.actors).filter(x => !hidden.has(x.id) && roadContactOk(w, id, x, regionId)).sort((a, b) => a.id.localeCompare(b.id));
+}
+// Still on the road beside the traveller (alive, same region, not gone on, not held). Whether they will TALK is
+// conversation-access.js's decision, made at the moment of talking.
+function contactPresent(w, id, enc) {
+  const a = w.actors[id], b = w.actors[enc?.contact], e = w.exploration;
+  return a?.alive && b?.alive && b.id !== id && b.regionId === a.regionId && !w.travel?.[b.id] && !e?.journeys?.[b.id] && !w.warLedger?.captives?.[b.id] ? b : null;
+}
+// Shown by name: present, and never a concealed heir or a minor (by age, provisional age or account band).
+function contactShown(w, id, enc) {
+  const b = contactPresent(w, id, enc);
+  return b && !hiddenHeirs(w, id).has(b.id) && !isMinor(w, b) ? b : null;
+}
+const needsConsent = b => b.kind === 'player' || !!b.accountId || b.id === 'rowan';
+// The last place on the party's road it has reached, and the next one (the same walk as stopPlan).
+export function roadPlace(w, j) {
+  const r = j?.route; if (!r?.edges?.length || !Array.isArray(r.via) || r.via.length !== r.edges.length + 1) return null;
+  const lens = routeLegs(w, r).map(l => l.length), sum = lens.reduce((x, y) => x + y, 0) || 1;
+  const departed = j.departed ?? j.due - 1, total = Math.max(1, j.due - departed), walked = Math.max(0, Math.min(total, w.day - departed)) / total * sum;
+  let k = 0, run = 0; while (k < lens.length && run + lens[k] <= walked + 1e-6) { run += lens[k]; k++; }
+  return {passed: r.via[k], next: r.via[Math.min(k + 1, r.via.length - 1)]};
+}
+// Present: a player-controlled character whose player is active right now (absence.js, server-recorded presence).
+function roadPresent(w, id) { return !!controllingAccount(w, id) && !characterAbsent(w, id, roadConfig.now ? {now: roadConfig.now()} : {}); }
+function resumeRoad(w, id, how) {
+  const e = w.exploration, j = e.journeys?.[id];
+  if (j?.paused) { j.lastPause = {day: j.paused.day, at: j.paused.at, held: j.paused.held ?? 0, resumed: w.day, how}; delete j.paused; }
+  if (e.encounters?.[id]?.road) delete e.encounters[id];
+  return j ?? null;
+}
+function roadEncounterTick(w, secret) {
+  const e = w.exploration; if (!e) return;
+  const resumed = new Set();
+  // 1. Held parties. A present player's party stays where it stopped: the day passes and its departure and arrival
+  //    move on by that day, so no progress is lost and none is gained, for at most holdDays days; after that the
+  //    meeting lapses and the journey goes on, uncharged for that day. RIGHT OF ABSENCE: an absent player's party is
+  //    never held: at the first day tick after the stop the meeting lapses and the journey goes on as if it had never
+  //    stopped (that day is not charged). Nothing is taken or given either way.
+  for (const [id, j] of Object.entries(e.journeys)) {
+    if (!j?.paused) continue;
+    if (!e.encounters[id]?.road) { resumeRoad(w, id, 'lapsed'); resumed.add(id); continue; }
+    if (!roadPresent(w, id)) { resumeRoad(w, id, 'absent'); resumed.add(id); continue; }
+    if ((j.paused.held ?? 0) >= roadConfig.holdDays) { resumeRoad(w, id, 'lapsed'); resumed.add(id); continue; }
+    j.departed = (j.departed ?? j.due - 1) + 1; j.due += 1; j.paused.held = (j.paused.held ?? 0) + 1;
+  }
+  arrivalTick(w, secret);
+  // a stop whose journey ended or was replaced (turned back, captured) goes with it
+  for (const [id, enc] of Object.entries(e.encounters)) if (enc?.road && !e.journeys[id]?.paused) delete e.encounters[id];
+  // 2. Checkpoints: every whole day on the road before the arrival day, for a player-controlled adult only.
+  if (!(roadConfig.ratePerDay > 0)) return;
+  for (const [id, j] of Object.entries(e.journeys)) {
+    if (j.paused || resumed.has(id) || e.encounters[id]) continue;
+    const departed = j.departed ?? j.due - 1; if (!(w.day > departed && w.day < j.due)) continue;
+    const a = w.actors[id];
+    if (!a?.alive || isMinor(w, a) || !controllingAccount(w, id) || w.warLedger?.captives?.[id] || w.travel?.[id]) continue;
+    if (draw(secret, id, w.day, 'road-checkpoint') >= roadConfig.ratePerDay) continue;
+    const locals = roadContacts(w, id, a.regionId); if (!locals.length) continue;
+    const b = locals[Math.floor(draw(secret, id, w.day, 'road-checkpoint-contact') * locals.length) % locals.length];
+    const at = roadPlace(w, j)?.passed ?? journeyOrigin(w, id, j);
+    j.setOut ??= departed; // the real day of setting out stays put while the party is held
+    e.encounters[id] = {day: w.day, place: at, contact: b.id, name: b.name, kind: roadKind(b), road: true};
+    j.paused = {day: w.day, at, held: 0};
+  }
+}
+
+// What the traveller sees (desktop and phone read the same shape from /exploration). Re-checked on every read: a
+// contact who has since become unreachable (a concealed heir, a minor or provisional age, an account, gone on) is
+// shown as nobody, and only moving on is offered.
+const GO_ON = [{choice: 'continue', label: 'Resume your journey', available: true}, {choice: 'ignore', label: 'Pass by without stopping', available: true}];
+export function roadEncounterView(w, id) {
+  const e = w.exploration, enc = e?.encounters?.[id]; if (!enc?.road) return null;
+  const j = e.journeys?.[id], a = w.actors[id], b = contactShown(w, id, enc), place = w.geography?.places?.[enc.place];
+  const base = {day: enc.day, place: enc.place, placeName: place?.name ?? null, kind: enc.kind, road: true, paused: !!j?.paused, held: j?.paused?.held ?? 0, spoken: !!enc.spoken};
+  if (!b) return {...base, contact: null, name: null, figure: null, gone: true, choices: GO_ON};
+  const access = conversationAccess(w, id, b.id, {residence: residenceOf}), name = displayName(w, b);
+  const choices = [];
+  const talkWhy = !access.allowed ? access.reason : needsConsent(b) ? 'Conversation requires consent' : null;
+  if (!enc.spoken) choices.push({choice: 'talk', label: 'Talk with ' + name, available: !talkWhy, ...(talkWhy ? {why: talkWhy} : {})});
+  if (enc.kind === 'traveling merchant') {
+    const r = w.regions?.[a?.regionId];
+    choices.push({choice: 'trade', label: 'Trade at ' + (r?.name ?? 'local') + ' market prices', available: !!r, region: r?.id ?? null,
+      goods: Object.keys(r?.market ?? {}).sort().map(good => ({good, stock: r.market[good], buy: r.market[good] > 0 ? marketQuote(r, good, 1, true) : null, sell: marketQuote(r, good, 1, false), carried: a?.inventory?.[good] ?? 0}))});
+  }
+  // DECISION SLOT (Nicholas): "help". Not offered: a help choice would be a new rule with a cost and a reward.
+  return {...base, contact: b.id, name, figure: figureHint(b), access: {allowed: access.allowed, code: access.code, reason: access.reason}, choices: [...choices, ...GO_ON]};
+}
+
+// What they say: the same conversation voice as the arrival encounter. A messenger's word and a patrol's word carry
+// only what the traveller can already see: their own region (visibility.js observes only that) and their own road.
+function roadDialogue(w, a, b, enc) {
+  const region = w.regions?.[a.regionId], place = w.geography?.places?.[enc.place], shown = displayName(w, b);
+  const next = w.geography?.places?.[roadPlace(w, w.exploration.journeys?.[a.id])?.next]?.name;
+  const opener = {'traveling merchant': 'Prices are up on the roads. Buy where the harvest was good, sell where it failed.',
+    'wandering scholar': 'I go from library to library. Every town keeps a different memory of the old crown.',
+    'roadside pilgrim': 'I walk to the shrines. Pray with me a moment, if you have the time.',
+    'local storyteller': 'Sit a moment and I will tell you how this place got its name.',
+    patrol: 'We keep this road. ' + (next ? 'The way on to ' + next + ' is open.' : 'The way on is open.') + ' Go in peace.',
+    messenger: 'I carry word along the roads of ' + (region?.name ?? 'this realm') + (region?.weather?.condition ? ': ' + region.weather.condition + ' weather on the way.' : '.')}[enc.kind];
+  const lines = renderConversation({name: shown, day: w.day, news: []}, {first: !a.conversations?.some(c => c.other === b.id), trust: socialTrust(b, a.id), professions: Object.entries(b.professions ?? {}).filter(([, v]) => v?.active).map(([k]) => k),
+    personality: b.personality ?? {}, where: place?.type ?? 'town', placeName: place?.name, weather: region?.weather?.condition ?? null, day: w.day, hostRank: a.rank ?? 0, speakerRank: b.rank ?? 0});
+  return [lines[0], ...(opener ? [shown + ': ' + opener] : []), ...lines.slice(1)];
+}
+// Talk through conversation-access.js, refusals first and in the same order as tavernConversation: minors and
+// concealed heirs, then consent (never satisfiable on the road: such people are not drawn), then the access decision.
+function roadTalk(w, id, enc) {
+  const a = w.actors[id], b = contactPresent(w, id, enc);
+  if (!b) throw Error('They have already gone on their way');
+  const access = conversationAccess(w, id, b.id, {residence: residenceOf});
+  if (access.code === 'minor' || access.code === 'unavailable') throw Error(access.reason);
+  if (needsConsent(b) && w.exploration.consent?.[id + ':' + b.id] !== w.day) throw Error('Conversation requires consent');
+  if (!access.allowed) throw Error(access.reason);
+  if (enc.spoken) throw Error('You have already spoken with ' + displayName(w, b));
+  rememberMeeting(w, id, b.id, 'road encounter');
+  const dialogue = roadDialogue(w, a, b, enc);
+  enc.spoken = true;
+  a.insight = Math.min(100, (a.insight ?? 50) + 1); // the arrival encounter's existing reward for listening, unchanged
+  a.travelJournal ??= []; a.travelJournal.push({day: enc.day, place: enc.place, contact: enc.contact, name: enc.name, kind: enc.kind, road: true, choice: 'talk'}); if (a.travelJournal.length > 100) a.travelJournal.shift();
+  return {dialogue, present: true, age: b.age, access: {tier: access.tier, code: access.code, reason: access.reason}};
+}
+// POST /road-encounter while the switch is on. Arrival encounters keep resolveEncounter (listen/continue) unchanged.
+//  talk | approach  conversation-access.js and the conversation voice; the party stays stopped
+//  listen           the old one-step answer (Rowan, agents, the slice): talk if they will, then go on
+//  trade            world.js trade at the traveller's own region's market (local prices); travelling merchants only
+//  continue|ignore  resume the journey; nothing is charged
+export function roadEncounterAction(w, id, body = {}) {
+  const a = w.actors[id], e = w.exploration, enc = e?.encounters?.[id];
+  if (!enc?.road) return resolveEncounter(w, id, body.choice);
+  if (!a?.alive) throw Error('No available encounter');
+  const choice = String(body.choice ?? ''), b = contactShown(w, id, enc);
+  const out = {choice, road: true, kind: enc.kind, place: enc.place, placeName: w.geography?.places?.[enc.place]?.name ?? null, contact: b?.id ?? null, name: b ? displayName(w, b) : null, dialogue: []};
+  if (choice === 'talk' || choice === 'approach') return {...out, ...roadTalk(w, id, enc), paused: true};
+  if (choice === 'listen') {
+    try { Object.assign(out, roadTalk(w, id, enc)); } catch (err) { out.dialogue = [err.message]; out.refused = true; }
+    resumeRoad(w, id, 'listen');
+    return {...out, paused: false, resumed: true};
+  }
+  if (choice === 'trade') {
+    if (enc.kind !== 'traveling merchant') throw Error('Only a travelling merchant trades on the road');
+    if (!b) throw Error('They have already gone on their way');
+    const price = marketTrade(w, id, body.good, body.count, body.buy === true);
+    return {...out, good: body.good, count: body.count, buy: body.buy === true, price, paused: true};
+  }
+  if (choice === 'continue' || choice === 'ignore') {
+    resumeRoad(w, id, choice);
+    return {...out, paused: false, resumed: true, due: e.journeys?.[id]?.due ?? null};
+  }
+  // DECISION SLOT (Nicholas): 'help' and any patrol demand (toll, search) are unimplemented by design.
+  throw Error('No available encounter');
 }

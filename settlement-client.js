@@ -9,6 +9,7 @@ import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_IC
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
 import {mountRerouteBanner} from './reroute-banner.js?v=1';
+import {roadStopCard} from './road-encounter-card.js?v=1';
 import {buildIsoTown, prepaintTown} from './iso-town.js?v=18';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
 import {styleFor} from './regional-styles.js?v=2';
@@ -227,7 +228,11 @@ async function createInstance(host, ctx) {
       else if (t?.reason) head.append(el('p', {className: 'ioNote', textContent: t.reason}));
     }
     const enc = ex?.encounter;
-    if (enc) { // the simulation stops you on arrival; nothing else moves until you answer
+    if (enc?.road) { // lane #12: stopped on the road mid-journey; the server lists the choices
+      const card = roadStopCard(document, enc, {send: async body => { const r = await api('/road-encounter', body), x = r?.result ?? {}; if (x.dialogue?.length) talk = {placeId: x.place ?? enc.place, placeName: x.placeName ?? enc.placeName ?? null, contact: x.contact ?? enc.contact, age: x.age ?? null, name: x.name ?? enc.name, kind: x.kind ?? enc.kind, lines: x.dialogue}; lastSig = null; await load(); ctx.onChanged?.(); }});
+      if (card) head.append(card);
+      if (talk) head.append(conversationCard());
+    } else if (enc) { // the simulation stops you on arrival; nothing else moves until you answer
       const box = el('div', {className: 'ioTownEncounter ioCard'}, el('h4', {textContent: 'On the road: ' + enc.name}), el('p', {textContent: 'A ' + enc.kind + ', ' + enc.name + ', stops you. Listening sharpens your insight a little and they will remember meeting you; moving on costs nothing. You cannot travel further until you answer.'}));
       // Listening opens the conversation here, in this settlement, with the speaker named (task #5: it used to
       // re-render the whole page and drop the player elsewhere with nothing said).
