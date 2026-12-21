@@ -19,7 +19,7 @@ import {isMinor} from '../../society-common.js';
 // #26's golden and overcast lights, plus a clear midday at which a traveller met on the road is close by.
 const LIGHTS = {...BENCH_LIGHTS, day: {id: 'day', want: c => c === 'clear' || c === 'drought', hour: 11.75}, night: {id: 'night', want: () => true, hour: 22.3},
   // round 2 (#27b): falling rain or a storm, mid-afternoon
-  rain: {id: 'rain', want: c => c === 'rain' || c === 'storm', hour: 14.5},
+  rain: {id: 'rain', want: c => c === 'rain', hour: 14.5, force: 'rain'},
   // round 3 (#27c): one run per wet look; if the days do not bring it, the disposable world's region weather is set
   // directly (fixture only, recorded as forced in report.json, like #26's clock schedule)
   storm: {id: 'storm', want: c => c === 'storm', hour: 14.5, force: 'storm'}, snow: {id: 'snow', want: c => c === 'snow', hour: 13, force: 'snow'},
