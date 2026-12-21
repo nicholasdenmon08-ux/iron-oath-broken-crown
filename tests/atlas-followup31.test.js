@@ -77,10 +77,12 @@ test('detail tiles anti-alias the coast: shore pixels blend land and sea, inland
   assert.ok(plain > 100);
 });
 
-test('local zoom: every glyph is kept and a name whose box collides with nothing is always placed (Dunmere 11 -> 7 regression)', async () => {
-  const {settlementOverlap} = await import('../atlas-client.js');
-  assert.equal(settlementOverlap('local'), true);
-  assert.equal(settlementOverlap('region'), false); assert.equal(settlementOverlap('continent'), false);
+test('local zoom: a name whose box collides with nothing is always placed (Dunmere 11 -> 7 regression)', async () => {
+  const {nameNeedsGlyph} = await import('../atlas-client.js');
+  assert.equal(nameNeedsGlyph('local'), false, 'local: named even where glyph collision dropped the glyph');
+  assert.equal(nameNeedsGlyph('region'), true); assert.equal(nameNeedsGlyph('continent'), true);
+  // the chief place nearest you is always named, also in a close view with no capital
+  assert.deepEqual([...keyCapitals([{id: 'town', rank: 1, x: 10, y: 10}, {id: 'v', rank: 5, x: 12, y: 10}, {id: 'far', rank: 1, x: 300, y: 300}], {self: [11, 11]})], ['town']);
   // the phone local spacing is the earlier one (gap 8, keep-out 4, pad 3) and a free name is placed on its preferred side
   const {half, pad, gap} = nameSpacing(false, true);
   assert.deepEqual([half, pad, gap], [4, 3, 8]);
