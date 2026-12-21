@@ -1118,6 +1118,7 @@ export async function mountAtlas(ctx) {
     // everyone else: by priority, clear of controls, kingdom names, movers, glyphs and the key names (wider spacing on a phone continent)
     const pick = placeLabels(cands.filter(c => !key.has(c.id)), {width, height, obstacles: [...chrome, ...keyBoxes, ...placedRealms, ...movers, ...dots], pad});
     for (const [id, v] of keyPick) pick.set(id, v);
+    globalThis.__ioAtlasKeyNames = [...keyPick].filter(([, v]) => v).map(([id]) => nameLabels.get(id)?.getElement().textContent); // diagnostics: the always-named places
     let shown = 0;
     for (const [id, m] of nameLabels) {
       const v = pick.get(id), el = m.getElement();
