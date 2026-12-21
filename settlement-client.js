@@ -721,7 +721,7 @@ async function createInstance(host, ctx) {
   // the town scene's fade stayed at full black (the stage looked like a black canvas). A timer outside Phaser's own
   // clock clears a fade that is still running well after it should have ended.
   function guardFade(s) {
-    setTimeout(() => { if (destroyed) return; const c = s.cameras?.main, f = c?.fadeEffect; if (f && (f.isRunning || f.alpha > 0) && s.scene.isActive()) c.resetFX(); }, 1500);
+    setTimeout(() => { if (destroyed) return; const c = s.cameras?.main, f = c?.fadeEffect; if (f && (f.isRunning || f.alpha > 0) && s.scene.isActive()) { c.resetFX(); f.alpha = 0; } }, 1500); // resetFX alone leaves the overlay's alpha where it froze
   }
   // Stepping out of a building or venue: you stand at its door (iso-town.js) and it is selected again, so its panel
   // and "Go into" are where you left them; the camera keeps its remembered place (no pan).

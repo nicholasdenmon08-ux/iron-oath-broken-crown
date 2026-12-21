@@ -54,7 +54,7 @@ test('town arms are public-only and identical for every viewer; a concealed heir
 test('a scene fade that never ends is cleared by a timer outside Phaser (the black stage after leaving the library)', () => {
   const c = read('settlement-client.js');
   assert.match(c, /create\(\) \{ buildTown\(this\); guardFade\(this\); \}/); assert.match(c, /create\(\) \{ buildInterior\(this\); guardFade\(this\); \}/);
-  assert.match(c, /function guardFade\(s\)[\s\S]{0,260}c\.resetFX\(\)/);
+  assert.match(c, /function guardFade\(s\)[\s\S]{0,260}c\.resetFX\(\); f\.alpha = 0/);
 });
 
 test('the shield is built once per tincture set', () => {
