@@ -152,6 +152,80 @@ export function seasonPixels(codes, cols, rows, season = null) {
   }
   return px;
 }
+// Cinematic ground and weather (lane #31): the same server codes (atlas-season.js: the season's snowline and each
+// observed region's live weather), drawn `scale` times finer than the grid so nothing reads as square cells.
+// Class edges are blended between cells and warped by smooth noise (organic, never a staircase). Snow follows the
+// relief: `light` is the luminance of the painted terrain under each pixel (its baked hillshade from the canonical
+// heights), so snow lies white on sunlit slopes, blue-grey in shadow, and reaches down the lit ridges first.
+// Weather goes on a separate veil (rain hatching where the server reports rain or storm, a fog veil, falling
+// snow) that the atlas fades out at close zoom. Display only: no code, region or coordinate is changed.
+function vnoise(x, y) {
+  const h = (a, b) => { let n = Math.imul(a, 374761393) + Math.imul(b, 668265263) + 19373; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; };
+  const a = Math.floor(x), b = Math.floor(y); let u = x - a, v = y - b; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+  return (h(a, b) * (1 - u) + h(a + 1, b) * u) * (1 - v) + (h(a, b + 1) * (1 - u) + h(a + 1, b + 1) * u) * v;
+}
+const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+export const WEATHER_VEIL = Object.freeze({rain: [200, 212, 224], fog: [214, 220, 222], snow: [246, 248, 252]});
+// Coverage of one code per grid cell, box-blurred `r` cells (three passes, near-Gaussian) so region-wide weather
+// shades off over a few leagues instead of ending on the territory grid.
+function coverage(codes, cols, rows, match, r) {
+  let g = new Float32Array(cols * rows); for (let k = 0; k < g.length; k++) g[k] = match(codes[k]) ? 1 : 0;
+  if (!r) return g;
+  const t = new Float32Array(g.length), n = 2 * r + 1;
+  for (let pass = 0; pass < 3; pass++) {
+    for (let j = 0; j < rows; j++) { let s = 0; for (let i = -r; i <= r; i++) s += g[j * cols + Math.max(0, Math.min(cols - 1, i))];
+      for (let i = 0; i < cols; i++) { t[j * cols + i] = s / n; s += g[j * cols + Math.min(cols - 1, i + r + 1)] - g[j * cols + Math.max(0, i - r)]; } }
+    for (let i = 0; i < cols; i++) { let s = 0; for (let j = -r; j <= r; j++) s += t[Math.max(0, Math.min(rows - 1, j)) * cols + i];
+      for (let j = 0; j < rows; j++) { g[j * cols + i] = s / n; s += t[Math.min(rows - 1, j + r + 1) * cols + i] - t[Math.max(0, j - r) * cols + i]; } }
+  }
+  return g;
+}
+export function groundPixels(codes, cols, rows, season = null, {scale = 3, light = null} = {}) {
+  const W = cols * scale, H = rows * scale, ground = new Uint8ClampedArray(W * H * 4), veil = new Uint8ClampedArray(W * H * 4);
+  const wash = SEASON_WASH[season];
+  // sharp classes (land, snow caps, the seasonal wash) and soft, region-wide weather classes
+  const L = coverage(codes, cols, rows, c => c > 0, 0), CAP = coverage(codes, cols, rows, c => c === 1, 0), WASH = coverage(codes, cols, rows, c => c === 7, 0);
+  const SNOW = coverage(codes, cols, rows, c => c === 2, 2), MUD = coverage(codes, cols, rows, c => c === 3, 2), DRY = coverage(codes, cols, rows, c => c === 4, 2), FOG = coverage(codes, cols, rows, c => c === 5, 3), FROST = coverage(codes, cols, rows, c => c === 6, 2);
+  const busy = new Uint8Array(cols * rows); for (let k = 0; k < busy.length; k++) busy[k] = (CAP[k] || SNOW[k] > .002 || MUD[k] > .002 || DRY[k] > .002 || FOG[k] > .002 || FROST[k] > .002 || (L[k] && !WASH[k])) ? 1 : 0;
+  const idx = (i, j) => (j < 0 ? 0 : j >= rows ? rows - 1 : j) * cols + (i < 0 ? 0 : i >= cols ? cols - 1 : i);
+  const bil = (g, a0, b0, fu, fv) => (g[idx(a0, b0)] * (1 - fu) + g[idx(a0 + 1, b0)] * fu) * (1 - fv) + (g[idx(a0, b0 + 1)] * (1 - fu) + g[idx(a0 + 1, b0 + 1)] * fu) * fv;
+  // "over" compositing into a non-premultiplied RGBA buffer
+  const over = (buf, k, c, a) => { if (a <= .004) return; a = Math.min(1, a); const A = buf[k + 3] / 255, o = A + a * (1 - A);
+    for (let q = 0; q < 3; q++) buf[k + q] = (c[q] * a + buf[k + q] * A * (1 - a)) / o; buf[k + 3] = o * 255; };
+  for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) {
+    const u = (X + .5) / scale, v = (Y + .5) / scale, i0 = Math.floor(u - .5), j0 = Math.floor(v - .5);
+    const k00 = idx(i0, j0), k10 = idx(i0 + 1, j0), k01 = idx(i0, j0 + 1), k11 = idx(i0 + 1, j0 + 1);
+    if (!(L[k00] || L[k10] || L[k01] || L[k11])) continue; // open sea
+    const k = (Y * W + X) * 4;
+    if (!(busy[k00] | busy[k10] | busy[k01] | busy[k11])) { if (wash) { ground[k] = wash[0]; ground[k + 1] = wash[1]; ground[k + 2] = wash[2]; ground[k + 3] = wash[3]; } continue; }
+    // organic edges: look the grids up through a smooth warp
+    const wu = u + (vnoise(u / 3.1, v / 3.1) - .5) * 1.5 + (vnoise(u * .9 + 7, v * .9) - .5) * .55, wv = v + (vnoise(u / 3.1 + 19, v / 3.1 - 5) - .5) * 1.5 + (vnoise(u * .9 - 3, v * .9 + 11) - .5) * .55;
+    const a0 = Math.floor(wu - .5), b0 = Math.floor(wv - .5), fu = wu - .5 - a0, fv = wv - .5 - b0;
+    const land = bil(L, a0, b0, fu, fv); if (land <= 0) continue;
+    const lum = light ? Math.max(0, Math.min(1, (light[Y * W + X] - 48) / 112)) : .45 + (vnoise(u * 1.3, v * 1.3) - .5) * .5, t = Math.pow(lum, .8);
+    const snowColour = [130 + 116 * t, 142 + 105 * t, 162 + 88 * t];
+    if (wash) over(ground, k, wash, bil(WASH, a0, b0, fu, fv) * wash[3] / 255);
+    const cap = bil(CAP, a0, b0, fu, fv);
+    if (cap > 0) { // snow caps follow the relief: white on lit slopes, blue-grey in shadow, a ragged edge down the ridges
+      const s = cap + (lum - .5) * .75 + (vnoise(u * 1.7 + 41, v * 1.7) - .5) * .4 + (vnoise(u * 5, v * 5) - .5) * .16;
+      over(ground, k, snowColour, smooth(.45, .72, s) * (light ? .74 : .6));
+    }
+    const snow = bil(SNOW, a0, b0, fu, fv), mud = bil(MUD, a0, b0, fu, fv), dry = bil(DRY, a0, b0, fu, fv), fog = bil(FOG, a0, b0, fu, fv), frost = bil(FROST, a0, b0, fu, fv);
+    if (snow > 0) over(ground, k, snowColour, snow * (.22 + .34 * smooth(.3, .8, lum + (vnoise(u * 2.3, v * 2.3 + 3) - .5) * .5))); // fresh snowfall: a dusting that settles on the lit ground first
+    if (mud > 0) over(ground, k, [92, 70, 44], mud * (.1 + .18 * smooth(.45, .78, vnoise(u * 1.3 + 3, v * 1.3)))); // mud in patches, not cells
+    if (dry > 0) over(ground, k, [214, 170, 92], dry * (.16 + .14 * vnoise(u * 2.2, v * 2.2 + 8)));
+    if (frost > 0) over(ground, k, [226, 234, 242], frost * (.12 + .16 * lum));
+    // weather veil
+    if (mud > 0) { // rain: thin slanted streaks broken into dashes, in canvas pixels so they stay fine at the kingdom zoom
+      const s = X - Y * .32, band = s / 7, f = band - Math.floor(band), dash = vnoise(Math.floor(band) * 1.7, Y / 5.5);
+      if (f < .2) over(veil, k, WEATHER_VEIL.rain, mud * .42 * smooth(.42, .6, dash));
+    }
+    if (fog > 0) over(veil, k, WEATHER_VEIL.fog, fog * (.16 + .34 * smooth(.2, .9, vnoise(u / 2.6, v / 2.6) * .65 + vnoise(u / .9 + 5, v / .9) * .35)));
+    if (snow > 0) { let n = Math.imul(X, 2654435761) ^ Math.imul(Y, 40503); n = ((n ^ (n >>> 15)) >>> 0) % 1000; over(veil, k, WEATHER_VEIL.snow, snow * (n < 12 ? .7 : .06)); }
+    if (land < 1) { ground[k + 3] *= land; veil[k + 3] *= land; } // feather into the sea
+  }
+  return {width: W, height: H, ground, veil};
+}
 // Bands are relative to the zoom that fits the whole continent on this screen (phones fit lower than desktops).
 // Importance of each settlement for the zoom hierarchy (visibility only: nothing is moved or removed).
 // 0 the kingdom's capital (the city nearest the realm's heart); 1 a landmark (the three provincial seats of each
@@ -769,16 +843,35 @@ export async function mountAtlas(ctx) {
   }
 
   let seasonNow = null;
-  function renderSeason(sz) {
-    seasonNow = sz.season;
-    const {cols, rows, data} = sz.grid, c = document.createElement('canvas'); c.width = cols; c.height = rows;
-    const ctx2 = c.getContext('2d'), im = ctx2.createImageData(cols, rows);
-    im.data.set(seasonPixels(decodeGrid(data, cols * rows), cols, rows, sz.season)); ctx2.putImageData(im, 0, 0);
-    const url = c.toDataURL('image/png');
+  // Luminance of the painted terrain at the ground layer's resolution (its baked relief), read once.
+  let lightJob = null;
+  const terrainLight = (W, H) => lightJob ??= (async () => {
+    if (!rasterUrl) return null;
+    try {
+      const img = new Image(); img.src = rasterUrl; await img.decode();
+      const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(img, 0, 0, W, H);
+      const d = g.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H);
+      for (let i = 0, j = 0; j < out.length; i += 4, j++) out[j] = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11;
+      return out;
+    } catch { return null; }
+  })();
+  let seasonJob = 0;
+  async function renderSeason(sz) {
+    seasonNow = sz.season; host.dataset.season = sz.season; renderLegend();
+    const job = ++seasonJob, {cols, rows, data} = sz.grid, scale = host.clientWidth < 600 ? 2 : 3;
+    await new Promise(r => setTimeout(r, 0)); // after the first paint, never in its way
+    const light = await terrainLight(cols * scale, rows * scale);
+    if (job !== seasonJob) return;
+    const t0 = performance.now(), out = groundPixels(decodeGrid(data, cols * rows), cols, rows, sz.season, {scale, light});
+    const urlOf = px => { const c = document.createElement('canvas'); c.width = out.width; c.height = out.height; const g = c.getContext('2d'), im = g.createImageData(out.width, out.height); im.data.set(px); g.putImageData(im, 0, 0); return c.toDataURL('image/png'); };
+    const url = urlOf(out.ground), veil = urlOf(out.veil);
+    globalThis.__ioAtlasGround = {ms: Math.round(performance.now() - t0), size: [out.width, out.height], relief: !!light};
     if (map.getSource('seasonTint')) map.getSource('seasonTint').updateImage({url, coordinates: ATLAS_EXTENT});
-    else { map.addSource('seasonTint', {type: 'image', url, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'seasonTint', type: 'raster', source: 'seasonTint', layout: {visibility: layerState.seasons ? 'visible' : 'none'}, paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': .9}}, map.getLayer('coastSurf') ? 'coastSurf' : 'provinceBorders'); }
-    host.dataset.season = sz.season;
-    renderLegend();
+    else { map.addSource('seasonTint', {type: 'image', url, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'seasonTint', type: 'raster', source: 'seasonTint', layout: {visibility: layerState.seasons ? 'visible' : 'none'}, paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': .92}}, map.getLayer('coastSurf') ? 'coastSurf' : 'provinceBorders'); }
+    // the weather veil: present at the continent and kingdom zooms, a faint hint up close (the 3D scenes carry it there)
+    const B = baseZoom ?? 2.3;
+    if (map.getSource('weatherVeil')) map.getSource('weatherVeil').updateImage({url: veil, coordinates: ATLAS_EXTENT});
+    else { map.addSource('weatherVeil', {type: 'image', url: veil, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'weatherVeil', type: 'raster', source: 'weatherVeil', layout: {visibility: layerState.weather ? 'visible' : 'none'}, paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], B + 2.2, .9, B + 3.6, .2]}}, 'provinceBorders'); }
   }
   function destinationActions(item) {
     const to = item.to ?? item.destination; if (!to) return [];
@@ -1087,7 +1180,7 @@ export async function mountAtlas(ctx) {
   menu.onclick = () => { const open = panel.hidden; panel.hidden = !open; toggles.classList.toggle('open', open); menu.setAttribute('aria-expanded', String(open)); if (open) renderLegend(); };
   toggles.append(menu, panel);
   const head = document.createElement('h4'); head.textContent = 'Layers'; panel.append(head);
-  const layerMap = {borders: ['realmTint', 'realmBorders', 'realmHalo', 'regionBorders'], provinces: ['provinceBorders'], roads: ['roads'], trade: ['flows'], armies: [], travellers: [], people: [], weather: [], seasons: ['seasonTint']};
+  const layerMap = {borders: ['realmTint', 'realmBorders', 'realmHalo', 'regionBorders'], provinces: ['provinceBorders'], roads: ['roads'], trade: ['flows'], armies: [], travellers: [], people: [], weather: ['weatherVeil'], seasons: ['seasonTint']};
   for (const [key, label] of [['borders', 'Borders'], ['provinces', 'Provinces'], ['roads', 'Roads'], ['trade', 'Trade'], ['armies', 'Armies'], ['travellers', 'Travellers'], ['people', 'People'], ['weather', 'Weather'], ['seasons', 'Seasons']]) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ioLayerRow'; b.textContent = label; b.setAttribute('aria-pressed', 'true');
     b.onclick = () => {
