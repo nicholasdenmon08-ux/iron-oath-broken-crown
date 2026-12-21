@@ -67,3 +67,17 @@ within 1.5 units of the manor, but on water or low coast (elevation ≤ 100). `v
 such place to land independently, by its own hash, so a manor and its village can land far apart. This is
 generator behaviour, not canon; coordinates are not changed. Step 6 gives them local roads to whatever
 settlements are now near them.
+
+## Atlas delivery (increment 4)
+
+The drawn network is split so a phone downloads less before the map appears. Nothing is simplified: every
+edge, drawn segment and crossing is sent exactly once, byte for byte as in the undivided payload.
+
+- `GET /atlas/network`: rivers, lakes, highways, roads, sea routes, milestones, passes, the trunk crossings and
+  the trunk edge list, plus `local: {cell: 50, classes: ['track','trail'], url, cells: [{cell: [cx, cy], bbox}]}`.
+- `GET /atlas/network/local?cell=cx,cy`: the tracks and trails whose edge starts in that 50 x 50 world-unit
+  cell (6 x 4 grid), with their segments, crossings and edges. `bbox` (atlas lng/lat, rounded outward) covers
+  everything a cell serves, since an edge can run past its cell; fetch the cells whose bbox meets the view.
+- Both are `Cache-Control: public, max-age=3600`; a malformed cell is 400, an unused cell is an empty payload.
+- Seed 600: undivided 564,476 B gzipped; main 249,460 B; 24 cells, 294,062 B in all, largest 16,776 B.
+- `tests/atlas-network-split.test.js` checks the union equals the graph and that no edge is in two parts.

@@ -15,7 +15,7 @@
 // Canon targets (median, foot, clear weather): nearby village hours; neighbouring town half a day; nearby
 //   castle half to one day; ordinary journey in one realm 1-2 days; neighbouring kingdom 2-4; across the
 //   continent 7-14; a mountain ascent about a full day. Ownership never changes speed.
-import {buildNetwork, atlasNetwork} from './atlas-network.js';
+import {buildNetwork, atlasNetwork, atlasNetworkMain, atlasNetworkLocal, LOCAL_CELL} from './atlas-network.js';
 import {visualPosition} from './atlas-cache.js';
 import {initializeGeography} from './geography.js';
 import {atlasCoordinate} from './atlas-terrain.js';
@@ -48,6 +48,9 @@ export function transport(w) {
 }
 // The atlas GeoJSON, made from the same build the planner uses.
 export function atlasPayload(w) { const t = transport(w); return t.payload ??= atlasNetwork(null, t.built); }
+// The split atlas delivery: main (highways, roads, sea, water) and per-cell local tracks and trails.
+export function atlasMainPayload(w) { const t = transport(w); return t.mainPayload ??= atlasNetworkMain(t.built); }
+export function atlasLocalPayload(w, cx, cy) { const t = transport(w); t.localPayload ??= new Map(); const key = cx + ',' + cy; if (cx * LOCAL_CELL >= 300 || cy * LOCAL_CELL >= 200) return atlasNetworkLocal(t.built, cx, cy); if (!t.localPayload.has(key)) t.localPayload.set(key, atlasNetworkLocal(t.built, cx, cy)); return t.localPayload.get(key); }
 
 // Any place (tavern, library, province, county, kingdom, site) resolves to the road-network settlement it
 // belongs to, or the nearest one in its kingdom by atlas position.

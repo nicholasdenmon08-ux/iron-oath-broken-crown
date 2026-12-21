@@ -230,9 +230,9 @@ export function buildRoadNetwork(settlements, water = new Float32Array(N), {neig
     let run = [pts[0]], mat = materialAt(cls, ...pts[0]);
     for (let i = 1; i < pts.length; i++) {
       const m = materialAt(cls, ...pts[i]); run.push(pts[i]);
-      if (m !== mat && run.length > 2) { segments.push({cls, mat, pts: run}); run = [pts[i]]; mat = m; }
+      if (m !== mat && run.length > 2) { segments.push({cls, mat, pts: run, edge: edges.length}); run = [pts[i]]; mat = m; }
     }
-    if (run.length > 1) segments.push({cls, mat, pts: run});
+    if (run.length > 1) segments.push({cls, mat, pts: run, edge: edges.length});
     if (cls === 'highway') { let s = 0, next = 5; for (let i = 1; i < pts.length; i++) { s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (s >= next && s < lengthOf(pts) - 2) { milestones.push({x: pts[i][0], y: pts[i][1]}); next += 6; } } }
     for (const c of cross) if (!crossings.some(o => Math.hypot(o.x - c.x, o.y - c.y) < 1.2)) crossings.push(c);
     edges.push({a: a.id, b: b.id, cls, length: Math.round(lengthOf(pts) * 10) / 10, crossings: cross.map(c => c.kind), maxElevation: Math.round(top?.h ?? 0),
@@ -353,6 +353,45 @@ export function buildNetwork(settlements) {
   const water = buildWaterways({settlements});
   return {water, roads: buildRoadNetwork(settlements, water.mask)};
 }
+// Split delivery (lane #23 increment 4, phone cost): highways, roads, sea routes and the waterways go in the
+// main payload; tracks and trails (village and mountain roads, drawn only at local zoom) come per grid cell.
+// Every road edge is in exactly one part, whole: a track or trail edge, its drawn segments and its crossings
+// belong to the cell holding the edge's first point. The union of the parts is atlasNetwork's full payload.
+export const LOCAL_CELL = 50; // world units: a 6 x 4 grid over the 300 x 200 atlas
+export const LOCAL_CLASSES = new Set(['track', 'trail']);
+export const localCellOf = (x, y) => [clamp(Math.floor(x / LOCAL_CELL), 0, Math.ceil(W / LOCAL_CELL) - 1), clamp(Math.floor(y / LOCAL_CELL), 0, Math.ceil(H / LOCAL_CELL) - 1)];
+function edgeCell(built, i) { const e = built.roads.edges[i], p = e.pts?.[0] ?? [0, 0]; return localCellOf(p[0], p[1]).join(','); }
+export function atlasNetworkMain(built) {
+  const full = atlasNetwork(null, built), local = i => LOCAL_CLASSES.has(built.roads.edges[i]?.cls);
+  const segs = sortedSegments(built);
+  return {...full, roads: {type: 'FeatureCollection', features: segs.filter(s => !local(s.edge)).map(roadFeature)},
+    crossings: {type: 'FeatureCollection', features: built.roads.crossings.filter(c => !LOCAL_CLASSES.has(c.cls)).map(crossingFeature)},
+    edges: full.edges.filter(e => !LOCAL_CLASSES.has(e.cls)),
+    local: {cell: LOCAL_CELL, classes: [...LOCAL_CLASSES], url: '/atlas/network/local?cell={cx},{cy}', cells: localCells(built)}};
+}
+// Per cell: the atlas bbox [west, south, east, north] of everything that cell serves (its edges can run past
+// the cell's own square), so a client fetches exactly the cells whose content meets the view.
+export function localCells(built) {
+  const box = new Map(), grow = (key, x, y) => { const [lng, lat] = atlasCoordinate(x, y), b = box.get(key) ?? box.set(key, [lng, lat, lng, lat]).get(key); b[0] = Math.min(b[0], lng); b[1] = Math.min(b[1], lat); b[2] = Math.max(b[2], lng); b[3] = Math.max(b[3], lat); };
+  built.roads.edges.forEach((e, i) => { if (LOCAL_CLASSES.has(e.cls)) { const key = edgeCell(built, i); for (const p of e.pts) grow(key, p[0], p[1]); } });
+  for (const c of built.roads.crossings) if (LOCAL_CLASSES.has(c.cls)) grow(localCellOf(c.x, c.y).join(','), c.x, c.y);
+  for (const s of built.roads.segments) if (LOCAL_CLASSES.has(s.cls)) { const key = edgeCell(built, s.edge); for (const p of s.pts) grow(key, p[0], p[1]); }
+  return [...box].sort(([a], [b]) => a.localeCompare(b)).map(([key, b]) => ({cell: key.split(',').map(Number), bbox: b.map((v, i) => (i < 2 ? Math.floor : Math.ceil)(v * 1e3) / 1e3 + 0)})); // rounded outward
+}
+export function atlasNetworkLocal(built, cx, cy) {
+  const key = cx + ',' + cy, mine = i => LOCAL_CLASSES.has(built.roads.edges[i]?.cls) && edgeCell(built, i) === key;
+  const edges = built.roads.edges.map((e, i) => [e, i]).filter(([, i]) => mine(i));
+  const crossingCell = c => localCellOf(c.x, c.y).join(',') === key;
+  return {version: NETWORK_VERSION, cell: [cx, cy],
+    roads: {type: 'FeatureCollection', features: sortedSegments(built).filter(s => mine(s.edge)).map(roadFeature)},
+    crossings: {type: 'FeatureCollection', features: built.roads.crossings.filter(c => LOCAL_CLASSES.has(c.cls) && crossingCell(c)).map(crossingFeature)},
+    edges: edges.map(([{pts, cross, climb, ...e}]) => e)};
+}
+const ORDER = {trail: 0, track: 1, road: 2, highway: 3};
+const sortedSegments = built => built.roads.segments.slice().sort((a, b) => ORDER[a.cls] - ORDER[b.cls]);
+const roadFeature = s => ({type: 'Feature', properties: {cls: s.cls, mat: s.mat, rank: ORDER[s.cls]}, geometry: {type: 'LineString', coordinates: toAtlas(s.pts)}});
+const crossingFeature = c => ({type: 'Feature', properties: {kind: c.kind, cls: c.cls, w: c.w, bearing: Math.round(-c.bearing * 180 / Math.PI)}, geometry: {type: 'Point', coordinates: atlasCoordinate(c.x, c.y).map(v => Math.round(v * 1e4) / 1e4)}});
+
 export function atlasNetwork(settlements, built = buildNetwork(settlements)) {
   const {water, roads} = built;
   const F = (geometry, properties) => ({type: 'Feature', properties, geometry});

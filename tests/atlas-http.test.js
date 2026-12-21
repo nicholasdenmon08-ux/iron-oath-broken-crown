@@ -28,6 +28,13 @@ test('atlas HTTP: PNG raster, lite terrain, authenticated live feed and QA clock
     assert.equal(lite.lite, true); assert.ok(lite.rivers.features.length > 0); assert.equal(lite.terrain, undefined);
     for (const f of ['/atlas-client.js', '/integration-ui.js']) { const r = await fetch(srv.base + f); assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /javascript/); }
     assert.equal((await fetch(srv.base + '/atlas/live')).status, 401);
+    // split road network (lane #23 increment 4): trunk roads in the main payload, tracks and trails per cell
+    const netMain = await fetch(srv.base + '/atlas/network'); assert.equal(netMain.status, 200); assert.match(netMain.headers.get('cache-control'), /public/);
+    const nm = await netMain.json(); assert.ok(nm.local.cells.length > 0); assert.ok(nm.roads.features.every(f => f.properties.cls === 'highway' || f.properties.cls === 'road'));
+    const [cx, cy] = nm.local.cells[0].cell, cellRes = await fetch(srv.base + nm.local.url.replace('{cx}', cx).replace('{cy}', cy));
+    assert.equal(cellRes.status, 200); assert.match(cellRes.headers.get('cache-control'), /public/);
+    const local = await cellRes.json(); assert.deepEqual(local.cell, [cx, cy]); assert.ok(local.roads.features.length > 0 && local.roads.features.every(f => f.properties.cls === 'track' || f.properties.cls === 'trail'));
+    for (const bad of ['', '?cell=x', '?cell=1', '?cell=-1,2', '?cell=100,1']) assert.equal((await fetch(srv.base + '/atlas/network/local' + bad)).status, 400, bad);
     const joined = await (await fetch(srv.base + '/join', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Atlas Tester', homeland: 'region-1'})})).json();
     assert.ok(joined.token);
     const auth = {Authorization: 'Bearer ' + joined.token};
