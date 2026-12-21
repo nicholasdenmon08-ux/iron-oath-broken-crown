@@ -343,11 +343,14 @@ export function placeLabels(cands, {width, height, obstacles = [], pad = 2, edge
   const order = [...cands].sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const c of order) {
     let pick = null;
-    for (const side of c.sides ?? LABEL_SIDES) {
-      const box = labelBox(c, side, c.gap ?? 8);
-      if (box.l < edge || box.t < edge || box.r > width - edge || box.b > height - edge) continue;
-      if (taken.some(o => boxesOverlap(o, box, pad))) continue;
-      pick = {side, box}; break;
+    for (const [dx, dy] of c.shifts ?? [[0, 0]]) { // optional nudges of the anchor itself (realm names), nearest first
+      for (const side of c.sides ?? LABEL_SIDES) {
+        const box = labelBox({...c, x: c.x + dx, y: c.y + dy}, side, c.gap ?? 8);
+        if (box.l < edge || box.t < edge || box.r > width - edge || box.b > height - edge) continue;
+        if (taken.some(o => boxesOverlap(o, box, pad))) continue;
+        pick = {side, box, ...(dx || dy ? {shift: [dx, dy]} : {})}; break;
+      }
+      if (pick) break;
     }
     out.set(c.id, pick);
     if (pick) taken.push(pick.box);
@@ -357,6 +360,13 @@ export function placeLabels(cands, {width, height, obstacles = [], pad = 2, edge
 // Marker offset (anchor 'center') that puts a w x h label on the chosen side of its point.
 // Realm names: centred, else nudged below, above or to either side of the heartland (never dropped for a control).
 export const REALM_LABEL_SIDES = Object.freeze(['center', 'bottom', 'top', 'right', 'left']);
+// ...and if a control covers the whole heartland (the HUD over Yamamah on a desktop), the name walks away from it,
+// nearest first, up to about one label width and three lines.
+export function realmShifts(w, h) {
+  const out = [[0, 0]];
+  for (const k of [1, 2, 3]) for (const [dx, dy] of [[0, 1.4 * h * k], [w * .4 * k, 0], [0, -1.4 * h * k], [-w * .4 * k, 0], [w * .4 * k, 1.4 * h * k], [-w * .4 * k, 1.4 * h * k]]) out.push([Math.round(dx), Math.round(dy)]);
+  return out;
+}
 export function labelOffset(side, w, h, gap = 8) {
   return side === 'top' ? [0, -(gap + h / 2)] : side === 'right' ? [gap + w / 2, 0] : side === 'left' ? [-(gap + w / 2), 0] : side === 'center' ? [0, 0] : [0, gap + h / 2];
 }
@@ -921,8 +931,8 @@ export async function mountAtlas(ctx) {
     const chrome = chromeBoxes(origin);
     const realms = layerState.borders ? realmLabels : [];
     // every kingdom keeps its name on screen: centred on its heartland, else just below or above it, clear of the controls
-    const realmPick = placeLabels(realms.map((m, i) => { const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement(), true); return {id: 'realm-' + i, x: p.x, y: p.y, w, h, priority: i, sides: REALM_LABEL_SIDES, gap: 2}; }), {width, height, obstacles: chrome, pad: 4});
-    realms.forEach((m, i) => { const v = realmPick.get('realm-' + i), el = m.getElement(); el.style.visibility = v ? 'visible' : 'hidden'; if (v) { const [w, h] = sizeOf(el, true); m.setOffset(labelOffset(v.side, w, h, 2)); el.dataset.side = v.side; } });
+    const realmPick = placeLabels(realms.map((m, i) => { const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement(), true); return {id: 'realm-' + i, x: p.x, y: p.y, w, h, priority: i, sides: REALM_LABEL_SIDES, gap: 2, shifts: realmShifts(w, h)}; }), {width, height, obstacles: chrome, pad: 4});
+    realms.forEach((m, i) => { const v = realmPick.get('realm-' + i), el = m.getElement(); el.style.visibility = v ? 'visible' : 'hidden'; if (v) { const [w, h] = sizeOf(el, true), o = labelOffset(v.side, w, h, 2), s = v.shift ?? [0, 0]; m.setOffset([o[0] + s[0], o[1] + s[1]]); el.dataset.side = v.side; } });
     const movers = [];
     const moverSize = host.dataset.zoomBand === 'continent' ? 26 : 34;
     for (const entry of markers.values()) { if (moverSize === 26 && entry.item?.kind === 'traveller') continue; const p = map.project(entry.marker.getLngLat()); if (p.x > -40 && p.y > -40 && p.x < width + 40 && p.y < height + 40) movers.push({l: p.x - moverSize / 2, t: p.y - moverSize / 2, r: p.x + moverSize / 2, b: p.y + moverSize / 2}); }
