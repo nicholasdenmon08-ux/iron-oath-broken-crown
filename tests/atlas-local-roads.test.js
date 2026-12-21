@@ -68,7 +68,7 @@ test('a failed cell is retried on the next move and the trunk network stays draw
 test('the client fetches local cells after the main network and on every move', async () => {
   const {readFile} = await import('node:fs/promises');
   const src = await readFile(new URL('../atlas-client.js', import.meta.url), 'utf8');
-  assert.match(src, /atlas-network-layers\.js\?v=6/);
+  assert.match(src, /atlas-network-layers\.js\?v=7/);
   assert.match(src, /createLocalNetwork\(map, net, \{base: B\}\); map\.on\('moveend', ln\.update\)/);
   assert.equal(mod.LOCAL_FETCH_FROM, 3.0);
   assert.ok(JSON.stringify(mod.roadFilterFor(BASE)).includes(String(BASE + 3.3)), 'tracks and trails draw from base + 3.3');

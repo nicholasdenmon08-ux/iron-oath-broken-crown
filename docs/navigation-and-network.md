@@ -87,3 +87,33 @@ Privacy: previews name bandit and weather risks only for kingdoms the player obs
 passes, tolls and declared wars are public.
 
 Not yet: the logistics shipment network (`logistics.js`) and fleets (`maritime.js`) still use their own timing.
+
+## Cinematic atlas pass (lane #31, PROVISIONAL)
+
+Display-only changes over the same canonical geography, coordinates and server state. Art approval belongs to
+Merlin and Rowan, final acceptance to Nicholas.
+
+- **Relief and weather** (`groundPixels` in `atlas-client.js`): the season/weather codes from `atlas-season.js` are
+  drawn 3x finer than their 300 x 200 grid (2x on phones), with class edges blended between cells and warped by
+  smooth noise. Snow caps are shaded by the luminance of the painted terrain under them (its baked hillshade), so
+  they lie white on lit slopes and blue-grey in shadow and reach down the ridges, instead of a flat white block.
+  Live weather goes on its own `weatherVeil` layer: rain/storm hatching, a fog veil and falling snow, blurred over a
+  few cells at region edges and faded at close zoom (the 3D scenes carry weather there). It follows the Weather
+  toggle. Live weather is still sent only for observed regions; the veil draws only what the server sent.
+- **Kingdom names:** a realm label covered by a control or another name moves below, above or beside its
+  heartland (`REALM_LABEL_SIDES`), and walks clear of a control that covers the whole heartland (`realmShifts`),
+  instead of disappearing; on phones the continent labels are compact. All six show on desktop and phone.
+- **Forests and fields** (`atlas-paint.js`, paint v4): lobed crowns of varied size that close into canopy in the
+  heart of a wood, with a dark understorey; fields are long ploughed strips inside irregular hedged furlongs.
+  Raster key `raster.png?v=7`, tile key `v=4`.
+- **Settlements by scale** (`glyphShapes`, `GLYPH_TIERS`, `GLYPH_STYLE`): every type has a far and a near drawing,
+  swapped at a zoom relative to the continent-fit zoom: hamlet dot to village cluster, estate mark to hall, chapel
+  mark to church, walled town to city with spires, lone keep to castle. Roof colour and form, wall colour and
+  defences follow the building tradition of the kingdom the place stands in (`regional-styles.js`: flat roofs in
+  Yamamah, steep dark roofs in Northreach, palisades in Valewood and Dunmere), never the owner or their ancestry.
+  Approved landmark sprites still take precedence (chosen with `case`: `['image', ['get', 'sprite']]` on a feature
+  without a sprite is an evaluation error, which had hidden every non-sprite settlement on desktop). Glyphs are
+  drawn after the first frame, in idle slices.
+- **Water:** rivers already widen with discharge; lakes gain a pale shallow band inside the shore.
+- **Captures:** `node scripts/atlas-cinematic-shots.mjs --only looks [--regional yes]` (through `scripts/heavy.sh`)
+  reports the visible kingdom names, ground and glyph timings and the settlement symbols drawn per view.

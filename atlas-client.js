@@ -152,6 +152,86 @@ export function seasonPixels(codes, cols, rows, season = null) {
   }
   return px;
 }
+// Cinematic ground and weather (lane #31): the same server codes (atlas-season.js: the season's snowline and each
+// observed region's live weather), drawn `scale` times finer than the grid so nothing reads as square cells.
+// Class edges are blended between cells and warped by smooth noise (organic, never a staircase). Snow follows the
+// relief: `light` is the luminance of the painted terrain under each pixel (its baked hillshade from the canonical
+// heights), so snow lies white on sunlit slopes, blue-grey in shadow, and reaches down the lit ridges first.
+// Weather goes on a separate veil (rain hatching where the server reports rain or storm, a fog veil, falling
+// snow) that the atlas fades out at close zoom. Display only: no code, region or coordinate is changed.
+function vnoise(x, y) {
+  const h = (a, b) => { let n = Math.imul(a, 374761393) + Math.imul(b, 668265263) + 19373; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; };
+  const a = Math.floor(x), b = Math.floor(y); let u = x - a, v = y - b; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+  return (h(a, b) * (1 - u) + h(a + 1, b) * u) * (1 - v) + (h(a, b + 1) * (1 - u) + h(a + 1, b + 1) * u) * v;
+}
+const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+export const WEATHER_VEIL = Object.freeze({rain: [200, 212, 224], fog: [214, 220, 222], snow: [246, 248, 252]});
+// Coverage of one code per grid cell, box-blurred `r` cells (three passes, near-Gaussian) so region-wide weather
+// shades off over a few leagues instead of ending on the territory grid.
+function coverage(codes, cols, rows, match, r) {
+  let g = new Float32Array(cols * rows); for (let k = 0; k < g.length; k++) g[k] = match(codes[k]) ? 1 : 0;
+  if (!r) return g;
+  const t = new Float32Array(g.length), n = 2 * r + 1;
+  for (let pass = 0; pass < 3; pass++) {
+    for (let j = 0; j < rows; j++) { let s = 0; for (let i = -r; i <= r; i++) s += g[j * cols + Math.max(0, Math.min(cols - 1, i))];
+      for (let i = 0; i < cols; i++) { t[j * cols + i] = s / n; s += g[j * cols + Math.min(cols - 1, i + r + 1)] - g[j * cols + Math.max(0, i - r)]; } }
+    for (let i = 0; i < cols; i++) { let s = 0; for (let j = -r; j <= r; j++) s += t[Math.max(0, Math.min(rows - 1, j)) * cols + i];
+      for (let j = 0; j < rows; j++) { g[j * cols + i] = s / n; s += t[Math.min(rows - 1, j + r + 1) * cols + i] - t[Math.max(0, j - r) * cols + i]; } }
+  }
+  return g;
+}
+// The class coverages of one grid (sharp: land, snow caps, the seasonal wash; soft: region-wide weather).
+export function groundPrep(codes, cols, rows) {
+  const L = coverage(codes, cols, rows, c => c > 0, 0), CAP = coverage(codes, cols, rows, c => c === 1, 1), WASH = coverage(codes, cols, rows, c => c === 7, 0);
+  const SNOW = coverage(codes, cols, rows, c => c === 2, 2), MUD = coverage(codes, cols, rows, c => c === 3, 2), DRY = coverage(codes, cols, rows, c => c === 4, 2), FOG = coverage(codes, cols, rows, c => c === 5, 3), FROST = coverage(codes, cols, rows, c => c === 6, 2);
+  const busy = new Uint8Array(cols * rows); for (let k = 0; k < busy.length; k++) busy[k] = (CAP[k] || SNOW[k] > .002 || MUD[k] > .002 || DRY[k] > .002 || FOG[k] > .002 || FROST[k] > .002 || (L[k] && !WASH[k])) ? 1 : 0;
+  return {L, CAP, WASH, SNOW, MUD, DRY, FOG, FROST, busy};
+}
+// `out` (buffers and prep) and `from`/`to` (output rows) let the caller draw it a band at a time in idle time.
+export function groundPixels(codes, cols, rows, season = null, {scale = 3, light = null, out = null, from = 0, to = rows * scale} = {}) {
+  const W = cols * scale, H = rows * scale, ground = out?.ground ?? new Uint8ClampedArray(W * H * 4), veil = out?.veil ?? new Uint8ClampedArray(W * H * 4);
+  const wash = SEASON_WASH[season];
+  const {L, CAP, WASH, SNOW, MUD, DRY, FOG, FROST, busy} = out?.prep ?? groundPrep(codes, cols, rows);
+  const idx = (i, j) => (j < 0 ? 0 : j >= rows ? rows - 1 : j) * cols + (i < 0 ? 0 : i >= cols ? cols - 1 : i);
+  const bil = (g, a0, b0, fu, fv) => (g[idx(a0, b0)] * (1 - fu) + g[idx(a0 + 1, b0)] * fu) * (1 - fv) + (g[idx(a0, b0 + 1)] * (1 - fu) + g[idx(a0 + 1, b0 + 1)] * fu) * fv;
+  // "over" compositing into a non-premultiplied RGBA buffer
+  const over = (buf, k, c, a) => { if (a <= .004) return; a = Math.min(1, a); const A = buf[k + 3] / 255, o = A + a * (1 - A);
+    for (let q = 0; q < 3; q++) buf[k + q] = (c[q] * a + buf[k + q] * A * (1 - a)) / o; buf[k + 3] = o * 255; };
+  for (let Y = from; Y < Math.min(H, to); Y++) for (let X = 0; X < W; X++) {
+    const u = (X + .5) / scale, v = (Y + .5) / scale, i0 = Math.floor(u - .5), j0 = Math.floor(v - .5);
+    const k00 = idx(i0, j0), k10 = idx(i0 + 1, j0), k01 = idx(i0, j0 + 1), k11 = idx(i0 + 1, j0 + 1);
+    if (!(L[k00] || L[k10] || L[k01] || L[k11])) continue; // open sea
+    const k = (Y * W + X) * 4;
+    if (!(busy[k00] | busy[k10] | busy[k01] | busy[k11])) { if (wash) { ground[k] = wash[0]; ground[k + 1] = wash[1]; ground[k + 2] = wash[2]; ground[k + 3] = wash[3]; } continue; }
+    // organic edges: look the grids up through a smooth warp
+    const wu = u + (vnoise(u / 3.1, v / 3.1) - .5) * 1.5 + (vnoise(u * .9 + 7, v * .9) - .5) * .55, wv = v + (vnoise(u / 3.1 + 19, v / 3.1 - 5) - .5) * 1.5 + (vnoise(u * .9 - 3, v * .9 + 11) - .5) * .55;
+    const a0 = Math.floor(wu - .5), b0 = Math.floor(wv - .5), fu = wu - .5 - a0, fv = wv - .5 - b0;
+    const land = bil(L, a0, b0, fu, fv); if (land <= 0) continue;
+    const lum = light ? Math.max(0, Math.min(1, (light[Y * W + X] - 48) / 112)) : .45 + (vnoise(u * 1.3, v * 1.3) - .5) * .5, t = Math.pow(lum, .8);
+    const snowColour = [130 + 116 * t, 142 + 105 * t, 162 + 88 * t];
+    if (wash) over(ground, k, wash, bil(WASH, a0, b0, fu, fv) * wash[3] / 255);
+    const cap = bil(CAP, a0, b0, fu, fv);
+    if (cap > 0) { // snow caps follow the relief: white on lit slopes, blue-grey in shadow, a ragged edge down the ridges
+      const s = cap + (lum - .5) * .75 + (vnoise(u * 1.7 + 41, v * 1.7) - .5) * .4 + (vnoise(u * 5, v * 5) - .5) * .16;
+      over(ground, k, snowColour, smooth(.4, .78, s) * (light ? .74 : .6));
+    }
+    const snow = bil(SNOW, a0, b0, fu, fv), mud = bil(MUD, a0, b0, fu, fv), dry = bil(DRY, a0, b0, fu, fv), fog = bil(FOG, a0, b0, fu, fv), frost = bil(FROST, a0, b0, fu, fv);
+    if (snow > 0) over(ground, k, snowColour, snow * (.22 + .34 * smooth(.3, .8, lum + (vnoise(u * 2.3, v * 2.3 + 3) - .5) * .5))); // fresh snowfall: a dusting that settles on the lit ground first
+    if (mud > 0) over(ground, k, [92, 70, 44], mud * (.1 + .18 * smooth(.45, .78, vnoise(u * 1.3 + 3, v * 1.3)))); // mud in patches, not cells
+    if (dry > 0) over(ground, k, [214, 170, 92], dry * (.16 + .14 * vnoise(u * 2.2, v * 2.2 + 8)));
+    if (frost > 0) over(ground, k, [226, 234, 242], frost * (.12 + .16 * lum));
+    // weather veil
+    if (mud > 0) { // rain: thin slanted streaks broken into dashes, in canvas pixels so they stay fine at the kingdom zoom
+      const s = X - Y * .32, band = s / 7, f = band - Math.floor(band), dash = vnoise(Math.floor(band) * 1.7, Y / 5.5);
+      if (f < .2) over(veil, k, WEATHER_VEIL.rain, mud * .42 * smooth(.42, .6, dash));
+    }
+    if (fog > 0) over(veil, k, WEATHER_VEIL.fog, fog * (.16 + .34 * smooth(.2, .9, vnoise(u / 2.6, v / 2.6) * .65 + vnoise(u / .9 + 5, v / .9) * .35)));
+    if (snow > 0) { let n = Math.imul(X, 2654435761) ^ Math.imul(Y, 40503); n = ((n ^ (n >>> 15)) >>> 0) % 1000; over(veil, k, WEATHER_VEIL.snow, snow * (n < 12 ? .7 : .06)); }
+    if (light?.sea?.[Y * W + X]) { ground[k + 3] = 0; veil[k + 3] = 0; } // the painted coastline, when we have it
+    else if (land < 1) { ground[k + 3] *= land; veil[k + 3] *= land; } // feather into the sea
+  }
+  return {width: W, height: H, ground, veil};
+}
 // Bands are relative to the zoom that fits the whole continent on this screen (phones fit lower than desktops).
 // Importance of each settlement for the zoom hierarchy (visibility only: nothing is moved or removed).
 // 0 the kingdom's capital (the city nearest the realm's heart); 1 a landmark (the three provincial seats of each
@@ -269,11 +349,14 @@ export function placeLabels(cands, {width, height, obstacles = [], pad = 2, edge
   const order = [...cands].sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const c of order) {
     let pick = null;
-    for (const side of c.sides ?? LABEL_SIDES) {
-      const box = labelBox(c, side, c.gap ?? 8);
-      if (box.l < edge || box.t < edge || box.r > width - edge || box.b > height - edge) continue;
-      if (taken.some(o => boxesOverlap(o, box, pad))) continue;
-      pick = {side, box}; break;
+    for (const [dx, dy] of c.shifts ?? [[0, 0]]) { // optional nudges of the anchor itself (realm names), nearest first
+      for (const side of c.sides ?? LABEL_SIDES) {
+        const box = labelBox({...c, x: c.x + dx, y: c.y + dy}, side, c.gap ?? 8);
+        if (box.l < edge || box.t < edge || box.r > width - edge || box.b > height - edge) continue;
+        if (taken.some(o => boxesOverlap(o, box, pad))) continue;
+        pick = {side, box, ...(dx || dy ? {shift: [dx, dy]} : {})}; break;
+      }
+      if (pick) break;
     }
     out.set(c.id, pick);
     if (pick) taken.push(pick.box);
@@ -281,6 +364,15 @@ export function placeLabels(cands, {width, height, obstacles = [], pad = 2, edge
   return out;
 }
 // Marker offset (anchor 'center') that puts a w x h label on the chosen side of its point.
+// Realm names: centred, else nudged below, above or to either side of the heartland (never dropped for a control).
+export const REALM_LABEL_SIDES = Object.freeze(['center', 'bottom', 'top', 'right', 'left']);
+// ...and if a control covers the whole heartland (the HUD over Yamamah on a desktop), the name walks away from it,
+// nearest first, up to about one label width and three lines.
+export function realmShifts(w, h) {
+  const out = [[0, 0]];
+  for (const k of [1, 2, 3]) for (const [dx, dy] of [[0, 1.4 * h * k], [w * .4 * k, 0], [0, -1.4 * h * k], [-w * .4 * k, 0], [w * .4 * k, 1.4 * h * k], [-w * .4 * k, 1.4 * h * k]]) out.push([Math.round(dx), Math.round(dy)]);
+  return out;
+}
 export function labelOffset(side, w, h, gap = 8) {
   return side === 'top' ? [0, -(gap + h / 2)] : side === 'right' ? [gap + w / 2, 0] : side === 'left' ? [-(gap + w / 2), 0] : side === 'center' ? [0, 0] : [0, gap + h / 2];
 }
@@ -329,6 +421,89 @@ function activityArt(item) {
 // Pictorial settlement glyphs (task #7): small castle and town drawings in stone, timber and red roof tiles,
 // inked outline over a parchment halo so they read on any terrain. Drawn at 2x (64 px) for crisp scaling.
 export const SETTLEMENT_GLYPHS = Object.freeze(['city', 'fortress', 'fiefdom', 'religious', 'village']);
+// Settlement models that change with scale (lane #31): every type has a far and a near drawing, and the atlas swaps
+// them at a zoom relative to the continent-fit zoom: a hamlet dot becomes a cluster of houses, an estate mark its
+// hall, a chapel mark a church, a walled town a full city with towers and spires, a lone keep a castle.
+// Regional architecture is hinted by WHERE a place stands (the kingdom's building tradition in regional-styles.js:
+// roof material and colour, wall colour, roof form, defences), never by who lives there or their ancestry.
+export const GLYPH_TIERS = Object.freeze({village: 4.2, fiefdom: 3.8, religious: 3.6, city: 2.6, fortress: 2.6}); // near drawing from base + this
+// Building tradition per kingdom, the first colour of each palette in regional-styles.js (tests keep them equal).
+export const GLYPH_STYLE = Object.freeze({
+  Ashford: {roof: '#9c4a32', roof2: '#b8975a', wall: '#efe6d2', stone: '#a89f8f', form: 'pitched', defence: 'stone'},
+  Yamamah: {roof: '#d9b98a', roof2: '#c8a978', wall: '#d9b98a', stone: '#c8a978', form: 'flat', defence: 'mudbrick'},
+  Northreach: {roof: '#3e444c', roof2: '#4a3a2c', wall: '#2a2420', stone: '#7d7f80', form: 'steep', defence: 'fieldstone'},
+  Valewood: {roof: '#5a5a3a', roof2: '#8a7a4a', wall: '#5a4430', stone: '#8a8676', form: 'pitched', defence: 'palisade'},
+  Dunmere: {roof: '#8a7c50', roof2: '#9a8a5a', wall: '#cfc4a6', stone: '#8a8878', form: 'low', defence: 'palisade'},
+  Westmark: {roof: '#4a5260', roof2: '#a8946a', wall: '#f2f0ea', stone: '#8a8c8c', form: 'pitched', defence: 'stone'},
+});
+export const glyphId = (type, tier, style) => 'g-' + type + '-' + tier + '-' + style;
+// The drawing as plain shapes (64 x 64, ground line near y 54), so it is testable without a canvas.
+export function glyphShapes(type, tier, style = 'Ashford') {
+  const K = GLYPH_STYLE[style] ?? GLYPH_STYLE.Ashford, out = [], DOOR = '#3a2a1a';
+  const rect = (x, y, w, h, fill) => out.push({k: 'poly', pts: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], fill});
+  const poly = (pts, fill) => out.push({k: 'poly', pts, fill});
+  const dot = (x, y, r, fill) => out.push({k: 'dot', x, y, r, fill});
+  // one house in the kingdom's tradition: flat roofs with a parapet in Yamamah, steep in Northreach, low reed eaves in Dunmere
+  const house = (x, y, w, h, roof = K.roof) => {
+    if (K.form === 'flat') { rect(x, y - 2, w, h + 2, K.wall); rect(x - 1, y - 4, w + 2, 3, K.stone); return; }
+    rect(x, y, w, h, K.wall);
+    const rise = K.form === 'steep' ? h * 1.15 : K.form === 'low' ? h * .5 : h * .75, eave = K.form === 'low' ? 3 : 2;
+    poly([[x - eave, y + (K.form === 'low' ? 2 : 0)], [x + w / 2, y - rise], [x + w + eave, y + (K.form === 'low' ? 2 : 0)]], roof);
+  };
+  const tower = (x, y, w, h, wall = K.stone, cap = true) => {
+    rect(x, y, w, h, wall);
+    if (!cap) return;
+    if (K.defence === 'mudbrick') { for (let k = x; k < x + w - 1; k += 4) rect(k, y - 3, 2.4, 3, wall); }
+    else if (K.defence === 'palisade') poly([[x - 1.5, y], [x + w / 2, y - w * .7], [x + w + 1.5, y]], K.roof2);
+    else poly([[x - 2, y], [x + w / 2, y - w * (K.form === 'steep' ? 1.2 : .9)], [x + w + 2, y]], K.defence === 'fieldstone' ? K.roof : K.roof);
+  };
+  const wall = (x, y, w, h) => {
+    if (K.defence === 'palisade') { for (let k = x; k < x + w; k += 4) poly([[k, y + h], [k, y + 1], [k + 2, y - 2], [k + 4, y + 1], [k + 4, y + h]], '#7a5a36'); return; }
+    rect(x, y, w, h, K.stone); for (let k = x; k < x + w - 2; k += 5) rect(k, y - 3.5, 3, 3.5, K.stone);
+  };
+  const spire = (x, y, w, h) => { rect(x, y, w, h, K.stone); if (K.form === 'flat') dot(x + w / 2, y - 1, w * .62, K.roof2); else poly([[x - 1, y], [x + w / 2, y - w * 1.4], [x + w + 1, y]], K.roof); };
+  if (type === 'village') {
+    if (!tier) { dot(32, 48, 5.5, K.roof); return out; } // a hamlet: a dot in the roof colour of the country
+    house(9, 38, 15, 13); house(30, 33, 18, 18); house(47, 41, 11, 10, K.roof2); house(22, 45, 10, 8, K.roof2);
+  } else if (type === 'fiefdom') {
+    if (!tier) { rect(27, 41, 10, 10, K.wall); poly([[25, 41], [32, 35], [39, 41]], K.roof); return out; }
+    house(12, 32, 30, 20); tower(40, 24, 11, 28); rect(24, 42, 7, 10, DOOR); house(4, 42, 9, 9, K.roof2);
+  } else if (type === 'religious') {
+    if (!tier) { spire(28, 38, 8, 14); return out; }
+    rect(10, 34, 28, 18, K.stone); poly([[7, 34], [24, K.form === 'flat' ? 30 : 22], [41, 34]], K.roof); spire(37, 20, 13, 32); rect(20, 42, 6, 10, DOOR);
+  } else if (type === 'fortress') {
+    if (!tier) { tower(24, 26, 16, 26); rect(29, 43, 6, 9, DOOR); return out; } // a lone keep
+    wall(10, 34, 44, 18); tower(7, 26, 11, 26); tower(46, 26, 11, 26); tower(25, 20, 14, 18); rect(28, 43, 8, 9, DOOR);
+    poly([[32, 2], [32, 12], [33, 12], [33, 2]], '#24170c'); poly([[33, 2], [42, 5], [33, 8]], '#b3301f');
+  } else { // city
+    if (!tier) { house(18, 30, 12, 10); house(32, 28, 13, 12); wall(12, 38, 40, 14); tower(9, 32, 8, 20); tower(47, 32, 8, 20); rect(28, 44, 7, 8, DOOR); return out; } // a walled town
+    house(5, 26, 11, 10, K.roof2); house(47, 26, 12, 10, K.roof2); spire(18, 16, 8, 20); house(27, 22, 13, 14); spire(41, 12, 7, 24);
+    wall(6, 36, 52, 16); tower(3, 28, 9, 24); tower(52, 28, 9, 24); tower(27, 30, 10, 22); rect(29, 44, 6, 8, DOOR);
+  }
+  return out;
+}
+// MapLibre icon-image: an approved landmark sprite where there is one, else the regional glyph for the zoom (far
+// drawing below base + GLYPH_TIERS[type], near drawing above), else the generic glyph.
+export function glyphImage(B) {
+  const stops = [...new Set(Object.values(GLYPH_TIERS))].sort((a, b) => a - b);
+  // ['image', ['get', 'sprite']] on a feature without a sprite is an evaluation error, not a null, so coalesce never
+  // reached the glyphs and only landmark sprites were drawn: the sprite is chosen by `case` instead
+  const at = z => ['case', ['has', 'sprite'], ['image', ['get', 'sprite']], ['coalesce', ['image', ['concat', 'g-', ['get', 'type'], '-', ['match', ['get', 'type'], ...Object.entries(GLYPH_TIERS).flatMap(([t, dz]) => [t, z >= dz ? '1' : '0']), '0'], '-', ['get', 'style']]], ['image', ['concat', 'atlas-', ['get', 'type']]]]];
+  return ['step', ['zoom'], at(-Infinity), ...stops.flatMap(dz => [+(B + dz).toFixed(3), at(dz)])];
+}
+let glyphCanvas = null;
+function drawGlyph(shapes) {
+  const S = 64, c = glyphCanvas ??= Object.assign(document.createElement('canvas'), {width: S, height: S});
+  const g = c.getContext('2d', {willReadFrequently: true}); g.clearRect(0, 0, S, S); g.lineJoin = 'round'; g.lineCap = 'round'; // CPU-backed: read back 60 times
+
+  const big = shapes.length > 3, path = sh => { g.beginPath(); if (sh.k === 'dot') g.arc(sh.x, sh.y, sh.r, 0, Math.PI * 2); else sh.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
+  // contact shadow leaning away from the atlas's sun, only under drawn buildings (as settlementIcon)
+  if (big) { const gr = g.createRadialGradient(0, 0, 1, 0, 0, 30); gr.addColorStop(0, 'rgba(16,12,8,.55)'); gr.addColorStop(.6, 'rgba(16,12,8,.25)'); gr.addColorStop(1, 'rgba(16,12,8,0)');
+    g.save(); g.translate(32 + SHADOW_VECTOR[0] * 5, 54 + SHADOW_VECTOR[1] * 2); g.scale(1, .26); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 30, 0, Math.PI * 2); g.fill(); g.restore(); }
+  g.strokeStyle = '#f4e8c8'; g.lineWidth = big ? 6 : 5; for (const sh of shapes) { path(sh); g.stroke(); }
+  for (const sh of shapes) { path(sh); g.fillStyle = sh.fill; g.fill(); g.strokeStyle = '#24170c'; g.lineWidth = big ? 2 : 1.8; g.stroke(); }
+  return g.getImageData(0, 0, S, S);
+}
 function settlementIcon(type) {
   const S = 64, c = document.createElement('canvas'); c.width = S; c.height = S;
   const g = c.getContext('2d'); g.lineJoin = 'round'; g.lineCap = 'round';
@@ -475,7 +650,7 @@ function webglAvailable() {
 }
 async function rasterSource(width) {
   // Preferred: server PNG decoded natively by the browser. Fallback: legacy raw RGB endpoint.
-  const url = '/atlas/raster.png?v=6&w=' + width; // v6: one sun, cast shadows and occlusion (Rowan's review)
+  const url = '/atlas/raster.png?v=7&w=' + width; // v7: strip fields, closed canopy (lane #31); v6: one sun, cast shadows and occlusion
   const ok = await new Promise(resolve => { const img = new Image(); img.onload = () => resolve(true); img.onerror = () => resolve(false); img.src = url; });
   if (ok) return url;
   const rr = await fetch('/atlas/raster', {cache: 'no-store'});
@@ -624,7 +799,7 @@ body:has(.ioAtlasBrowse:not([hidden])) .ioResume{display:none} /* HUD and list s
   .ioAtlasBrowse,body.ioMapFirst .ioAtlasBrowse{left:0;right:0;top:auto;bottom:0;width:auto;max-height:70%;border-radius:14px 14px 0 0;padding:10px 14px 18px}
   .ioSelfFace{width:34px;height:34px}
 }
-@media (max-width:600px){.ioAtlasLegend{top:62px!important;font-size:11.5px!important;max-width:calc(100% - 28px)!important}.ioAtlasCompass{display:none}.ioAtlasBar{max-width:calc(100% - 28px)}.ioRealmLabel{letter-spacing:.2em!important;font-size:13px!important}.ioRealmArms{width:20px!important;height:20px!important}.ioLayersPanel{width:min(250px,calc(100vw - 40px))}}
+@media (max-width:600px){.ioAtlasLegend{top:62px!important;font-size:11.5px!important;max-width:calc(100% - 28px)!important}.ioAtlasCompass{display:none}.ioAtlasBar{max-width:calc(100% - 28px)}.ioRealmLabel{letter-spacing:.2em!important;font-size:13px!important}.ioRealmArms{width:20px!important;height:20px!important}.ioAtlas[data-zoom-band=continent] .ioRealmLabel{letter-spacing:.1em!important;font-size:11px!important;gap:3px!important;padding:2px 3px!important}.ioAtlas[data-zoom-band=continent] .ioRealmArms{width:13px!important;height:13px!important}.ioLayersPanel{width:min(250px,calc(100vw - 40px))}}
 @media (prefers-reduced-motion: reduce){.ioActivity.ioMoving svg,.ioAtlasMist{animation:none}}`;
 function injectAtlasStyles() {
   if (document.getElementById('ioAtlasNightCss')) return;
@@ -670,7 +845,10 @@ export async function mountAtlas(ctx) {
 
   const ranks = settlementRanks(mapData.settlements ?? [], (mapData.places ?? []).filter(p => p.type === 'kingdom'));
   for (const q of mapData.settlements ?? []) q.rank = ranks.get(q.id) ?? 5;
-  const settlements = {type: 'FeatureCollection', features: (mapData.settlements ?? []).map(q => ({type: 'Feature', properties: {id: q.id, name: q.name, type: q.type, rank: q.rank}, geometry: {type: 'Point', coordinates: coord(q.mapX ?? q.x, q.mapY ?? q.y)}}))};
+  // the building tradition of the kingdom a place stands in (its region), for the regional glyphs
+  const kingdomOf = new Map((mapData.places ?? []).filter(p => p.type === 'kingdom').map(p => [p.id, p.name]));
+  const styleOf = q => { const k = kingdomOf.get(/^region-\d+/.exec(q.id)?.[0]); return GLYPH_STYLE[k] ? k : 'Ashford'; };
+  const settlements = {type: 'FeatureCollection', features: (mapData.settlements ?? []).map(q => ({type: 'Feature', properties: {id: q.id, name: q.name, type: q.type, rank: q.rank, style: styleOf(q)}, geometry: {type: 'Point', coordinates: coord(q.mapX ?? q.x, q.mapY ?? q.y)}}))};
   const roads = {type: 'FeatureCollection', features: (mapData.roads ?? []).map(q => ({type: 'Feature', properties: {major: q.major}, geometry: {type: 'LineString', coordinates: q.points.map(p => coord(...p))}}))};
   const empty = {type: 'FeatureCollection', features: []};
   function smoothRivers(fc) { return {...fc, features: (fc.features ?? []).map(f => f.geometry?.type === 'LineString' ? {...f, geometry: {...f.geometry, coordinates: smoothLine(f.geometry.coordinates)}} : f)}; }
@@ -769,16 +947,43 @@ export async function mountAtlas(ctx) {
   }
 
   let seasonNow = null;
-  function renderSeason(sz) {
-    seasonNow = sz.season;
-    const {cols, rows, data} = sz.grid, c = document.createElement('canvas'); c.width = cols; c.height = rows;
-    const ctx2 = c.getContext('2d'), im = ctx2.createImageData(cols, rows);
-    im.data.set(seasonPixels(decodeGrid(data, cols * rows), cols, rows, sz.season)); ctx2.putImageData(im, 0, 0);
-    const url = c.toDataURL('image/png');
+  // Luminance of the painted terrain at the ground layer's resolution (its baked relief), read once.
+  const lightJobs = new Map();
+  const terrainLight = (W, H) => lightJobs.get(W) ?? lightJobs.set(W, (async () => {
+    if (!rasterUrl) return null;
+    try {
+      const img = new Image(); img.src = rasterUrl; await img.decode();
+      const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(img, 0, 0, W, H);
+      const d = g.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H);
+      const sea = out.sea = new Uint8Array(W * H); // the painted coast (finer than the 1-league grid): teal water: blue and green both well above red
+      for (let i = 0, j = 0; j < out.length; i += 4, j++) { out[j] = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; sea[j] = d[i + 2] > d[i] + 12 && d[i + 2] >= d[i + 1] - 6 && d[i + 1] > d[i] + 14 ? 1 : 0; }
+      return out;
+    } catch { return null; }
+  })()).get(W);
+  let seasonJob = 0;
+  async function renderSeason(sz) {
+    seasonNow = sz.season; host.dataset.season = sz.season; renderLegend();
+    const job = ++seasonJob, {cols, rows, data} = sz.grid, scale = host.clientWidth < 600 ? 2 : 3;
+    await new Promise(r => setTimeout(r, 0)); // after the first paint, never in its way
+    const light = await terrainLight(cols * scale, rows * scale);
+    if (job !== seasonJob) return;
+    // a band of rows per idle slice, so no single task blocks input (the whole pass is ~150-250 ms on a slow device)
+    const codes = decodeGrid(data, cols * rows), W = cols * scale, H = rows * scale, out = {ground: new Uint8ClampedArray(W * H * 4), veil: new Uint8ClampedArray(W * H * 4), prep: groundPrep(codes, cols, rows), width: W, height: H};
+    const idle = globalThis.requestIdleCallback ?? (f => setTimeout(() => f({timeRemaining: () => 8}), 16));
+    let busy = 0, longest = 0;
+    for (let y = 0; y < H; y += 24) {
+      const t = await new Promise(r => idle(r, {timeout: 400})); if (job !== seasonJob) return; void t;
+      const t1 = performance.now(); groundPixels(codes, cols, rows, sz.season, {scale, light, out, from: y, to: y + 24}); const d = performance.now() - t1; busy += d; longest = Math.max(longest, d);
+    }
+    const urlOf = px => { const c = document.createElement('canvas'); c.width = out.width; c.height = out.height; const g = c.getContext('2d'), im = g.createImageData(out.width, out.height); im.data.set(px); g.putImageData(im, 0, 0); return c.toDataURL('image/png'); };
+    const url = urlOf(out.ground), veil = urlOf(out.veil);
+    globalThis.__ioAtlasGround = {ms: Math.round(busy), longestMs: Math.round(longest), size: [out.width, out.height], relief: !!light};
     if (map.getSource('seasonTint')) map.getSource('seasonTint').updateImage({url, coordinates: ATLAS_EXTENT});
-    else { map.addSource('seasonTint', {type: 'image', url, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'seasonTint', type: 'raster', source: 'seasonTint', layout: {visibility: layerState.seasons ? 'visible' : 'none'}, paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': .9}}, map.getLayer('coastSurf') ? 'coastSurf' : 'provinceBorders'); }
-    host.dataset.season = sz.season;
-    renderLegend();
+    else { map.addSource('seasonTint', {type: 'image', url, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'seasonTint', type: 'raster', source: 'seasonTint', layout: {visibility: layerState.seasons ? 'visible' : 'none'}, paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], (baseZoom ?? 2.3) + 3, .92, (baseZoom ?? 2.3) + 4.2, .45]}}, map.getLayer('coastSurf') ? 'coastSurf' : 'provinceBorders'); } // softer up close, where its 3-per-league cells would show at the coast
+    // the weather veil: at the continent zoom, gone by the kingdom zoom (magnified streaks read as scratches; the 3D scenes carry weather up close)
+    const B = baseZoom ?? 2.3;
+    if (map.getSource('weatherVeil')) map.getSource('weatherVeil').updateImage({url: veil, coordinates: ATLAS_EXTENT});
+    else { map.addSource('weatherVeil', {type: 'image', url: veil, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'weatherVeil', type: 'raster', source: 'weatherVeil', layout: {visibility: layerState.weather ? 'visible' : 'none'}, paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], B + 1, .9, B + 2.1, 0]}}, 'provinceBorders'); }
   }
   function destinationActions(item) {
     const to = item.to ?? item.destination; if (!to) return [];
@@ -825,8 +1030,9 @@ export async function mountAtlas(ctx) {
     if (!width || !height) return;
     const chrome = chromeBoxes(origin);
     const realms = layerState.borders ? realmLabels : [];
-    const realmPick = placeLabels(realms.map((m, i) => { const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement(), true); return {id: 'realm-' + i, x: p.x, y: p.y, w, h, priority: i, sides: ['center']}; }), {width, height, obstacles: chrome, pad: 4});
-    realms.forEach((m, i) => { m.getElement().style.visibility = realmPick.get('realm-' + i) ? 'visible' : 'hidden'; });
+    // every kingdom keeps its name on screen: centred on its heartland, else just below or above it, clear of the controls
+    const realmPick = placeLabels(realms.map((m, i) => { const p = map.project(m.getLngLat()), [w, h] = sizeOf(m.getElement(), true); return {id: 'realm-' + i, x: p.x, y: p.y, w, h, priority: i, sides: REALM_LABEL_SIDES, gap: 2, shifts: realmShifts(w, h)}; }), {width, height, obstacles: chrome, pad: 4});
+    realms.forEach((m, i) => { const v = realmPick.get('realm-' + i), el = m.getElement(); el.style.visibility = v ? 'visible' : 'hidden'; if (v) { const [w, h] = sizeOf(el, true), o = labelOffset(v.side, w, h, 2), s = v.shift ?? [0, 0]; m.setOffset([o[0] + s[0], o[1] + s[1]]); el.dataset.side = v.side; } });
     const movers = [];
     const moverSize = host.dataset.zoomBand === 'continent' ? 26 : 34;
     for (const entry of markers.values()) { if (moverSize === 26 && entry.item?.kind === 'traveller') continue; const p = map.project(entry.marker.getLngLat()); if (p.x > -40 && p.y > -40 && p.x < width + 40 && p.y < height + 40) movers.push({l: p.x - moverSize / 2, t: p.y - moverSize / 2, r: p.x + moverSize / 2, b: p.y + moverSize / 2}); }
@@ -1087,7 +1293,7 @@ export async function mountAtlas(ctx) {
   menu.onclick = () => { const open = panel.hidden; panel.hidden = !open; toggles.classList.toggle('open', open); menu.setAttribute('aria-expanded', String(open)); if (open) renderLegend(); };
   toggles.append(menu, panel);
   const head = document.createElement('h4'); head.textContent = 'Layers'; panel.append(head);
-  const layerMap = {borders: ['realmTint', 'realmBorders', 'realmHalo', 'regionBorders'], provinces: ['provinceBorders'], roads: ['roads'], trade: ['flows'], armies: [], travellers: [], people: [], weather: [], seasons: ['seasonTint']};
+  const layerMap = {borders: ['realmTint', 'realmBorders', 'realmHalo', 'regionBorders'], provinces: ['provinceBorders'], roads: ['roads'], trade: ['flows'], armies: [], travellers: [], people: [], weather: ['weatherVeil'], seasons: ['seasonTint']};
   for (const [key, label] of [['borders', 'Borders'], ['provinces', 'Provinces'], ['roads', 'Roads'], ['trade', 'Trade'], ['armies', 'Armies'], ['travellers', 'Travellers'], ['people', 'People'], ['weather', 'Weather'], ['seasons', 'Seasons']]) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ioLayerRow'; b.textContent = label; b.setAttribute('aria-pressed', 'true');
     b.onclick = () => {
@@ -1158,7 +1364,7 @@ export async function mountAtlas(ctx) {
       sky(); let skyPitch = map.getPitch(); map.on('pitchend', () => { if (Math.abs(map.getPitch() - skyPitch) > 2) { skyPitch = map.getPitch(); sky(); } });
     }
     host.dataset.terrain = useTerrain ? '3d' : tq === '0' ? 'flat' : 'shade';
-    map.addSource('terrainDetail', {type: 'raster', tiles: ['/atlas/raster-tile/{z}/{x}/{y}.png?v=3'], tileSize: 256, minzoom: 6, maxzoom: 8, bounds: [-18, -12, 18, 12]});
+    map.addSource('terrainDetail', {type: 'raster', tiles: ['/atlas/raster-tile/{z}/{x}/{y}.png?v=4'], tileSize: 256, minzoom: 6, maxzoom: 8, bounds: [-18, -12, 18, 12]});
     map.addLayer({id: 'terrainDetail', type: 'raster', source: 'terrainDetail', minzoom: 5.6, paint: {'raster-fade-duration': 250, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 5.6, 0, 6.2, 1], 'raster-resampling': 'linear'}}, 'provinceBorders');
     map.setLayoutProperty('terrain', 'visibility', 'none');
   }
@@ -1174,13 +1380,25 @@ export async function mountAtlas(ctx) {
   map.addLayer({id: 'io-legs', type: 'line', source: 'io-legs', minzoom: 3, layout: {'line-cap': 'round'}, paint: {'line-color': ['case', ['get', 'own'], '#f4e3a1', '#efe6cf'], 'line-opacity': .75, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.2, 8, 3], 'line-dasharray': [1, 1.6]}});
 
   for (const type of ['village', 'fiefdom', 'city', 'fortress', 'religious']) map.addImage('atlas-' + type, settlementIcon(type), {pixelRatio: 2});
+  // regional glyphs are drawn once the first frame is up, a few at a time in idle time (the generic glyph stands in
+  // until then, so first paint pays nothing for them); an image expression in coalesce only picks existing images
+  map.once('idle', () => {
+    const todo = SETTLEMENT_GLYPHS.flatMap(type => Object.keys(GLYPH_STYLE).flatMap(style => [0, 1].map(tier => [type, tier, style]))), made = [];
+    const idle = globalThis.requestIdleCallback ?? (f => setTimeout(() => f({timeRemaining: () => 8}), 16));
+    let busy = 0, longest = 0;
+    const step = dl => { const t0 = performance.now(); while (todo.length && (dl.timeRemaining() > 2 || made.length === 0)) { const [type, tier, style] = todo.pop(); made.push([glyphId(type, tier, style), drawGlyph(glyphShapes(type, tier, style))]); } busy += performance.now() - t0; longest = Math.max(longest, performance.now() - t0);
+      if (todo.length) return idle(step, {timeout: 500});
+      for (const [id, im] of made) if (!map.hasImage(id)) map.addImage(id, im, {pixelRatio: 2}); // all at once: one re-layout
+      globalThis.__ioAtlasGlyphs = {count: made.length, ms: Math.round(busy), longestMs: Math.round(longest)}; };
+    idle(step, {timeout: 500});
+  });
   // Scale-dependent: cities always; fortresses, then abbeys and estates, then villages appear as you close in,
   // relative to the zoom that fits the continent on this screen (so phones and desktops match).
   const B = map.cameraForBounds([[-17, -11], [17, 11]], {padding: 4})?.zoom ?? 2.3;
   // Visibility is the only lever: capitals and landmarks at the continent, provincial seats and fortresses across
   // a kingdom, villages and estates up close; symbols never overlap (higher rank wins the space).
   map.addLayer({id: 'settlementArt', type: 'symbol', source: 'settlements', filter: ['>=', ['zoom'], ['+', B, ['at', ['get', 'rank'], ['literal', RANK_ZOOM]]]],
-    layout: {'icon-image': ['coalesce', ['image', ['get', 'sprite']], ['image', ['concat', 'atlas-', ['get', 'type']]]], 'icon-allow-overlap': false, 'icon-padding': 1,
+    layout: {'icon-image': glyphImage(B), 'icon-allow-overlap': false, 'icon-padding': 1,
     'icon-anchor': ['case', ['has', 'sprite'], 'top-left', 'center'], 'icon-offset': ['case', ['has', 'sprite'], ['get', 'off'], ['literal', [0, 0]]],
     'icon-size': ['interpolate', ['linear'], ['zoom'], 1, ['*', ['coalesce', ['get', 'ss'], 1], ['match', ['get', 'type'], ['city', 'fortress'], .42, .12]], 3, ['*', ['coalesce', ['get', 'ss'], 1], ['match', ['get', 'type'], ['city', 'fortress'], .62, ['village'], .22, .38]], 5, ['*', ['coalesce', ['get', 'ss'], 1], ['match', ['get', 'type'], ['city', 'fortress'], .9, ['village'], .5, .68]], 7, ['*', ['coalesce', ['get', 'ss'], 1], ['match', ['get', 'type'], ['city', 'fortress'], 1.2, .95]], 9.5, ['*', ['coalesce', ['get', 'ss'], 1], 1.6]],
     'symbol-sort-key': ['get', 'rank']}});
@@ -1272,7 +1490,7 @@ export async function mountAtlas(ctx) {
     let localNet = null;
     globalThis.__ioAtlasNetwork = (async () => {
     try {
-      const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=6')]);
+      const [net, mod] = await Promise.all([fetch('/atlas/network').then(r => r.ok ? r.json() : null), import('/atlas-network-layers.js?v=7')]);
       if (!net) return false; // the map lives on while detached, so add the network even mid-rebuild
       const ids = mod.addNetworkLayers(map, net, {riversBefore: 'provinceBorders', roadsBefore: 'flows', base: B});
       for (const id of ['rivers', 'roads']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
