@@ -17,7 +17,7 @@ import {createFixture, LIGHTS as BENCH_LIGHTS, CASTLE, TOWN} from '../lib/benchm
 import {planRoute, storedRoute} from '../../travel-network.js';
 import {isMinor} from '../../society-common.js';
 // #26's golden and overcast lights, plus a clear midday at which a traveller met on the road is close by.
-const LIGHTS = {...BENCH_LIGHTS, day: {id: 'day', want: c => c === 'clear' || c === 'drought', hour: 11.75}};
+const LIGHTS = {...BENCH_LIGHTS, day: {id: 'day', want: c => c === 'clear' || c === 'drought', hour: 11.75}, night: {id: 'night', want: () => true, hour: 22.3}};
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const here = new URL('../..', import.meta.url).pathname, out = resolve(arg('out', join(tmpdir(), 'slice27'))), BUILD = arg('build', 'local');
@@ -94,7 +94,8 @@ try {
       await sleep(6000); r.walk.push(await info());
       await evaluate('window.__slice.toggleCamera()'); await evaluate('window.__slice.frames(60)'); await shot(`${run}-first`); r.walk.push(await info());
       await evaluate('window.__slice.toggleCamera()');
-      for (const s of ['S1', 'S6']) { await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); }
+      if (run === RUNS[0]) { await evaluate('window.__slice.catchUpDemo(30)'); await evaluate('window.__slice.frames(20)'); r.catchUp = await info(); await shot(`${run}-catchup-run`); }
+      for (const s of ['S1', 'S2', 'S5', 'S6']) { await evaluate(`window.__slice.setStation('${s}')`); await evaluate('window.__slice.frames(45)'); await shot(`${run}-${s}`); }
       await evaluate('window.__slice.freeCamera()');
       r.perf = await evaluate('window.__slice.measure(300)', 90000);
       r.people = (await info()).people;

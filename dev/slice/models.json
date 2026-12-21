@@ -898,6 +898,62 @@
    }
   },
   {
+   "id": "slice:quaternius-horse:quaternius_horse",
+   "dir": "free-quaternius-farm-animals-horse",
+   "file": "quaternius_horse.glb",
+   "use": "The mounted traveller's horse (rigged; Idle, Walk, WalkSlow, Run)",
+   "tier": "mount",
+   "sha256": "bf0a4232392a7a3a36ed142d679f15c6b325bcb92699ef4e30eabc5ae1c62728",
+   "bytes": 337628,
+   "triangles": 690,
+   "textureBytes": 1564,
+   "maxTextureEdge": 256,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (OpenGameArt page)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip); optimised by lane #28 (Blender, palette texture; manifest.json beside the file)",
+    "source": "Quaternius, LowPoly Animated Farm Animal Pack (Horse)",
+    "url": "https://opengameart.org/content/lowpoly-animated-farm-animal-pack",
+    "registryKey": "free:quaternius-farm-animals",
+    "zipSha256": "9ff42b7e2445eaf259e4734c08172637db92e4b59a6145909ac56d946152c39b"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
+   "id": "slice:quaternius-knight:quaternius_knight",
+   "dir": "free-quaternius-lowpoly-animated-knight",
+   "file": "quaternius_knight.glb",
+   "use": "The player's knight and travellers on the road (rigged, 12 clips; helmets, shoulder pads and weapons as bone-attached nodes)",
+   "tier": "hero",
+   "sha256": "3cd6f3010bce60fc88493e292f525f062e874d15836bfd637a0018389ce62498",
+   "bytes": 672748,
+   "triangles": 5058,
+   "textureBytes": 1764,
+   "maxTextureEdge": 256,
+   "licence": {
+    "id": "CC0-1.0",
+    "name": "Creative Commons Zero 1.0 (OpenGameArt page)",
+    "commercialUse": true,
+    "webglDelivery": true
+   },
+   "provenance": {
+    "method": "free download (OpenGameArt zip); optimised by lane #28 (Blender, palette texture, bone-attached parts; manifest.json beside the file)",
+    "source": "Quaternius, Lowpoly Animated Knight",
+    "url": "https://opengameart.org/content/lowpoly-animated-knight",
+    "registryKey": "free:opengameart/quaternius-lowpoly-animated-knight",
+    "zipSha256": "36aed14d0e27282bd006982e00206a852b1d8c00fc72f95c2437d9b4b5dccdb9"
+   },
+   "approval": {
+    "status": "pending"
+   }
+  },
+  {
    "id": "slice:quaternius-village:bags",
    "dir": "slice27-quaternius-village",
    "file": "bags.glb",

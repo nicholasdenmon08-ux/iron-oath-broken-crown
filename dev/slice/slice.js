@@ -40,7 +40,7 @@ async function choose(person, choice) {
   const a = C.actionFor(person, choice);
   if (!a.route) { S.dialogue = {who: person.label, lines: [a.note]}; if (choice === 'ignore') S.dismissed.add(person.key); }
   else {
-    try { const out = await api(a.route, a.body); S.dialogue = {who: person.label, lines: out?.dialogue?.length ? out.dialogue : [choice === 'ignore' ? 'You go on your way.' : 'They have nothing to say.']}; }
+    try { const out = await api(a.route, a.body), res = out?.result ?? out; S.dialogue = {who: person.label, lines: res?.dialogue?.length ? res.dialogue : [choice === 'ignore' ? 'You go on your way.' : 'They have nothing to say.']}; }
     catch (e) { S.dialogue = {who: person.label, lines: ['The game refused: ' + e.message]}; }
     S.dismissed.add(person.key); await refresh().catch(() => {});
   }
@@ -238,12 +238,21 @@ async function build3d(loaded, corridor) {
   }
   const mounted = S.snap.journey.mode === 'mounted';
   const hero = await figure(KNIGHT, 0xa89a88), party = new THREE.Group(); party.add(hero.root); world.add(party);
+  // Equipment on the shared knight skeleton (lane #28: bone-attached nodes with extras.io_slot): one visible per slot.
+  const gear = {}; hero.root.traverse(o => { const slot = o.userData?.io_slot; if (slot) (gear[slot] ??= []).push(o); });
+  slice.gear = (slot, name) => { const list = gear[slot]; if (!list) return null; const pick = name ?? list[(list.findIndex(o => o.visible) + 1) % list.length].name; for (const o of list) o.visible = o.name === pick || (slot === 'shoulders'); stamp?.(); return pick; };
+  slice.gearState = () => Object.fromEntries(Object.entries(gear).map(([k, l]) => [k, l.filter(o => o.visible).map(o => o.name)]));
+  if (gear.head || gear.weapon_r) { $('gear').hidden = false; $('helm').onclick = () => slice.gear('head'); $('weapon').onclick = () => slice.gear('weapon_r'); }
+  // A rider sits: the walk clips have no seated pose, so the thighs and shins are bent after each mixer update.
+  const bones = {}; hero.root.traverse(o => { if (o.isBone) bones[o.name] = o; });
+  const qa = new THREE.Quaternion(), ax = new THREE.Vector3(1, 0, 0);
+  const seat = () => { for (const sd of ['L', 'R']) { bones['UpperLeg.' + sd]?.quaternion.multiply(qa.setFromAxisAngle(ax, C.RIDER_POSE.thigh)); bones['LowerLeg.' + sd]?.quaternion.multiply(qa.setFromAxisAngle(ax, C.RIDER_POSE.shin)); } };
   let horse = null;
   if (mounted) {
     const ho = HORSE ? await instance(HORSE, true) : null;
     if (ho) { const box = new THREE.Box3().setFromObject(ho), h = box.max.y - box.min.y; if (h > 0) ho.scale.multiplyScalar(2.3 / h); const mixer = new THREE.AnimationMixer(ho), c = ho.userData.clips; horse = {root: ho, mixer, clips: {walk: c.find(x => /walk/i.test(x.name)), run: c.find(x => /run|gallop/i.test(x.name)), idle: c.find(x => /idle/i.test(x.name))}}; shadows(ho); }
     else horse = {root: horseProxy(), mixer: null};
-    party.add(horse.root); hero.root.position.y = 1.15;
+    party.add(horse.root); hero.root.position.y = horse.mixer ? C.RIDER_POSE.seat : 1.15;
   }
   // People: one figure per entry the server lets this player see (nearby + own encounter). Nothing else is drawn.
   const others = new THREE.Group(); world.add(others); const figures = new Map();
@@ -253,6 +262,8 @@ async function build3d(loaded, corridor) {
     for (const p of S.people) {
       keep.add(p.key); if (figures.has(p.key)) continue;
       const f = await figure(KNIGHT, p.kind === 'encounter' ? 0x6f7c8a : p.kind === 'caravan' ? 0x8a7a5a : 0x7a6f8a); f.person = p; figures.set(p.key, f); others.add(f.root);
+      // a traveller, not a duplicate of the player: unarmed, one of the kit's helmets or none, by a stable hash of the entry
+      { let h = 0; for (const c of p.key) h = (h * 31 + c.charCodeAt(0)) >>> 0; const heads = []; f.root.traverse(o => { if (o.userData?.io_slot === 'weapon_r') o.visible = false; if (o.userData?.io_slot === 'head') heads.push(o); }); heads.forEach((o, i) => { o.visible = i === h % (heads.length + 1); }); }
     }
     for (const [k, f] of figures) if (!keep.has(k)) { others.remove(f.root); figures.delete(k); }
     placePeople();
@@ -309,7 +320,7 @@ async function build3d(loaded, corridor) {
   // ---------- the path follower: the drawn party eases towards the server's point on the real road ----------
   const arcOf = snap => { const sp = C.serverPoint(snap, C.serverNow(snap, S.receivedAt, Date.now())); return C.nearestOnPoly(route, st([sp.x, sp.y])).at; };
   drawnAt = targetAt = arcOf(S.snap);
-  { const to = snap0.journey.to, toTown = to === corridor.town.id || snap0.journey.destinationName === corridor.town.name; facing = onCorridor ? (toTown ? 1 : -1) : 1; }
+  const toTownEnd = snap0.journey.to === corridor.town.id || snap0.journey.destinationName === corridor.town.name; facing = onCorridor ? (toTownEnd ? 1 : -1) : 1;
   slice.onRefresh = () => { applyLight(); stamp(); syncPeople(); };
   // ---------- camera ----------
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); let station = null, camInit = false;
@@ -320,7 +331,7 @@ async function build3d(loaded, corridor) {
     const was = inPassage; inPassage = Math.hypot(camera.position.x - gate[0], camera.position.z - gate[1]) < 6; if (was !== inPassage) applyExposure();
   }
   slice.onCamera = () => { camInit = false; stamp(); };
-  slice.setStation = async id => { const s = C.stations({road: route, castle, town, party: [party.position.x, party.position.z], castleRadius: R})[id]; if (!s) throw Error('unknown station ' + id); station = id; hero.root.visible = true; setCamera(s, true); focusShadow(id === 'S1' ? C.pointAlong(route, R + 25).p : [party.position.x, party.position.z]); stamp(); await frames(4); return {id, name: s.name}; };
+  slice.setStation = async id => { const s = C.riderStation(C.stations({road: route, castle, town, party: [party.position.x, party.position.z], castleRadius: R})[id], id, mounted, [party.position.x, party.position.z]); if (!s) throw Error('unknown station ' + id); station = id; hero.root.visible = true; setCamera(s, true); focusShadow(id === 'S1' ? C.pointAlong(route, R + 25).p : [party.position.x, party.position.z]); stamp(); await frames(4); return {id, name: s.name}; };
   slice.freeCamera = () => { station = null; camInit = false; stamp(); };
   // ---------- loop ----------
   function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (rt) { const pr = renderer.getPixelRatio(); rt.setSize(Math.round(w * pr), Math.round(h * pr)); } }
@@ -330,12 +341,13 @@ async function build3d(loaded, corridor) {
   const _v = new THREE.Vector3(), clock = new THREE.Clock(), times = [];
   let last = 0, n = 0;
   function step(t, dt) {
-    if (!S.ended) targetAt = arcOf(S.snap);
+    // The server says the journey is over: the walk ends at once at the destination (never held for an animation).
+    if (!S.ended) targetAt = arcOf(S.snap); else if (!S.endedSnapped) { targetAt = drawnAt = C.nearestOnPoly(route, toTownEnd ? town : castle).at; S.endedSnapped = true; }
     const gap = targetAt - drawnAt; gaitNow = C.gaitFor(S.snap, Math.abs(gap), mounted); if (S.ended && Math.abs(gap) < .05) gaitNow = {gait: 'idle', speed: 0};
     drawnAt = C.follow(drawnAt, targetAt, gaitNow.speed, dt); if (Math.abs(gap) > .05) facing = Math.sign(gap);
     const a = C.pointAlong(route, drawnAt), dir = [a.dir[0] * facing, a.dir[1] * facing];
     party.position.set(a.p[0], height(a.p[0], a.p[1]), a.p[1]); party.rotation.y = Math.atan2(dir[0], dir[1]);
-    play(hero, mounted ? 'ride' : gaitNow.gait, gaitNow.speed, t); hero.mixer?.update(dt);
+    play(hero, mounted ? 'ride' : gaitNow.gait, gaitNow.speed, t); hero.mixer?.update(dt); if (mounted && hero.mixer) seat();
     if (horse?.mixer) { const c = gaitNow.gait === 'canter' ? horse.clips.run : gaitNow.speed > 0 ? horse.clips.walk : horse.clips.idle; if (c && horse.cur !== c) { horse.mixer.stopAllAction(); horse.mixer.clipAction(c).play(); horse.cur = c; } horse.mixer.update(dt * Math.max(.3, C.clipRate(gaitNow.speed, gaitNow.gait === 'canter' ? 6 : 2.1))); }
     else if (horse) { const w = t * 7 * Math.max(.4, gaitNow.speed / 2.1), amp = gaitNow.speed > 0 ? .45 : 0; horse.root.userData.legs.forEach((l, i) => { l.rotation.x = Math.sin(w + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * amp; }); }
     for (const f of figures.values()) f.dt = dt;
@@ -373,5 +385,8 @@ async function build3d(loaded, corridor) {
     people: slice.people(), figures: figures.size, missingModels: [...missing], inPassage, gpu, decor: slice.decor, cameraPos: camera.position.toArray().map(v => Math.round(v * 10) / 10), partyPos: party.position.toArray().map(v => Math.round(v * 10) / 10)});
   slice.measure = async (n0 = 300) => { times.length = 0; await frames(n0); return {...C.frameStats(times, tier.fps), headless: HEADLESS, gpu, tier: tier.name}; };
   slice.frames = frames;
+  // Demonstration of the catch-up gait: the drawn party is set back along the road (presentation only; the server's
+  // position is untouched) and runs, or canters, until it is level with the server again.
+  slice.catchUpDemo = (m = 25) => { drawnAt = Math.max(0, drawnAt - m * facing); return {drawnAt, targetAt}; };
   return slice.info();
 }

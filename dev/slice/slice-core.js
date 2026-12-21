@@ -55,6 +55,9 @@ export function follow(drawnAt, targetAt, speed, dt) {
 // Animation playback rate so feet do not slide: ground speed over the clip's natural speed.
 export const clipRate = (speed, natural) => (natural > 0 ? Math.max(.2, Math.min(3, speed / natural)) : 1);
 
+// A rider on the Quaternius horse (2.3 m at the head): seat height of the knight's root, thigh and shin bends (radians).
+export const RIDER_POSE = Object.freeze({seat: .62, thigh: -1.35, shin: 1.25});
+
 // ---------- cameras ----------
 export const CAMERA_MODES = Object.freeze(['third', 'first']);
 export const nextCameraMode = m => CAMERA_MODES[(CAMERA_MODES.indexOf(m) + 1) % CAMERA_MODES.length];
@@ -64,6 +67,15 @@ export function cameraFor(mode, p, dir, {mounted = false, eye = 1.62, rider = 2.
   if (mode === 'first') return {pos: [p[0] + dx * .25, p[1] + dz * .25], h, look: [p[0] + dx * 30, p[1] + dz * 30], lookH: h - .6, fov: 68};
   const back = mounted ? 7.5 : 5.5;
   return {pos: [p[0] - dx * back, p[1] - dz * back], h: h + (mounted ? 1.4 : 1.1), look: [p[0] + dx * 6, p[1] + dz * 6], lookH: h - .2, fov: 58};
+}
+
+// #26's stations are framed for a walker; for a rider the figure stations (S3 chase, S4 profile, S6 hero) are raised by
+// the seat height and S6 steps back so horse and rider both fit.
+export function riderStation(s, id, mounted, party) {
+  if (!s || !mounted || !['S3', 'S4', 'S6'].includes(id)) return s;
+  const out = {...s, h: s.h + 1.1, lookH: s.lookH + 1};
+  if (id === 'S6') { const dx = s.pos[0] - party[0], dz = s.pos[1] - party[1], k = 5 / (Math.hypot(dx, dz) || 1); out.pos = [party[0] + dx * k, party[1] + dz * k]; out.fov = 45; }
+  return out;
 }
 
 // ---------- light (round 4 of #26's looks: Nicholas judged rounds 1-2 too dark in places; coordinator notes on round 3) ----------

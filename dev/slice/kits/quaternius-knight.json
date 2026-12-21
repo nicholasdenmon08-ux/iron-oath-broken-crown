@@ -1,0 +1,5 @@
+{"kit": "quaternius-knight", "dir": "free-quaternius-lowpoly-animated-knight", "tier": "hero",
+ "use": {"quaternius_knight": "The player's knight and travellers on the road (rigged, 12 clips; helmets, shoulder pads and weapons as bone-attached nodes)"},
+ "licence": {"id": "CC0-1.0", "name": "Creative Commons Zero 1.0 (OpenGameArt page)", "commercialUse": true, "webglDelivery": true},
+ "provenance": {"method": "free download (OpenGameArt zip); optimised by lane #28 (Blender, palette texture, bone-attached parts; manifest.json beside the file)", "source": "Quaternius, Lowpoly Animated Knight", "url": "https://opengameart.org/content/lowpoly-animated-knight", "registryKey": "free:opengameart/quaternius-lowpoly-animated-knight", "zipSha256": "36aed14d0e27282bd006982e00206a852b1d8c00fc72f95c2437d9b4b5dccdb9"},
+ "pieces": ["quaternius_knight"]}
