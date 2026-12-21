@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {seedWorld} from '../world.js';
-import {conversationAccess, privilegedAccess, PRIVILEGED_TRUST, TALK_TRUST, UNREST_REFUSE} from '../conversation-access.js';
+import {conversationAccess, privilegedAccess, PRIVILEGED_TRUST, TALK_TRUST, UNREST_REFUSE, LOYALTY_REFUSE} from '../conversation-access.js';
 import {settlementView, residenceOf} from '../settlement-view.js';
 import {tavernConversation, conversationConsent} from '../social-memory.js';
 import {relationshipAction, FRIEND_TRUST, INTRODUCER_TRUST} from '../relationships.js';
@@ -127,10 +127,43 @@ test('a rebel or aggrieved subject refuses their lord, but not a commoner', () =
   w.fealty[npc.id] = {lord: lord.id, loyalty: 20, grievances: 3, arrears: 0, lastDay: w.day, tribute: 0};
   const g = access(w, lord.id, npc.id);
   assert.equal(g.allowed, false); assert.equal(g.code, 'grievance'); assert.match(g.reason, /grievances/);
-  // a personal rival turns away until trust is rebuilt
+  // a personal rival is not refused: they talk, guarded (owner, 2026-12-20), at any trust; confidences stay gated
   delete w.fealty[npc.id]; w.geography.places[residenceOf(w, npc)].owner = 'delmont';
   npc.relationships[me.id].bond = 'rival';
-  assert.equal(access(w, me.id, npc.id).code, 'rival');
+  for (const t of [5, 80]) {
+    setTrust(w, npc.id, me.id, t); const r = access(w, me.id, npc.id);
+    assert.equal(r.allowed, true); assert.equal(r.tier, 'guarded'); assert.equal(r.rival, true); assert.match(r.reason, /rival/);
+  }
+  assert.equal(access(w, me.id, npc.id).privileged.secret.allowed, true, 'trust 80 still earns a confidence; rivalry only sets the tone');
+  setTrust(w, npc.id, me.id, 5); assert.equal(access(w, me.id, npc.id).privileged.favour.allowed, false);
+});
+
+test('enemy parley: rebels and enemies at war refuse below trust 60 and parley, guarded, from 60', () => {
+  const {w, lord, npc} = world();
+  holdHome(w, lord.id, npc); npc.rebelAgainst = lord.id;
+  setTrust(w, npc.id, lord.id, 59); assert.equal(access(w, lord.id, npc.id).code, 'rebel');
+  setTrust(w, npc.id, lord.id, 60);
+  let r = access(w, lord.id, npc.id);
+  assert.equal(r.allowed, true); assert.equal(r.tier, 'guarded'); assert.equal(r.code, 'parley'); assert.equal(r.privileged.petition.allowed, false, 'a rebel brings no petitions');
+  // war between realms: the same threshold, for citizen and lord alike
+  const fl = Object.values(w.actors).find(a => a.kind === 'npc' && a.realm === 'Ashford' && a.age >= 18);
+  w.treaties = {...(w.treaties ?? {}), 'region-1:region-5': 'war'};
+  setTrust(w, fl.id, lord.id, 59); assert.equal(access(w, lord.id, fl.id).code, 'war');
+  setTrust(w, fl.id, lord.id, 60); r = access(w, lord.id, fl.id);
+  assert.equal(r.code, 'parley'); assert.equal(r.tier, 'guarded'); assert.match(r.reason, /at war, but .* parley/);
+});
+
+test('loyalty (provisional 25) and unrest (provisional 70) close a lord\u2019s own lands; legitimacy is the record', () => {
+  const {w, me, lord, npc} = world();
+  holdHome(w, lord.id, npc); const r = w.regions['region-5'];
+  r.loyalty = LOYALTY_REFUSE + 1; let a = access(w, lord.id, npc.id); assert.equal(a.tier, 'official');
+  const high = (r.loyalty = 90, access(w, lord.id, npc.id).deference), low = (r.loyalty = 30, access(w, lord.id, npc.id).deference);
+  assert.ok(high > low, 'loyal lands show more deference');
+  r.loyalty = LOYALTY_REFUSE; a = access(w, lord.id, npc.id);
+  assert.equal(a.allowed, false); assert.equal(a.code, 'loyalty'); assert.match(a.reason, /Loyalty in Westmark has fallen to 25/);
+  assert.equal(access(w, me.id, npc.id).allowed, true, 'disloyalty to a lord is not about a commoner');
+  r.loyalty = 65; r.unrest = UNREST_REFUSE - 1; assert.equal(access(w, lord.id, npc.id).allowed, true);
+  r.unrest = UNREST_REFUSE; assert.equal(access(w, lord.id, npc.id).code, 'unrest');
 });
 
 test('a foreign lord: trust gate, rank register, and war closes the door', () => {

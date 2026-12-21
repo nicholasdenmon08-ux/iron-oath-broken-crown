@@ -96,53 +96,160 @@ Two exceptions follow lordship rather than trust:
 
 `integration-ui.js` (lane #21) imports `settlement-client.js?v=43`. That version needs a bump for browsers to fetch the new client. Old clients keep working, because they only read `trust` and `needed`.
 
-## 3. Increment 2: compositional grammar (C). Proposed.
+## 2b. Owner answers of 2026-12-20, folded in (increment 1b)
 
-`dialogue-grammar.js` will replace the body of `renderConversation` and keep its signature, so road encounters benefit too.
+1. **Unrest, legitimacy and loyalty all affect access to a lord.** The thresholds are provisional.
+   - **Unrest:** a refusal at ≥ 70 (`UNREST_REFUSE`), in lands you hold authority over.
+   - **Loyalty:** the region's `loyalty` ≤ 25 (`LOYALTY_REFUSE`) refuses, with the code `loyalty`. Loyalty also shifts deference by ±10.
+   - **Legitimacy:** this is the lordship record (oath, holding, crown or household). A renounced oath or a rebel coalition is the `rebel` relation, which has no lordship.
+   - **Vassal grievances:** 2 or more grievances together with loyalty ≤ 30 still refuse (the rebellion.js thresholds).
+   - `scripts/lord-access-sim.mjs` reports how often these thresholds refuse on seeded worlds. The results are in section 2c.
+2. **Enemy parley depends on context.** The tested threshold is trust 60 (`HOSTILE_PARLEY`). The contexts are:
+   - **A rebel against you:** below 60 they refuse (`rebel`). At 60 or above they parley in the guarded tier (`parley`). They bring no petitions, and privileged requests keep their own trust gates.
+   - **Your realm and theirs are at war:** below 60 they refuse (`war`). At 60 or above they parley in the guarded tier. This applies to commoners and lords alike.
+   - **Rebellion or war that is not about you:** no effect. A commoner can still talk to someone in rebellion against another lord.
+3. **Rivals are no longer refused.** They talk in the guarded tier at any trust, and the reason names the rivalry. Trust still governs privileged requests. Foreign rivals still meet the foreigner trust gate first.
+4. **Titles** are approved as they are.
+5. **Concealed heirs** stay unreachable. Confirmed.
 
-- **Slots:** an utterance is a sequence of slots: opener, address, observation, work or trade, topic, memory callback, and closer.
-- **Clause banks:** each slot has an authored bank of clauses. Every clause has:
-  - an id;
-  - guards over real state: register and tier, personality bands, profession, rank gap, kinship, allegiance, trust band, unrest band, place type, weather and season, hour phase, war or peace, recent ACTUAL events (chronicle, region and settlement records, this person's own travel journal), and individual memories (`a.conversations`, `travelContacts`);
-  - a template with typed holes. Holes are filled only from state (names via `displayName`, places, professions, event types and days).
+### 2c. Simulated refusal frequency
 
-  A clause whose guard fails, or whose hole has no real value, cannot be chosen. That is how the grammar invents nothing.
-- **Selection:** `draw(seed, speaker, listener, day, turn, slot)` gives a weighted pick among the eligible clauses. The seed is server-side.
-- **Suppression:**
-  - Per speaker, a ring of the last 48 clause ids they said.
-  - Per listener, a ring of the last 96 utterance fingerprints they heard (stored compactly on `travelContacts` and the actor; no new top-level store).
-  - Suppressed clauses are skipped while an alternative exists.
-- **Voice:** `character-voice.js` style (measured, warm, reserved, formal, direct) and personality pick the sub-bank, so one person keeps one voice.
-- **Measurement:** `scripts/dialogue-variety.mjs`.
-  - **Distinct outputs:** walk REACHABLE contexts. These are real (speaker, listener, day, weather, place) tuples taken from seeded worlds advanced by the real tick, not the Cartesian product of all fields. For each context, enumerate every eligible clause combination. Add a 64-bit hash of each rendered string to a Set. Report how many distinct, valid strings there are.
-  - **Repetition:** run a long simulation (365 or more days, many pairs, daily talks). Report the exact-utterance repeat rate within a 30-day window per pair, and the clause-repeat rate.
-  - **Coherence:** tests assert:
-    - every hole is filled;
-    - no clause contradicts state (no war line in peace, no weather line indoors with the wrong weather, no named minor or concealed heir);
-    - all text is authored.
-  - **Performance:** report the time to render 10,000 utterances, as a budget check for phones.
+These figures come from `node scripts/lord-access-sim.mjs 180`. Three seeded worlds (600 actors on two secrets, and 2,000 actors) each ran for 180 ticked days. Every day, a hypothetical player ruler of each region asked 20 of that region's adult citizens to talk.
 
-## 4. Increment 3: reciprocal sharing and bonds (D). Proposed.
+| Run | Checks | Refused | Unrest p50 / p90 / max | Loyalty p10 / min |
+|---|---|---|---|---|
+| 600 actors, secret A | 21,600 | 0 (0%) | 0 / 14 / 40 | 85 / 61 |
+| 600 actors, secret B | 21,600 | 0 (0%) | 0 / 21 / 39 | 79 / 62 |
+| 2,000 actors, secret A | 21,600 | 0 (0%) | 0 / 21 / 40 | 79 / 61 |
 
-- **Choice-based intents** on the same route: `/tavern-conversation {other, intent, about?}`.
-  - **Intents:** share-family, share-history, share-grief, share-achievement, ask-after, listen.
-  - **Responses** to what they share: empathise, ask-more, change-subject, make-light.
-  - **`about`** is an id of a REAL fact: a chronicle event, a family member or a journey. It is never text. Free text stays locked.
-- **Bond dimensions,** kept where existing data allows:
-  - trust: the existing three stores, via `adjustTrust`;
-  - familiarity: `travelContacts.meetings`;
-  - affection and respect: new numeric fields on the existing `relationships[other]` record. There is no parallel store, and old saves default to absent, which reads as neutral.
-- **Gains:** they depend on context and personality. For example, a compassionate listener values grief shared with care. Gains have diminishing returns per (pair, fact) and per day. A fact already shared yields nothing, which is the novelty gate. Daily caps stop farming. Nothing grants intimacy, courtship or loyalty automatically.
-- **Insensitive responses** cost affection and trust. An example is making light of grief.
-- **Memory:** `relationships[other].remembered` is capped. NPCs open later conversations by recalling:
-  - prior topics;
-  - family milestones: a birth or a marriage seen in the chronicle since you last met;
-  - shared experiences.
-- **Privacy:** only actual, known, permitted facts.
-  - `shareLifeNews` stays an opt-in.
-  - `redactLineage` and `hiddenHeirs` are applied.
-  - Minors are never named. A minor appears at most as "your child", and only between kin.
-  - There is no adult–minor conversation at all.
+Undisturbed seeded worlds never reach unrest 70 or loyalty 25. Unrest peaks at 40 and loyalty bottoms out at 61. So the provisional thresholds never refuse in normal play. They act only in a real crisis: punitive taxes, famine, war or rebellion.
+
+If the owner wants lord access to feel the strain sooner, the simulation suggests unrest around 40–45, or loyalty around 60. Those levels are at the edge of what seeded worlds reach. Nothing is changed until the owner decides.
+
+
+## 3. Increment 2: compositional grammar (C). Implemented.
+
+`dialogue-grammar.js` is a pure, authored, deterministic module. There is no runtime AI and no generated text.
+
+- **Slots, in order:** greeting, memory, observation, work, local matters, news, closer.
+  - Each slot has clauses. A clause is a sequence of PARTS, and each part is a list of interchangeable authored phrases.
+  - Holes (`{address}`, `{realm}`, `{place}`, `{lord}`, `{profession}`, `{lastPlace}`) are filled only from the context. A missing value makes the clause ineligible.
+- **Guards over real state** decide which clauses are eligible:
+  - register and tier, from `conversationAccess`;
+  - voice style (character-voice.js style, computed without writing to the actor) and personality;
+  - active profession;
+  - sworn lord, from `w.fealty`. A concealed heir is never named;
+  - realm, place type and town;
+  - the region's weather condition, season and `trade` and `harvest` effects;
+  - the hour phase (npc-schedule.js `phaseOf`);
+  - war between the speaker's realm and any other;
+  - the regional unrest band;
+  - bandits (`banditStrength` ≥ 30);
+  - food shortage or plenty;
+  - the opt-in life news (`shareLifeNews`, real events only);
+  - meeting history (first meeting, days since you last spoke, the town of the last talk).
+- **Context:** `social-memory.js` `dialogueContext(w, listener, speaker, …)` builds it, and `speak()` composes and remembers. `tavernConversation` uses it.
+- **Road encounters:** `renderConversation` keeps its signature for `exploration.js` and now uses the same grammar.
+- **Selection:** a sha256 seeded walk over every eligible fragment, keyed on (world seed, speaker, listener, day, meeting, slot). Optional slots are kept by a seeded coin; guarded people say less.
+- **Suppression:** the line fingerprints (6-character hashes) a speaker SAID (last 64) and a listener HEARD (last 160) are kept on the actors as `dialogueMemory.said` and `dialogueMemory.heard`.
+  - A fragment in either ring is skipped.
+  - If an optional topic has nothing new, it is left out rather than repeated. Only the greeting may repeat.
+- **Measurement:** `scripts/dialogue-variety.mjs [days] [pairs]`. Results are in section 3a.
+
+### 3a. Measured (`node scripts/dialogue-variety.mjs 120 40`, seeded world of 600, real daily tick)
+
+These figures come from the 2026-12-21 run on commit `dialogue-canon-22`, after the hour-of-day greetings were added.
+
+| Measure | Value |
+|---|---|
+| Contexts measured (from 9 sampled days of a 120-day ticked world) | 51,840 (31,824 distinct after normalisation) |
+| **Reachable distinct valid outputs, proven lower bound** (disjoint family of 8 contexts) | **672,060,207** |
+| Distinct outputs per context: minimum / median / maximum | 163,170 / 19,797,960 / 202,434,960 |
+| Distinct slot strings across contexts | greeting 1,357, memory 22, observation 698, work 184, local 44, closer 31 |
+| Daily talks over 120 ticked days (40 pairs, 3,655 talks), suppression ON | exact whole-dialogue repeat within 30 days 0.05%; topic-line repeat within 30 days **0%** |
+| The same run, suppression OFF | exact repeat 0.25%; topic-line repeat 57% |
+| Composition time | 0.08 ms per dialogue (desktop Node, server-side); the phone only renders the lines |
+
+The 30-day line suppression holds because a topic with nothing new to say is left out. In very long daily runs this makes talk shorter rather than repetitive.
+
+Before the hour-of-day greetings, the same run measured a lower bound of 455,613,717 and an exact repeat rate of 8.9%. Those repeats were greeting-only dialogues.
+
+
+### How the measurement counts
+
+- **Contexts** come from the real world every 15 days. Each one combines:
+  - a real speaker: adult, not concealed, with their real profession, oath and region state;
+  - a viewer in a real relation (fellow citizen, lord of the speaker's home, trusted foreigner, fellow noble), allowed by `conversationAccess`;
+  - an hour of the day;
+  - a meeting history that every pair can reach.
+- **Normalisation:** each context's slot strings are enumerated by the grammar itself, so only valid output is counted. Names, places, realms and numbers are then replaced by placeholders, so outputs that differ only by a name count once.
+- **Within one context,** the number of distinct dialogues is the product of each slot's distinct strings (lines are separate).
+- **Across contexts,** the figure reported is a proven LOWER BOUND: the sum over a greedily chosen family of contexts whose outputs are pairwise disjoint.
+- **Repetition:** the same pairs talk every day while the world ticks. Two rates are reported:
+  - the exact whole-dialogue repeat rate within 30 days;
+  - the topic-line repeat rate within 30 days (greeting excluded).
+
+  Each is reported with suppression on and off.
+- **Performance:** composing happens on the server. The phone receives only the finished lines (well under 1.2 KB) and renders them.
+
+## 4. Increment 3: reciprocal sharing and bonds (D). Implemented.
+
+`conversation-bonds.js` adds two choice-based routes. Neither accepts free text.
+
+- **`/conversation-share {other, intent, about}`**: share something true of your life. It is available after you have spoken with that person today.
+  - Choices come from `result.share` on `/tavern-conversation`, which lists only real records:
+    - chronicle family events: a birth, marriage or coming of age, or a death (which counts as grief);
+    - travel-journal journeys (history);
+    - missions you completed successfully (achievement).
+  - Anything involving a concealed heir is never offered. Labels give the kind and day, never names.
+- **`/conversation-respond {other, response}`**: answer something true they told you in return.
+  - Their reciprocal fact needs trust 45 for family, history or achievement, and 60 for grief.
+  - Responses are: sympathise or congratulate, ask more, change the subject, make light of it.
+  - Making light of a loss hurts: affection −6, trust −4, respect −2, and the status is `hurt`.
+
+**Bond dimensions** (the NPC's view of you, kept on existing records):
+
+| Dimension | Where it lives |
+|---|---|
+| trust | the existing stores, via `adjustTrust` |
+| familiarity | meetings, plus what they remember of you |
+| affection | a new field on `relationships[you]`; absent reads as 20 |
+| respect | a new field on `relationships[you]`; absent reads as 20 |
+
+**How gains vary with context:**
+- **By intent:** family mostly builds affection, grief builds affection and trust, history builds respect, achievement builds respect.
+- **By personality:** a compassionate listener values grief more, a curious one values history more, a proud one is less impressed by achievements.
+- **By tier:** guarded listeners give half.
+
+**Memory and recall:**
+- They remember up to 24 things you told them.
+- The dialogue grammar gains a `recall` slot: on a later day, at most once a fortnight per item, they bring the topic up themselves. Recall lines carry kinds and places only.
+- An NPC who trusts you (60) and is fond of you (affection 30) tells you their own family milestones since you last met, without being asked. Players keep their explicit `shareLifeNews` choice.
+- Life news no longer carries names, and never includes concealed heirs.
+
+**Anti-farming:**
+- Each fact counts once per person.
+- At most 2 shares per person per day.
+- Gains are divided by (1 + 0.5 × the shares in the last 7 days).
+- Sharing never lifts affection or respect above 60, and never adds more than 15 trust in total.
+- Nothing grants friendship, courtship, intimacy or loyalty. Those systems keep their own gates; a test checks that friendship still refuses.
+
+**Measured** over 90 days with the same NPC (seeded world, local run):
+
+| Sharing pattern | Shares | Affection reached |
+|---|---|---|
+| Once a week | 12 | 56 |
+| Every 3 days | 30 | 53 |
+| Daily | 90 | 28 |
+| Twice daily (farming) | 180 | 28 |
+
+Trust rose to 100 in every pattern. That comes from the existing +2 trust per daily conversation, not from sharing; sharing's own trust stayed within its cap of 15.
+
+**UI:** settlement-client.js shows "Share something of your life with …" after a conversation. It lists the server's choices, shows their reply, and offers response buttons when they share back. A bond note reads, for example, "seems friendly and respectful towards you".
+
+**Not done, pending the owner:**
+- Rowan's agent is NOT allowed the two new routes. Sharing family or grief on Rowan's behalf touches Rowan's autonomy, so the owner should decide.
+- No integration-ui.js changes.
 
 ## 5. Phases and reports
 
