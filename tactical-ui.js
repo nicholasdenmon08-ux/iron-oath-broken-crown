@@ -78,7 +78,7 @@ export function actionFrame(view) {
   if (!pts.length) pts.push(...mine.map(u => [u.x, u.y]));
   if (p) pts.push(...mine.filter(u => u.x >= p.gate.x - 2).map(u => [u.x, u.y]));
   if (!pts.length) return {x0: 0, y0: 0, x1: view.width - 1, y1: view.height - 1};
-  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), pad = 2;
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), pad = 3;
   return {x0: Math.max(0, Math.min(...xs) - pad), y0: Math.max(0, Math.min(...ys) - pad), x1: Math.min(view.width - 1, Math.max(...xs) + pad), y1: Math.min(view.height - 1, Math.max(...ys) + pad)};
 }
 
@@ -385,7 +385,7 @@ async function battlefield({call, done}) {
   // Camera on the action: the ram and the gate (or your engaged formations), eased; 'Whole field' undoes it.
   function frame(ms = 600) {
     if (!rig || !view) return; const b = actionFrame(view), cam = rig.cam, W = view.width * T, H = view.height * T;
-    const fit = Math.min(cam.width / W, cam.height / H), z = Math.max(fit, Math.min(2.2, Math.min(cam.width / ((b.x1 - b.x0 + 1) * T), cam.height / ((b.y1 - b.y0 + 1) * T))));
+    const fit = Math.min(cam.width / W, cam.height / H), z = Math.max(fit, Math.min(1.6, Math.min(cam.width / ((b.x1 - b.x0 + 1) * T), cam.height / ((b.y1 - b.y0 + 1) * T))));
     const cx = (b.x0 + b.x1 + 1) * T / 2, cy = (b.y0 + b.y1 + 1) * T / 2;
     if (!ms) { cam.setZoom(z); cam.centerOn(cx, cy); } else { cam.zoomTo(z, ms, 'Sine.easeInOut'); cam.pan(cx, cy, ms, 'Sine.easeInOut'); }
   }
@@ -442,7 +442,7 @@ async function battlefield({call, done}) {
     const said = fresh.flatMap(l => l.events).join(' ');
     const cam = scene.cameras.main;
     for (const u of view.units) if (u.side === view.side && fresh.some(l => l.events.includes(u.name + ' rammed the gate'))) bumps.add(u.id);
-    if (follow && view.siege && view.status === 'active') frame(700);
+    if (follow && view.siege && view.status === 'active') frame(700); else if (view.status === 'resolved') wholeField();
     if (/gate gave way/.test(said)) { cam.shake(450, .012); cam.flash(260, 255, 236, 200); }
     else if (bumps.size) cam.shake(140, .004);
     else if (/ charged /.test(said)) cam.shake(220, .005);
