@@ -10,7 +10,8 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 
 ```
 {id: 'model:figure:mannequin', category: 'model3d', format: 'glb', use, version,
- file: 'models/x.glb', sha256, bytes, triangles, tier: 'hero'|'npc'|'mount'|'prop'|'foliage',
+ file: 'models/x.glb', sha256, bytes, triangles, textureBytes, maxTextureEdge,
+ tier: 'hero'|'npc'|'mount'|'prop'|'foliage'|'building-hero'|'building'|'tree'|'hedgerow',
  licence: {id: 'CC0-1.0'|'MIT'|'own', name, commercialUse: true, webglDelivery: true},
  provenance: {method, source, url: 'https://…'} (or {author} for 'own'),
  approval: {status: 'approved'|'pending'|'rejected', by: 'Nicholas'|'Rowan'|'Merlin', date: 'YYYY-MM-DD'}}
@@ -25,11 +26,28 @@ Models live in their **own manifest section**, `models: [...]`, beside `entries`
 | `glbStats(buf)` | Returns `{triangles}` or `{error}`. |
 | `verifyModelFile(e, bytes, hash)` | Checks a file on disk against its record. |
 | `approvedModelRecords(m)` | Returns the approved records that pass every gate. |
-| `loadModelLibrary({repoDir, merlinRoot, readFile, exists, hash})` | Returns `{models: {id: {file, path, tier, triangles, bytes, sha256, version}}, problems}`. |
+| `loadModelLibrary({repoDir, merlinRoot, readFile, exists, hash})` | Returns `{models: {id: {file, path, tier, group, cinematicOnly, triangles, bytes, textureBytes, maxTextureEdge, sha256, version}}, problems}`. |
 
 **Constants:** `BUDGETS`, `LIVE_LICENCES`, `APPROVERS`, `REQUIRED_EXTENSIONS`.
 
-**Adding a tier:** add one row to `BUDGETS` (`{triangles, bytes}`) and a test. Every check reads that table. A `building` tier, proposed by #26, is waiting on an owner decision.
+**Tiers (`BUDGETS`):**
+
+| Tier | Group | Triangles | File | Textures | Largest edge | Source |
+|---|---|---|---|---|---|---|
+| hero | figure | 12k | 3 MiB | 2.5 MiB | 1024 px | design |
+| npc | figure | 3k | 1 MiB | 768 KiB | 512 px | design |
+| mount | figure | 5k | 2 MiB | 1.5 MiB | 1024 px | design |
+| prop | prop | 1.5k | 256 KiB | 192 KiB | 512 px | provisional |
+| foliage | environment | 800 | 128 KiB | 96 KiB | 256 px | provisional |
+| building-hero | building | 120k | 40 MiB | 32 MiB | 4096 px | #26 §2.4 |
+| building | building | 30k | 12 MiB | 8 MiB | 2048 px | #26 §2.4 |
+| tree | environment | 40k (Cinematic only) | 8 MiB | 4 MiB | 2048 px | #26 §2.4 |
+| hedgerow | environment | 4k | 1 MiB | 512 KiB | 1024 px | #26 §2.4 |
+
+- The building and environment tiers were approved by Nicholas on 2026-12-21.
+- Their triangle figures are the LOD0 maxima in #26's spec. All byte, texture and edge figures are PROVISIONAL.
+- `textureBytes` and `maxTextureEdge` are measured from the embedded images (PNG, KTX2 or JPEG; any other format is refused) and must equal the record.
+- **Adding a tier:** add one row to `BUDGETS` and a test. Every check reads that table.
 
 **Refused:**
 - TurboSquid, Fab, Quixel, Megascans and the Unity Asset Store.
