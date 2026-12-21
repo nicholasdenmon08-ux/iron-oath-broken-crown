@@ -51,6 +51,12 @@ test('town arms are public-only and identical for every viewer; a concealed heir
   for (const v of pick) { const a = settlementView(w, v.id, PLACE).place.arms; assert.ok(!a || a.of !== heir.name, 'a concealed heir is not named in the arms'); }
 });
 
+test('a scene fade that never ends is cleared by a timer outside Phaser (the black stage after leaving the library)', () => {
+  const c = read('settlement-client.js');
+  assert.match(c, /create\(\) \{ buildTown\(this\); guardFade\(this\); \}/); assert.match(c, /create\(\) \{ buildInterior\(this\); guardFade\(this\); \}/);
+  assert.match(c, /function guardFade\(s\)[\s\S]{0,260}c\.resetFX\(\)/);
+});
+
 test('the shield is built once per tincture set', () => {
   const a = {colours: {field: '#112233', other: '#ddeeff'}, division: 'fess'};
   assert.equal(shieldSvg(a, 22), shieldSvg({...a}, 22)); assert.notEqual(shieldSvg(a, 22), shieldSvg(a, 20));

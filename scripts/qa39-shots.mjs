@@ -79,7 +79,7 @@ const stageLum = async () => { const r = await run(`const s=$q('.ioTownStage');i
   const sh = await send('Page.captureScreenshot', {format: 'png', clip: {x: r.x, y: r.y, width: r.w, height: r.h, scale: .25}});
   return {visible: true, ...(await run(`const im=new Image();im.src='data:image/png;base64,${sh.data}';await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');g.drawImage(im,0,0);const d=g.getImageData(0,0,c.width,c.height).data;let dark=0,sum=0;for(let i=0;i<d.length;i+=4){const l=(d[i]+d[i+1]+d[i+2])/3;sum+=l;if(l<14)dark++;}return {mean:Math.round(sum/(d.length/4)),darkPct:Math.round(100*dark/(d.length/4))};`))};
 };
-const canvasInfo = () => run(`const g=globalThis.__ioPhaserGame;const c=g?.canvas;const st=$q('.ioTownStage');return {canvas:c?[c.width,c.height,c.clientWidth,c.clientHeight]:null,stage:st?[st.clientWidth,st.clientHeight]:null,scenes:g?['town','interior'].filter(k=>g.scene.isActive(k)):null,gameSize:g?[g.scale.width,g.scale.height]:null,loading:!!$q('.ioTownLoading'),loopSleeping:!!g?.loop?.sleeping,scrollY:Math.round(scrollY)};`);
+const canvasInfo = () => run(`const g=globalThis.__ioPhaserGame;const c=g?.canvas;const st=$q('.ioTownStage');return {canvas:c?[c.width,c.height,c.clientWidth,c.clientHeight]:null,stage:st?[st.clientWidth,st.clientHeight]:null,scenes:g?['town','interior'].filter(k=>g.scene.isActive(k)):null,gameSize:g?[g.scale.width,g.scale.height]:null,loading:!!$q('.ioTownLoading'),loopSleeping:!!g?.loop?.sleeping,cam:(()=>{const sc=g?.scene?.getScenes(true)?.[0];const c=sc?.cameras?.main;return c?{scene:sc.scene.key,w:c.width,h:c.height,zoom:+c.zoom.toFixed(2),fade:c.fadeEffect?{run:c.fadeEffect.isRunning,done:c.fadeEffect.isComplete,a:+(c.fadeEffect.alpha??0).toFixed(2)}:null,objs:sc.children?.length,bg:c.backgroundColor?.rgba,loop:{d:+(g.loop.delta||0).toFixed(1),run:g.loop.running,fps:Math.round(g.loop.actualFps)}}:null})(),scrollY:Math.round(scrollY)};`);
 const atlasCard = vp => run(`const AF=await import('/inspect-ui.js?v=qa39');const ex=await api('/exploration');const mine=ex.location;let hit=null;
   for(const q of ex.places.filter(p=>['fortress','city','village','fiefdom','religious'].includes(p.type)&&p.id!==mine)){
     const acts=[{label:'Travel to '+q.name,primary:true,run(){}},{label:'View',run(){}}];AF.inspectSheet({kind:'place',id:q.id,api,fallbackTitle:q.name,actions:acts});
@@ -99,7 +99,7 @@ const libStep = async vp => {
   note(vp + ':library-in:canvas', await canvasInfo()); note(vp + ':library-in:lum', await stageLum());
   await run(`$q('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-110);await sleep(800);`); note('shot', await shot(vp + '-3-library-inside', 78));
   note(vp + ':exit', await run(`const b=$a('.ioTownPanel button').find(b=>/^Step back out/.test(b.textContent));if(!b)return {noExitButton:true};b.click();for(let i=0;i<80&&!active('town');i++)await sleep(250);await sleep(3000);return {town:active('town')};`));
-  note(vp + ':exit:canvas', await canvasInfo()); note(vp + ':exit:lum', await stageLum());
+  note(vp + ':exit:canvas', await canvasInfo()); await sleep(2500); note(vp + ':exit:canvas+2.5s', await canvasInfo()); note(vp + ':exit:lum', await stageLum());
   await run(`$q('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-110);await sleep(800);`); note('shot', await shot(vp + '-4-library-exit', 78));
 };
 try {
@@ -109,7 +109,7 @@ try {
     for(let i=0;i<60&&!$q('.ioRail .ioDest, nav button');i++)await sleep(250);await sleep(1500);for(let i=0;i<20&&!$q('.ioRecoveryKey');i++)await sleep(200);[...$a('.ioKitSheet button')].find(b=>b.textContent==='I have saved it')?.click();const s=await api('/state');return {region:s.region.name,day:s.day};`));
   for (let d = 0; d < 14; d += 7) await advance(7);
   await run(`$q('#qaDismiss')?.remove();`);
-  note('desktop:atlas-card', await atlasCard('desktop')); await sleep(400); note('shot', await shot('desktop-1-atlas-card', 82)); await closeSheet();
+  if (!process.env.QA39_LIB_ONLY) { note('desktop:atlas-card', await atlasCard('desktop')); await sleep(400); note('shot', await shot('desktop-1-atlas-card', 82)); await closeSheet(); }
   const seat = note('seat', await run(`const ex=await api('/exploration');const lib=ex.places.find(p=>p.type==='library');if(!lib)return {none:true};const v=await api('/library?place='+lib.id);return {id:v.grand?lib.id:(v.seat??lib.id),grand:!!v.grand};`));
   note('travel', await run(`await api('/personal-travel',{destination:${JSON.stringify(seat.id)}});return (await api('/exploration')).journey??null;`));
   for (let i = 0; i < 20; i++) { const j = await run(`return (await api('/exploration')).journey??null`); if (!j) break; await advance(1); }
@@ -120,6 +120,7 @@ try {
   // return: go into the library again, and out again
   note('desktop:return', await run(`const b=$a('.ioTownList button[data-kind=library]')[0]??$a('.ioTownList button').find(b=>/library/i.test(b.textContent));if(!b)return {noLibraryButton:true};b.click();await sleep(500);const go=$a('.ioTownPanel button').find(x=>/^Go into/.test(x.textContent));if(!go)return {noGo:true};go.click();for(let i=0;i<80&&!active('interior');i++)await sleep(250);await sleep(2500);return {interior:active('interior')};`));
   await libStep('desktop-2nd');
+  if (process.env.QA39_LIB_ONLY) throw Error('lib-only probe done');
   // phone
   await viewport(390, 844, 2); await send('Page.reload'); await sleep(4500);
   await run(`for(let i=0;i<120&&!(window.IronNav||$q('nav button'));i++)await sleep(250);await sleep(1500);await page('Daily life');for(let i=0;i<80&&!(active('town')||active('interior'));i++)await sleep(250);await sleep(2500);`);
