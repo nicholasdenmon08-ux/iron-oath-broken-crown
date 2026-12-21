@@ -71,18 +71,23 @@ function disabledAction(parent, label, why) {
   b.setAttribute('aria-describedby', id); r.style.cssText = 'display:block;font-size:12px;opacity:.8;margin-top:2px;max-width:22em';
   parent.append(el('span', {className: 'ioTownWhyWrap'}, b, r));
 }
+// Every picture goes through the universal holder (art-frame.js, lane #37): one portrait request per person per page
+// (the server applies approval and privacy; a 404 keeps the procedural face), framed by kind.
+const artFrameLib = () => import('/art-frame.js?v=1');
+const sessionToken = () => { try { return sessionStorage.getItem('token') ?? localStorage.getItem('token'); } catch { return null; } };
+function portraitArtFor(id) {
+  if (!faces.has(id)) faces.set(id, artFrameLib().then(f => f.portraitArt(id, sessionToken())).catch(() => null));
+  return faces.get(id);
+}
+// The host already shows the procedural portrait; it stays unless an approved portrait arrives (avatar kind, 1:1).
 function realFace(host, id, size) {
   if (!id) return;
-  const token = (() => { try { return sessionStorage.getItem('token') ?? localStorage.getItem('token'); } catch { return null; } })();
-  if (!faces.has(id)) faces.set(id, import('/cinematic-ui.js?v=3').then(ui => ui.portraitImage(id, token, {sizes: size + 'px'})).catch(() => null));
-  faces.get(id).then(img => { if (!img || !host.isConnected) return; const im = img.cloneNode(); im.loading = 'eager'; im.className = 'ioTownFace'; im.alt = ''; im.style.cssText = 'width:' + size + 'px;height:' + size + 'px;object-fit:cover;object-position:50% 20%;border-radius:8px;display:block'; host.replaceChildren(im); host.dataset.face = 'assigned'; });
+  artFrameLib().then(f => f.mountPortrait(host, id, {kind: 'avatar', size, art: portraitArtFor(id)})).catch(() => {});
 }
 // A loaded <img> of the person's approved portrait (same cached request as realFace), else their procedural one.
 function faceImage(o) {
-  const token = (() => { try { return sessionStorage.getItem('token') ?? localStorage.getItem('token'); } catch { return null; } })();
-  if (!faces.has(o.id)) faces.set(o.id, import('/cinematic-ui.js?v=3').then(ui => ui.portraitImage(o.id, token, {sizes: '160px'})).catch(() => null));
   const load = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
-  return faces.get(o.id).then(img => img ? load(img.src) : null)
+  return portraitArtFor(o.id).then(art => art ? load(art.src) : null)
     .then(im => im ?? load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(portraitSVG(o.id, {age: o.age ?? 35, name: o.name, size: 160}))));
 }
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
@@ -102,26 +107,44 @@ let cineLib = null, cineShown = null;
 const BACKDROP_VENUE = {keep: 'council', hall: 'council', barracks: 'camp', stable: 'camp', smithy: 'forge', chapel: 'chapel', house: 'cottage'};
 async function backdropFor(view, kind) {
   const venue = BACKDROP_VENUE[kind]; if (!venue) return null;
-  cineLib ??= import('/cinematic-ui.js?v=3').then(async ui => ({ui, art: await ui.loadCinematic()}));
+  cineLib ??= import('/cinematic-ui.js?v=4').then(async ui => ({ui, art: await ui.loadCinematic()}));
   const {art} = await cineLib, kingdom = CINE_KINGDOMS.includes(view.region?.name) ? view.region.name : undefined;
   return art.dialogue({venue, placeId: view.place.id, kingdom, season: view.region?.season}) ?? null;
 }
+const previewReqs = new Map(); // preview id -> promise of the dev preview entry or null (404 outside dev)
+function artPreviewFor(placeId) {
+  const id = new URLSearchParams(location.search).get('artPreview');
+  if (!/^[a-z0-9-]{1,40}$/.test(id ?? '')) return Promise.resolve(null);
+  if (!previewReqs.has(id)) previewReqs.set(id, fetch('/dev/art-preview/' + id + '.json', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(j => j?.preview ?? null).catch(() => null));
+  return previewReqs.get(id).then(p => p && p.preview === true && p.placeId === placeId ? p : null);
+}
 async function cinematicHeader(head, view, venue) {
   try {
-    cineLib ??= import('/cinematic-ui.js?v=3').then(async ui => ({ui, art: await ui.loadCinematic()}));
-    const {ui, art} = await cineLib;
+    cineLib ??= import('/cinematic-ui.js?v=4').then(async ui => ({ui, art: await ui.loadCinematic()}));
+    const [{ui, art}, AF] = await Promise.all([cineLib, artFrameLib()]);
     const kingdom = CINE_KINGDOMS.includes(view.region?.name) ? view.region.name : undefined, season = view.region?.season;
+    // In town, a place's explicitly bound arrival panel (assignments.arrivals) comes first; its approval scope is shown
+    // as the caption. Without one, the place's own settlement illustration, exactly as before.
     const pick = venue ? art.dialogue({venue: venue.type, placeId: view.place.id, kingdom, season})
-      : ui.settlementArtFor(art, view.place, view.region); // the same picker as the atlas place card
-    if (!pick || !head.isConnected) return;
-    const key = pick.id + '|' + view.place.id;
+      : art.arrival?.(view.place.id, {season}) ?? ui.settlementArtFor(art, view.place, view.region); // the same picker as the atlas place card (#36)
+    // Dev only: ?artPreview=<id> shows an UNAPPROVED derivative in this real panel for Rowan or Merlin to judge. The
+    // route is 404 unless the dev switch is on (art-preview-dev.js), so in production this is always null.
+    const preview = venue ? null : await artPreviewFor(view.place.id);
+    const isArrival = !venue && (preview != null || (pick != null && art.arrival?.(view.place.id, {season})?.id === pick.id));
+    const shown = preview ?? pick;
+    if (!shown || !head.isConnected) return;
+    const key = shown.id + '|' + view.place.id;
     let fig = cineShown?.key === key ? cineShown.fig : null;
     if (!fig) {
-      fig = document.createElement('figure'); fig.className = 'ioCinematic';
-      fig.append(ui.cinematicImage(pick, {sizes: '(max-width: 700px) 100vw, 900px', alt: venue ? venue.name : view.place.name, className: 'ioCinematicImg'}));
+      // arrival: the whole 21:9 banner (narrows and centres rather than cropping more); town and venue: the same
+      // fixed-height strip as before. The scope note sits over the picture's lower edge, always legible.
+      const caption = preview ? null : isArrival && pick.note ? 'Arrival illustration \u00b7 ' + pick.note : venue?.backdrop ? 'Backdrop illustration \u00b7 not an explorable room' : null;
+      fig = AF.artFrame(shown, isArrival
+        ? {kind: 'banner', alt: view.place.name, caption, maxHeight: 'clamp(140px, 30vh, 340px)', focal: shown.focal ?? {x: .5, y: .42}, className: 'ioCinematic', frameStyle: 'max-height:none;'}
+        : {kind: venue ? 'venue' : 'settlement', alt: venue ? venue.name : view.place.name, caption, height: 'clamp(120px,22vh,260px)', className: 'ioCinematic'});
+      if (!fig) return;
       cineShown = {key, fig};
     }
-    if (venue?.backdrop && !fig.querySelector('figcaption')) fig.append(Object.assign(document.createElement('figcaption'), {textContent: 'Backdrop illustration \u00b7 not an explorable room', style: 'font-size:12px;opacity:.75;margin-top:2px'}));
     head.querySelector('h3')?.after(fig);
   } catch (e) { console.warn('cinematic art unavailable', e); }
 }
@@ -465,8 +488,7 @@ async function createInstance(host, ctx) {
     // contract, server-gated) when there is one, else the same procedural face the roster draws for this id and age
     const face = el('div', {className: 'ioTownPortrait ioTalkFace'}); face.style.cssText = 'flex:0 0 96px;width:96px;min-height:96px;border-radius:8px;overflow:hidden;border:1px solid #6b5532';
     face.innerHTML = portraitSVG(talk.contact, {age: who?.age ?? talk.age ?? 40, name: talk.name, size: 96});
-    talk.face ??= import('/cinematic-ui.js?v=3').then(ui => ui.portraitImage(talk.contact, (() => { try { return sessionStorage.getItem('token') ?? localStorage.getItem('token'); } catch { return null; } })(), {alt: talk.name, className: 'ioTalkPortraitImg'})).catch(() => null);
-    talk.face.then(img => { if (img && face.isConnected) { img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; face.replaceChildren(img); } });
+    artFrameLib().then(f => f.mountPortrait(face, talk.contact, {kind: 'conversation', size: 96, alt: talk.name, art: portraitArtFor(talk.contact), round: 0})).catch(() => {});
     card.append(el('div', {className: 'ioTownWho'}, face, el('div', {}, el('h4', {textContent: talk.name + (talk.kind ? ' \u2014 ' + talk.kind : '')}), el('p', {className: 'ioNote', textContent: talk.placeName ? 'Stopped you on the road as you arrived at ' + talk.placeName + '.' : 'Stopped you on the road.'}))));
     card.append(el('div', {className: 'ioTownTalk', role: 'log', 'aria-live': 'polite'}, ...talk.lines.map(t => el('p', {textContent: t}))));
     const row = el('div', {className: 'ioRow'});

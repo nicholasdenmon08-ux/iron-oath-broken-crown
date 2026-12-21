@@ -947,7 +947,7 @@ export async function mountAtlas(ctx) {
     }};
   }
   async function openInspector(kind, id, title, actions) {
-    const m = await import('/inspect-ui.js?v=6');
+    const m = await import('/inspect-ui.js?v=7');
     return m.inspectSheet({kind, id, api: ctxRef.api, fallbackTitle: title, actions: actions.map(sheetAction), onDone: async () => { await ctxRef.refresh?.(); }});
   }
   async function openPopup(lngLat, title, lines, actions, kicker = '') {
@@ -1269,7 +1269,7 @@ export async function mountAtlas(ctx) {
   function loadFace() {
     const id = state?.actor?.id; if (!id || self.faceFor === id) return;
     self.faceFor = id; self.face = null; paintFaces();
-    import('/cinematic-ui.js?v=3').then(ui => ui.portraitImage(id, token(), {alt: '', className: 'ioSelfPortrait', eager: true})).then(img => {
+    import('/cinematic-ui.js?v=4').then(ui => ui.portraitImage(id, token(), {alt: '', className: 'ioSelfPortrait', eager: true})).then(img => {
       if (img && self.faceFor === id) { img.removeAttribute('loading'); self.face = img; paintFaces(); }
     }).catch(() => {});
   }

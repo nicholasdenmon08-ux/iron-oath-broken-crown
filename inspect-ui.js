@@ -78,7 +78,7 @@ function movementActions(v, run) {
 // what the picture is, without exposing how it was made.
 function placeArt(v) {
   const fig = h('figure', {class: 'ioInspectArt'}); fig.hidden = true;
-  import('/cinematic-ui.js?v=3').then(async ui => {
+  import('/cinematic-ui.js?v=4').then(async ui => {
     const pick = ui.atlasPlaceArt(await ui.loadCinematic(), v);
     const img = pick && ui.cinematicImage(pick, {sizes: '(max-width: 899px) 100vw, 460px', alt: 'Illustration of ' + v.place.name, className: 'ioInspectArtImg', eager: true});
     if (!img) return fig.remove();

@@ -40,7 +40,9 @@ export function resolveApproval(item, batches) {
     if (!AUTHORIZED_REVIEWERS.includes(b.reviewer)) { notes.push(`batch ${b.id ?? '?'} ignored: ${b.reviewer ?? 'nobody'} is not an authorized reviewer`); continue; }
     if (!/^\d{4}-\d{2}-\d{2}/.test(b.date ?? '') || !b.id) { notes.push(`batch ${b.id ?? '?'} ignored: a batch needs an id and a date`); continue; }
     if (rejection) return {rejected: `rejected by ${b.reviewer} in batch ${b.id}: ${rejection.reason || 'no reason given'}`, notes};
-    approval ??= {status: 'approved', by: b.reviewer, date: b.date.slice(0, 10), batch: b.id};
+    // a batch may record the scope of a conditional approval (e.g. a concept approved before a requested materials
+    // pass) and where the decision is recorded; both travel with the entry so the game can show and audit them
+    approval ??= {status: 'approved', by: b.reviewer, date: b.date.slice(0, 10), batch: b.id, ...(typeof b.scope === 'string' ? {scope: b.scope} : {}), ...(typeof b.record === 'string' && b.scope ? {record: b.record} : {})};
   }
   const own = item.approval;
   if (own?.status === 'rejected') return {rejected: `rejected by ${own.by ?? 'a reviewer'}`, notes};
@@ -99,7 +101,7 @@ const assignmentSlot = item => {
   const a = item.assign ?? {}, season = item.tags?.season, variant = SEASONS.includes(season) ? season : 'default';
   switch (item.category) {
     case 'portrait': return a.actor ? {kind: 'actors', key: String(a.actor), variant: 'default'} : null;
-    case 'settlement': return a.place ? {kind: 'places', key: String(a.place), variant} : null;
+    case 'settlement': return a.arrival ? {kind: 'arrivals', key: String(a.arrival), variant} : a.place ? {kind: 'places', key: String(a.place), variant} : null;
     case 'dialogue-background': return a.place ? {kind: 'venues', key: `${a.place}:${item.tags?.venue}`, variant} : null;
     case 'landscape': return a.region ? {kind: 'landscapes', key: String(a.region), variant} : null;
     case 'historical': return a.event != null ? {kind: 'events', key: `chronicle:${a.event}`, variant: 'default'} : null;
@@ -126,7 +128,7 @@ export function pullCinematic({from, dest, dry = false, withOriginals = false, d
   const batches = Array.isArray(delivery.batches) ? delivery.batches : [];
   const man = readManifest(dest), before = validateCinematicManifest(man);
   if (before.length) return {added: [], refused: before.map(e => 'existing manifest invalid: ' + e), unchanged: 0};
-  for (const k of ['actors', 'places', 'venues', 'landscapes', 'events']) man.assignments[k] ??= {};
+  for (const k of ['actors', 'places', 'venues', 'landscapes', 'events', 'arrivals']) man.assignments[k] ??= {};
   const added = [], refused = [], notes = [], writes = [];
   let unchanged = 0;
   for (const item of delivery.items) {

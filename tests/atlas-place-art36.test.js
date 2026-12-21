@@ -46,7 +46,9 @@ test('only approved, unscoped settlement art can appear, and only after /inspect
   for (const e of catalogue.entries.filter(e => e.category === 'settlement')) {
     const m = byId.get(e.id);
     assert.equal(m.approval.status, 'approved', e.id);
-    assert.equal(m.approval.scope, undefined, e.id + ' is scoped art and must never be a fallback');
+    // RC #39 (with #37): scoped art (e.g. the gatehouse concept) is in the catalogue for explicit bindings only and
+    // never in the fallback pool the atlas card and town header pick from.
+    if (m.approval.scope !== undefined) assert.ok(!art.lib.byCategory.settlement.some(x => x.id === e.id), e.id + ' is scoped art and must never be a fallback');
   }
   const src = readFileSync(new URL('../inspect-ui.js', import.meta.url), 'utf8');
   assert.ok(src.indexOf("api('/inspect?kind=") < src.indexOf('body.unshift(placeArt(v))'), 'art is added only after the server answered');

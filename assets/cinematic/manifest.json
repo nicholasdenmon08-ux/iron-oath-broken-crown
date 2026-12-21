@@ -982,6 +982,55 @@
    ],
    "placeholder": "#6e7678",
    "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:settlement:804055f56a5af2d5",
+   "category": "settlement",
+   "title": "Castle Delmont gatehouse (gothic_gatehouse_v3_00003_)",
+   "sha256": "804055f56a5af2d550cd608d7e77d9e5e79a53c6e90a456ea188efe638bc2a36",
+   "format": "png",
+   "dimensions": {
+    "width": 1024,
+    "height": 1024
+   },
+   "tags": {},
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios ComfyUI on RunPod, job comfy-20261221T050953Z-gothic_gatehouse_v3 (workflow sha256 e2d73ab7b1ffd765e1f71077ce5e29b3a72a9a7dd6ca79f7da5893a49a8b3492, seed 630118); record: coordination/gatehouse-arrival-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photorealistic architectural 3D reference of one isolated fortified Gothic gatehouse, seen from a 45 degree corner angle in two-point perspective, the front facade on the left and the full side wall receding on the right are both clearly visible. Pointed arch gate passage with a raised iron portcullis and dark oak doors, two flanking round towers with crenellated battlements and stone machicolations, arrow slits, buttresses, slate roofs. Weathered dark grey granite and natural grey stone blocks with irregular colour variation, rain streaks, soot, lichen and moss, chipped edges. No crosses, no religious symbols. Plain neutral light grey studio background, no landscape, no other buildings, no people, overcast daylight, entire building in frame, sharp detail.",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-21",
+    "batch": "gatehouse-arrival-2026-12-21",
+    "scope": "approved concept · stone pass pending",
+    "record": "coordination/gatehouse-arrival-approval.json"
+   },
+   "derivatives": [
+    {
+     "file": "derived/804055f56a5af2d550cd608d7e77d9e5e79a53c6e90a456ea188efe638bc2a36-320.jpg",
+     "width": 320,
+     "height": 320,
+     "sha256": "2ac061ee48b199591a0e80fb74a4617e40f63b6421188dbd70a46ea4926d950c",
+     "bytes": 20919
+    },
+    {
+     "file": "derived/804055f56a5af2d550cd608d7e77d9e5e79a53c6e90a456ea188efe638bc2a36-768.jpg",
+     "width": 768,
+     "height": 768,
+     "sha256": "38779cb86b3fd977d2644090e1f545f8b187321b09b8c531ef727cbc98b4ba79",
+     "bytes": 121972
+    }
+   ],
+   "placeholder": "#bdbcbb",
+   "syncedAt": "2026-12-21"
   }
  ],
  "assignments": {
@@ -1002,6 +1051,7 @@
    "region-5-p0-c0-f0-fort:forge": "cine:dialogue-background:a53fca8e62859f84"
   },
   "landscapes": {},
-  "events": {}
+  "events": {},
+  "arrivals": {}
  }
 }

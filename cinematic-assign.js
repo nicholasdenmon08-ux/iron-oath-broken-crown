@@ -12,6 +12,10 @@
 // - Everything else falls back deterministically by rendezvous hashing on a stable key (place id, venue key,
 //   region+season, chronicle event): the same key always gets the same picture, and adding new art only moves
 //   the keys the new art wins.
+// - Art approved with a recorded scope (approval.scope, e.g. "approved concept · stone pass pending") is reachable
+//   ONLY through an explicit assignment, never through a fallback pick, and its scope note travels with it so the
+//   UI shows it beside the picture. Arrival panels (assignments.arrivals: place id -> settlement art) are one such
+//   explicit binding: shown when the player is in the town itself, with the place's own illustration as fallback.
 // - Portraits are looked up by actor id only through a visibility predicate; without one the lookup fails closed.
 
 export const CATEGORIES = ['portrait', 'settlement', 'dialogue-background', 'landscape', 'historical'];
@@ -26,7 +30,7 @@ export const FORMATS = ['png', 'jpeg', 'webp'];
 // Nicholas delegated artwork approval to Rowan and Merlin (PR #3); he may still approve but is never required.
 export const AUTHORIZED_REVIEWERS = ['Nicholas', 'Rowan', 'Merlin'];
 export const STATUSES = ['approved', 'rejected', 'revoked'];
-export const ASSIGNMENT_KINDS = {actors: 'portrait', places: 'settlement', venues: 'dialogue-background', landscapes: 'landscape', events: 'historical'};
+export const ASSIGNMENT_KINDS = {actors: 'portrait', places: 'settlement', venues: 'dialogue-background', landscapes: 'landscape', events: 'historical', arrivals: 'settlement'};
 export const SCHEMA = 'iron-oath-cinematic/1';
 
 const SHA = /^[0-9a-f]{64}$/;
@@ -37,7 +41,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}/;
 const KEYPART = /^[A-Za-z0-9_.:-]{1,120}$/;
 
 export const entryId = (category, sha256) => `cine:${category}:${sha256.slice(0, 16)}`;
-export const emptyManifest = () => ({schema: SCHEMA, entries: [], assignments: {actors: {}, places: {}, venues: {}, landscapes: {}, events: {}}});
+export const emptyManifest = () => ({schema: SCHEMA, entries: [], assignments: {actors: {}, places: {}, venues: {}, landscapes: {}, events: {}, arrivals: {}}});
 export const restricted = e => !!(e?.subject?.minor || e?.subject?.concealed);
 
 // Tags each category may carry, with their allowed values (null = free stable key).
@@ -80,7 +84,10 @@ export function licenceProblems(l) {
 
 export const approvalProblems = a => !a || !STATUSES.includes(a.status) ? ['approval.status must be approved, rejected or revoked']
   : !AUTHORIZED_REVIEWERS.includes(a.by) ? [`approval.by must be an authorized reviewer (${AUTHORIZED_REVIEWERS.join(', ')})`]
-  : !DATE.test(a.date ?? '') ? ['approval needs a date'] : [];
+  : !DATE.test(a.date ?? '') ? ['approval needs a date']
+  : a.scope != null && !(nonEmpty(a.scope) && a.scope.length <= 120) ? ['approval.scope must be a short note (1-120 characters)'] : [];
+// Conditionally approved art (a recorded scope) is never picked by a fallback: only an explicit assignment shows it.
+export const scoped = e => e?.approval?.scope != null;
 
 const nonEmpty = s => typeof s === 'string' && s.trim().length > 0;
 
@@ -110,6 +117,8 @@ export function validateCinematicManifest(m) {
     if (e.original != null && (!ORIGINAL.test(e.original.file ?? '') || !e.original.file.startsWith(`originals/${e.sha256}.`))) bad('original mirror must be originals/<sha256>.<ext>');
     if (e.approval?.status === 'approved' && !(e.derivatives?.length || e.original)) bad('approved art needs at least one servable file');
     if (e.placeholder != null && !/^#[0-9a-f]{6}$/.test(e.placeholder)) bad('placeholder must be #rrggbb');
+    // optional focal point (0..1) for ArtFrame crops (art-frame.js): keeps the subject in view at any aspect
+    if (e.focal != null && !(typeof e.focal === 'object' && [e.focal.x, e.focal.y].every(v => typeof v === 'number' && v >= 0 && v <= 1) && Object.keys(e.focal).every(k => k === 'x' || k === 'y'))) bad('focal must be {x, y} with both in 0..1');
   }
   const a = m.assignments ?? {};
   for (const [kind, category] of Object.entries(ASSIGNMENT_KINDS)) {
@@ -157,7 +166,7 @@ export function stablePick(candidates, key) {
 // Index a validated manifest for lookups. Only approved entries take part.
 export function indexCinematic(m) {
   const byId = new Map(), byCategory = Object.fromEntries(CATEGORIES.map(c => [c, []]));
-  for (const e of m?.entries ?? []) if (e.approval?.status === 'approved') { byId.set(e.id, e); byCategory[e.category]?.push(e); }
+  for (const e of m?.entries ?? []) if (e.approval?.status === 'approved') { byId.set(e.id, e); if (!scoped(e)) byCategory[e.category]?.push(e); }
   const assignedPortraits = new Set(Object.values(m?.assignments?.actors ?? {}).flatMap(assignedIds));
   return {byId, byCategory, assignments: m?.assignments ?? {}, assignedPortraits};
 }
@@ -221,4 +230,10 @@ export function historicalIllustration(lib, event, {kingdom} = {}) {
   const eventType = EVENT_TYPES.includes(event.type) ? event.type : 'chronicle';
   return resolveAssigned(lib, event.id != null ? lib.assignments.events?.[`chronicle:${event.id}`] : null) ?? tiered(lib.byCategory.historical,
     [{eventType, kingdom}, {eventType}, {eventType: 'chronicle', kingdom}, {eventType: 'chronicle'}], `event:${eventType}:${event.id ?? ''}`, null, kingdom);
+}
+
+// The arrival panel explicitly bound to a place (assignments.arrivals), or null. No fallback: callers keep the
+// place's own settlement illustration when there is none.
+export function arrivalPanel(lib, placeId, {season} = {}) {
+  return typeof placeId === 'string' ? resolveAssigned(lib, lib.assignments.arrivals?.[placeId], season) : null;
 }

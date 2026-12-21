@@ -187,3 +187,17 @@ The live world has never been reset. At 19:05Z on 2026-12-20 it was on day 20, w
   - The walls were carried (stormed).
   - The strategic return shows 92 soldiers and the siege closed.
   - Images: `lane11-shots/20261221T1217Z-5dbb1bb/`, outside the repo.
+
+## Lane #37 2026-12-21: ArtFrame universal artwork holder + dark gatehouse preview (dev only, UNAPPROVED)
+- **Branch:** `art-37`, based on `art-9d` (ceb02d7). **Rollback:** revert the lane commits. The shared files are `settlement-client.js` (callers migrated), `cinematic-art.js` (serves `/art-frame.js` and carries `focal`), `cinematic-assign.js` (validates the optional `focal`) and `server.js` (one dev route).
+- **What it is:** `art-frame.js`, one holder for every kind of picture: portrait, conversation, avatar, settlement or banner, venue, encounter, historical, item and landmark. It handles aspect, fit, focal point, srcset, lazy loading, captions and a procedural fallback. Portraits fail closed. The town header, the arrival panel, the people list and the conversation portrait now use it. See `docs/art-frame.md`.
+- **Dark gate:** the presentation derivative is in Merlin's `Inbox/derivatives/gate3-v3-1-dark-presentation` and is UNAPPROVED. It is shown only through the dev-only `/dev/art-preview/` route (404 unless the switch is on) with `?artPreview=gate3-dark`. The bound pale gate is unchanged but **rejected for shipping**.
+
+## RC #39 2026-12-21: combined release candidate (integration only, not deployed)
+- **Branch:** `rc-candidate-39` from 041137a (live): `--no-ff` merges of qa-35, siege-11, lane-34d, atlas-art-36, art-37.
+  **Rollback:** 041137a. Excluded: encounters-12, pilot/figures branches, stage-9b-10b, hyper3d-38, tactical-30.
+- **Castle Delmont arrival:** the pale gatehouse binding (`assignments.arrivals`) is removed because Rowan rejected it for shipping;
+  the approved place illustration shows. ArtFrame and the dev-only `/dev/art-preview/` route stay. The scoped entry
+  stays in the manifest (never a fallback). A future Merlin sync with an `arrival` assignment would bind it again.
+- **Town header:** arrival → else `settlementArtFor()` (#36's shared picker), drawn through ArtFrame (#37). The atlas card
+  keeps #36's renderer. Cache keys: `settlement-client.js?v=55`, `cinematic-ui.js?v=4`, `inspect-ui.js?v=7`.

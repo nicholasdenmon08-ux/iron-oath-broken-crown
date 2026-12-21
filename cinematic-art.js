@@ -133,7 +133,7 @@ function safePath(root, file) {
 
 const publicEntry = (e, cap) => ({
   id: e.id, category: e.category, tags: e.tags ?? {}, width: e.dimensions.width, height: e.dimensions.height,
-  placeholder: e.placeholder ?? null, alt: e.title ?? '',
+  placeholder: e.placeholder ?? null, alt: e.title ?? '', ...(e.approval?.scope ? {note: e.approval.scope} : {}), ...(e.focal ? {focal: {x: e.focal.x, y: e.focal.y}} : {}),
   src: fileUrl(e.derivatives?.length ? e.derivatives.at(-1).file : e.original.file, cap),
   srcset: (e.derivatives ?? []).map(d => ({width: d.width, url: fileUrl(d.file, cap)}))
 });
@@ -169,11 +169,11 @@ export function createCinematicLibrary(options = {}) {
   // once after it with {world, viewer} (portraits by actor id). Without a context the portrait path is left alone.
   function route(req, res, ctx = null) {
     const raw = req.url ?? '', path = raw.split('?')[0];
-    if (!(path.startsWith('/cinematic/') || path === '/cinematic-ui.js' || path === '/cinematic-assign.js')) return false;
+    if (!(path.startsWith('/cinematic/') || path === '/cinematic-ui.js' || path === '/cinematic-assign.js' || path === '/art-frame.js')) return false;
     if (path.startsWith('/cinematic/portrait/') && !ctx) return false;
     if (req.method !== 'GET' && req.method !== 'HEAD') { send(res, 405, {Allow: 'GET, HEAD', 'Content-Type': 'application/json'}, JSON.stringify({error: 'read only'})); return true; }
     const head = req.method === 'HEAD';
-    if (path === '/cinematic-ui.js' || path === '/cinematic-assign.js') {
+    if (path === '/cinematic-ui.js' || path === '/cinematic-assign.js' || path === '/art-frame.js') {
       send(res, 200, {'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache'}, readFileSync(join(repoDir, path.slice(1))), head); return true;
     }
     if (path === '/cinematic/manifest.json') {

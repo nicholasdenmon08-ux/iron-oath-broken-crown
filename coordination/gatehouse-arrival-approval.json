@@ -1,0 +1,26 @@
+{
+ "schema": "iron-oath-art-approval-record/1",
+ "asset": "gothic_gatehouse_v3_00003_.png",
+ "sha256": "804055f56a5af2d550cd608d7e77d9e5e79a53c6e90a456ea188efe638bc2a36",
+ "use": "Castle Delmont (region-5-p0-c0-f0-fort) arrival panel: a 2D illustration in the town header, labelled. Not an explorable level, not a 3D model.",
+ "approvedBy": "Nicholas (director)",
+ "approval": "Gatehouse concepts approved aesthetically, with a requested materials change (darker, weathered grey stone) still outstanding.",
+ "scopeShownInGame": "approved concept · stone pass pending",
+ "date": "2026-12-21",
+ "sources": [
+  {"role": "director approval (Nicholas)", "url": "https://github.com/nicholasdenmon08-ux/iron-oath-dev-mailbox/issues/14#issuecomment-7902172329"},
+  {"role": "Rowan: v3 gate accepted as an evaluation reference; darker stone pass still required", "url": "https://github.com/nicholasdenmon08-ux/iron-oath-dev-mailbox/issues/14#issuecomment-7902750462"},
+  {"role": "Rowan: use the approved gatehouse for a settlement arrival or scene panel", "url": "https://github.com/nicholasdenmon08-ux/iron-oath-dev-mailbox/issues/14#issuecomment-7914534766"}
+ ],
+ "notApproved": "The Delmont knight concepts are NOT bound anywhere in the game (evaluation reference only; tabard is per pale, canon is per fess). No 3D conversion is implied.",
+ "provenance": {
+  "job": "comfy-20261221T050953Z-gothic_gatehouse_v3 (Merlin Studios ComfyUI on RunPod)",
+  "jobCreated": "2026-12-21T05:09:53Z",
+  "workflowSha256": "e2d73ab7b1ffd765e1f71077ce5e29b3a72a9a7dd6ca79f7da5893a49a8b3492",
+  "generator": "flux1-schnell-fp8.safetensors",
+  "seed": 630118,
+  "jobLicenceField": "none: JOB.json and workflow.json record the checkpoint, not a licence",
+  "licence": "Apache-2.0, from the project's existing rights record for this exact checkpoint (coordination/portrait-proposals.json rightsRecord; docs/development-ledger.md model allowlist)"
+ },
+ "recordedBy": "Claude (records the human decision; Claude does not approve art)"
+}
