@@ -16,8 +16,14 @@
 # When the job ends, fails or is interrupted, its whole group is terminated and any tagged process that escaped
 # the group (e.g. a browser launched detached) is swept by scripts/orphans.sh --tagged-only. Mark a server you
 # deliberately start for later use with IRON_OATH_KEEP=1.
+# Fairness: a job waiting longer than HEAVY_AGE_PROMOTE seconds (default 2700) is promoted to priority, so the
+# non-FIFO lock cannot starve it; after HEAVY_RELAX_AFTER seconds of unhealthy conditions (default 1800) the
+# memory floor relaxes to HEAVY_MIN_FREE_FLOOR % (default 15), logged, so outside memory use cannot freeze the queue.
+# Stale locks: shlock reclaims a lock whose pid is dead; a live pid that is not a heavy.sh process (pid reuse) is
+# also treated as stale, logged, and reclaimed. A live heavy.sh holder is never displaced.
 LOCK=${HEAVY_LOCK:-/tmp/iron-oath-heavy.lock}; LOG=${HEAVY_LOG:-/tmp/iron-oath-heavy.log}; PRIO=${HEAVY_PRIO:-/tmp/iron-oath-heavy.prio}
-MAX=${HEAVY_MAX_LOAD:-8}; MINFREE=${HEAVY_MIN_FREE:-25}
+MAX=${HEAVY_MAX_LOAD:-8}; MINFREE=${HEAVY_MIN_FREE:-25}; FLOOR=${HEAVY_MIN_FREE_FLOOR:-15}
+AGE=${HEAVY_AGE_PROMOTE:-2700}; RELAX=${HEAVY_RELAX_AFTER:-1800}; promoted=0; relaxed=0
 HERE=${0:A:h}; label=${HEAVY_LABEL:-$1}; waited=0; job=0; holding=0
 prio_waiting() { local f; for f in $PRIO.*(N); do kill -0 ${f##*.} 2>/dev/null && return 0; rm -f $f; done; return 1; }
 free_pct() { memory_pressure 2>/dev/null | awk -F': ' '/free percentage/{gsub("%","",$2); print int($2)}'; }
@@ -33,8 +39,22 @@ cleanup() {
 }
 trap cleanup EXIT; trap 'exit 130' INT; trap 'exit 143' TERM HUP
 if [[ ${HEAVY_PRIORITY:-0} == 1 ]]; then touch $PRIO.$$; label="[priority] $label"; fi
+stale_lock() { # the recorded holder is alive but is not a heavy.sh process: a reused pid
+  local h; h=$(cat $LOCK 2>/dev/null) || return 1; [[ -n $h ]] || return 1
+  kill -0 $h 2>/dev/null || return 1                    # dead holders are reclaimed by shlock itself
+  [[ $(ps -o command= -p $h 2>/dev/null) == *heavy.sh* ]] && return 1
+  echo "$(date -u +%FT%TZ) reclaimed stale lock: pid $h is not a heavy.sh job" >> $LOG; rm -f $LOCK; return 0
+}
 deferred=0
 while true; do
+  stale_lock
+  if (( !promoted && waited >= AGE )) && [[ ${HEAVY_PRIORITY:-0} != 1 ]]; then
+    promoted=1; HEAVY_PRIORITY=1; touch $PRIO.$$; label="[aged] $label"
+    echo "$(date -u +%FT%TZ) promoted pid $$ to priority after ${waited}s: $label" >> $LOG
+  fi
+  if (( !relaxed && waited >= RELAX && MINFREE > FLOOR )); then
+    relaxed=1; echo "$(date -u +%FT%TZ) relaxed memory floor ${MINFREE}%->${FLOOR}% for pid $$ after ${waited}s: $label" >> $LOG; MINFREE=$FLOOR
+  fi
   if { [[ ${HEAVY_PRIORITY:-0} == 1 ]] || ! prio_waiting; } && healthy && shlock -p $$ -f $LOCK; then
     holding=1
     healthy && break                                    # still healthy: start
