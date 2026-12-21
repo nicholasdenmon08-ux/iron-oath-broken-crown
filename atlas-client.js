@@ -1581,7 +1581,7 @@ export async function mountAtlas(ctx) {
   // Meaningful zoom levels: continent (realms and great movements), kingdoms (borders, provinces, every
   // party on the roads, city names) and local (lesser settlement names, today's legs). Names are HTML labels
   // for the settlements in view, so no glyph server is needed; arrangeLabels places them without overlap.
-  let baseZoom = null;
+  let baseZoom = null, namesRetry = null, namesTries = 0;
   function applyZoomBand() {
     const z = map.getZoom(), band = zoomBand(z, baseZoom ?? 2.3);
     const bandChanged = host.dataset.zoomBand !== band;
@@ -1589,8 +1589,10 @@ export async function mountAtlas(ctx) {
     const wanted = new Set(), b = map.getBounds(), inView = [];
     // a name only where its symbol was actually placed (collision may hide a lesser place's symbol)
     let placed = null; try { if (map.getLayer('settlementArt')) placed = new Set(map.queryRenderedFeatures({layers: ['settlementArt']}).map(f => f.properties.id)); } catch {}
+    let stale = 0;
     for (const q of mapData.settlements ?? []) {
-      if (!rankVisible(q.rank ?? 5, z - (phone() ? .4 : 0), baseZoom ?? 2.3) || (placed && placed.size && !placed.has(q.id))) continue;
+      if (!rankVisible(q.rank ?? 5, z - (phone() ? .4 : 0), baseZoom ?? 2.3)) continue;
+      if (placed && placed.size && !placed.has(q.id)) { stale++; continue; }
       const c = coord(q.mapX ?? q.x, q.mapY ?? q.y);
       if (c[0] > b.getWest() && c[0] < b.getEast() && c[1] > b.getSouth() && c[1] < b.getNorth()) inView.push([q.rank ?? 9, q, c]);
     }
@@ -1603,6 +1605,9 @@ export async function mountAtlas(ctx) {
       nameLabels.set(q.id, m);
     });
     for (const [id, m] of nameLabels) if (!wanted.has(id)) { m.remove(); nameLabels.delete(id); }
+    // the placed symbols still belong to the previous view (a slow phone after a jump): look again shortly, a few times
+    clearTimeout(namesRetry);
+    if (placed?.size && !wanted.size && stale && namesTries < 8) { namesTries++; namesRetry = setTimeout(applyZoomBand, 500); } else if (wanted.size) namesTries = 0;
     if (bandChanged && live) renderActivity(live); else { if (live) renderPeople(); arrangeLabels(); }
   }
   let settleTimer = null;
@@ -1610,7 +1615,7 @@ export async function mountAtlas(ctx) {
   // ...and once more when the map is idle: on a slow phone 450 ms can still see the previous view's symbols, which
   // left a new view with no names at all (lane #31 verification batch)
   let idleCheck = false;
-  map.on('moveend', () => { applyZoomBand(); clearTimeout(settleTimer); settleTimer = setTimeout(applyZoomBand, 450); if (!idleCheck) { idleCheck = true; map.once('idle', () => { idleCheck = false; applyZoomBand(); }); } }); applyZoomBand();
+  map.on('moveend', () => { namesTries = 0; applyZoomBand(); clearTimeout(settleTimer); settleTimer = setTimeout(applyZoomBand, 450); if (!idleCheck) { idleCheck = true; map.once('idle', () => { idleCheck = false; applyZoomBand(); }); } }); applyZoomBand();
   // Moving parties glide along today's leg (once a second; nothing runs while the atlas is hidden).
   const animator = setInterval(() => {
     if (!host.isConnected) return; // detached between a page rebuild and attach(): skip, never tear down
