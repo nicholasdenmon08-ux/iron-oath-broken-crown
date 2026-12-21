@@ -180,19 +180,24 @@ function coverage(codes, cols, rows, match, r) {
   }
   return g;
 }
-export function groundPixels(codes, cols, rows, season = null, {scale = 3, light = null} = {}) {
-  const W = cols * scale, H = rows * scale, ground = new Uint8ClampedArray(W * H * 4), veil = new Uint8ClampedArray(W * H * 4);
-  const wash = SEASON_WASH[season];
-  // sharp classes (land, snow caps, the seasonal wash) and soft, region-wide weather classes
+// The class coverages of one grid (sharp: land, snow caps, the seasonal wash; soft: region-wide weather).
+export function groundPrep(codes, cols, rows) {
   const L = coverage(codes, cols, rows, c => c > 0, 0), CAP = coverage(codes, cols, rows, c => c === 1, 1), WASH = coverage(codes, cols, rows, c => c === 7, 0);
   const SNOW = coverage(codes, cols, rows, c => c === 2, 2), MUD = coverage(codes, cols, rows, c => c === 3, 2), DRY = coverage(codes, cols, rows, c => c === 4, 2), FOG = coverage(codes, cols, rows, c => c === 5, 3), FROST = coverage(codes, cols, rows, c => c === 6, 2);
   const busy = new Uint8Array(cols * rows); for (let k = 0; k < busy.length; k++) busy[k] = (CAP[k] || SNOW[k] > .002 || MUD[k] > .002 || DRY[k] > .002 || FOG[k] > .002 || FROST[k] > .002 || (L[k] && !WASH[k])) ? 1 : 0;
+  return {L, CAP, WASH, SNOW, MUD, DRY, FOG, FROST, busy};
+}
+// `out` (buffers and prep) and `from`/`to` (output rows) let the caller draw it a band at a time in idle time.
+export function groundPixels(codes, cols, rows, season = null, {scale = 3, light = null, out = null, from = 0, to = rows * scale} = {}) {
+  const W = cols * scale, H = rows * scale, ground = out?.ground ?? new Uint8ClampedArray(W * H * 4), veil = out?.veil ?? new Uint8ClampedArray(W * H * 4);
+  const wash = SEASON_WASH[season];
+  const {L, CAP, WASH, SNOW, MUD, DRY, FOG, FROST, busy} = out?.prep ?? groundPrep(codes, cols, rows);
   const idx = (i, j) => (j < 0 ? 0 : j >= rows ? rows - 1 : j) * cols + (i < 0 ? 0 : i >= cols ? cols - 1 : i);
   const bil = (g, a0, b0, fu, fv) => (g[idx(a0, b0)] * (1 - fu) + g[idx(a0 + 1, b0)] * fu) * (1 - fv) + (g[idx(a0, b0 + 1)] * (1 - fu) + g[idx(a0 + 1, b0 + 1)] * fu) * fv;
   // "over" compositing into a non-premultiplied RGBA buffer
   const over = (buf, k, c, a) => { if (a <= .004) return; a = Math.min(1, a); const A = buf[k + 3] / 255, o = A + a * (1 - A);
     for (let q = 0; q < 3; q++) buf[k + q] = (c[q] * a + buf[k + q] * A * (1 - a)) / o; buf[k + 3] = o * 255; };
-  for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) {
+  for (let Y = from; Y < Math.min(H, to); Y++) for (let X = 0; X < W; X++) {
     const u = (X + .5) / scale, v = (Y + .5) / scale, i0 = Math.floor(u - .5), j0 = Math.floor(v - .5);
     const k00 = idx(i0, j0), k10 = idx(i0 + 1, j0), k01 = idx(i0, j0 + 1), k11 = idx(i0 + 1, j0 + 1);
     if (!(L[k00] || L[k10] || L[k01] || L[k11])) continue; // open sea
@@ -222,7 +227,8 @@ export function groundPixels(codes, cols, rows, season = null, {scale = 3, light
     }
     if (fog > 0) over(veil, k, WEATHER_VEIL.fog, fog * (.16 + .34 * smooth(.2, .9, vnoise(u / 2.6, v / 2.6) * .65 + vnoise(u / .9 + 5, v / .9) * .35)));
     if (snow > 0) { let n = Math.imul(X, 2654435761) ^ Math.imul(Y, 40503); n = ((n ^ (n >>> 15)) >>> 0) % 1000; over(veil, k, WEATHER_VEIL.snow, snow * (n < 12 ? .7 : .06)); }
-    if (land < 1) { ground[k + 3] *= land; veil[k + 3] *= land; } // feather into the sea
+    if (light?.sea?.[Y * W + X]) { ground[k + 3] = 0; veil[k + 3] = 0; } // the painted coastline, when we have it
+    else if (land < 1) { ground[k + 3] *= land; veil[k + 3] *= land; } // feather into the sea
   }
   return {width: W, height: H, ground, veil};
 }
@@ -863,7 +869,8 @@ export async function mountAtlas(ctx) {
       const img = new Image(); img.src = rasterUrl; await img.decode();
       const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(img, 0, 0, W, H);
       const d = g.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H);
-      for (let i = 0, j = 0; j < out.length; i += 4, j++) out[j] = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11;
+      const sea = out.sea = new Uint8Array(W * H); // the painted coast (finer than the 1-league grid): teal water: blue and green both well above red
+      for (let i = 0, j = 0; j < out.length; i += 4, j++) { out[j] = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; sea[j] = d[i + 2] > d[i] + 12 && d[i + 2] >= d[i + 1] - 6 && d[i + 1] > d[i] + 14 ? 1 : 0; }
       return out;
     } catch { return null; }
   })()).get(W);
@@ -874,16 +881,23 @@ export async function mountAtlas(ctx) {
     await new Promise(r => setTimeout(r, 0)); // after the first paint, never in its way
     const light = await terrainLight(cols * scale, rows * scale);
     if (job !== seasonJob) return;
-    const t0 = performance.now(), out = groundPixels(decodeGrid(data, cols * rows), cols, rows, sz.season, {scale, light});
+    // a band of rows per idle slice, so no single task blocks input (the whole pass is ~150-250 ms on a slow device)
+    const codes = decodeGrid(data, cols * rows), W = cols * scale, H = rows * scale, out = {ground: new Uint8ClampedArray(W * H * 4), veil: new Uint8ClampedArray(W * H * 4), prep: groundPrep(codes, cols, rows), width: W, height: H};
+    const idle = globalThis.requestIdleCallback ?? (f => setTimeout(() => f({timeRemaining: () => 8}), 16));
+    let busy = 0, longest = 0;
+    for (let y = 0; y < H; y += 24) {
+      const t = await new Promise(r => idle(r, {timeout: 400})); if (job !== seasonJob) return; void t;
+      const t1 = performance.now(); groundPixels(codes, cols, rows, sz.season, {scale, light, out, from: y, to: y + 24}); const d = performance.now() - t1; busy += d; longest = Math.max(longest, d);
+    }
     const urlOf = px => { const c = document.createElement('canvas'); c.width = out.width; c.height = out.height; const g = c.getContext('2d'), im = g.createImageData(out.width, out.height); im.data.set(px); g.putImageData(im, 0, 0); return c.toDataURL('image/png'); };
     const url = urlOf(out.ground), veil = urlOf(out.veil);
-    globalThis.__ioAtlasGround = {ms: Math.round(performance.now() - t0), size: [out.width, out.height], relief: !!light};
+    globalThis.__ioAtlasGround = {ms: Math.round(busy), longestMs: Math.round(longest), size: [out.width, out.height], relief: !!light};
     if (map.getSource('seasonTint')) map.getSource('seasonTint').updateImage({url, coordinates: ATLAS_EXTENT});
-    else { map.addSource('seasonTint', {type: 'image', url, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'seasonTint', type: 'raster', source: 'seasonTint', layout: {visibility: layerState.seasons ? 'visible' : 'none'}, paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': .92}}, map.getLayer('coastSurf') ? 'coastSurf' : 'provinceBorders'); }
-    // the weather veil: present at the continent and kingdom zooms, a faint hint up close (the 3D scenes carry it there)
+    else { map.addSource('seasonTint', {type: 'image', url, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'seasonTint', type: 'raster', source: 'seasonTint', layout: {visibility: layerState.seasons ? 'visible' : 'none'}, paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], (baseZoom ?? 2.3) + 3, .92, (baseZoom ?? 2.3) + 4.2, .45]}}, map.getLayer('coastSurf') ? 'coastSurf' : 'provinceBorders'); } // softer up close, where its 3-per-league cells would show at the coast
+    // the weather veil: at the continent zoom, gone by the kingdom zoom (magnified streaks read as scratches; the 3D scenes carry weather up close)
     const B = baseZoom ?? 2.3;
     if (map.getSource('weatherVeil')) map.getSource('weatherVeil').updateImage({url: veil, coordinates: ATLAS_EXTENT});
-    else { map.addSource('weatherVeil', {type: 'image', url: veil, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'weatherVeil', type: 'raster', source: 'weatherVeil', layout: {visibility: layerState.weather ? 'visible' : 'none'}, paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], B + 2.2, .9, B + 3.6, .2]}}, 'provinceBorders'); }
+    else { map.addSource('weatherVeil', {type: 'image', url: veil, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'weatherVeil', type: 'raster', source: 'weatherVeil', layout: {visibility: layerState.weather ? 'visible' : 'none'}, paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], B + 1, .9, B + 2.1, 0]}}, 'provinceBorders'); }
   }
   function destinationActions(item) {
     const to = item.to ?? item.destination; if (!to) return [];
