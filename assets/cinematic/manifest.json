@@ -494,12 +494,513 @@
    ],
    "placeholder": "#3b3c38",
    "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:portrait:712226f76b4f05e1",
+   "category": "portrait",
+   "title": "Anselm Vosper (Townsperson)",
+   "sha256": "712226f76b4f05e15391a7f33637abf73d2c268f88363c720389ab7e9f8eea9f",
+   "format": "png",
+   "dimensions": {
+    "width": 768,
+    "height": 1024
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "pool": false,
+    "age": "adult",
+    "sex": "male"
+   },
+   "subject": {
+    "named": true
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/people/middle_aged/0547_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, artisan from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/712226f76b4f05e15391a7f33637abf73d2c268f88363c720389ab7e9f8eea9f-320.jpg",
+     "width": 320,
+     "height": 426,
+     "sha256": "0d91880e408ccc19678dd7f6dd96e7a08ff6c6e20425032a3fb18d458cc51e5f",
+     "bytes": 40608
+    }
+   ],
+   "placeholder": "#4f4336",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:portrait:286e307ff8098125",
+   "category": "portrait",
+   "title": "Lord Delmont (Lord of Castle Delmont)",
+   "sha256": "286e307ff8098125005fceec22ac48eaaf5371d1e1c62fc2e11e297c53dc1d4b",
+   "format": "png",
+   "dimensions": {
+    "width": 768,
+    "height": 1024
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "pool": false,
+    "age": "adult",
+    "sex": "male"
+   },
+   "subject": {
+    "named": true
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/people/middle_aged/0583_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, noble from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/286e307ff8098125005fceec22ac48eaaf5371d1e1c62fc2e11e297c53dc1d4b-320.jpg",
+     "width": 320,
+     "height": 426,
+     "sha256": "4f586082efdea34422396173e20028b4d3fbf5b91b879b9128746214876fbfc5",
+     "bytes": 31057
+    }
+   ],
+   "placeholder": "#463935",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:portrait:1e0be15db1e726ac",
+   "category": "portrait",
+   "title": "Ser Aldric McCray (Protector of Delmont’s Realm)",
+   "sha256": "1e0be15db1e726ac47e0255735d442cae0341dc56846d3c83ffce2d9d71ea339",
+   "format": "png",
+   "dimensions": {
+    "width": 768,
+    "height": 1024
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "pool": false,
+    "age": "adult",
+    "sex": "male"
+   },
+   "subject": {
+    "named": true
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/people/middle_aged/0535_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, knight from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/1e0be15db1e726ac47e0255735d442cae0341dc56846d3c83ffce2d9d71ea339-320.jpg",
+     "width": 320,
+     "height": 426,
+     "sha256": "bf08c2534d878baf64495b0e9d945fc45989f11f35ee84346d17a786974717d0",
+     "bytes": 39537
+    }
+   ],
+   "placeholder": "#493c31",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:portrait:18eabbb16fd34f58",
+   "category": "portrait",
+   "title": "Lady Eve the Seducer (Courtier of Lord Delmont)",
+   "sha256": "18eabbb16fd34f58906fefef9013326b6624953c342787564c2c4df34e6e5efa",
+   "format": "png",
+   "dimensions": {
+    "width": 768,
+    "height": 1024
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "pool": false,
+    "age": "adult",
+    "sex": "female"
+   },
+   "subject": {
+    "named": true
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/people/young_adult/0577_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photoreal cinematic medieval character portrait, young adult woman, noble from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/18eabbb16fd34f58906fefef9013326b6624953c342787564c2c4df34e6e5efa-320.jpg",
+     "width": 320,
+     "height": 426,
+     "sha256": "5a4c2f77b0ef83a9e64e4be50f0c6f4571331bfc10496eeb8e8568dd13bbab2f",
+     "bytes": 29223
+    }
+   ],
+   "placeholder": "#6a6052",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:portrait:7eb8e90f3aee0669",
+   "category": "portrait",
+   "title": "Sir Adam the Running (Courtier of Lord Delmont)",
+   "sha256": "7eb8e90f3aee066982defa7d654eae161a9261e0b87ee0fabd2969ed8fad3684",
+   "format": "png",
+   "dimensions": {
+    "width": 768,
+    "height": 1024
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "pool": false,
+    "age": "adult",
+    "sex": "male"
+   },
+   "subject": {
+    "named": true
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/people/middle_aged/0582_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, noble from western Atlantic coast, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/7eb8e90f3aee066982defa7d654eae161a9261e0b87ee0fabd2969ed8fad3684-320.jpg",
+     "width": 320,
+     "height": 426,
+     "sha256": "010c4438bf1f2f9a1fe808e352af55fba527e8b636a6cfa2fe26ebe3f722d630",
+     "bytes": 33760
+    }
+   ],
+   "placeholder": "#524b45",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:portrait:282f8f013fdb4b93",
+   "category": "portrait",
+   "title": "Sir Russel the Womanizer (Courtier of Lord Delmont)",
+   "sha256": "282f8f013fdb4b934723a8a03396eefe7a0ce85c2879d4d66602f93487807cac",
+   "format": "png",
+   "dimensions": {
+    "width": 768,
+    "height": 1024
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "pool": false,
+    "age": "adult",
+    "sex": "male"
+   },
+   "subject": {
+    "named": true
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/people/middle_aged/0463_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photoreal cinematic medieval character portrait, middle aged man, noble from alpine highlands, individual distinct facial features, natural skin, historically plausible clothing, head and shoulders, neutral background, no text, no border",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/282f8f013fdb4b934723a8a03396eefe7a0ce85c2879d4d66602f93487807cac-320.jpg",
+     "width": 320,
+     "height": 426,
+     "sha256": "7407df39f3b9f5631b268af7c0ad03e7b17b20e08aa404c36719d7c805ddfe30",
+     "bytes": 37040
+    }
+   ],
+   "placeholder": "#392b22",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:dialogue-background:c04b376a4028c25d",
+   "category": "dialogue-background",
+   "title": "Cinematic photorealistic medieval fantasy royal council chamber, overcast afternoon, authentic materials, atmospheric na",
+   "sha256": "c04b376a4028c25dd3efa4dee57ba19b9d64485340198922ceec0200fe0e2886",
+   "format": "png",
+   "dimensions": {
+    "width": 1024,
+    "height": 1024
+   },
+   "tags": {
+    "venue": "council"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/alpha/033_royal_council_chamber_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Cinematic photorealistic medieval fantasy royal council chamber, overcast afternoon, authentic materials, atmospheric natural light, grounded Iron Oath visual world, no text, no watermark",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/c04b376a4028c25dd3efa4dee57ba19b9d64485340198922ceec0200fe0e2886-320.jpg",
+     "width": 320,
+     "height": 320,
+     "sha256": "6bfbdbee85088cc97a131a3119c205ada3ca5ebb10fd5950516982ab73cd85f1",
+     "bytes": 32013
+    },
+    {
+     "file": "derived/c04b376a4028c25dd3efa4dee57ba19b9d64485340198922ceec0200fe0e2886-768.jpg",
+     "width": 768,
+     "height": 768,
+     "sha256": "f083261f0cce343d6a2b7604e397b0ca6e29837aa292dc1470792c46bc476475",
+     "bytes": 156106
+    }
+   ],
+   "placeholder": "#3a3c36",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:dialogue-background:845c61bb4853bfa8",
+   "category": "dialogue-background",
+   "title": "Photorealistic cinematic medieval world, military camp, western Atlantic coast with granite architecture, rainy overcast",
+   "sha256": "845c61bb4853bfa80ba19af1ef43140f308be512c8027f83f39493e52aa07301",
+   "format": "png",
+   "dimensions": {
+    "width": 1344,
+    "height": 768
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "venue": "camp"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/mass/environment_variant/0755_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photorealistic cinematic medieval world, military camp, western Atlantic coast with granite architecture, rainy overcast, wide establishing shot, coherent architecture, grounded geography, natural atmosphere. Unmarked clean image, no letters, no typography, no logos, no borders.",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/845c61bb4853bfa80ba19af1ef43140f308be512c8027f83f39493e52aa07301-320.jpg",
+     "width": 320,
+     "height": 183,
+     "sha256": "67d45270430968b686d2f0690081d8a8cf7324cd5401b4a5abad531820ae3074",
+     "bytes": 16333
+    },
+    {
+     "file": "derived/845c61bb4853bfa80ba19af1ef43140f308be512c8027f83f39493e52aa07301-768.jpg",
+     "width": 768,
+     "height": 439,
+     "sha256": "da3359be2bb0c0813a222957973be4579fd84d4e74ba8f102785e999789a49bd",
+     "bytes": 73741
+    }
+   ],
+   "placeholder": "#849295",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:settlement:9c0738a416f925fc",
+   "category": "settlement",
+   "title": "Photorealistic cinematic medieval world, fortress exterior, western Atlantic coast with granite architecture, natural da",
+   "sha256": "9c0738a416f925fc6f97c4decddfdaa09d210c61fa3d2cddc9d3a30a6b0e3a79",
+   "format": "png",
+   "dimensions": {
+    "width": 1344,
+    "height": 768
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "terrain": "coast",
+    "placeType": "fortress"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/mass/environment/0080_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photorealistic cinematic medieval world, fortress exterior, western Atlantic coast with granite architecture, natural daylight, wide establishing shot, coherent architecture, grounded geography, natural atmosphere. Unmarked clean image, no letters, no typography, no logos, no borders.",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/9c0738a416f925fc6f97c4decddfdaa09d210c61fa3d2cddc9d3a30a6b0e3a79-320.jpg",
+     "width": 320,
+     "height": 183,
+     "sha256": "d16ab741d51cd6b1fd47c20abda863fb73b3655d66a4db02fc2e9393d3b39c84",
+     "bytes": 25722
+    },
+    {
+     "file": "derived/9c0738a416f925fc6f97c4decddfdaa09d210c61fa3d2cddc9d3a30a6b0e3a79-768.jpg",
+     "width": 768,
+     "height": 439,
+     "sha256": "7ca8d33669e79c72099355620378abc8adc30c78e28c5e722d9c04f8721525e2",
+     "bytes": 123443
+    }
+   ],
+   "placeholder": "#918970",
+   "syncedAt": "2026-12-20"
+  },
+  {
+   "id": "cine:dialogue-background:a53fca8e62859f84",
+   "category": "dialogue-background",
+   "title": "Photorealistic cinematic medieval world, smithy, western Atlantic coast with granite architecture, rainy overcast, wide ",
+   "sha256": "a53fca8e62859f84cb9192f8e2be789cf0f5cfbb9f3e4aa41260c5a67f8c8ba2",
+   "format": "png",
+   "dimensions": {
+    "width": 1344,
+    "height": 768
+   },
+   "tags": {
+    "kingdom": "Westmark",
+    "venue": "forge"
+   },
+   "provenance": {
+    "method": "ai-generated",
+    "source": "Merlin Studios RunPod collection (Inbox/RunPod/art/mass/environment_variant/0743_00001_.png), catalogued in runpod-review.json; approval: coordination/imported-collection-approval.json",
+    "generator": "flux1-schnell-fp8.safetensors",
+    "prompt": "Photorealistic cinematic medieval world, smithy, western Atlantic coast with granite architecture, rainy overcast, wide establishing shot, coherent architecture, grounded geography, natural atmosphere. Unmarked clean image, no letters, no typography, no logos, no borders.",
+    "deliveredBy": "Merlin Studios"
+   },
+   "licence": {
+    "name": "Apache-2.0",
+    "commercialUse": true
+   },
+   "approval": {
+    "status": "approved",
+    "by": "Nicholas",
+    "date": "2026-12-20",
+    "batch": "imported-collection-2026-12-20"
+   },
+   "derivatives": [
+    {
+     "file": "derived/a53fca8e62859f84cb9192f8e2be789cf0f5cfbb9f3e4aa41260c5a67f8c8ba2-320.jpg",
+     "width": 320,
+     "height": 183,
+     "sha256": "3e3cfa7e7683f00f0d9781595bca0f6cc8c0320369541787715d7f7d7078ec68",
+     "bytes": 21320
+    },
+    {
+     "file": "derived/a53fca8e62859f84cb9192f8e2be789cf0f5cfbb9f3e4aa41260c5a67f8c8ba2-768.jpg",
+     "width": 768,
+     "height": 439,
+     "sha256": "f3efa679f7218256c033fcdcb9c5df889f2e6aa63f492e8cd47b49c32eb8709c",
+     "bytes": 105615
+    }
+   ],
+   "placeholder": "#6e7678",
+   "syncedAt": "2026-12-20"
   }
  ],
  "assignments": {
-  "actors": {},
-  "places": {},
-  "venues": {},
+  "actors": {
+   "npc-5-73": "cine:portrait:712226f76b4f05e1",
+   "delmont": "cine:portrait:286e307ff8098125",
+   "mccray": "cine:portrait:1e0be15db1e726ac",
+   "npc-5-4": "cine:portrait:18eabbb16fd34f58",
+   "npc-5-3": "cine:portrait:7eb8e90f3aee0669",
+   "npc-5-2": "cine:portrait:282f8f013fdb4b93"
+  },
+  "places": {
+   "region-5-p0-c0-f0-fort": "cine:settlement:9c0738a416f925fc"
+  },
+  "venues": {
+   "region-5-p0-c0-f0-fort:council": "cine:dialogue-background:c04b376a4028c25d",
+   "region-5-p0-c0-f0-fort:camp": "cine:dialogue-background:845c61bb4853bfa8",
+   "region-5-p0-c0-f0-fort:forge": "cine:dialogue-background:a53fca8e62859f84"
+  },
   "landscapes": {},
   "events": {}
  }

@@ -67,7 +67,7 @@ function movementActions(v, run) {
   const m = v.movement; if (!m) return [];
   const a = (label, body, extra = {}) => ({label, run: () => run('/army', body), ...extra});
   return [m.canTurnBack && a('Turn back from the journey', {action: 'turn-back'}),
-    m.canCancel && {label: 'Halt and make camp', run: async () => { await run('/army', {action: 'cancel'}); await run('/army', {action: 'encamp'}).catch(() => {}); }},
+    m.canCancel && {label: 'Halt and make camp', run: async () => { await run('/army', {action: 'cancel'}); try { await run('/army', {action: 'encamp'}); } catch (e) { window.ioToast?.('The march is halted. The army could not make camp here: ' + e.message, {error: true}); } }},
     m.canEncamp && a('Make camp here', {action: 'encamp'}), m.canExplore && !m.camp && a('Leave the army in camp', {action: 'explore'}),
     m.canRejoin && a('Return to the army', {action: 'rejoin'}), m.canResume && a('Resume the campaign: ' + m.resumeTo.name, {action: 'resume'}, {primary: true})].filter(Boolean);
 }

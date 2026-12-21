@@ -160,7 +160,7 @@ function makeRouter(water) {
   const E = elevGrid(), g = new Float64Array(N), from = new Int32Array(N), stamp = new Uint32Array(N), closed = new Uint32Array(N), used = new Uint8Array(N);
   let gen = 0;
   const cellCost = k => { const h = E[k]; if (h === 0) return Infinity; return 1 + (h > 1500 ? 1.6 : 0) + (h > 2200 ? 4 : 0); };
-  function route(a, b, cls) {
+  function route(a, b, cls, {share = true} = {}) {
     const ax = clamp(Math.round(a[0]), 0, W), ay = clamp(Math.round(a[1]), 0, H), bx = clamp(Math.round(b[0]), 0, W), by = clamp(Math.round(b[1]), 0, H);
     const start = idx(ax, ay), goal = idx(bx, by), rank = RANK[cls];
     gen++; const heap = new Heap(); g[start] = 0; stamp[start] = gen; from[start] = -1; heap.push(start, 0);
@@ -179,9 +179,9 @@ function makeRouter(water) {
         let c = dist * (Math.min(base, 9) + slope * slope * (rank >= 2 ? 2.2 : 1.4));
         if (Math.abs(dx) === 2 || Math.abs(dy) === 2) { const mid = idx(x + Math.sign(dx), y + Math.sign(dy)); if (E[mid] === 0) continue; }
         const wv = water[q]; if (wv > 0 && water[k] === 0) c += wv >= 99 ? 400 : 3 + wv * (rank >= 2 ? 2.2 : 4); // crossing onto a river or lake
-        if (used[q] >= rank && used[q]) c *= reuse; else if (used[q]) c *= .7;
+        if (share) { if (used[q] >= rank && used[q]) c *= reuse; else if (used[q]) c *= .7; }
         const nd = g[k] + c;
-        if (stamp[q] !== gen || nd < g[q]) { stamp[q] = gen; g[q] = nd; from[q] = k; heap.push(q, nd + Math.hypot(bx - u, by - v) * reuse); }
+        if (stamp[q] !== gen || nd < g[q]) { stamp[q] = gen; g[q] = nd; from[q] = k; heap.push(q, nd + Math.hypot(bx - u, by - v) * (share ? reuse : 1)); }
       }
     }
     if (closed[goal] !== gen) return null;
@@ -204,16 +204,17 @@ export function materialAt(cls, x, y, h = elevation(x, y)) {
   return 'earth';
 }
 
-export function buildRoadNetwork(settlements, water = new Float32Array(N)) {
+export function buildRoadNetwork(settlements, water = new Float32Array(N), {neighbourLinks = true, localLinks = true} = {}) {
   const router = makeRouter(water), E = elevGrid();
   const byId = new Map(settlements.map(s => [s.id, s]));
   const cities = settlements.filter(s => s.type === 'city');
   const edges = [], segments = [], crossings = [], milestones = [], passes = [];
   const connected = new Set();
-  function add(a, b, cls) {
-    const cells = router.route([a.x, a.y], [b.x, b.y], cls); if (!cells) return false;
+  function add(a, b, cls, maxLength = Infinity, {share = true} = {}) {
+    const cells = router.route([a.x, a.y], [b.x, b.y], cls, {share}); if (!cells) return false;
     let pts = cells.map(k => { const x = k % (W + 1); return [x, (k - x) / (W + 1)]; });
     pts[0] = [a.x, a.y]; pts[pts.length - 1] = [b.x, b.y];
+    if (pts.length < 2) pts = [[a.x, a.y], [b.x, b.y]]; // two places in one routing cell: a short road from marker to marker
     // crossings where the route steps from land onto water
     const cross = [];
     for (let i = 1; i < cells.length; i++) if (water[cells[i]] > 0 && water[cells[i - 1]] === 0) {
@@ -222,6 +223,7 @@ export function buildRoadNetwork(settlements, water = new Float32Array(N)) {
       cross.push({kind, x, y, w: wv, bearing: Math.atan2(y - prev[1], x - prev[0]), cls});
     }
     pts = chaikin(simplify(pts, .12), 2);
+    if (lengthOf(pts) > maxLength) return false;
     let top = null;
     for (const p of pts) { const h = elevation(p[0], p[1]); if (!top || h > top.h) top = {h, p}; }
     if (top && top.h > 1500 && (cls === 'highway' || cls === 'road') && !passes.some(q => Math.hypot(q.x - top.p[0], q.y - top.p[1]) < 5)) passes.push({x: top.p[0], y: top.p[1], h: Math.round(top.h), cls});
@@ -229,9 +231,9 @@ export function buildRoadNetwork(settlements, water = new Float32Array(N)) {
     let run = [pts[0]], mat = materialAt(cls, ...pts[0]);
     for (let i = 1; i < pts.length; i++) {
       const m = materialAt(cls, ...pts[i]); run.push(pts[i]);
-      if (m !== mat && run.length > 2) { segments.push({cls, mat, pts: run}); run = [pts[i]]; mat = m; }
+      if (m !== mat && run.length > 2) { segments.push({cls, mat, pts: run, edge: edges.length}); run = [pts[i]]; mat = m; }
     }
-    if (run.length > 1) segments.push({cls, mat, pts: run});
+    if (run.length > 1) segments.push({cls, mat, pts: run, edge: edges.length});
     if (cls === 'highway') { let s = 0, next = 5; for (let i = 1; i < pts.length; i++) { s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (s >= next && s < lengthOf(pts) - 2) { milestones.push({x: pts[i][0], y: pts[i][1]}); next += 6; } } }
     for (const c of cross) if (!crossings.some(o => Math.hypot(o.x - c.x, o.y - c.y) < 1.2)) crossings.push(c);
     edges.push({a: a.id, b: b.id, cls, length: Math.round(lengthOf(pts) * 10) / 10, crossings: cross.map(c => c.kind), maxElevation: Math.round(top?.h ?? 0),
@@ -289,7 +291,50 @@ export function buildRoadNetwork(settlements, water = new Float32Array(N)) {
     connected.add(seed.id);
     for (const v of group) if (v !== seed && add(v, seed, v.type === 'village' ? 'track' : 'road') === false) sea.push({stranded: v.id});
   }
+  // 5. neighbour links (travel lane #23, live bug 2026-12-20): steps 1-3 form a spanning tree, so two towns a
+  //    few miles apart could be joined only by a loop through distant hubs (Westmark's capital to Fernfieldton,
+  //    29 units east, routed 415 units west and around). A greedy spanner joins every pair of nearby towns and
+  //    cities whose best existing road is far longer than the distance between them. Appended after every
+  //    older edge, so edge indices stored on journeys already under way keep their meaning.
+  if (neighbourLinks) linkNeighbours(settlements, edges, add);
+  // 6. local roads (increment 3): villages, castles and shrines were joined only to their own manor or hub, so
+  //    a village a mile from the next manor's castle went round by both manors. The same spanner, over every
+  //    settlement within a short reach, adds tracks (roads between castles, shrines and towns). Appended after
+  //    step 5, so routes stored on journeys keep their edges.
+  if (neighbourLinks && localLinks) linkNeighbours(settlements, edges, add, LOCAL_LINK);
   return {edges, segments, crossings, milestones, passes, sea: sea.filter(r => r.pts)};
+}
+export const NEIGHBOUR_LINK = Object.freeze({reach: 36, ratio: 1.8, slack: 8, kinds: ['city', 'fiefdom']});
+export const LOCAL_LINK = Object.freeze({reach: 12, ratio: 2, slack: 4, kinds: ['city', 'fiefdom', 'fortress', 'religious', 'village']});
+function linkNeighbours(settlements, edges, add, {reach, ratio, slack, kinds} = NEIGHBOUR_LINK) {
+  const hubs = settlements.filter(s => kinds.includes(s.type)), adj = new Map(settlements.map(s => [s.id, []]));
+  const link = e => { adj.get(e.a)?.push([e.b, e.length]); adj.get(e.b)?.push([e.a, e.length]); };
+  edges.forEach(link);
+  const roadDistance = (from, to, cap) => { // shortest road length, abandoned beyond cap
+    const dist = new Map([[from, 0]]), heap = new Heap(), done = new Set(); heap.push(from, 0);
+    while (heap.size) {
+      const n = heap.pop(); if (done.has(n)) continue; done.add(n);
+      const d = dist.get(n); if (n === to) return d; if (d > cap) return Infinity;
+      for (const [m, l] of adj.get(n) ?? []) if (!done.has(m) && d + l < (dist.get(m) ?? Infinity)) { dist.set(m, d + l); heap.push(m, d + l); }
+    }
+    return Infinity;
+  };
+  const pairs = [];
+  for (let i = 0; i < hubs.length; i++) for (let j = i + 1; j < hubs.length; j++) {
+    const a = hubs[i], b = hubs[j], d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d <= reach) pairs.push([d, a, b]);
+  }
+  pairs.sort((p, q) => p[0] - q[0] || (p[1].id + p[2].id < q[1].id + q[2].id ? -1 : 1));
+  for (const [d, a, b] of pairs) {
+    const limit = Math.max(d * ratio, d + slack);
+    if (roadDistance(a.id, b.id, limit) <= limit) continue;
+    const mountain = elevation(a.x, a.y) > 1600 || elevation(b.x, b.y) > 1600;
+    // no sensible direct line (sea, high ridge) leaves the old road as the way
+    const cls = a.type === 'city' && b.type === 'city' ? 'highway' : mountain ? 'trail' : a.type === 'village' || b.type === 'village' ? 'track' : 'road';
+    // trunk-sharing can bend a short local road along an older one; if so, try once more on its own line
+    const local = kinds.includes('village');
+    if (local ? add(a, b, cls, limit) || add(a, b, cls, limit * 1.5, {share: false}) : add(a, b, cls, limit * 1.5)) link(edges.at(-1));
+  }
 }
 function landComponents() {
   const E = elevGrid(), label = new Int32Array(N).fill(-1); let next = 0;
@@ -309,6 +354,45 @@ export function buildNetwork(settlements) {
   const water = buildWaterways({settlements});
   return {water, roads: buildRoadNetwork(settlements, water.mask)};
 }
+// Split delivery (lane #23 increment 4, phone cost): highways, roads, sea routes and the waterways go in the
+// main payload; tracks and trails (village and mountain roads, drawn only at local zoom) come per grid cell.
+// Every road edge is in exactly one part, whole: a track or trail edge, its drawn segments and its crossings
+// belong to the cell holding the edge's first point. The union of the parts is atlasNetwork's full payload.
+export const LOCAL_CELL = 50; // world units: a 6 x 4 grid over the 300 x 200 atlas
+export const LOCAL_CLASSES = new Set(['track', 'trail']);
+export const localCellOf = (x, y) => [clamp(Math.floor(x / LOCAL_CELL), 0, Math.ceil(W / LOCAL_CELL) - 1), clamp(Math.floor(y / LOCAL_CELL), 0, Math.ceil(H / LOCAL_CELL) - 1)];
+function edgeCell(built, i) { const e = built.roads.edges[i], p = e.pts?.[0] ?? [0, 0]; return localCellOf(p[0], p[1]).join(','); }
+export function atlasNetworkMain(built) {
+  const full = atlasNetwork(null, built), local = i => LOCAL_CLASSES.has(built.roads.edges[i]?.cls);
+  const segs = sortedSegments(built);
+  return {...full, roads: {type: 'FeatureCollection', features: segs.filter(s => !local(s.edge)).map(roadFeature)},
+    crossings: {type: 'FeatureCollection', features: built.roads.crossings.filter(c => !LOCAL_CLASSES.has(c.cls)).map(crossingFeature)},
+    edges: full.edges.filter(e => !LOCAL_CLASSES.has(e.cls)),
+    local: {cell: LOCAL_CELL, classes: [...LOCAL_CLASSES], url: '/atlas/network/local?cell={cx},{cy}', cells: localCells(built)}};
+}
+// Per cell: the atlas bbox [west, south, east, north] of everything that cell serves (its edges can run past
+// the cell's own square), so a client fetches exactly the cells whose content meets the view.
+export function localCells(built) {
+  const box = new Map(), grow = (key, x, y) => { const [lng, lat] = atlasCoordinate(x, y), b = box.get(key) ?? box.set(key, [lng, lat, lng, lat]).get(key); b[0] = Math.min(b[0], lng); b[1] = Math.min(b[1], lat); b[2] = Math.max(b[2], lng); b[3] = Math.max(b[3], lat); };
+  built.roads.edges.forEach((e, i) => { if (LOCAL_CLASSES.has(e.cls)) { const key = edgeCell(built, i); for (const p of e.pts) grow(key, p[0], p[1]); } });
+  for (const c of built.roads.crossings) if (LOCAL_CLASSES.has(c.cls)) grow(localCellOf(c.x, c.y).join(','), c.x, c.y);
+  for (const s of built.roads.segments) if (LOCAL_CLASSES.has(s.cls)) { const key = edgeCell(built, s.edge); for (const p of s.pts) grow(key, p[0], p[1]); }
+  return [...box].sort(([a], [b]) => a.localeCompare(b)).map(([key, b]) => ({cell: key.split(',').map(Number), bbox: b.map((v, i) => (i < 2 ? Math.floor : Math.ceil)(v * 1e3) / 1e3 + 0)})); // rounded outward
+}
+export function atlasNetworkLocal(built, cx, cy) {
+  const key = cx + ',' + cy, mine = i => LOCAL_CLASSES.has(built.roads.edges[i]?.cls) && edgeCell(built, i) === key;
+  const edges = built.roads.edges.map((e, i) => [e, i]).filter(([, i]) => mine(i));
+  const crossingCell = c => localCellOf(c.x, c.y).join(',') === key;
+  return {version: NETWORK_VERSION, cell: [cx, cy],
+    roads: {type: 'FeatureCollection', features: sortedSegments(built).filter(s => mine(s.edge)).map(roadFeature)},
+    crossings: {type: 'FeatureCollection', features: built.roads.crossings.filter(c => LOCAL_CLASSES.has(c.cls) && crossingCell(c)).map(crossingFeature)},
+    edges: edges.map(([{pts, cross, climb, ...e}]) => e)};
+}
+const ORDER = {trail: 0, track: 1, road: 2, highway: 3};
+const sortedSegments = built => built.roads.segments.slice().sort((a, b) => ORDER[a.cls] - ORDER[b.cls]);
+const roadFeature = s => ({type: 'Feature', properties: {cls: s.cls, mat: s.mat, rank: ORDER[s.cls]}, geometry: {type: 'LineString', coordinates: toAtlas(s.pts)}});
+const crossingFeature = c => ({type: 'Feature', properties: {kind: c.kind, cls: c.cls, w: c.w, bearing: Math.round(-c.bearing * 180 / Math.PI)}, geometry: {type: 'Point', coordinates: atlasCoordinate(c.x, c.y).map(v => Math.round(v * 1e4) / 1e4)}});
+
 export function atlasNetwork(settlements, built = buildNetwork(settlements)) {
   const {water, roads} = built;
   const F = (geometry, properties) => ({type: 'Feature', properties, geometry});

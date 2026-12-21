@@ -13,7 +13,7 @@ import {elevation, atlasCoordinate, terrainRaster} from './atlas-terrain.js';
 import {visualPosition, roadPath} from './atlas-cache.js';
 export {visualPosition, roadPath};
 import {initializeGeography} from './geography.js';
-import {atlasSight, relationTo, armySight, dayProgress, travelRegion, destinationKnown, nameable, reportedArmies, homeRegion} from './atlas-sight.js';
+import {atlasSight, relationTo, armySight, dayProgress, travelRegion, destinationKnown, nameable, reportedArmies, homeRegion, caravanVisible, reportedCaravans} from './atlas-sight.js';
 import {heraldryOf} from './appearance.js';
 import {seaLane, distanceToSea, anchorage} from './atlas-sea.js';
 import {withRelief} from './atlas-relief.js';
@@ -271,7 +271,7 @@ export function portOf(w, regionId) {
 function placePoint(w, id) { const p = w.geography?.places?.[id]; return p ? visualPosition(p) : null; }
 // The path a stored journey or march follows: its stored road route, a sea crossing between ports, or
 // for older records the terrain road between the two seats.
-function travelPath(w, t, originRegion) {
+export function travelPath(w, t, originRegion) {
   if (t.route?.edges?.length) { const pts = routePoints(w, t.route); if (pts?.length > 1) return pts; }
   const destRegion = w.regions[t.destination] ? t.destination : w.geography?.places?.[t.destination]?.region;
   if (t.mode === 'sea') { const a = portOf(w, originRegion), b = portOf(w, destRegion); return a && b ? seaLane(a, b) : null; }
@@ -384,7 +384,7 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
     if (!own && (a.kind !== 'npc' || !nameable(sight, a))) continue;
     const merchant = !!march?.commercial, dayLen = merchant ? 2 : 3;
     const progress = dayProgress(w, trip, dayLen), region = travelRegion(w, trip, a.regionId, progress);
-    if (!relation && !seen.has(region)) continue;
+    if (merchant ? !caravanVisible(sight, own, region) : !relation && !seen.has(region)) continue; // caravan fog of war
     const path = travelPath(w, trip, a.regionId); if (!path) continue;
     const destRegion = w.regions[trip.destination] ? trip.destination : w.geography.places[trip.destination]?.region ?? null;
     const known = destinationKnown(sight, relation ?? 'observed', destRegion);
@@ -400,7 +400,7 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
     const t = {due: c.due, departed: c.due - 3, destination: c.to};
     const own = c.sender === viewerId || c.receiver === viewerId, relation = own ? 'own' : relationTo(w, sight, c.sender) ?? relationTo(w, sight, c.receiver);
     const region = travelRegion(w, t, c.from, dayProgress(w, t, 3));
-    if (!relation && !seen.has(region)) continue;
+    if (!caravanVisible(sight, own, region)) continue; // caravan fog of war: columns are caravans (world-depth.js)
     const a = regionSeat(w, c.from), b = regionSeat(w, c.to); if (!a || !b) continue;
     const n = Object.values(c.units ?? {}).reduce((s, v) => s + (Number(v) || 0), 0);
     const known = destinationKnown(sight, relation ?? 'observed', c.to);
@@ -432,6 +432,14 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
       actorId, commander, arms: commander ? armsOf(w, a) : null, color: colorOf(a), region: r.region,
       soldiers: r.source === 'scout' ? r.soldiers : undefined, strength: r.band ?? strengthLabel(r.soldiers ?? 0), marching: false, destination: null, eta: null,
       progress: null, heading: 0, ...staticAt(jitter(seat, actorId + ':' + r.day))});
+  }
+  // Stale caravan sightings from agents and distant holdings (atlas-sight.js): anonymous, dated, at the region seat.
+  for (const rep of reportedCaravans(w, sight)) {
+    const seat = regionSeat(w, rep.region); if (!seat) continue;
+    rep.caravans.forEach((c, i) => { const key = rep.source + ':' + rep.region + ':' + rep.day + ':' + i;
+      items.push({id: 'reported-' + hashString(key).toString(36), kind: c.kind, own: false, relation: 'reported', stale: true, source: rep.source, reportedDay: rep.day,
+        confidence: rep.confidence ?? undefined, region: rep.region, good: c.good ?? undefined, shipper: c.shipper ?? undefined, strength: c.strength ?? undefined,
+        to: null, eta: null, progress: null, heading: 0, ...staticAt(jitter(seat, key))}); });
   }
   for (const [region, s] of Object.entries(w.sieges ?? {})) {
     const p = regionSeat(w, region); if (!p || !seen.has(region)) continue;

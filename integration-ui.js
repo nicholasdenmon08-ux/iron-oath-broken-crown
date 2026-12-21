@@ -3,6 +3,8 @@
 // systems that had no controls, makes the terrain atlas the default world map, explains empty
 // pages, and adds a "What can I do now?" guide. It adds no mechanics: every control calls an
 // existing route with the payload that route already accepts.
+import {marketCards} from './market-ui.js?v=1';
+import {mountDecisionInbox} from './decision-inbox-client.js?v=1';
 import {clarifyLabel, explainRefusal, hospitalityOptions, institutionOptions, familyOptions, claimOptions, rivalryOptions, rulerOptions, factionOptions, journalLines, installIdPrompt, renderOptions} from './journeys.js?v=1.40.4';
 
 const HINTS = {
@@ -99,6 +101,193 @@ function militaryControls(ctx, section) {
     const n = c.number(box, 'Soldiers', 1, a.soldiers);
     c.button(box, 'Demobilize soldiers', () => api('/demobilize', {count: Number(n.value)}));
   }
+}
+
+// --- War chest (warplus.js), #21: the Campaigns page offered seven bare words ("garrison", "ship", "surrender"…)
+// that all read the same two typed ids and one number, and printed the war ledger as raw JSON. Each action is now
+// a labelled control next to what it acts on, with its cost, and disabled with the server's rule when it cannot
+// succeed. The server (warAction) still decides.
+const WAR_WORDS = ['garrison', 'withdraw', 'equipment', 'ship', 'surrender', 'ransom', 'release'];
+export function warRules(s) {
+  const a = s.actor ?? {}, gold = a.gold ?? 0;
+  return {
+    build: n => (Number.isSafeInteger(n) && n > 0 && n <= 10000) ? (gold >= n * 20 ? null : 'You have ' + gold + ' gold; ' + n + ' cost ' + n * 20 + '.') : 'Choose how many.',
+    ships: n => s.naval && !s.naval.coastal ? 'Ships are built on a coast; ' + (s.region?.name ?? 'this region') + ' has none.' : null,
+    garrison: n => !(a.soldiers > 0) ? 'You have no soldiers to station. Recruit on the Armies page first.' : n > a.soldiers ? 'You have only ' + a.soldiers + ' soldiers.' : null,
+  };
+}
+function warChestControls(ctx, section) {
+  const {s, api} = ctx, c = controls(ctx), mil = s.military;
+  if (!mil || (s.actor.age ?? 0) < 18) return;
+  const raw = [...section.querySelectorAll(':scope > button')].filter(b => WAR_WORDS.includes((b.dataset.ioRaw ?? b.textContent).trim()));
+  if (raw.length !== WAR_WORDS.length) return; // the classic form changed: leave it as it is
+  const json = [...section.querySelectorAll(':scope > p')].find(p => p.textContent.trim() === JSON.stringify(mil));
+  const names = new Map([...(s.characters ?? []), ...(s.localContacts ?? []), ...(s.opponents ?? [])].filter(x => x?.id).map(x => [x.id, x.name]));
+  const who = id => names.get(id) ?? 'another lord';
+  const box = c.el('div', '', section); box.className = 'ioCard ioWarChest';
+  c.heading(box, 'War chest');
+  const hon = mil.honors;
+  c.note(box, 'Equipment ' + (mil.equipment ?? 0) + ' · Ships ' + (mil.ships ?? 0) + ' · Soldiers ' + (s.actor.soldiers ?? 0) + (hon ? ' · ' + hon.rank + ' (' + hon.victories + ' of ' + hon.battles + ' battles won)' : ''));
+  const rules = warRules(s);
+  const n = c.number(box, 'How many', 1, 10000);
+  const equip = c.button(box, 'Forge equipment (20 gold each)', () => api('/military', {action: 'equipment', count: Number(n.value)}));
+  const ships = c.button(box, 'Build ships (20 gold each)', () => api('/military', {action: 'ship', count: Number(n.value)}));
+  const why = c.note(box, ''); why.classList.add('ioWhy');
+  const sync = () => {
+    const k = Number(n.value), e = rules.build(k), sh = e ?? rules.ships(k);
+    for (const [b, r] of [[equip, e], [ships, sh]]) { b.disabled = !!r; b.title = r ?? ''; }
+    why.textContent = [...new Set([e, sh].filter(Boolean))].join(' '); why.hidden = !why.textContent;
+  };
+  n.addEventListener('input', sync); sync();
+  // garrisons you hold here, and your captives (either way)
+  for (const [place] of mil.garrisons ?? []) c.button(box, 'Withdraw the garrison from ' + (placesCache?.places?.find(q => q.id === place)?.name ?? 'your fortress'), () => api('/military', {action: 'withdraw', place}));
+  for (const [captive, cap] of mil.captives ?? []) {
+    if (captive === s.actor.id) { const b = c.button(box, 'Pay your ransom to ' + who(cap.captor) + ' (' + cap.ransom + ' gold)', () => api('/military', {action: 'ransom'})); if (cap.political) gate(b, 'You are held as a political prisoner: no ransom is accepted until day ' + cap.until + '.'); else if ((s.actor.gold ?? 0) < cap.ransom) gate(b, 'The ransom is ' + cap.ransom + ' gold; you have ' + (s.actor.gold ?? 0) + '.'); }
+    else c.button(box, 'Release ' + who(captive) + ' and return their soldiers', () => api('/military', {action: 'release', other: captive}));
+  }
+  // stationing a garrison needs a fortress you own or command in this region: offered only where that is true
+  localPlaces(api, s).then(places => {
+    if (!box.isConnected) return;
+    const forts = places.filter(q => q.type === 'fortress' && [q.owner, q.commander].includes(s.actor.id) && !(mil.garrisons ?? []).some(([id]) => id === q.id));
+    for (const q of forts) { const b = c.button(box, 'Station soldiers in ' + q.name, () => api('/military', {action: 'garrison', place: q.id, count: Number(n.value)})); const r = rules.garrison(Number(n.value)); if (r) gate(b, r); }
+    if (!forts.length && !(mil.garrisons ?? []).length) c.note(box, 'Garrisons: you hold no fortress in ' + (s.region?.name ?? 'this region') + '. A castle you own or command can be garrisoned from here.');
+  }).catch(e => c.note(box, 'Your fortresses could not be read: ' + e.message));
+  // the surrender order stays available while at war with a hostile force here, behind a confirmation
+  for (const o of (s.opponents ?? []).filter(o => o.soldiers !== 0)) if (s.actor.soldiers > 0) c.button(box, 'Surrender to ' + o.name + '…', async () => { if (await (await import('/ui-kit.js')).askConfirm('Surrender your army to ' + o.name + '? You become their captive until ransomed (20 gold); your soldiers are held with you.', {confirmLabel: 'Surrender'})) return api('/military', {action: 'surrender', other: o.id}); });
+  raw[0].before(box);
+  for (const b of raw) b.remove();
+  json?.remove();
+}
+
+// Family links (dynasty.js linkFamily), #21: three long buttons per house member, including the player themself
+// (always refused: "invalid family link"), become one compact row per relative. The buttons keep their handlers.
+// Household (#21, owner feedback): each family control said only "Create descendant", "Create family invitation" or
+// "Join family". Each is shown here next to what it acts on, saying which feature it is and what the server's rule
+// is (dynasty.js createDescendant: an adult parent, at most 5 characters per account; life.js inviteHouse/joinHouse:
+// a one-time code valid 24 hours, joining only while your house has no other member). Data: s.characters (your
+// account's characters), s.house.members (accounts in your house, by their current character's name).
+const initials = n => String(n ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+function tile(c, parent, name, lines, extra) {
+  const t = c.el('div', '', parent); t.className = 'ioTile' + (extra ? ' ' + extra : '');
+  const av = c.el('span', initials(name), t); av.className = 'ioAvatar'; av.setAttribute('aria-hidden', 'true');
+  const body = c.el('div', '', t); const n = c.el('strong', name, body); n.className = 'ioTileName';
+  for (const l of lines.filter(Boolean)) { const p = c.el('span', l, body); p.className = 'ioTileLine'; }
+  return t;
+}
+export const HOUSE_RULES = {maxCharacters: 5, adultAge: 18, inviteHours: 24};
+function householdCards(ctx, section) {
+  const {s} = ctx, c = controls(ctx), a = s.actor ?? {};
+  const raw = b => (b.dataset.ioRaw ?? b.textContent).trim();
+  const own = [...section.querySelectorAll(':scope > button')];
+  const play = own.filter(b => /^Play as /.test(raw(b))), create = own.find(b => raw(b) === 'Create descendant');
+  const invite = own.find(b => raw(b) === 'Create family invitation'), join = own.find(b => raw(b) === 'Join family');
+  const members = s.house?.members ?? [], chars = s.characters ?? [];
+  const namesP = [...section.querySelectorAll(':scope > p')].find(p => p.textContent.trim() === members.map(m => m.name).join(', '));
+  const first = section.querySelector(':scope > h2') ?? section.querySelector('.pageHero');
+  const wrap = c.el('div', '', section); wrap.className = 'ioHousehold'; first ? first.after(wrap) : section.prepend(wrap);
+  // your characters
+  const mine = c.el('div', '', wrap); mine.className = 'ioCard ioHouseChars';
+  c.heading(mine, 'Your characters');
+  c.note(mine, 'The characters on your account. You play one at a time; the others live on in the world. ' + chars.length + ' of ' + HOUSE_RULES.maxCharacters + ' places used.');
+  const grid = c.el('div', '', mine); grid.className = 'ioTiles';
+  for (const ch of chars) {
+    const t = tile(c, grid, ch.name, [ch.alive ? 'Age ' + ch.age : 'Died', ch.id === a.id ? 'Playing now' : null], ch.id === a.id ? 'ioCurrent' : ch.alive ? '' : 'ioGone');
+    const b = play.find(x => raw(x) === 'Play as ' + ch.name); if (b) { b.textContent = 'Play as ' + ch.name.split(' ')[0]; b.dataset.ioKey = raw(b); b.setAttribute('aria-label', raw(b)); t.append(b); }
+  }
+  for (const b of play) if (b.isConnected && b.parentElement === section) grid.append(b);
+  if (create) {
+    const row = c.el('div', '', mine); row.className = 'ioHouseAct';
+    create.dataset.ioKey = 'Create descendant'; create.textContent = 'Add a child to your line…'; row.append(create);
+    c.note(row, 'A newborn child of ' + a.name + ' joins your account as a new character. You will be asked for their name.');
+    if (chars.length >= HOUSE_RULES.maxCharacters) gate(create, 'Your account already has ' + HOUSE_RULES.maxCharacters + ' characters, the most it can hold.');
+  } else if ((a.age ?? 0) < HOUSE_RULES.adultAge) c.note(mine, 'Children can join your line once ' + a.name + ' is an adult (18).');
+  // your house: other players' accounts
+  const house = c.el('div', '', wrap); house.className = 'ioCard ioHouseMembers';
+  c.heading(house, 'Your house');
+  const others = members.filter(m => m.name !== a.name);
+  c.note(house, others.length ? 'Players in your house, each on their own account, shown by the character they play now.' : 'Only you so far. A house can bring together family members who each play on their own account.');
+  const mg = c.el('div', '', house); mg.className = 'ioTiles';
+  for (const m of members) tile(c, mg, m.name, [m.name === a.name ? 'You' : 'Family member'], m.name === a.name ? 'ioCurrent' : '');
+  namesP?.remove();
+  const acts = c.el('div', '', house); acts.className = 'ioHouseActs';
+  if (invite) {
+    const row = c.el('div', '', acts); row.className = 'ioHouseAct';
+    invite.dataset.ioKey = 'Create family invitation'; invite.textContent = 'Invite a family member'; row.append(invite);
+    c.note(row, 'Makes a private one-time code, valid for ' + HOUSE_RULES.inviteHours + ' hours. Share it only with your family; when they enter it on their own account, they join your house.');
+  }
+  if (join) {
+    const row = c.el('div', '', acts); row.className = 'ioHouseAct';
+    join.dataset.ioKey = 'Join family'; join.textContent = 'Join a family member’s house…'; row.append(join);
+    c.note(row, 'Enter the code a family member gave you. You can join only while your own house has no other members.');
+    if (others.length) gate(join, 'Your house already has other members, so you cannot leave it to join another.');
+  }
+}
+// Family chronicle (chronicles.js familyChronicle): births, deaths, comings of age and marriages in your bloodline,
+// recorded on the day they happen. Said in words, newest first; the empty state says what will appear.
+const CHRONICLE = {birth: ['Birth', n => n + ' was born'], death: ['Death', n => n + ' died'], 'coming-of-age': ['Coming of age', n => n + ' came of age'], marriage: ['Marriage', n => n + ' married']};
+export function chronicleLine(e) { const [kind, say] = CHRONICLE[e.type] ?? [String(e.type ?? 'Event').replace(/-/g, ' '), n => n]; return {day: e.day, kind, text: say(e.name ?? 'Someone')}; }
+function familyChronicleList(ctx, section) {
+  const {s} = ctx, c = controls(ctx), list = s.chronicles ?? [];
+  for (const p of [...section.querySelectorAll(':scope > p')]) if (/^Day \d+ — /.test(p.textContent)) p.remove();
+  const box = c.el('div', '', section); box.className = 'ioCard ioChronicle';
+  if (!list.length) {
+    c.heading(box, 'Nothing recorded yet');
+    c.note(box, 'Births, deaths, marriages and comings of age in your bloodline (you, your parents and their line, and your children) are written here on the day they happen. Your house has none since you arrived.');
+    return;
+  }
+  const ol = c.el('ol', '', box); ol.className = 'ioTimeline';
+  for (const e of [...list].sort((x, y) => (y.day ?? 0) - (x.day ?? 0) || (y.id ?? 0) - (x.id ?? 0)).slice(0, 60)) {
+    const l = chronicleLine(e), li = c.el('li', '', ol); li.className = 'ioTimelineItem ioChron-' + String(e.type).replace(/[^a-z-]/g, '');
+    const d = c.el('span', 'Day ' + l.day, li); d.className = 'ioTimelineDay';
+    const k = c.el('strong', l.kind, li); k.className = 'ioTimelineKind';
+    c.el('span', ' — ' + l.text + '.', li);
+  }
+  if (list.length > 60) c.note(box, 'The 60 most recent of ' + list.length + ' entries.');
+}
+function familyLinkRows(ctx, section) {
+  const {s} = ctx;
+  const groups = new Map();
+  for (const b of section.querySelectorAll(':scope > button')) {
+    const m = /^Request (sibling|parent|child) link with (.+)$/.exec((b.dataset.ioRaw ?? b.textContent).trim());
+    if (m) (groups.get(m[2]) ?? groups.set(m[2], []).get(m[2])).push([m[1], b]);
+  }
+  if (!groups.size) return;
+  const box = document.createElement('div'); box.className = 'ioCard ioFamilyLinks';
+  const h = document.createElement('h3'); h.className = 'ioHeading'; h.textContent = 'Record family ties'; box.append(h);
+  const n = document.createElement('p'); n.className = 'ioNote'; n.textContent = 'A tie is recorded when both of you ask for it the same way round (one says parent, the other child; or both sibling). Until then your request waits for them.'; box.append(n);
+  [...groups.values()][0][0][1].before(box);
+  for (const [name, list] of groups) {
+    if (name === s.actor.name) { for (const [, b] of list) b.remove(); continue; } // you cannot be your own relative
+    const row = document.createElement('div'); row.className = 'ioRow ioFamilyLink';
+    const who = document.createElement('strong'); who.textContent = name; row.append(who, ' — I am their ');
+    for (const [rel, b] of list) { b.dataset.ioKey = b.dataset.ioRaw ?? b.textContent.trim(); b.setAttribute('aria-label', b.dataset.ioKey); b.textContent = rel; row.append(b); }
+    box.append(row);
+  }
+}
+// Older panels print records as raw JSON ({"day":4,"type":"scout",...}). Say them in words. Pure.
+export function readableRecord(text) {
+  let v; try { v = JSON.parse(text); } catch { return null; }
+  if (!v || typeof v !== 'object') return null;
+  const say = x => x == null ? '—' : typeof x === 'object' ? (Array.isArray(x) ? x.map(say).join(', ') : Object.entries(x).map(([k, y]) => PRETTY(k).toLowerCase() + ' ' + say(y)).join(', ')) : String(x);
+  const entries = Array.isArray(v) ? v.map((x, i) => [String(i + 1), x]) : Object.entries(v);
+  if (!entries.length) return 'None.';
+  const day = !Array.isArray(v) && v.day != null ? 'Day ' + v.day + ' · ' : '';
+  return day + entries.filter(([k, x]) => k !== 'day' && !/^(id|.*Id)$/.test(k) && x !== '' && x != null).map(([k, x]) => PRETTY(k) + ': ' + say(x)).join(' · ');
+}
+function readableJson(main) {
+  for (const p of main.querySelectorAll('section[data-page] p')) {
+    const t = p.textContent.trim();
+    if (!/^[[{].*[}\]]$/.test(t)) continue;
+    const said = readableRecord(t); if (said) p.textContent = said;
+  }
+}
+// The army line printed the raw composition object ({"levy":5}); say it in words.
+function readableArmy(s, section) {
+  const raw = JSON.stringify(s.actor?.army ?? {});
+  const p = [...section.querySelectorAll(':scope > p')].find(x => x.textContent.trim() === raw);
+  if (!p) return;
+  const parts = Object.entries(s.actor.army ?? {}).filter(([, n]) => n > 0).map(([k, n]) => n + ' ' + PRETTY(k).toLowerCase());
+  p.textContent = parts.length ? 'Your army: ' + parts.join(', ') + ' (' + (s.actor.soldiers ?? 0) + ' soldiers).' : 'You have no soldiers yet.';
 }
 
 function productionControls(ctx, section) {
@@ -463,7 +652,9 @@ function mountTown(ctx, section, force = false) {
     try {
       const ex = await ctx.rawApi('/exploration');
       const towns = (ex.places ?? []).filter(p => TOWN_TYPES.includes(p.type));
-      const here = ex.places?.find(p => p.id === ex.location);
+      // #21/#23: on the road the reference point is the nearest place on the road (journeyView.near), not where you set out
+      const nearId = ex.journey ? ex.journeyView?.near?.id : null;
+      const here = ex.places?.find(p => p.id === (nearId && ex.places?.some(q => q.id === nearId) ? nearId : ex.location));
       const current = TOWN_TYPES.includes(here?.type) ? here : ex.places?.find(p => p.id === here?.parent);
       // A place picked to view is remembered only while you stay where you were when you picked it: once you
       // move (march, camp, travel), Current settlement shows where you actually are.
@@ -479,10 +670,10 @@ function mountTown(ctx, section, force = false) {
       // Viewing somewhere else is browsing, never travel: offer a way back to where you actually are.
       const returnControl = id => {
         host.querySelector('.ioTownReturn')?.remove();
-        const bar = host.querySelector('.ioTownPicker'); if (!bar || !current || id === current.id) return;
-        const back = Object.assign(document.createElement('button'), {type: 'button', className: 'ioTownReturn', textContent: 'Return to my location \u2014 ' + current.name});
+        const bar = host.querySelector('.ioTownPicker'); if (!bar || !current || id === current.id) return; const anchor = bar.closest('details') ?? bar;
+        const back = Object.assign(document.createElement('button'), {type: 'button', className: 'ioTownReturn', textContent: ex.journey ? 'Back to ' + current.name + ' (nearest on your road)' : 'Return to my location \u2014 ' + current.name});
         back.onclick = () => { try { sessionStorage.removeItem(SETTLEMENT_KEY); } catch {} back.remove(); bar.sync(current.id); render(current.id); };
-        bar.after(back);
+        anchor.after(back);
       };
       let bar = host.querySelector('.ioTownPicker');
       if (!bar) {
@@ -492,14 +683,18 @@ function mountTown(ctx, section, force = false) {
         const opt = (value, text) => Object.assign(document.createElement('option'), {value, textContent: text});
         for (const k of dir) kSel.append(opt(k.kingdom, k.kingdom));
         const fillCats = () => { const have = new Set(all.filter(p => p.kingdom === kSel.value).map(p => p.type)); cSel.replaceChildren(...CATEGORY_ORDER.filter(([t]) => have.has(t)).map(([t, l]) => opt(t, l))); };
-        const fillPlaces = keep => { pick.replaceChildren(); if (current && current.id !== keep) pick.append(opt(current.id, current.name + ' \u2014 you are here'));
-          for (const p of all.filter(p => p.kingdom === kSel.value && p.type === cSel.value).sort((a, b) => a.name.localeCompare(b.name))) pick.append(opt(p.id, p.name + (p.port ? ' (port)' : '') + (p.id === current?.id ? ' \u2014 you are here' : ''))); };
+        const hereNote = ex.journey ? ' \u2014 nearest on your road' : ' \u2014 you are here'; // #21: never "you are here" while on the road
+        const fillPlaces = keep => { pick.replaceChildren(); if (current && current.id !== keep) pick.append(opt(current.id, current.name + hereNote));
+          for (const p of all.filter(p => p.kingdom === kSel.value && p.type === cSel.value).sort((a, b) => a.name.localeCompare(b.name))) pick.append(opt(p.id, p.name + (p.port ? ' (port)' : '') + (p.id === current?.id ? hereNote : ''))); };
         bar.sync = id => { const p = byId.get(id); if (!p) return; kSel.value = p.kingdom; fillCats(); cSel.value = p.type; fillPlaces(id); pick.value = id; };
         const go = id => { try { sessionStorage.setItem(SETTLEMENT_KEY, JSON.stringify({id, from: current?.id ?? null})); } catch {} bar.sync(id); returnControl(id); render(id); };
         kSel.onchange = () => { fillCats(); const first = all.find(p => p.kingdom === kSel.value && p.type === 'city') ?? all.find(p => p.kingdom === kSel.value); go(first.id); };
         cSel.onchange = () => { const first = all.filter(p => p.kingdom === kSel.value && p.type === cSel.value).sort((a, b) => a.name.localeCompare(b.name))[0]; if (first) go(first.id); };
         pick.onchange = () => go(pick.value);
-        host.querySelector('h3').after(bar);
+        // #21: the three choosers fold into one 'browse' line; your own place is the default view
+        const browse = document.createElement('details'); browse.className = 'ioTownBrowse';
+        browse.append(Object.assign(document.createElement('summary'), {textContent: 'Browse other settlements (kingdom, kind, place)'}), bar);
+        host.querySelector('h3').after(browse);
       }
       bar.sync(target);
       returnControl(target);
@@ -507,7 +702,7 @@ function mountTown(ctx, section, force = false) {
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
   const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=42');
+    townModule ??= await import('./settlement-client.js?v=50');
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
   };
@@ -544,7 +739,7 @@ function mountDefaultAtlas(ctx, section) {
   const status = document.createElement('p'); status.className = 'ioNote'; status.textContent = 'Loading the world atlas…'; holder.append(status);
   const start = async () => {
     try {
-      atlasModule ??= await import('/atlas-client.js?v=0.40.63');
+      atlasModule ??= await import('/atlas-client.js?v=0.40.66');
       await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, refresh: ctx.refresh, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place); else if (a.open === 'page' && a.page) ctx.navigate(a.page); else if (a.open === 'military') { window.dispatchEvent(new CustomEvent('io:military-encounter', {detail: {opponent: a.opponent ?? null, region: a.region ?? null, from: 'atlas'}})); ctx.navigate('Military'); } }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
       status.remove();
     } catch (e) {
@@ -600,8 +795,11 @@ function clarifyChoices(main) {
 // The breadcrumb names the settlement the character stands in (not only the region): read once per day/region/journey.
 let whereKey = null;
 function whereAmI(ctx, s) {
-  const key = [s.day, s.region?.id, s.actor?.id, JSON.stringify(s.travel ?? null)].join('|');
+  const jr = s.army?.journey;
+  // #21: on the road you are not "at" the town you left (nav-shell statusLine shows the journey)
+  const key = [s.day, s.region?.id, s.actor?.id, JSON.stringify(s.travel ?? null), jr?.destinationName ?? ''].join('|');
   if (whereKey === key) return; whereKey = key;
+  if (jr) return;
   ctx.api('/exploration').then(ex => {
     const here = ex.places?.find(p => p.id === ex.location), town = here?.parent ? ex.places.find(p => p.id === here.parent) : null;
     window.__ioWhere = {region: s.region?.id, name: here ? (town && here.type === 'tavern' ? here.name + ' in ' + town.name : here.name) : null};
@@ -618,7 +816,93 @@ export function gate(button, reason) {
   why.id = 'ioWhy' + Math.random().toString(36).slice(2, 8); button.setAttribute('aria-describedby', why.id);
   button.after(why);
 }
+// integration.js spendTurn(): training, crafting, rituals, recruiting and battle each use one of 3 daily activity
+// turns. The pages say how many are left, and once they are spent those actions wait for the next day.
+export const TURN_ACTIONS = /— train for \d+ gold$|^Recruit (troops|levy)$|^Craft item \(|^Repair .+ \(\d+%\)$|^Perform ritual$|^Attack .+|^Field battle…$/;
+export function turnsLeft(s) { const t = s?.actor?.turnBudget; return 3 - (t && t.day === s.day ? t.used ?? 0 : 0); }
+function gateTurns(main, s) {
+  const left = turnsLeft(s);
+  for (const section of main.children) {
+    const acts = [...section.querySelectorAll('button')].filter(b => TURN_ACTIONS.test((b.dataset.ioRaw ?? b.textContent).trim()));
+    if (!acts.length) continue;
+    if (!section.querySelector('.ioTurns')) {
+      const n = document.createElement('p'); n.className = 'ioNote ioTurns'; n.setAttribute('role', 'status');
+      n.textContent = left > 0 ? 'Activity turns today: ' + left + ' of 3 left (training, crafting, rituals, recruiting and battle each use one).' : 'You have used all 3 activity turns today. Training, crafting, rituals, recruiting and battle open again on day ' + (s.day + 1) + '.';
+      (section.querySelector(':scope > .pageHero') ?? acts[0]).after(n);
+    }
+    if (left <= 0) for (const b of acts) if (!b.disabled) gate(b, 'No activity turns left today: this opens again on day ' + (s.day + 1) + '.');
+  }
+}
+// Realm cards (#21, owner feedback): unrest, loyalty and fortification are seen live only where you stand or what you
+// hold (visibility.js observedRegions). Distant holdings may carry the last report your stewards sent
+// (lane #19: reportedDay); anything else is fog of war and is said as such, never "unknown"/"undefined".
+export function realmLine(r, s) {
+  const here = s.actor?.regionId === r.id || s.region?.id === r.id, mine = r.owner === s.actor?.id;
+  const nums = ['unrest', 'loyalty', 'fortification'].every(k => typeof r[k] === 'number');
+  const values = nums ? 'Unrest ' + r.unrest + ' · Loyalty ' + r.loyalty + ' · Fortification ' + r.fortification : null;
+  if (nums && Number.isFinite(r.reportedDay)) { const age = (s.day ?? r.reportedDay) - r.reportedDay; return {text: values + ' — last report from your stewards, day ' + r.reportedDay + (age > 0 ? ' (' + age + (age === 1 ? ' day' : ' days') + ' old)' : ' (today)') + '.', live: false}; }
+  if (nums) return {text: values + (here ? ' — seen with your own eyes: you are here.' : mine ? ' — your holding.' : '.'), live: true};
+  if (mine) return {text: 'No report yet from your stewards in ' + r.name + '. Their report comes by road; visit to see it yourself.', live: false};
+  return {text: 'No recent report. You neither hold ' + r.name + ' nor stand in it, so its unrest, loyalty and defences are not known to you. Travel there to see for yourself.', live: false};
+}
+function realmReports(main, s) {
+  const sec = sectionOf(main, 'Realm'); if (!sec) return;
+  const byName = new Map((s.regions ?? []).map(r => [r.name, r]));
+  for (const card of sec.querySelectorAll('article')) {
+    const r = byName.get(card.querySelector('h3')?.textContent?.trim()); if (!r) continue;
+    const p = [...card.querySelectorAll('p')].find(x => /^Unrest /.test(x.textContent)); if (!p) continue;
+    const line = realmLine(r, s); p.textContent = line.text; p.classList.add('ioRealmReport', line.live ? 'ioLive' : 'ioReported');
+  }
+}
+// The shorter-road notice on the atlas page (reroute-banner.js): only while on a journey, from the server's view.
+function atlasRerouteNotice(ctx, section) {
+  if (!section || !ctx.s?.army?.journey) return;
+  ctx.api('/exploration').then(async ex => {
+    if (!section.isConnected || !ex?.journeyView) return;
+    const {mountRerouteBanner} = await import('./reroute-banner.js?v=1');
+    let holder = section.querySelector(':scope > .ioRerouteHolder');
+    if (!holder) { holder = document.createElement('div'); holder.className = 'ioRerouteHolder'; (section.querySelector(':scope > .pageHero') ?? section.firstChild)?.after?.(holder) ?? section.prepend(holder); }
+    mountRerouteBanner(holder, ex.journeyView, {run: () => ctx.api('/army', {action: 'reroute'}), act: window.ioAct});
+  }).catch(() => {});
+}
+export function plotSearchWhy(s) {
+  const a = s.actor ?? {}, r = s.region ?? {};
+  if (r.owner !== a.id) return 'Only the ruler of ' + (r.name ?? 'this region') + ' can have it searched for plots. You must hold the region you stand in.';
+  if (a.lastPlotSearch === s.day) return 'Your agents already searched ' + r.name + ' today. Search again tomorrow.';
+  if ((a.gold ?? 0) < 15) return 'A search costs 15 gold; you have ' + (a.gold ?? 0) + '.';
+  return null;
+}
 function gateKnownRules(main, s) {
+  gateTurns(main, s);
+  // dynastic.js: a proposal needs courtship allowed by both (players start with it off) and none of yours pending
+  const marriage = sectionOf(main, 'Dynastic marriage');
+  if (marriage) {
+    const raw = b => (b.dataset.ioRaw ?? b.textContent).trim(), on = s.actor?.romance?.courtshipEnabled === true;
+    for (const b of marriage.querySelectorAll('button')) if (raw(b) === (on ? 'Allow courtship' : 'Disable courtship')) b.remove(); // only the switch that does something
+    const propose = [...marriage.querySelectorAll('button')].find(b => raw(b) === 'Propose marriage');
+    if (propose && !on) gate(propose, 'Courtship is off for you. Choose "Allow courtship" first; the person you propose to must allow it too.');
+    else if (propose && (s.dynastic ?? []).some(o => o.from === s.actor.id && o.status === 'pending')) gate(propose, 'Your earlier proposal is still awaiting an answer. Withdraw it to propose again.');
+  }
+  const raw = b => (b.dataset.ioRaw ?? b.textContent).trim();
+  // succession.js investigate: only the ruler of the region where you stand, 15 gold, once a day. (It was drawn on the
+  // animal formations page by mistake; mobile.html now puts it under Sovereign decisions.)
+  for (const b of main.querySelectorAll('button')) if (/^Investigate local conspiracies/.test(raw(b))) {
+    const why = plotSearchWhy(s); b.textContent = 'Search ' + (s.region?.name ?? 'your region') + ' for plots against you (15 gold)';
+    if (why) gate(b, why);
+  }
+  // professions.js: at most 3 active professions
+  const jobs = sectionOf(main, 'Professions'), active = Object.values(s.careers?.records ?? {}).filter(c => c?.active).length;
+  if (jobs && active >= 3) for (const b of jobs.querySelectorAll('button')) if (!b.disabled && /^join \w+$/.test(raw(b))) gate(b, 'You already follow 3 professions, the most anyone can. Retire from one to take up another.');
+  // service.js: answering needs someone's request; leaving needs a patron
+  const service = sectionOf(main, 'Service'), sv = s.service ?? {};
+  if (service) for (const b of service.querySelectorAll('button')) {
+    if (b.disabled) continue;
+    if (/^(accept|decline)$/.test(raw(b)) && !(sv.requests ?? []).length) gate(b, 'No one has asked to enter your service.');
+    else if (raw(b) === 'leave' && !sv.tie) gate(b, 'You serve no patron.');
+  }
+  // naval.js navalAction(): every order needs ships of your own on this coast
+  const fleet = sectionOf(main, 'Fleet and ports');
+  if (fleet && !((s.military?.ships ?? 0) > 0)) for (const b of fleet.querySelectorAll('button')) if (!b.disabled && /^(Sail to |Blockade port$|Lift blockade$|Engage fleet of )/.test((b.dataset.ioRaw ?? b.textContent).trim())) gate(b, 'You have no ships. Build them under Military › Campaigns & sieges › War chest (20 gold each, on a coast).');
   const ruler = (s.regions ?? []).some(r => r.owner === s.actor?.id);
   const court = sectionOf(main, 'Court');
   const appoint = court && [...court.querySelectorAll('button')].find(b => (b.dataset.ioRaw ?? b.textContent).trim() === 'Appoint officer');
@@ -734,10 +1018,26 @@ function commerceControls(ctx, section) {
   }
 }
 
+// #21 settlement states: travelling shows the journey, not a town; from afar the scene is shown only on request.
+const UX21_CSS = `.ioTownTravelling .ioTownStage,.ioTownTravelling .ioTownPanel,.ioTownTravelling .ioTownList,.ioTownAbsent:not(.ioTownPeek) .ioTownStage{display:none!important}
+.ioTownTravel h4{margin:0 0 4px}.ioTownTrip{height:10px;border-radius:5px;background:#2c3036;border:1px solid #6b5532;overflow:hidden;margin:8px 0}.ioTownTrip span{display:block;height:100%;background:linear-gradient(90deg,#8e7954,#e6c47a)}
+.ioTownBrowse>summary{cursor:pointer;padding:6px 0;color:#d8c6a0}.ioTownBrowse select{max-width:100%}
+.ioFamilyLink{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ioFamilyLink button{margin:0}
+.ioWarChest .ioWhy:empty{display:none}.ioWhy[hidden]{display:none!important}
+.ioTiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:.5rem;margin:.5rem 0}.ioTile{display:flex;gap:.6rem;align-items:center;padding:.5rem .6rem;border:1px solid rgba(214,177,94,.3);border-radius:10px;background:rgba(255,255,255,.03);flex-wrap:wrap}
+.ioTile.ioCurrent{border-color:var(--io-gold,#d6b15e)}.ioTile.ioGone{opacity:.6}.ioAvatar{flex:none;width:2.4rem;height:2.4rem;border-radius:50%;display:grid;place-items:center;background:rgba(214,177,94,.18);color:var(--io-gold,#d6b15e);font-weight:700}
+.ioTile>div{display:flex;flex-direction:column;min-width:0;flex:1}.ioTileLine{font-size:.85em;opacity:.85}.ioTile>button{flex-basis:100%}.ioHouseAct{margin:.6rem 0}.ioHouseAct .ioNote{margin:.25rem 0 0}
+.ioTimeline{list-style:none;padding:0;margin:.4rem 0}.ioTimelineItem{padding:.35rem 0 .35rem .8rem;border-left:2px solid rgba(214,177,94,.4)}.ioTimelineDay{display:inline-block;min-width:4.5rem;opacity:.8}.ioTimelineKind{color:var(--io-gold,#d6b15e)}
+.ioRerouteBanner{border-color:var(--io-gold,#d6b15e);margin:.5rem 0}.ioRerouteBanner .ioRow{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.4rem}
+.ioTripCan{margin-top:.6rem}.ioTripCan summary{cursor:pointer;font-weight:600}.ioTripCanList{list-style:none;padding:0;margin:.4rem 0;display:grid;gap:.35rem}.ioTripCanList button{width:100%;text-align:left}.ioCannot .ioWhy{margin:.15rem 0 0;font-size:.85em}
+.ioTripActs{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-start}.ioTripOffer{flex:1 1 15rem;min-width:0}.ioTripOffer>button{width:100%}.ioTripOffer .ioNote{margin:.3rem 0 0;font-size:.9em}.ioTripOutcome{margin:.6rem 0}
+.ioTownTravelling .ioTownHead>h3,.ioTownTravelling .ioCinematic,.ioTownTravelling .ioTownContext{display:none!important}`;
 export function enhance(ctx) {
   const {main, s, el, navigate} = ctx;
   if (!s?.actor) return;
+  if (!document.getElementById('ioUx21Css')) { const st = document.createElement('style'); st.id = 'ioUx21Css'; st.textContent = UX21_CSS; document.head.append(st); }
   const wrapped = {...ctx, rawApi: ctx.api};
+  mountDecisionInbox({api: ctx.api, main, navigate}).then(v => { const bell = document.querySelector('.ioBell'); if (v && bell) bell.dataset.ioServed = '1'; }).catch(() => {}); // #24 read-only decision inbox; the bell count is the server's from now on
   // Guide on the Overview page.
   const overview = sectionOf(main, 'Overview');
   if (overview) {
@@ -750,11 +1050,12 @@ export function enhance(ctx) {
       else el('p', step.text, box).className = 'ioNote';
     }
   }
-  const military = sectionOf(main, 'Military'); if (military) militaryControls(wrapped, military);
-  const market = sectionOf(main, 'Market'); if (market) productionControls(wrapped, market);
+  const military = sectionOf(main, 'Military'); if (military) { readableArmy(s, military); militaryControls(wrapped, military); }
+  const market = sectionOf(main, 'Market'); if (market) { marketCards(wrapped, market); productionControls(wrapped, market); }
   const trading = sectionOf(main, 'Trading houses') ?? market; if (trading) commerceControls(wrapped, trading);
   const guilds = sectionOf(main, 'Guilds & contracts') ?? sectionOf(main, 'Professions'); if (guilds) { institutionControls(wrapped, guilds); livelihoodControls(wrapped, guilds); knowledgeControls(wrapped, guilds); }
-  const family = sectionOf(main, 'Family'); if (family) familyGrantControls(wrapped, family);
+  const family = sectionOf(main, 'Family'); if (family) { householdCards(wrapped, family); familyLinkRows(wrapped, family); familyGrantControls(wrapped, family); }
+  const chronicle = sectionOf(main, 'Family chronicles'); if (chronicle) familyChronicleList(wrapped, chronicle);
   const people = sectionOf(main, 'People of the realm') ?? sectionOf(main, 'Family'); if (people) societyControls(wrapped, people);
   const realm = sectionOf(main, 'Governance') ?? sectionOf(main, 'Realm'); if (realm) rulerControls(wrapped, realm);
   const notes = {'Succession and councils': 'Claims need a bloodline tie to a realm’s ruling house; allegiance requests need a lord who will accept you. Unavailable choices explain why when pressed.',
@@ -762,12 +1063,15 @@ export function enhance(ctx) {
   for (const [pageName, text] of Object.entries(notes)) { const sec = sectionOf(main, pageName); if (sec && !(s.regions ?? []).some(r => r.owner === s.actor.id)) { const n = el('p', text, sec); n.className = 'ioCard ioNote'; sec.querySelector('.pageHero')?.after(n); } }
   const missionsPage = sectionOf(main, 'Missions'); if (missionsPage) missionHelp(wrapped, missionsPage);
   const beliefs = sectionOf(main, 'Beliefs'); if (beliefs) ritualControls(wrapped, beliefs);
+  const campaigns = sectionOf(main, 'Campaigns'); if (campaigns) warChestControls(wrapped, campaigns);
   const estatesPage = sectionOf(main, 'Campaigns') ?? sectionOf(main, 'Estates'); if (estatesPage) propertyControls(wrapped, estatesPage);
   journeys(wrapped, main, s);
   clarifyChoices(main);
   gateKnownRules(main, s);
   installRefusalHelp();
   idPickers(wrapped, main);
+  readableJson(main);
+  realmReports(main, s);
   collapseLongLists(main);
   tidy(main, s);
   for (const section of main.children) if (isEmpty(section)) {
@@ -776,6 +1080,7 @@ export function enhance(ctx) {
   }
   whereAmI(ctx, s);
   mountDefaultAtlas(wrapped, sectionOf(main, 'Map'));
+  atlasRerouteNotice(wrapped, sectionOf(main, 'Map'));
   mountWardrobePage(wrapped, sectionOf(main, 'Health & gear'));
   setTimeout(() => { const d = sectionOf(main, 'Daily life'); if (d?.isConnected) mountTown(wrapped, d); }, 0);
 }

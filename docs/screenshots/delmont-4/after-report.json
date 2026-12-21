@@ -1,0 +1,265 @@
+{
+ "build": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark",
+ "hour": 10,
+ "steps": [
+  {
+   "k": "join",
+   "v": {
+    "region": "Westmark",
+    "day": 0
+   }
+  },
+  {
+   "k": "pick",
+   "v": {
+    "picked": "region-5-p0-c0-f0-fort"
+   }
+  },
+  {
+   "k": "travel",
+   "v": {
+    "sheet": true,
+    "closed": true
+   }
+  },
+  {
+   "k": "arrived",
+   "v": {
+    "location": "region-5-p0-c0-f0-fort"
+   }
+  },
+  {
+   "k": "present",
+   "v": {
+    "picked": "region-5-p0-c0-f0-fort"
+   }
+  },
+  {
+   "k": "census",
+   "v": {
+    "present": 3,
+    "residents": 3,
+    "people": [
+     "Ser Aldric Mcray | Protector of Delmont’s Realm | Keep | attending Lord Delmont in the keep",
+     "Lord Delmont | Lord of Castle Delmont | Keep | holding court in the keep",
+     "Anselm Vosper | Smith and craftsworker | Armoury | at work at the forge"
+    ]
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/after-desktop-1-exterior.jpg"
+  },
+  {
+   "k": "keep",
+   "v": {
+    "inside": true,
+    "title": "Castle Delmont · Keep",
+    "panel": "Inside the keep · MorningSer Aldric McrayProtector of Delmont’s Realm · attending Lord Delmont in the keepSpeak with Ser AldricNeeds trust 25 (currently 5). Trust grows through hospitality, shared meals and introductions.Lord DelmontLord of Castle Delmont · holding court in the keepSpeak with Lord DelmontNeeds trust 25 (currently 5). Trust grows through hospitality, shared meals and introductions.",
+    "list": [
+     "Ser Aldric Mcray — attending Lord Delmont in the keep",
+     "Lord Delmont — holding court in the keep",
+     "Leave Keep"
+    ]
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/after-desktop-2-keep.jpg"
+  },
+  {
+   "k": "faces:desktop-2-keep",
+   "v": [
+    "Ser Aldric Mcray = 1e0be15db1e726ac",
+    "Lord Delmont = 286e307ff8098125"
+   ]
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/after-desktop-3a-declined.jpg"
+  },
+  {
+   "k": "declined",
+   "v": [
+    {
+     "who": "Ser Aldric Mcray",
+     "id": "mccray",
+     "declined": true,
+     "reason": "Needs trust 25 (currently 5). Trust grows through hospitality, shared meals and introductions."
+    },
+    {
+     "who": "Lord Delmont",
+     "id": "delmont",
+     "declined": true,
+     "reason": "Needs trust 25 (currently 5). Trust grows through hospitality, shared meals and introductions."
+    },
+    {
+     "who": "Anselm Vosper",
+     "id": "npc-5-73",
+     "declined": true,
+     "reason": "no speak action"
+    }
+   ]
+  },
+  {
+   "k": "talk",
+   "v": null
+  },
+  {
+   "k": "armoury",
+   "v": {
+    "inside": true,
+    "title": "Castle Delmont · Armoury",
+    "panel": "Inside the armoury · MorningAnselm VosperSmith and craftsworker · at work at the forgeSpeak with AnselmAsk Anselm Vosper to teach you smithingCrafts and guild workWalking in and out of buildings takes no time.Step back out into Castle Delmont",
+    "list": [
+     "Anselm Vosper — at work at the forge",
+     "Leave Armoury"
+    ]
+   }
+  },
+  {
+   "k": "talk-armoury",
+   "v": {
+    "who": "Anselm Vosper",
+    "id": "npc-5-73",
+    "trustBefore": 0,
+    "trustAfter": 52,
+    "met": {
+     "meetings": 1,
+     "lastDay": 19,
+     "talkedToday": true
+    },
+    "said": "Anselm Vosper: Good day. I have not seen you here before.Anselm Vosper: The artisan’s trade has been steady.Anselm Vosper: This rain will not let up.Anselm Vosper will remember this. They are cordial with you. You have now spoken once. Reco",
+    "day": 19,
+    "journal": [
+     {
+      "day": 19,
+      "route": "/tavern-conversation",
+      "label": "Conversation",
+      "detail": "with Anselm Vosper",
+      "effects": []
+     },
+     {
+      "day": 19,
+      "route": "/road-encounter",
+      "label": "Road encounter",
+      "detail": "continue",
+      "effects": []
+     }
+    ]
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/after-desktop-3-interaction.jpg"
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/after-desktop-3b-interaction-scene.jpg"
+  },
+  {
+   "k": "stables",
+   "v": {
+    "missing": "stable"
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/after-desktop-4-stables.jpg"
+  },
+  {
+   "k": "away-and-back",
+   "v": {
+    "journal": [
+     {
+      "day": 19,
+      "route": "/tavern-conversation",
+      "label": "Conversation",
+      "detail": "with Anselm Vosper",
+      "effects": []
+     },
+     {
+      "day": 19,
+      "route": "/road-encounter",
+      "label": "Road encounter",
+      "detail": "continue",
+      "effects": []
+     }
+    ],
+    "place": "Castle Delmont",
+    "present": true,
+    "who": "Anselm Vosper",
+    "trust": 52,
+    "met": {
+     "meetings": 1,
+     "lastDay": 19,
+     "talkedToday": true
+    },
+    "day": 19
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/after-desktop-5-returned.jpg"
+  },
+  {
+   "k": "keep-again",
+   "v": {
+    "inside": true,
+    "title": "Castle Delmont · Keep",
+    "panel": "Inside the keep · MorningSer Aldric McrayProtector of Delmont’s Realm · attending Lord Delmont in the keepSpeak with Ser AldricNeeds trust 25 (currently 5). Trust grows through hospitality, shared meals and introductions.Lord DelmontLord of Castle Delmont · holding court in the keepSpeak with Lord DelmontNeeds trust 25 (currently 5). Trust grows through hospitality, shared meals and introductions.",
+    "list": [
+     "Ser Aldric Mcray — attending Lord Delmont in the keep",
+     "Lord Delmont — holding court in the keep",
+     "Leave Keep"
+    ]
+   }
+  },
+  {
+   "k": "faces:desktop-5-returned",
+   "v": [
+    "Ser Aldric Mcray = 1e0be15db1e726ac",
+    "Lord Delmont = 286e307ff8098125"
+   ]
+  },
+  {
+   "k": "phone",
+   "v": {
+    "picked": "region-5-p0-c0-f0-fort"
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/after-phone-1-exterior.jpg"
+  },
+  {
+   "k": "phone-keep",
+   "v": {
+    "inside": true,
+    "title": "Castle Delmont · Keep",
+    "panel": "Inside the keep · MorningSer Aldric McrayProtector of Delmont’s Realm · attending Lord Delmont in the keepSpeak with Ser AldricNeeds trust 25 (currently 5). Trust grows through hospitality, shared meals and introductions.Lord DelmontLord of Castle Delmont · holding court in the keepSpeak with Lord DelmontNeeds trust 25 (currently 5). Trust grows through hospitality, shared meals and introductions.",
+    "list": [
+     "Ser Aldric Mcray — attending Lord Delmont in the keep",
+     "Lord Delmont — holding court in the keep",
+     "Leave Keep"
+    ]
+   }
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/after-phone-2-keep.jpg"
+  },
+  {
+   "k": "faces:phone-2-keep",
+   "v": [
+    "Ser Aldric Mcray = 1e0be15db1e726ac",
+    "Lord Delmont = 286e307ff8098125"
+   ]
+  },
+  {
+   "k": "shot",
+   "v": "/Users/nicholasdenmon/Documents/GitHub/iron-oath-wt-westmark/docs/screenshots/delmont-4/after-phone-3-interaction.jpg"
+  }
+ ],
+ "console": []
+}

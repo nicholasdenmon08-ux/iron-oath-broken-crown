@@ -8,9 +8,12 @@ import {TILE, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, ch
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=4';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=17';
+import {mountRerouteBanner} from './reroute-banner.js?v=1';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=18';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
 import {styleFor} from './regional-styles.js?v=2';
+import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=1';
+import {paintFigure} from './iso-painter.js?v=4';
 
 let instance = null, PH = null, refreshing = null;
 // Painted art outlives a settlement's scene: revisiting (or returning to the previous place) only re-uploads it.
@@ -42,16 +45,66 @@ export async function mountSettlement(host, ctx) {
   return instance;
 }
 
+// Styles for the people rows and the empty-room card (scoped class names; injected once, no shared stylesheet edit).
+if (typeof document !== 'undefined' && !document.getElementById('ioTownPeopleCss')) document.head.append(Object.assign(document.createElement('style'), {id: 'ioTownPeopleCss', textContent:
+  '.ioTownWhoRow{display:flex;align-items:center;gap:.6rem;margin:.35rem 0;flex-wrap:wrap}.ioTownWhoPic svg{display:block;border-radius:8px}.ioTownWhoText{display:flex;flex-direction:column;flex:1 1 12rem;min-width:0}' +
+  '.ioTownWhoText span{opacity:.8;font-size:.92em}.ioTownEmpty{padding:.6rem .8rem;margin:.4rem 0}.ioTownRole{font-style:italic;opacity:.85;margin:.1rem 0}.ioTownOutcome{border-left:3px solid #a88a4c;padding-left:.6rem;margin-top:.5rem}'}));
+// Assigned portraits (assets/cinematic, cinematic-assign.js explicit actor assignments) replace the procedural face
+// once loaded; a 404 (no portrait, or not visible to you) keeps the unique procedural portrait. One request per
+// person per page; the image keeps its own capability URL.
+const faces = new Map();
+// "Ser Aldric McCray" -> "Ser Aldric"; "Anselm Vosper" -> "Anselm". Buttons stay short without cutting a title off.
+const TITLES = /^(Ser|Sir|Lord|Lady|Dame|Brother|Sister|Father|Mother|Master|Mistress|King|Queen|Prince|Princess)$/;
+const shortName = n => { const w = String(n ?? '').split(' '); return TITLES.test(w[0]) && w[1] ? w[0] + ' ' + w[1] : w[0]; };
+// Why speaking is not possible now, or null: the server's own decision (conversation-access.js) and its reason.
+const talkBlocked = p => { const t = p?.talk; if (!t) return null;
+  if (t.minor) return 'Conversations with minors are not available.';
+  if (t.today) return 'You have already spoken today. Again tomorrow.';
+  if (t.allowed === false) return t.reason + (t.code === 'trust' && t.needed ? ' (needs trust ' + t.needed + ', currently ' + t.trust + ')' : '');
+  if (t.allowed == null && t.trust < t.needed) return 'Needs trust ' + t.needed + ' (currently ' + t.trust + '). Trust grows through hospitality, shared meals and introductions.';
+  return null; };
+// A visible but unavailable action: disabled button plus the reason and what unlocks it, linked for screen readers.
+let whyN = 0;
+function disabledAction(parent, label, why) {
+  const id = 'ioWhy' + (++whyN), b = el('button', {type: 'button', className: 'ioTownAct', textContent: label, disabled: true}), r = el('span', {className: 'ioTownWhy', id, textContent: why});
+  b.setAttribute('aria-describedby', id); r.style.cssText = 'display:block;font-size:12px;opacity:.8;margin-top:2px;max-width:22em';
+  parent.append(el('span', {className: 'ioTownWhyWrap'}, b, r));
+}
+function realFace(host, id, size) {
+  if (!id) return;
+  const token = (() => { try { return sessionStorage.getItem('token') ?? localStorage.getItem('token'); } catch { return null; } })();
+  if (!faces.has(id)) faces.set(id, import('/cinematic-ui.js?v=2').then(ui => ui.portraitImage(id, token, {sizes: size + 'px'})).catch(() => null));
+  faces.get(id).then(img => { if (!img || !host.isConnected) return; const im = img.cloneNode(); im.loading = 'eager'; im.className = 'ioTownFace'; im.alt = ''; im.style.cssText = 'width:' + size + 'px;height:' + size + 'px;object-fit:cover;object-position:50% 20%;border-radius:8px;display:block'; host.replaceChildren(im); host.dataset.face = 'assigned'; });
+}
+// A loaded <img> of the person's approved portrait (same cached request as realFace), else their procedural one.
+function faceImage(o) {
+  const token = (() => { try { return sessionStorage.getItem('token') ?? localStorage.getItem('token'); } catch { return null; } })();
+  if (!faces.has(o.id)) faces.set(o.id, import('/cinematic-ui.js?v=2').then(ui => ui.portraitImage(o.id, token, {sizes: '160px'})).catch(() => null));
+  const load = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  return faces.get(o.id).then(img => img ? load(img.src) : null)
+    .then(im => im ?? load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(portraitSVG(o.id, {age: o.age ?? 35, name: o.name, size: 160}))));
+}
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
 const VENUES = ['tavern', 'library'];
 // The town's own buildings a visitor can step into (settlement-interiors.js). Walking in and out is local
 // movement: a read of who is inside, never an action, so no time passes.
 const INSIDE = ['smithy', 'chapel', 'barracks', 'keep', 'hall', 'house', 'stable'];
+// Buildings drawn as painted rooms (interior-art.js) instead of the tile room; the tavern and library keep theirs.
+const PAINTED = new Set(INSIDE);
 const WHO = {smithy: /artisan|miner/, chapel: /clergy|seer|physician/, barracks: /soldier|swordsman/, keep: /soldier|swordsman|household|diplomat/, hall: /household|diplomat|scholar/, house: /./, stable: /explorer|soldier/};
 // Cinematic artwork (approved by Rowan or Merlin only; the public catalogue holds nothing else): the settlement's
 // illustration in town, the venue's scene inside. Lazy, placeholder-first; absent art leaves the header unchanged.
 const CINE_KINGDOMS = ['Yamamah', 'Ashford', 'Northreach', 'Valewood', 'Dunmere', 'Westmark'];
 let cineLib = null, cineShown = null;
+// Inside a building the approved collection supplies a backdrop by venue (assigned per place where one exists).
+// It is a picture, labelled as such; the people and actions stay live, clickable UI over it.
+const BACKDROP_VENUE = {keep: 'council', hall: 'council', barracks: 'camp', stable: 'camp', smithy: 'forge', chapel: 'chapel', house: 'cottage'};
+async function backdropFor(view, kind) {
+  const venue = BACKDROP_VENUE[kind]; if (!venue) return null;
+  cineLib ??= import('/cinematic-ui.js?v=2').then(async ui => ({ui, art: await ui.loadCinematic()}));
+  const {art} = await cineLib, kingdom = CINE_KINGDOMS.includes(view.region?.name) ? view.region.name : undefined;
+  return art.dialogue({venue, placeId: view.place.id, kingdom, season: view.region?.season}) ?? null;
+}
 async function cinematicHeader(head, view, venue) {
   try {
     cineLib ??= import('/cinematic-ui.js?v=2').then(async ui => ({ui, art: await ui.loadCinematic()}));
@@ -67,6 +120,7 @@ async function cinematicHeader(head, view, venue) {
       fig.append(ui.cinematicImage(pick, {sizes: '(max-width: 700px) 100vw, 900px', alt: venue ? venue.name : view.place.name, className: 'ioCinematicImg'}));
       cineShown = {key, fig};
     }
+    if (venue?.backdrop && !fig.querySelector('figcaption')) fig.append(Object.assign(document.createElement('figcaption'), {textContent: 'Backdrop illustration \u00b7 not an explorable room', style: 'font-size:12px;opacity:.75;margin-top:2px'}));
     head.querySelector('h3')?.after(fig);
   } catch (e) { console.warn('cinematic art unavailable', e); }
 }
@@ -76,6 +130,7 @@ async function createInstance(host, ctx) {
   const root = el('section', {className: 'ioTown'}); root.setAttribute('aria-label', 'Settlement view');
   root.innerHTML = '<div class="ioTownHead"></div><div class="ioTownStage" tabindex="0" aria-label="Settlement scene. Arrow keys move you, or pan when you are not here. Plus and minus zoom. Enter uses the nearest door."></div><div class="ioTownPanel" aria-live="polite"></div><details class="ioTownList" open><summary>Places and people here</summary><div></div></details>';
   const head = root.querySelector('.ioTownHead'), stage = root.querySelector('.ioTownStage'), panel = root.querySelector('.ioTownPanel'), list = root.querySelector('.ioTownList div');
+  let tripOutcome = null; // #21: the last journey action's result, kept on the travelling card across re-renders
   let view = null, ex = null, map = null, room = null, venue = null, game = null, selected = null, destroyed = false, libView = null, inside = null, insideView = null;
   let talk = null; // a conversation in progress stays in the scene across re-reads and page renders until the player closes it
   const api = (p, b) => ctx.api(p, b);
@@ -98,6 +153,7 @@ async function createInstance(host, ctx) {
     if (venue || !view.viewer.present) inside = null;
     insideView = null;
     if (inside) try { insideView = await api('/settlement-interior?place=' + encodeURIComponent(view.place.id) + '&building=' + encodeURIComponent(inside.id)); } catch (e) { inside = null; console.warn('interior', e.message); }
+    if (insideView && PAINTED.has(insideView.building.kind)) { await lookUp(insideView.occupants.slice(0, 12).map(o => o.id)); if (!myLook?.pd && ![...looks.values()].some(x => x?.pd)) try { const pd = await import('/paperdoll.js?v=2'); looks.set('__pd', {pd, ap: null}); } catch {} } // figures through the appearance contract (paperdoll.js)
     libView = venue?.type === 'library' ? await api('/library?place=' + encodeURIComponent(venue.id)).catch(() => null) : null; // the Grand Library's seat has three rooms
     room = venue ? interiorMap(venue.type, venue.id, {grand: !!libView?.grand}) : inside ? interiorMap(inside.kind, view.place.id + ':' + inside.id) : null;
     const sig = JSON.stringify([mode(), inside?.id, view.life?.phase, (insideView?.occupants ?? []).map(o => o.id), view.people.map(p => p.schedule?.building), view.day, view.viewer, view.people.map(p => p.id + p.present), ex.encounter?.contact, ex.journey?.due, (ex.contacts ?? []).map(c => c.id), view.region.weather, view.region.season]);
@@ -119,6 +175,13 @@ async function createInstance(host, ctx) {
     setTimeout(() => { if (destroyed || !game) return; for (const k of game.textures.getTextureKeys()) if (/^bks?1?:/.test(k) && !keep.has(k)) game.textures.remove(k); }, 1500);
   }
   let lastSig = null, myLook = null, libUi = null;
+  // Appearance of the people inside (GET /appearance?id=, the character-rendering contract), kept for the visit.
+  const looks = new Map();
+  async function lookUp(ids) {
+    const need = ids.filter(id => !looks.has(id)); if (!need.length) return;
+    let pd = myLook?.pd; try { pd ??= await import('/paperdoll.js?v=2'); } catch { pd = null; }
+    await Promise.all(need.map(id => api('/appearance?id=' + encodeURIComponent(id)).then(ap => looks.set(id, pd && ap ? {ap, pd} : null)).catch(() => looks.set(id, null))));
+  }
   const lookChanged = () => { if (!root.isConnected) return window.removeEventListener('io:appearance-changed', lookChanged); myLook = null; lastSig = null; };
   window.addEventListener('io:appearance-changed', lookChanged);
   const mode = () => venue || inside ? 'interior' : 'town';
@@ -129,26 +192,36 @@ async function createInstance(host, ctx) {
   // --- DOM: header, accessible list, selection panel, equipment ---------------------------------
   function renderHead() {
     const r = view.region, v = view.viewer;
-    head.replaceChildren(el('h3', {textContent: view.place.name + (venue ? ' \u00b7 ' + venue.name : insideView ? ' \u00b7 ' + insideView.building.name : '')})); cinematicHeader(head, view, venue);
+    head.replaceChildren(el('h3', {textContent: view.place.name + (venue ? ' \u00b7 ' + venue.name : insideView ? ' \u00b7 ' + insideView.building.name : '')})); if (!insideView) cinematicHeader(head, view, venue); // inside, the backdrop is the scene itself: keep it above the fold
     const remote = view.access === 'remote';
-    head.append(el('p', {className: 'ioTownStatus ioTownStatus-' + (view.access ?? 'observed'), textContent: view.status ?? (v.present ? 'Currently present' : 'Viewing from afar')}));
-    head.append(el('p', {className: 'ioNote', textContent: (remote ? [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), view.public?.terrain, r.season]
-      : [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), r.prosperity, r.season, r.weather, r.war ? 'at war' : null, view.presentCount + ' named ' + (view.presentCount === 1 ? 'person' : 'people') + ' here now, ' + view.residents + ' living here', ex?.encounter ? 'a traveller has stopped you on the road' : talk && talk.placeId === view.place.id ? 'speaking with a traveller met on the road' : null]).filter(Boolean).join(' \u00b7 ')}));
-    if (view.life && v.present) { // the hour of the game day (one day per real hour) and what the town is doing
+    // #21: one explicit state. While travelling you are nowhere in a town: no "visited today" / "you are here".
+    const jr = ex?.journey, travelling = !!(jr || v.marching);
+    root.classList.toggle('ioTownTravelling', travelling); root.classList.toggle('ioTownAbsent', !v.present && !travelling);
+    if (!travelling) head.append(el('p', {className: 'ioTownStatus ioTownStatus-' + (view.access ?? 'observed'), textContent: view.status ?? (v.present ? 'Currently present' : 'Viewing from afar')}));
+    // compact context: kind of place and realm, then who is here. Named people are the notable inhabitants the world
+    // simulates (settlement-view.js); the region's population is a separate, larger number (region.population).
+    const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    const who = remote ? null : [v.present || view.presentCount ? plural(view.presentCount, 'notable person', 'notable people') + ' here now' : null, view.residents ? plural(view.residents, 'notable resident', 'notable residents') : null, r.population ? 'about ' + Number(r.population).toLocaleString() + ' people in ' + r.name : null].filter(Boolean).join(', ');
+    if (!insideView) head.append(el('p', {className: 'ioNote ioTownContext', textContent: (remote ? [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), view.public?.terrain, r.season]
+      : [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), r.season, r.weather, r.war ? 'at war' : null, travelling ? null : who, ex?.encounter ? 'a traveller has stopped you on the road' : talk && talk.placeId === view.place.id ? 'speaking with a traveller met on the road' : null]).filter(Boolean).join(' \u00b7 ')}));
+    if (view.life && v.present && !insideView) { // the hour of the game day (one day per real hour) and what the town is doing
       const here = view.people.filter(p => p.present && p.schedule), out = here.filter(p => !p.schedule.indoors).length;
       head.append(el('p', {className: 'ioTownLife', textContent: view.life.label + (view.life.holyDay ? ', a holy day' : '') + ' \u00b7 ' + out + ' about the streets, ' + (here.length - out) + ' indoors at work, at prayer or at home'}));
     }
     const j = ex?.journey;
     if (j) {
-      const to = view.establishments.find(e => e.id === j.destination)?.name ?? (j.destination === view.place.id ? view.place.name : 'your destination');
-      head.append(el('p', {className: 'ioTownAway', textContent: 'You are on the way to ' + to + ', arriving on day ' + j.due + ' (today is day ' + view.day + ').'}));
-      actionButton(head, 'Turn back and stay here', () => api('/army', {action: 'turn-back'}));
+      head.append(travelCard(j, ex?.journeyView ?? view.journeyView ?? null));
     } else if (v.marching) {
       head.append(el('p', {className: 'ioTownAway', textContent: 'Your army is on the march. Halt it to make camp where the column stands; you can then walk the streets and enter buildings while it holds camp.'}));
-      actionButton(head, 'Halt the march and make camp', async () => { await api('/army', {action: 'cancel'}); await api('/army', {action: 'encamp'}).catch(() => {}); });
+      actionButton(head, 'Halt the march and make camp', async () => { await api('/army', {action: 'cancel'}); try { await api('/army', {action: 'encamp'}); } catch (e) { flash('The march is halted. The army could not make camp here: ' + e.message, true); } });
     } else if (!v.present) {
       const t = view.travel, days = n => n + (n === 1 ? ' day' : ' days');
       head.append(el('p', {className: 'ioTownAway', textContent: remote ? 'You see what is publicly known of ' + view.place.name + ' and what you saw yourself. Travel here to meet its people and use its buildings.' : 'Travel here to meet people and use its buildings.'}));
+      // #21: the walkable scene is for where you stand; from afar it is a look, on request
+      const peek = el('button', {type: 'button', className: 'ioTownPeekBtn', textContent: root.classList.contains('ioTownPeek') ? 'Hide the view of ' + view.place.name : 'Look at ' + view.place.name + ' from afar'});
+      peek.setAttribute('aria-expanded', String(root.classList.contains('ioTownPeek')));
+      peek.onclick = () => { const on = root.classList.toggle('ioTownPeek'); peek.textContent = on ? 'Hide the view of ' + view.place.name : 'Look at ' + view.place.name + ' from afar'; peek.setAttribute('aria-expanded', String(on)); window.dispatchEvent(new Event('resize')); };
+      head.append(peek);
       if (t?.reachable && t.direct) { const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '') + (t.weatherSlowed ? ', slowed by weather' : '') + ') …'}); b.onclick = () => import('/travel-ui.js?v=2').then(m => m.confirmTravel({to: view.place.id, name: view.place.name, api, done: async () => { await load(); ctx.onChanged?.(); }})); head.append(b); }
       else if (t?.reachable) head.append(el('p', {className: 'ioNote', textContent: 'About ' + days(t.days) + ' away over ' + t.hops + ' borders. The road leads through ' + t.via + ' first.'}));
       else if (t?.reason) head.append(el('p', {className: 'ioNote', textContent: t.reason}));
@@ -181,14 +254,15 @@ async function createInstance(host, ctx) {
     }
     const gear = el('button', {type: 'button', className: 'ioTownGearBtn', textContent: 'Equipment'}); gear.setAttribute('aria-expanded', 'false');
     gear.onclick = () => { const open = gear.getAttribute('aria-expanded') !== 'true'; gear.setAttribute('aria-expanded', String(open)); open ? renderGear() : root.querySelector('.ioGear')?.remove(); };
-    head.append(gear);
+    if (insideView) { const bar = root.querySelector('.ioTownBar') ?? el('div', {className: 'ioTownBar'}); bar.replaceChildren(gear); stage.after(bar); } // controls below the scene
+    else { root.querySelector('.ioTownBar')?.remove(); head.append(gear); }
   }
   function renderList() {
     list.replaceChildren();
     const items = insideView ? insideView.occupants.map(o => ({kind: 'patron', id: o.id, label: o.name + ' \u2014 ' + o.activity, ref: o}))
       : venue ? patronsHere().map(c => ({kind: 'patron', id: c.id, label: c.name + (c.schedule ? ' \u2014 ' + c.schedule.activity : ' (inside)'), ref: c}))
       : [...map.buildings.filter(b => b.interactive).map(b => ({kind: 'building', id: b.id, label: b.name, ref: b})),
-        ...view.people.map(p => ({kind: 'person', id: p.id, label: p.name + (p.present ? ' \u2014 ' + (p.schedule ? p.schedule.activity : 'here now') : ' \u2014 away'), ref: p})),
+        ...view.people.map(p => ({kind: 'person', id: p.id, label: p.name + (p.occupation ? ', ' + (p.schedule?.role ?? p.occupation).replace(/^./, c => c.toLowerCase()) : '') + (p.present ? ' \u2014 ' + (p.schedule ? p.schedule.activity : 'here now') : ' \u2014 away'), ref: p})),
         ...(view.access === 'remote' ? (view.public?.figures ?? []).map(f => ({kind: 'figure', id: f.id, label: f.name + ' \u2014 ' + f.role, ref: f})) : [])];
     if (venue || insideView) items.push({kind: 'exit', id: 'exit', label: 'Leave ' + (venue?.name ?? insideView.building.name), ref: {id: 'exit'}});
     if (!items.length) list.append(el('p', {textContent: 'No public buildings or people to show here yet.'}));
@@ -245,25 +319,140 @@ async function createInstance(host, ctx) {
   // Talking: the avatar walks over, the other person stops, and what they say is shown here. A refusal is
   // explained (wariness, travel, consent), never silent.
   function speakButton(parent, p) {
-    const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Approach and speak with ' + p.name});
+    const why = talkBlocked(p);
+    if (why) { disabledAction(parent, 'Speak with ' + shortName(p.name), why); return; }
+    const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Speak with ' + shortName(p.name), title: p.talk?.reason ?? ''});
     const out = el('div', {className: 'ioTownTalk', role: 'log', 'aria-live': 'polite'});
     b.onclick = async () => {
       b.disabled = true; out.replaceChildren(el('p', {className: 'ioNote', textContent: 'You approach ' + p.name + '…'}));
       scene()?.events.emit('io-approach', p.id);
-      try { const r = await api('/tavern-conversation', {other: p.id}); out.replaceChildren(...(r.result?.dialogue ?? [p.name + ' nods to you.']).map(t => el('p', {textContent: t}))); ctx.onChanged?.(); }
+      try { const r = await api('/tavern-conversation', {other: p.id}); out.replaceChildren(...(r.result?.access?.reason ? [el('p', {className: 'ioNote', textContent: r.result.access.reason})] : []), ...(r.result?.dialogue ?? [p.name + ' nods to you.']).map(t => el('p', {textContent: t})));
+        // the persistent outcome: their memory of you (social-memory.js) and your journal entry (action-journal.js)
+        try { const v2 = await api('/settlement?place=' + encodeURIComponent(view.place.id)), q = v2.people.find(x => x.id === p.id); if (q) { const k = q.acquaintance; out.append(el('p', {className: 'ioTownOutcome', textContent: p.name + ' will remember this. ' + regard(q.trust) + (k ? ' You have now spoken ' + (k.meetings === 1 ? 'once' : k.meetings + ' times') + '.' : '') + ' Recorded in your journal: Conversation with ' + p.name + ', day ' + v2.day + '.'})); } } catch {}
+        shareChoices(out, p, r.result?.share ?? []);
+        ctx.onChanged?.(); }
       catch (e) { out.replaceChildren(el('p', {className: 'ioTownAway', textContent: e.message})); }
       b.disabled = false;
     };
     parent.append(b, out);
   }
+  // Canon D (conversation-bonds.js): after talking, share something true of your life, chosen from what the
+  // server lists (no free text); they may tell you something of theirs, and how you answer matters.
+  const BOND_WORD = {affection: ['distant', 'friendly', 'fond'], respect: ['unimpressed', 'respectful', 'admiring']};
+  const bondWord = (k, n) => BOND_WORD[k][n >= 50 ? 2 : n >= 30 ? 1 : 0];
+  function shareChoices(out, p, options) {
+    if (!options.length) return;
+    const box = el('div', {className: 'ioTownShare'}), log = el('div', {role: 'log', 'aria-live': 'polite'});
+    box.append(el('p', {className: 'ioNote', textContent: 'Share something of your life with ' + shortName(p.name) + ':'}));
+    const say = (lines, cls) => log.append(...lines.map(t => el('p', cls ? {className: cls, textContent: t} : {textContent: t})));
+    const bondNote = k => k ? el('p', {className: 'ioTownOutcome', textContent: shortName(p.name) + ' seems ' + bondWord('affection', k.affection) + ' and ' + bondWord('respect', k.respect) + ' towards you.'}) : null;
+    for (const o of options) box.append(el('button', {type: 'button', className: 'ioTownAct', textContent: o.label, onclick: async ev => {
+      ev.currentTarget.disabled = true;
+      try { const r = (await api('/conversation-share', {other: p.id, intent: o.intent, about: o.about})).result ?? {};
+        say(r.lines ?? []); const n = bondNote(r.bond); if (n) log.append(n);
+        if (r.reciprocal) { const row = el('div', {className: 'ioTownShare'});
+          for (const c of r.reciprocal.responses) row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: c.label, onclick: async () => {
+            row.querySelectorAll('button').forEach(x => { x.disabled = true; });
+            try { const q = (await api('/conversation-respond', {other: p.id, response: c.response})).result ?? {}; say(q.lines ?? [], q.status === 'hurt' ? 'ioTownAway' : null); const m = bondNote(q.bond); if (m) log.append(m); ctx.onChanged?.(); }
+            catch (e) { say([e.message], 'ioTownAway'); } }}));
+          log.append(row); }
+        ctx.onChanged?.(); }
+      catch (e) { say([e.message], 'ioTownAway'); }
+    }}));
+    out.append(box, log);
+  }
+  function regardWord(t) { return t >= 75 ? 'devoted' : t >= 60 ? 'warm' : t >= 45 ? 'cordial' : t >= 25 ? 'reserved' : 'wary'; }
+  function regard(t) { if (t == null) return ''; const w = regardWord(t); return {devoted: 'They hold you in deep regard.', warm: 'They are warm towards you.', cordial: 'They are cordial with you.', reserved: 'They are reserved with you.', wary: 'They are wary of you.'}[w]; }
+  // #21 + #23: the travelling state, read from the server's journey view model (travel-view.js journeyView:
+  // from/to/near/via names, heading, day N of M, arrival, reroute and turn-back offers with their own words). The raw
+  // journey record is only a fallback for an older server; its route ids are road-network nodes and never shown.
+  // where each road activity is done (nav-shell page names); the journey's own choices are on this card
+  const ROAD_PAGES = {letters: 'People of the realm', household: 'Family', governance: 'Governance', reading: 'Guilds & contracts', equipment: 'Health & gear'};
+  function travelCard(j, jv) {
+    const named = window.__ioLastState?.army?.journey ?? ctx.state?.army?.journey ?? null;
+    const to = jv?.to?.name ?? named?.destinationName ?? view.establishments.find(e => e.id === j.destination)?.name ?? (j.destination === view.place.id ? view.place.name : 'your destination');
+    const total = jv?.totalDays ?? Math.max(1, (j.due ?? view.day) - (j.departed ?? view.day));
+    const dayN = jv?.dayOfJourney ?? Math.min(total, Math.max(1, view.day - (j.departed ?? view.day) + 1));
+    const due = jv?.arrivalDay ?? j.due, left = jv?.daysRemaining ?? Math.max(0, due - view.day);
+    const card = el('div', {className: 'ioTownTravel ioCard'}); card.setAttribute('role', 'region'); card.setAttribute('aria-label', 'Your journey');
+    card.append(el('h4', {textContent: (jv?.returning ? 'Returning to ' : 'Travelling to ') + to + (jv?.to?.kingdom ? ', ' + jv.to.kingdom : '')}));
+    const where = [jv?.from?.name ? 'From ' + jv.from.name : null, jv?.heading ? 'heading ' + jv.heading : null,
+      jv?.via?.length ? 'by way of ' + jv.via.join(', ') : null].filter(Boolean).join(' \u00b7 ');
+    if (where) card.append(el('p', {className: 'ioNote ioTripWhere', textContent: where + '.'}));
+    if (jv?.near?.name) card.append(el('p', {className: 'ioNote ioTripNear', textContent: (jv.near.name === jv.from?.name ? 'Just out of ' : 'Now near ') + jv.near.name + '.'}));
+    const bar = el('div', {className: 'ioTownTrip'}); for (const [k, x] of [['role', 'progressbar'], ['aria-valuemin', '0'], ['aria-valuemax', String(total)], ['aria-valuenow', String(dayN)], ['aria-label', 'Journey: day ' + dayN + ' of ' + total]]) bar.setAttribute(k, x);
+    const fill = el('span'); fill.style.width = Math.round(100 * (jv?.progress ?? Math.max(0, dayN - 1) / total)) + '%'; bar.append(fill); card.append(bar);
+    const at = jv?.arrivesAt ? new Date(jv.arrivesAt) : null;
+    card.append(el('p', {className: 'ioTripDay', textContent: 'Day ' + dayN + ' of ' + total + ' \u00b7 arrives on day ' + due + (at && !isNaN(at) ? ' (about ' + at.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + ')' : '') + (left ? ' \u00b7 ' + left + (left === 1 ? ' day' : ' days') + ' to go' : ' \u00b7 arriving today') + '.'}));
+    card.append(el('p', {className: 'ioNote', textContent: 'You are on the road: towns, people and buildings open again when you arrive.'}));
+    if (tripOutcome && Date.now() - tripOutcome.at < 300000) card.append(tripBox(tripOutcome));
+    const acts = el('div', {className: 'ioTripActs'}); card.append(acts);
+    const offer = (o, label, action, fallbackWhy) => {
+      const row = el('div', {className: 'ioTripOffer'}); acts.append(row);
+      const b = actionButton(row, label, () => api('/army', {action}));
+      b.dataset.ioKey = 'journey:' + action;
+      if (o?.text) row.append(el('p', {className: 'ioNote', textContent: o.text}));
+      if (o && !o.available) { b.disabled = true; b.dataset.ioLocked = '1'; b.setAttribute('aria-disabled', 'true'); row.append(el('p', {className: 'ioWhy', textContent: o.text ?? fallbackWhy})); }
+      return b;
+    };
+    if (jv) {
+      const rr = offer(jv.reroute, jv.reroute?.available ? 'Take the shorter road (arrive day ' + jv.reroute.arrivalDay + ')' : 'Take a shorter road', 'reroute', 'No shorter road from here: this is already the best road.');
+      mountRerouteBanner(card, jv, {run: () => rr.click()}); // one-time notice, the same server offer
+      if (jv.stop) offer(jv.stop, jv.stop.available ? 'Stop at ' + (jv.stop.at?.name ?? 'the next place') + ' (arrive day ' + jv.stop.arrivalDay + ')' : 'Stop at the next place', 'stop', 'There is no place to stop before your destination.');
+      const tb = jv.turnBack;
+      offer(tb, tb?.kind === 'stay' ? 'Stay at ' + (tb.to?.name ?? 'where you are') : tb?.available ? 'Turn back to ' + (tb.to?.name ?? 'where you set out') : 'Turn back', 'turn-back', 'You cannot turn back now.');
+    } else actionButton(acts, 'Turn back from the journey', () => api('/army', {action: 'turn-back'}));
+    acts.append(nav('Follow the journey on the atlas', 'Map'));
+    // #23 roadActivities: what can be done on the road, each opening where it is done; the rest say why not
+    const can = (jv?.activities ?? []).filter(x => x.key !== 'route');
+    if (can.length) {
+      const box = el('details', {className: 'ioTripCan'}); box.open = !root.dataset.ioTripCanClosed;
+      box.ontoggle = () => { if (box.open) delete root.dataset.ioTripCanClosed; else root.dataset.ioTripCanClosed = '1'; };
+      box.append(el('summary', {textContent: 'On the road you can…'}));
+      const ul = el('ul', {className: 'ioTripCanList'}); box.append(ul);
+      for (const x of can) {
+        const li = el('li', {className: x.available ? 'ioCan' : 'ioCannot'}); ul.append(li);
+        const page = ROAD_PAGES[x.key];
+        if (x.available && page) { const b = nav(x.label, page); b.dataset.ioKey = 'road:' + x.key; li.append(b); }
+        else if (x.available && x.key === 'encounter') li.append(el('span', {textContent: x.label + ' (above).'}));
+        else if (x.available) li.append(el('span', {textContent: x.label}));
+        else { const b = el('button', {type: 'button', textContent: x.label, disabled: true}); b.setAttribute('aria-describedby', 'ioWhy-' + x.key); li.append(b, el('p', {className: 'ioWhy', id: 'ioWhy-' + x.key, textContent: x.why ?? 'Not available on the road.'})); }
+      }
+      card.append(box);
+    }
+    return card;
+  }
+  function tripBox(o) { // same markup as action-outcome.js results (mark, body, changes, dismiss)
+    const box = el('div', {className: 'ioOutcome ioTripOutcome ' + (o.error ? 'err' : 'ok')}); box.setAttribute('role', o.error ? 'alert' : 'status');
+    const mark = el('span', {className: 'ioOutcomeMark', textContent: o.error ? '!' : '\u2713'}); mark.setAttribute('aria-hidden', 'true');
+    const body = el('div', {className: 'ioOutcomeBody'}); body.append(el('strong', {textContent: o.title}));
+    for (const line of o.lines ?? []) body.append(el('p', {textContent: line}));
+    if (o.changes?.length) { const c = el('p', {className: 'ioOutcomeChanges'}); for (const x of o.changes) c.append(el('span', {textContent: x})); body.append(c); }
+    const tools = el('div', {className: 'ioOutcomeTools'});
+    const x = el('button', {type: 'button', className: 'ioOutcomeX', textContent: '\u00d7'}); x.setAttribute('aria-label', 'Dismiss this result');
+    x.onclick = () => { tripOutcome = null; box.remove(); }; tools.append(x);
+    box.append(mark, body, tools);
+    return box;
+  }
+  function showTrip(o) { tripOutcome = {...o, at: Date.now()}; const card = root.querySelector('.ioTownTravel'); if (!card) return false; card.querySelector('.ioTripOutcome')?.remove(); card.querySelector('.ioTripActs')?.before(tripBox(tripOutcome)); return true; }
   function actionButton(parent, label, run, {confirmText} = {}) {
     const b = el('button', {type: 'button', textContent: label, className: 'ioTownAct'});
     b.onclick = async () => {
       if (confirmText && !(await (await import('/ui-kit.js')).askConfirm(confirmText))) return;
-      b.disabled = true; const status = document.getElementById('status');
-      try { await run(); if (status) status.textContent = ''; flash(label + ' \u2014 done.'); await load(); ctx.onChanged?.(); }
-      catch (e) { if (status) status.textContent = e.message; flash(e.message, true); }
-      finally { b.disabled = false; }
+      if (b.dataset.ioLocked || b.getAttribute('aria-busy') === 'true') return;
+      const trip = !!b.closest('.ioTownTravel');
+      b.disabled = true; b.setAttribute('aria-busy', 'true'); b.classList.add('ioPending'); const status = document.getElementById('status');
+      // #21: say what the server did (its reply, the journal entry, the gold/food it changed), read after the refresh
+      const before = window.__ioLastState, log0 = (window.__ioPostLog ?? []).length;
+      try {
+        await run(); if (status) status.textContent = ''; await load(); await ctx.onChanged?.();
+        const m = await window.ioOutcomeUi?.().catch(() => null);
+        const o = m?.describeOutcome({label, before, after: window.__ioLastState, responses: (window.__ioPostLog ?? []).slice(log0).map(x => x.d)});
+        if (trip) showTrip({title: o?.title ?? label, lines: o?.lines ?? [], changes: o?.changes ?? []});
+        if (!trip || !root.querySelector('.ioTownTravel')) flash(o ? [o.title, ...o.lines, ...o.changes].join(' \u00b7 ') : label + ' \u2014 done.');
+      }
+      catch (e) { if (status) status.textContent = trip ? '' : e.message; if (!(trip && showTrip({error: true, title: label + ' \u2014 not done', lines: [e.message.charAt(0).toUpperCase() + e.message.slice(1)]}))) flash(e.message, true); }
+      finally { b.disabled = false; b.removeAttribute('aria-busy'); b.classList.remove('ioPending'); }
     };
     parent.append(b); return b;
   }
@@ -313,8 +502,10 @@ async function createInstance(host, ctx) {
     else if (kind === 'exit') actionButton(panel, 'Step back out into ' + view.place.name, () => api('/personal-travel', {destination: view.place.id}));
     else if (kind === 'person' || kind === 'patron') {
       const p = view.people.find(x => x.id === ref.id) ?? {...ref, age: null, professions: [], resident: false, present: true, trust: 0};
-      const card = el('div', {className: 'ioTownPerson'}); card.innerHTML = portraitSVG(p.id, {age: p.age ?? 30, name: p.name, size: 88});
-      card.append(el('div', {}, el('h4', {textContent: p.name}), el('p', {textContent: p.age ? describePerson(p) : p.name + ' is here, inside ' + (venue?.name ?? 'the building') + '.'})));
+      const card = el('div', {className: 'ioTownPerson'}), face = el('span', {className: 'ioTownWhoPic'}); face.innerHTML = portraitSVG(p.id, {age: p.age ?? 30, name: p.name, size: 88}); card.append(face); realFace(face, p.id, 88);
+      const known = p.acquaintance;
+      card.append(el('div', {}, el('h4', {textContent: p.name}), el('p', {className: 'ioTownRole', textContent: [p.role ?? p.schedule?.role ?? p.occupation, p.age ? p.age + ' years' : null, p.house].filter(Boolean).join(' \u00b7 ')}),
+        el('p', {textContent: (p.resident ? 'Lives here' : p.commuter || p.duty ? 'Comes here for their duties' : 'Visiting') + '. ' + regard(p.trust) + (known ? ' You have spoken ' + (known.meetings === 1 ? 'once' : known.meetings + ' times') + ', last on day ' + known.lastDay + (known.talkedToday ? ' (today)' : '') + '.' : ' You have not met.')})));
       panel.append(card);
       const sc = p.present ? p.schedule : null;
       if (sc) {
@@ -325,7 +516,7 @@ async function createInstance(host, ctx) {
         else if (canGo && sc.at === 'tavern' && view.hospitality?.tavern) actionButton(panel, 'Join them at ' + view.hospitality.tavern.name, () => api('/personal-travel', {destination: view.hospitality.tavern.id}));
       }
       const partners = new Set((ctx.state?.options?.courtship?.partners ?? []).map(x => x.id));
-      if (p.house || p.professions?.length || p.trust != null) panel.append(el('dl', {className: 'ioTownFacts'}, ...[['Household', p.house], ['Work', (p.professions ?? []).map(x => x.replaceAll('_', ' ')).join(', ') || null], ['Faith', p.faith], ['Their trust in you', p.trust]].filter(r => r[1] != null && r[1] !== '').flatMap(([k, val]) => [el('dt', {textContent: k}), el('dd', {textContent: String(val)})])));
+      if (p.house || p.professions?.length || p.trust != null) panel.append(el('dl', {className: 'ioTownFacts'}, ...[['Household', p.house], ['Work', (p.professions ?? []).map(x => x.replaceAll('_', ' ')).join(', ') || null], ['Faith', p.faith], ['Their regard for you', p.trust != null ? regardWord(p.trust) : null]].filter(r => r[1] != null && r[1] !== '').flatMap(([k, val]) => [el('dt', {textContent: k}), el('dd', {textContent: String(val)})])));
       if (kind === 'patron' || (v.present && p.present)) {
         // Anyone here can be approached: you walk over, they stop, and you talk (no world time passes).
         if (ref.requiresConsent || p.requiresConsent) actionButton(panel, 'Ask ' + p.name + ' to agree to talk', () => api('/conversation-consent', {other: p.id, accept: true}));
@@ -345,8 +536,12 @@ async function createInstance(host, ctx) {
       }
       if (kind !== 'patron' && v.present && p.present) {
         actionButton(panel, 'Invite ' + p.name + ' to dinner at your table (costs gold and food)', () => api('/hospitality', {action: 'host', kind: 'dinner', guests: [p.id], honored: p.id}));
-        if (partners.has(p.id)) actionButton(panel, 'Propose marriage to ' + p.name, () => api('/dynastic', {action: 'propose', other: p.id, gold: 0}), {confirmText: 'They accept once their trust in you reaches 60 (now ' + (p.trust ?? 0) + '). Propose now?'});
-      } else panel.append(el('p', {className: 'ioNote', textContent: !p.present ? p.name + ' is away from home right now.' : 'Travel here to meet ' + p.name + ' in person.'}));
+        if (partners.has(p.id)) {
+          const pb = actionButton(panel, 'Propose marriage to ' + p.name, () => api('/dynastic', {action: 'propose', other: p.id, gold: 0}), {confirmText: 'They accept once their trust in you reaches 60 (now ' + (p.trust ?? 0) + '). Propose now?'});
+          // #21 precondition shown up front (dynastic.js): courtship must be allowed by you (players start with it off)
+          if (window.__ioLastState?.actor?.romance?.courtshipEnabled !== true) { pb.disabled = true; pb.title = 'Courtship is off for you: allow it under Character › Courtship & marriage first.'; panel.append(el('p', {className: 'ioNote ioWhy', textContent: pb.title})); }
+        }
+      } else if (kind !== 'patron') panel.append(el('p', {className: 'ioNote', textContent: !p.present ? p.name + ' is away from home right now.' : 'You are not in ' + view.place.name + '. Travel here to meet ' + p.name + ' in person.'})); // #21: never "travel here" to someone already beside you
     } else {
       const b = ref, note = el('p', {className: 'ioNote'});
       panel.append(el('h4', {textContent: b.name}), note);
@@ -437,7 +632,7 @@ async function createInstance(host, ctx) {
       g.clear(); s.__follow = null; const obj = s.__objects?.get(sel.id); if (!obj) return;
       g.lineStyle(1.5, 0xffe08a, 1);
       if (obj.footprint) { const f = obj.footprint; g.setPosition(0, 0).strokeRect(f.tx * TILE - 1, f.ty * TILE - 1, f.tw * TILE + 2, f.th * TILE + 2); if (fromList) s.cameras.main.pan((f.tx + f.tw / 2) * TILE, (f.ty + f.th / 2) * TILE, 300); }
-      else { g.strokeEllipse(0, 0, 14, 6); s.__follow = obj; if (fromList) s.cameras.main.pan(obj.x, obj.y, 300); }
+      else { const k = obj.displayHeight > 60 ? obj.displayHeight / 40 : 1; g.strokeEllipse(0, 0, 14 * k, 6 * k); s.__follow = obj; if (fromList) s.cameras.main.pan(obj.x, obj.y, 300); }
     });
     s.events.on('update', () => { if (s.__follow?.active) g.setPosition(s.__follow.x, s.__follow.y); });
   }
@@ -466,7 +661,7 @@ async function createInstance(host, ctx) {
     const gl = game?.renderer?.gl, maxTex = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 4096;
     const L = isoLayout(view, map), groundScale = Math.min(coarse ? .42 : .6, (maxTex - 8) / L.width, (maxTex - 8) / L.height);
     const env = {PH, L, map, view, me: v.present && me ? me : null, present: view.people.filter(p => p.present && p.id !== me?.id && !p.schedule?.indoors), /* indoors people are inside their buildings */ encounter: v.present ? ex?.encounter : null,
-      stage, select, cameraRig, weather, chimneySmoke, hearthFire, walkPath, res: coarse ? 1 : 1.5, groundScale, memory: camMemory, cache: isoCache, overrides, baked,
+      stage, select, cameraRig, weather, enterable: new Set(INSIDE), chimneySmoke, hearthFire, walkPath, res: coarse ? 1 : 1.5, groundScale, memory: camMemory, cache: isoCache, overrides, baked,
       condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear'), // live weather elsewhere is intelligence
       onEncounterTap: () => { head.querySelector('.ioTownEncounter')?.scrollIntoView({block: 'nearest'}); head.querySelector('.ioTownEncounter button')?.focus(); }};
     if (v.present && me && myLook) { env.appearance = myLook.ap; env.paperdoll = myLook.pd; env.appearanceKey = Object.values(myLook.ap.worn).map(x => x.type).join(',') || 'plain'; }
@@ -508,7 +703,89 @@ async function createInstance(host, ctx) {
   const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
   const weatherKind = () => { const w = String(view.region.weather ?? '') + ' ' + String(view.region.season ?? ''); return /snow|blizzard|winter/i.test(w) ? 'snow' : /rain|storm|wet/i.test(w) ? 'rain' : null; };
 
+  // A painted room (interior-art.js): the same light as the town outside, the real occupants at the places their
+  // role gives them (the lord on the dais, the council at the table, guards at the walls), names under each figure,
+  // and a lit doorway out. Every person is a hit target that opens their card; the doorway leaves.
+  // Backdrop mode: until #9's figure art arrives, each present person is a framed portrait card standing on the
+  // backdrop's floor (scaled by depth, with a contact shadow), using their approved portrait or, failing that, their
+  // procedural one. Same click target as the figures; the name shows on hover or tap.
+  function medallions(s, W, H, occupants) {
+    const SLOTS = [[.5, .72], [.35, .78], [.65, .78], [.22, .86], [.78, .86], [.42, .92], [.58, .92], [.12, .94], [.88, .94], [.3, .70], [.7, .70], [.5, .97]];
+    occupants.slice(0, SLOTS.length).forEach((o, i) => {
+      const [u, v] = SLOTS[i], x = u * W, y = v * H, ch = H * (.17 + (v - .7) * .55), cw = ch * .78;
+      faceImage(o).then(img => {
+        if (!s.sys?.isActive()) return;
+        const k = 'medal:' + o.id + ':' + Math.round(ch), c = document.createElement('canvas'), q = 2; c.width = Math.ceil(cw * q); c.height = Math.ceil(ch * q);
+        const g = c.getContext('2d'), b = 5 * q;
+        g.fillStyle = '#16181c'; g.fillRect(0, 0, c.width, c.height); // weathered iron frame
+        if (img) { const r = Math.max((c.width - 2 * b) / img.naturalWidth, (c.height - 2 * b) / img.naturalHeight), dw = img.naturalWidth * r, dh = img.naturalHeight * r;
+          g.save(); g.beginPath(); g.rect(b, b, c.width - 2 * b, c.height - 2 * b); g.clip(); g.drawImage(img, (c.width - dw) / 2, b - (dh - (c.height - 2 * b)) * .15, dw, dh); g.restore(); }
+        g.strokeStyle = '#9c7f45'; g.lineWidth = 1.5 * q; g.strokeRect(b - q, b - q, c.width - 2 * b + 2 * q, c.height - 2 * b + 2 * q); // antique-gold fillet
+        if (s.textures.exists(k)) s.textures.remove(k); s.textures.addCanvas(k, c);
+        s.add.ellipse(x + 4, y + 2, cw * 1.05, cw * .22, 0x050608, .55).setDepth(y - 1);
+        const card = s.add.image(x, y, k).setOrigin(.5, 1).setScale(1 / q).setDepth(y + 10);
+        const tag = s.add.text(x, y + 6, o.name + (isCoarse() ? '\n' + (o.role ?? o.occupation ?? '') : ''), {fontFamily: 'Georgia, serif', fontSize: '22px', color: '#f6ead0', align: 'center', backgroundColor: 'rgba(14,12,10,.8)', padding: {x: 8, y: 3}}).setOrigin(.5, 0).setDepth(9e5).setVisible(false);
+        card.setInteractive({useHandCursor: true}); card.on('pointerover', () => tag.setVisible(true)); card.on('pointerout', () => tag.setVisible(false));
+        card.on('pointerup', () => { tag.setVisible(true); select('patron', o); });
+        s.__objects.set(o.id, card);
+      });
+    });
+  }
+  function buildPaintedInterior(s) {
+    s.__objects = new Map(); s.__follow = null; s.cameras.main.setBackgroundColor('#0c0a08');
+    const iv = insideView, phase = view.life?.phase ?? 'morning', weather = String(view.region.weather ?? 'clear'), res = isCoarse() ? 1 : 1.5;
+    const pd = myLook?.pd ?? [...looks.values()].find(x => x?.pd)?.pd, room = paintRoom(iv.building.kind, {style: styleFor(view.region), phase, weather, seed: view.place.id + ':' + iv.building.id, res, arms: iv.arms, drawArms: pd?.drawArms});
+    const W = room.width, H = room.height, key = 'room:' + view.place.id + ':' + iv.building.id + ':' + room.light;
+    for (const [k, c] of [[key + ':bg', room.background], [key + ':fg', room.foreground]]) { if (s.textures.exists(k)) s.textures.remove(k); s.textures.addCanvas(k, c); }
+    s.add.image(0, 0, key + ':bg').setOrigin(0).setScale(1 / res).setDepth(0);
+    let fgImage = null; const drawn = []; // the drawn-room people and labels, replaced in backdrop mode
+    backdropFor(view, iv.building.kind).then(pick => { // the approved backdrop replaces the drawn room once loaded
+      const url = pick?.srcset?.at(-1)?.url ?? pick?.src; if (!url || !s.sys?.isActive()) return;
+      const bk = 'backdrop:' + pick.id, show = () => {
+        if (!s.sys?.isActive()) return;
+        const img = s.add.image(W / 2, H / 2, bk).setDepth(1), sc = Math.max(W / img.width, H / img.height); img.setScale(sc);
+        for (let i = 0; i < 8; i++) s.add.rectangle(0, H * (.62 + i * .0475), W, H * .0475 + 1, 0x07080b, .05 + i * .045).setOrigin(0).setDepth(2); // soft floor shade keeps the people readable
+        fgImage?.setVisible(false); drawn.forEach(o => o.setVisible(false)); s.__backdrop = true;
+        medallions(s, W, H, occupants);
+        const out = s.add.text(18, H - 18, '\u2190 Leave the ' + iv.building.name.toLowerCase().replace(/^the /, ''), {fontFamily: 'Georgia, serif', fontSize: '26px', color: '#fff3d6', backgroundColor: 'rgba(24,16,8,.8)', padding: {x: 12, y: 6}}).setOrigin(0, 1).setDepth(9e5).setInteractive({useHandCursor: true}).on('pointerup', () => leaveBuilding());
+        s.__objects.get('exit')?.setPosition(out.x, out.y - out.height).setSize(out.width, out.height);
+        s.add.text(16, 14, 'Backdrop illustration \u00b7 the people here are live', {fontFamily: 'Georgia, serif', fontSize: '22px', color: '#e9dcc0', backgroundColor: 'rgba(10,9,8,.6)', padding: {x: 8, y: 4}}).setDepth(9e5);
+      };
+      if (s.textures.exists(bk)) return show();
+      s.load.image(bk, url); s.load.once('complete', show); s.load.start();
+    }).catch(() => {});
+    const occupants = iv.occupants.slice(0, 12), placed = assignSpots(room, occupants), me = ctx.state?.actor;
+    const figure = (p, h, self = false) => { // one standing frame, drawn at the size its depth needs
+      const look = self ? myLook : looks.get(p.id), c = document.createElement('canvas'), k = 'room-fig:' + p.id + ':' + Math.round(h);
+      if (look?.pd?.drawFigure && look.ap) { const sc = h / 112 * res; c.width = Math.ceil(110 * sc); c.height = Math.ceil(132 * sc); look.pd.drawFigure(c.getContext('2d'), look.ap, {anim: 'idle', t: 0, x: c.width / 2, y: c.height - 6 * sc, scale: sc, facing: self ? 1 : -1}); }
+      else { const f = paintFigure({...p, professions: p.professions ?? []}, L0, {res: h / 40 * res, self}); c.width = f.frameWidth; c.height = f.frameHeight; c.getContext('2d').drawImage(f.canvas, 0, 0, f.frameWidth, f.frameHeight, 0, 0, f.frameWidth, f.frameHeight); }
+      if (s.textures.exists(k)) s.textures.remove(k); s.textures.addCanvas(k, c); return k;
+    };
+    const L0 = styleFor(view.region);
+    placed.forEach(({id, at}, i) => {
+      const o = occupants.find(x => x.id === id), h = figureHeightAt(at[1]);
+      drawn.push(s.add.ellipse(at[0] + 6, at[1], h * .42, h * .1, 0x06080c, .5).setDepth(at[1] - 1)); // contact shadow
+      const spr = s.add.image(at[0], at[1], figure(o, h)).setOrigin(.5, 1).setScale(1 / res).setDepth(at[1]);
+      spr.setInteractive({useHandCursor: true}); spr.on('pointerup', () => select('patron', o)); s.__objects.set(o.id, spr);
+      s.tweens.add({targets: spr, scaleY: spr.scaleY * 1.008, duration: 1600 + (i % 4) * 230, yoyo: true, repeat: -1, delay: i * 150}); // breathing
+      const tag = s.add.text(at[0], at[1] + 6, o.name + '\n' + (o.role ?? o.occupation ?? ''), {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#f6ead0', align: 'center', backgroundColor: 'rgba(14,12,10,.72)', padding: {x: 10, y: 4}}).setOrigin(.5, 0).setScale(.5).setDepth(9e5).setResolution(2);
+      tag.setInteractive({useHandCursor: true}); tag.on('pointerup', () => select('patron', o)); drawn.push(spr, tag);
+    });
+    fgImage = s.add.image(0, 0, key + ':fg').setOrigin(0).setScale(1 / res).setDepth(H - 120); // the table's near edge, stall partitions, pews
+    if (me) { const at = [210, H - 40], h = figureHeightAt(at[1]); drawn.push(s.add.ellipse(at[0] + 6, at[1], h * .42, h * .1, 0x06080c, .5).setDepth(at[1] - 1), s.add.image(at[0], at[1], figure(me, h, true)).setOrigin(.5, 1).setScale(1 / res).setDepth(at[1])); }
+    const ex = room.exit, exit = s.add.zone(ex.x, ex.y, ex.w, ex.h).setOrigin(0).setInteractive({useHandCursor: true}); 
+    s.__objects.set('exit', exit); exit.on('pointerup', () => leaveBuilding());
+    drawn[drawn.length] = s.add.text(ex.x + ex.w / 2 + 30, ex.y - 8, '\u2190 ' + ex.label, {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#fff3d6', backgroundColor: 'rgba(24,16,8,.78)', padding: {x: 12, y: 6}}).setOrigin(.3, 1).setScale(.55).setDepth(9e5).setResolution(2).setInteractive({useHandCursor: true}).on('pointerup', () => leaveBuilding());
+    if (!occupants.length) { const next = iv.expected?.[0]; s.add.text(W / 2, H - 70, next ? 'Nobody is here at this hour. ' + next.name + ' is usually here in the ' + next.phase.toLowerCase() + '.' : 'Nobody is here at this hour.', {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#f6ead0', backgroundColor: 'rgba(14,12,10,.7)', padding: {x: 14, y: 6}}).setOrigin(.5).setScale(.6).setDepth(9e5).setResolution(2); }
+    const fitZoom = Math.min(stage.clientWidth / W, stage.clientHeight / H), fill = Math.max(stage.clientWidth / W, stage.clientHeight / H);
+    const rig = cameraRig(s, stage, {width: W, height: H, minZoom: fitZoom});
+    rig.cam.setZoom(isCoarse() ? Math.min(fill, fitZoom * 1.7) : fitZoom); rig.cam.centerOn(W / 2 - (isCoarse() ? 40 : 0), H / 2 + (isCoarse() ? 40 : 0));
+    selectionMarker(s);
+    s.cameras.main.fadeIn(420, 0, 0, 0);
+    renderInteriorPanel();
+  }
   function buildInterior(s) {
+    if (!venue && insideView && PAINTED.has(insideView.building.kind) && ROOM_KINDS.includes(insideView.building.kind)) return buildPaintedInterior(s);
     s.__objects = new Map(); s.__follow = null; s.cameras.main.setBackgroundColor('#1b130d');
     const W = room.cols * TILE, H = room.rows * TILE;
     const layer = data => { const m = s.make.tilemap({data, tileWidth: TILE, tileHeight: TILE}); return m.createLayer(0, m.addTilesetImage('dungeon', 'dungeon', TILE, TILE), 0, 0); };
@@ -556,11 +833,30 @@ async function createInstance(host, ctx) {
     for (const p of view.people) if (p.present && venue && p.schedule?.building === venue.id && !seen.has(p.id)) { seen.add(p.id); out.push(p); }
     return out;
   }
+  // Who is inside, as people: portrait, name, what they are known as and doing. An empty room says when its people
+  // come and where the town's people are now, with a way to go there (settlement-interiors.js expected/elsewhere).
+  function personRow(o, sub, onclick, label) {
+    const why = talkBlocked(o);
+    const row = el('div', {className: 'ioTownWhoRow'}), pic = el('span', {className: 'ioTownWhoPic'}); pic.innerHTML = portraitSVG(o.id, {age: o.age ?? 35, name: o.name, size: 48}); realFace(pic, o.id, 48);
+    row.append(pic, el('span', {className: 'ioTownWhoText'}, el('strong', {textContent: o.name}), el('span', {textContent: sub})));
+    if (onclick && why) { row.querySelector('.ioTownWhoText').onclick = onclick; row.querySelector('.ioTownWhoText').style.cursor = 'pointer'; disabledAction(row, label, why); }
+    else if (onclick) row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: label, onclick}));
+    return row;
+  }
   function renderInsidePanel() {
     const iv = insideView;
-    panel.replaceChildren(el('h4', {textContent: 'Inside ' + iv.building.name}));
-    panel.append(el('p', {className: 'ioTownLife', textContent: (iv.life?.label ?? 'Now') + '. ' + (iv.occupants.length ? 'Here: ' + iv.occupants.map(o => o.name + ', ' + o.activity).join('; ') + '.' : 'Nobody is here just now.')}));
-    for (const o of iv.occupants.slice(0, 8)) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Speak with ' + o.name, onclick: () => select('patron', o)}));
+    panel.replaceChildren(el('h4', {textContent: 'Inside the ' + iv.building.name.toLowerCase().replace(/^the /, '') + ' \u00b7 ' + (iv.life?.label ?? 'Now')}));
+    if (iv.occupants.length) for (const o of iv.occupants.slice(0, 10)) panel.append(personRow(o, [o.role ?? o.occupation, o.activity].filter(Boolean).join(' \u00b7 '), () => select('patron', o), 'Speak with ' + shortName(o.name)));
+    else {
+      const card = el('div', {className: 'ioTownEmpty ioCard'}, el('p', {className: 'ioTownLife', textContent: 'Nobody is in the ' + iv.building.name.toLowerCase() + ' at this hour.'}));
+      if (iv.expected?.length) { card.append(el('p', {className: 'ioNote', textContent: 'Who comes here, and when (a game hour is about two and a half minutes):'}));
+        for (const e of iv.expected) card.append(personRow(e, (e.occupation ? e.occupation + ' \u00b7 ' : '') + e.activity + ' \u00b7 ' + e.phase.toLowerCase() + ', in about ' + e.inHours + (e.inHours === 1 ? ' hour' : ' hours'))); }
+      else card.append(el('p', {className: 'ioNote', textContent: 'Nobody\u2019s day brings them here at present: no one in ' + view.place.name + ' works or serves in this building.'}));
+      if (iv.elsewhere?.length) { card.append(el('p', {className: 'ioNote', textContent: 'Where people are now:'}));
+        for (const e of iv.elsewhere) { const b = e.building && map.buildings.find(x => x.id === e.building), canEnter = b && INSIDE.includes(e.at);
+          card.append(personRow(e, (e.occupation ? e.occupation + ' \u00b7 ' : '') + e.activity, canEnter ? async () => { inside = null; insideView = null; await enterBuilding({id: b.id, kind: e.at, name: b.name}); } : async () => { await leaveBuilding(); select('person', view.people.find(p => p.id === e.id) ?? e, true); }, canEnter ? 'Go to the ' + b.name.toLowerCase() : 'Find them outside')); } }
+      panel.append(card);
+    }
     for (const a of iv.actions) actionButton(panel, a.label, () => api(a.route, a.body));
     if (iv.almsGiven) panel.append(el('p', {className: 'ioNote', textContent: 'You have given alms here today.'}));
     if (iv.page) panel.append(nav(iv.page[0], iv.page[1]));
