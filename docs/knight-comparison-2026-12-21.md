@@ -322,3 +322,82 @@ Evidence is a seller gallery image (numbers as in §6) or quoted listing text.
   - Attach each part to the shared skeleton and hide or show it per equipped slot.
   - Hide the body polygons under armour to avoid poke-through, which needs body-region masks. Neither seller says whether these exist (unknown).
   - On mobile, each worn part counts toward the 12k hero budget, so each part needs its own LOD.
+
+## 10. Licence per asset for three uses (primary text, 2026-12-21)
+
+The three uses:
+- **(a)** rendered sprites and portraits;
+- **(b)** embedded gameplay where the asset is delivered protected (packed or encrypted in our own format, not offered as a file);
+- **(c)** a directly downloadable GLB or glTF.
+
+### 10.1 Primary terms
+
+**Fab Standard License: CORRECTION to §1 and to the shortlist licence key.**
+
+The full licence text is now read. It is the "Epic Marketplace Content License Agreement", served as Epic's EULA PDF at https://cdn1.epicgames.com/eulatracking-download/emporium/en/v4/r1/2b42ccdae5f8a8b42f1d7e7f869e4c9c.pdf. fab.com/cla points to the same agreement, and fab.com/eula shows only the summary.
+
+It permits more than v1 assumed for (b), and it rules out (c) explicitly:
+
+- **Distribute includes the network.** "'Distribute' means, with respect to a Project, to provide or otherwise make a copy of the Project available publicly or to any other person or entity or make the Project's functionality available on a network." A browser game is therefore a Distributed Project.
+- **(a) is permitted.** "you may freely Distribute a Project that is a rendered linear media product … rendered video files (e.g., broadcast or streamed video files, cartoons, movies, or images) and images created using Content." Sprites, portraits, plates and TV are clear.
+- **(b) is permitted on a condition.** "you may Distribute a Project that incorporates Content as an included dependency to end users. When you make such a Distribution, you may, however, only authorize end users to make use of Content solely as incorporated in the Project in object code and you must restrict end users from extracting or otherwise using Content outside of the Project." Also: "you may Distribute software applications (such as video games) that include Content to the general public".
+  - **Unresolved:** whether a browser client's packing or encryption together with our Terms of Service counts as "restrict[ing] end users from extracting". Epic gives no guidance on web clients, and forum thread 2453541 has no staff answer.
+- **(c) is NOT permitted.** A served, directly downloadable GLB doesn't restrict extraction. It also conflicts with "you may not Distribute Content on a standalone basis to third parties" (except to collaborators) and with "sell, rent, lease, or transfer the Content on a 'stand-alone basis' … the Content must be merely a component of the Project".
+- **Other restrictions that apply to us:**
+  - "attempt to reverse engineer, decompile, translate, disassemble, or derive source code or data from the Content";
+  - "allow any third party to incorporate Content into their own products … (… you may not make Content available in world- or level-editing tools … that allow works to be exported)", which matters if a player editor ever exports meshes;
+  - "use Content designated as 'UE-Only Content' to develop Projects built using creator tools other than Unreal Engine".
+  - The listing JSON exposes no UE-Only flag. **Unresolved** for the Unreal-only listings: Gothic Knight, Crusader Knights.
+- **NoAI.** Listings tagged noAI may not be used "in datasets utilized by Generative AI Programs … or as training inputs". This doesn't affect rendering or gameplay.
+- **No credit required.** The summary says: "You are not required to give credit to the publisher".
+- **Personal tier eligibility, now verified.**
+  - Agreement: "You are only eligible for a Personal - Reference Only tier or Personal tier if, at the time of the Transaction you, together with any controlling entity and other entities under common control with you, have not generated more than $100,000 USD in gross revenue from commercial activity in the last 12 months. … revenue includes any advances received or other funds raised."
+  - Epic docs (https://dev.epicgames.com/documentation/fab/licenses-and-pricing-in-fab) say the same.
+  - Summary: "Both pricing tiers (Personal and Professional) grant you the same scope of rights" and "There is no need for upgrading … if you cross the revenue threshold after the purchase".
+- **Version caveat:** the PDF is v4 r1. Before any purchase, check that it is still the version fab.com/eula links to.
+
+**CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/legalcode.en):
+- §2(a)(4): "all media and formats whether now known or hereafter created, and to make technical modifications necessary to do so". So (a), (b) and (c) are all allowed with attribution under §3(a). Attribution "in any reasonable manner based on the medium" (§3(a)(2)): an in-game credits page.
+- **Caveat for (b):** §2(a)(5)(B): "You may not … apply any Effective Technological Measures to, the Licensed Material if doing so restricts exercise of the Licensed Rights by any recipient". If CC-BY meshes ship inside an encrypted pack, credit them with a link to the original, freely downloadable source, so recipients' rights aren't restricted. Simplest: don't encrypt CC-BY items.
+
+**MetaHuman (Quantum):** Quantum's faces assume MetaHuman ("METAHUMAN IS NOT INCLUDED"). Epic now licenses MetaHuman under the Unreal Engine EULA (UE 5.6+). I found no official statement on real-time use in a non-Unreal web client. **Unresolved. Avoid MetaHuman heads**; use Quantum's own head meshes (#19) or our MPFB heads.
+
+**CGTrader Royalty Free** (as in §1):
+- (a) ✅ (§21A.2);
+- (b) only "if the Product is contained inside a proprietary format" with "all commercially reasonable measures to prevent the end user from gaining access" (§21A.3);
+- (c) ❌.
+
+### 10.2 Per asset
+
+All Fab items below are under the Fab Standard License (the listing JSON `licenses[].group = "standard"`), except where noted.
+
+| Asset | Licence | (a) Sprites/portraits | (b) Protected embed | (c) Downloadable GLB | Seller-specific evidence | Unresolved |
+|---|---|---|---|---|---|---|
+| Ours (MPFB + `bake_master.py`; CC0 Poly Haven inputs) | own + CC0 | ✅ | ✅ | ✅ | "Everything is original output of this script; the third-party inputs are CC0" (bake_master.py) | — |
+| everlastinggrey Templar / Hospitaller (Sketchfab) | CC BY 4.0 | ✅ credit | ✅ credit (see the ETM caveat) | ✅ credit | API: "Author must be credited. Commercial use is allowed." | Quality only |
+| Andywoodhead Medieval Knight (Sketchfab) | CC BY 4.0 | ✅ credit | ✅ credit | ✅ credit | Author: "You are free to use this model in any way." | — |
+| BLACK SKY "Knight 2" (Fab $0) | Fab Standard | ✅ | ✅ if extraction is restricted | ❌ | none | Not previewed |
+| artistofthemonth Medieval Knight / Templar | Fab Standard | ✅ | ✅ if extraction is restricted | ❌ | Formats include GLB and Blend. Description invites "custom modifications"; nothing on web delivery. | — |
+| SpatialNeglect Templar | Fab Standard | ✅ | ✅ if extraction is restricted | ❌ | nothing on web | — |
+| Dmitriy Poskrebyshev Knight | Fab Standard (noAI) | ✅ | ✅ if extraction is restricted | ❌ | Formats: UE, Unity | — |
+| Shao-Khan Knight Errant | Fab Standard (noAI) | ✅ | ✅ if extraction is restricted | ❌ | Formats: UE, FBX | — |
+| Novozhilov EK05 / European Knights Pack | Fab Standard (noAI) | ✅ | ✅ if extraction is restricted | ❌ | Formats: UE, Unity, FBX. Nothing on web. Contact email is in the listing. | Protection adequacy |
+| Naked Singularity Dark Knight | Fab Standard (noAI) | ✅ | ✅ if extraction is restricted | ❌ | "Unity format included"; "Source .FBX files are available" | — |
+| SDKwarrior Crusader Knights | Fab Standard | ✅ | ✅ if extraction is restricted | ❌ | Formats: UE, Unity only | Possible UE-Only designation? (No: Unity is listed, so it is not UE-only in practice.) |
+| TalkingDrums Gothic Knight | Fab Standard | ✅ | ⚠️ | ❌ | **Unreal-only format**, APEX cloth | **Is it "UE-Only Content"?** If so, even (a) via Blender would be barred ("Projects built using creator tools other than Unreal Engine"). |
+| Quantum Modular Medieval Knights | Fab Standard (noAI) | ✅ | ✅ if extraction is restricted (non-MetaHuman parts) | ❌ | Formats: UE, MetaHuman, FBX, Maya | MetaHuman heads in a web client |
+| Quantum Free Sample | Fab Standard | ✅ | ✅ if extraction is restricted | ❌ | modern character | — |
+| CGTrader "Templar Knight Rigged" | CGTrader RF (SNIPPET) | ✅ | ⚠️ "proprietary format" plus "commercially reasonable measures" | ❌ | page blocked to tools | Listing unverified |
+
+**What this changes:**
+- Fab purchases are **not** limited to baked use. A protected, packed, non-downloadable delivery inside the game appears to be permitted by the licence text itself.
+- What remains unresolved is only whether our browser protection is enough to "restrict end users from extracting".
+- The same correction applies to the castle and town comparisons (Elysias3D, Umanets, Darek Dubiniec and the others): (b) ✅ if extraction is restricted, (c) ❌.
+- Not legal advice: Nicholas decides, and may want counsel's view on browser delivery.
+
+### 10.3 Draft questions for Nicholas to send (NOT sent; no seller contact has been made)
+
+1. **To Novozhilov 3D (EK05 / pack):** "We are considering European Knight 05 for a commercial browser game. We would render sprites and portraits in Blender, and ship decimated, re-textured meshes inside our own packed binary format, never offered as a downloadable file, with Terms of Service that forbid extraction. Do you consider that consistent with the Fab Standard License's requirement to 'restrict end users from extracting', and are you comfortable with it?"
+2. **To Quantum Assets:** "Can your Modular Medieval Knights modules be used in a non-Unreal web client without MetaHuman heads? Are any modules derived from MetaHuman assets that would carry MetaHuman licence terms?"
+3. **To TalkingDrums (only if Gothic Knight is ever chosen):** "Is Gothic Knight designated 'UE-Only Content'? May it be rendered in Blender for 2D sprites?"
+4. **To Epic / Fab support (optional):** "For a WebGL game, does delivering Fab Standard content in an obfuscated or encrypted binary pack, with end-user terms forbidding extraction, satisfy 'you must restrict end users from extracting'?"

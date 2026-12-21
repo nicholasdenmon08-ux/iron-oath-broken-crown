@@ -37,6 +37,11 @@ Fine detail and textures above 1K matter only for portraits (≥ 256 px), close-
 | Sketchfab Store Standard | ✅ | ❌ (§2.2(b): no availability "in a way that allows third parties to … extract … as a stand-alone file") |
 | Editorial, NC, ND, "free for personal use" | ❌ | ❌ |
 
+**Correction (2026-12-21, after reading the full Fab licence; see `docs/knight-comparison-2026-12-21.md` §10):** the Fab Standard License text permits a game Distributed "on a network" provided "you must restrict end users from extracting or otherwise using Content outside of the Project". So for every Fab row in this document:
+- (b) protected, packed in-game delivery = ✅ **if extraction is restricted**. Whether browser protection is adequate is unresolved.
+- A directly downloadable GLB = ❌.
+- The "written permission needed" wording above is superseded. Asking the seller remains an optional comfort step.
+
 ---
 
 ## 1. Soldiers and knights (posted to mailbox #14)
