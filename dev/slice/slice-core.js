@@ -88,7 +88,7 @@ export const LOOKS = Object.freeze({
   day: {...B.LOOKS.day, fill: 1.35, exposure: .78, partyKey: 2.6, partyRim: 6, passage: B.LOOKS.day.passage / 2},
   evening: {...B.LOOKS.evening, fill: 1.45, exposure: 1.0, partyKey: 4.5, partyRim: 10, passage: B.LOOKS.evening.passage / 2},
   overcast: {...B.LOOKS.overcast, fill: 1.7, exposure: .84, partyKey: 2.2, partyRim: 2.5, passage: B.LOOKS.overcast.passage / 2},
-  night: {...B.LOOKS.night, fill: 1.0, exposure: 1.05, partyKey: 2.6, partyRim: 4, passage: B.LOOKS.night.passage / 2, sky: 0x2a3756, ground: 0x15171c},
+  night: {...B.LOOKS.night, fill: 2.6, exposure: 1.5, partyKey: 3.2, partyRim: 5, passage: B.LOOKS.night.passage / 2, sky: 0x5a6e9c, ground: 0x23262e},
 });
 // Round 3 captures: the passage still read as bright as the road outside, because the camera-side key followed the
 // camera under the arch and the exposure lift brightened it further. Under the arch there is no eye adaptation and the

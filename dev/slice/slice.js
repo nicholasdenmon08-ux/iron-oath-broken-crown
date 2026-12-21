@@ -323,7 +323,7 @@ async function build3d(loaded, corridor) {
   const toTownEnd = snap0.journey.to === corridor.town.id || snap0.journey.destinationName === corridor.town.name; facing = onCorridor ? (toTownEnd ? 1 : -1) : 1;
   slice.onRefresh = () => { applyLight(); stamp(); syncPeople(); };
   // ---------- camera ----------
-  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); let station = null, camInit = false;
+  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); let station = null, camInit = false, stationOffset = null; // figure stations (S3, S4, S6) travel with the party
   function setCamera(c, now = false) {
     const p = new THREE.Vector3(c.pos[0], height(c.pos[0], c.pos[1]) + c.h, c.pos[1]), l = new THREE.Vector3(c.look[0], height(c.look[0], c.look[1]) + c.lookH, c.look[1]);
     if (now || !camInit) { camPos.copy(p); camLook.copy(l); camInit = true; } else { camPos.lerp(p, .12); camLook.lerp(l, .18); }
@@ -331,8 +331,8 @@ async function build3d(loaded, corridor) {
     const was = inPassage; inPassage = Math.hypot(camera.position.x - gate[0], camera.position.z - gate[1]) < 6; if (was !== inPassage) applyExposure();
   }
   slice.onCamera = () => { camInit = false; stamp(); };
-  slice.setStation = async id => { const s = C.riderStation(C.stations({road: route, castle, town, party: [party.position.x, party.position.z], castleRadius: R})[id], id, mounted, [party.position.x, party.position.z]); if (!s) throw Error('unknown station ' + id); station = id; hero.root.visible = true; setCamera(s, true); focusShadow(id === 'S1' ? C.pointAlong(route, R + 25).p : [party.position.x, party.position.z]); stamp(); await frames(4); return {id, name: s.name}; };
-  slice.freeCamera = () => { station = null; camInit = false; stamp(); };
+  slice.setStation = async id => { const s = C.riderStation(C.stations({road: route, castle, town, party: [party.position.x, party.position.z], castleRadius: R})[id], id, mounted, [party.position.x, party.position.z]); if (!s) throw Error('unknown station ' + id); station = id; stationOffset = ['S3', 'S4', 'S6'].includes(id) ? {...s, pos: [s.pos[0] - party.position.x, s.pos[1] - party.position.z], look: [s.look[0] - party.position.x, s.look[1] - party.position.z]} : null; hero.root.visible = true; setCamera(s, true); focusShadow(id === 'S1' ? C.pointAlong(route, R + 25).p : [party.position.x, party.position.z]); stamp(); await frames(4); return {id, name: s.name}; };
+  slice.freeCamera = () => { station = null; stationOffset = null; camInit = false; stamp(); };
   // ---------- loop ----------
   function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (rt) { const pr = renderer.getPixelRatio(); rt.setSize(Math.round(w * pr), Math.round(h * pr)); } }
   addEventListener('resize', resize); resize();
@@ -353,6 +353,7 @@ async function build3d(loaded, corridor) {
     for (const f of figures.values()) f.dt = dt;
     placePeople();
     for (const f of figures.values()) { const sp = f.speed ?? 0; play(f, sp > .2 ? (sp > 3 ? 'run' : 'walk') : 'idle', sp, t); f.mixer?.update(dt); }
+    if (station && stationOffset) { const o = stationOffset, px = party.position.x, pz = party.position.z; setCamera({...o, pos: [px + o.pos[0], pz + o.pos[1]], look: [px + o.look[0], pz + o.look[1]]}, true); }
     if (!station) { setCamera(C.cameraFor(S.camera, a.p, dir, {mounted})); hero.root.visible = S.camera !== 'first'; if (horse) horse.root.visible = true; if (n % 30 === 0) focusShadow(a.p); }
     _v.subVectors(camera.position, party.position).setY(0); if (_v.lengthSq() < 1e-6) _v.set(1, 0, 0); _v.normalize();
     partyKey.position.copy(party.position).addScaledVector(_v, 2.5).setY(party.position.y + 1.8); partyRim.position.copy(party.position).addScaledVector(_v, -2.2).setY(party.position.y + 2.6);
