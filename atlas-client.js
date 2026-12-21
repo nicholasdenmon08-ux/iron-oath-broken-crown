@@ -846,8 +846,8 @@ export async function mountAtlas(ctx) {
 
   let seasonNow = null;
   // Luminance of the painted terrain at the ground layer's resolution (its baked relief), read once.
-  let lightJob = null;
-  const terrainLight = (W, H) => lightJob ??= (async () => {
+  const lightJobs = new Map();
+  const terrainLight = (W, H) => lightJobs.get(W) ?? lightJobs.set(W, (async () => {
     if (!rasterUrl) return null;
     try {
       const img = new Image(); img.src = rasterUrl; await img.decode();
@@ -856,7 +856,7 @@ export async function mountAtlas(ctx) {
       for (let i = 0, j = 0; j < out.length; i += 4, j++) out[j] = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11;
       return out;
     } catch { return null; }
-  })();
+  })()).get(W);
   let seasonJob = 0;
   async function renderSeason(sz) {
     seasonNow = sz.season; host.dataset.season = sz.season; renderLegend();
