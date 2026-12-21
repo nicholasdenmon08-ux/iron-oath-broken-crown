@@ -270,7 +270,7 @@ export function portOf(w, regionId) {
 function placePoint(w, id) { const p = w.geography?.places?.[id]; return p ? visualPosition(p) : null; }
 // The path a stored journey or march follows: its stored road route, a sea crossing between ports, or
 // for older records the terrain road between the two seats.
-function travelPath(w, t, originRegion) {
+export function travelPath(w, t, originRegion) {
   if (t.route?.edges?.length) { const pts = routePoints(w, t.route); if (pts?.length > 1) return pts; }
   const destRegion = w.regions[t.destination] ? t.destination : w.geography?.places?.[t.destination]?.region;
   if (t.mode === 'sea') { const a = portOf(w, originRegion), b = portOf(w, destRegion); return a && b ? seaLane(a, b) : null; }
