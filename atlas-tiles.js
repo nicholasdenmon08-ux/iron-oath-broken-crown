@@ -9,9 +9,10 @@
 // a small LRU, and browsers cache them for a day.
 import {encodePNG} from './atlas-live.js';
 import {paintAt} from './atlas-paint.js';
+import {elevation} from './atlas-terrain.js';
 
 export const TILE_MIN = 6, TILE_MAX = 8, TILE_SIZE = 256;
-export const TILE_VERSION = 1;
+export const TILE_VERSION = 2; // 2: anti-aliased coast (lane #31 follow-up)
 const LNG = [-18, 18], LAT = [-12, 12];
 
 export function tileBounds(z, x, y) {
@@ -25,15 +26,23 @@ export function validTile(z, x, y) {
 }
 // RGB pixels of one tile: columns are linear in longitude, rows linear in Mercator y (converted to latitude
 // per row), then to canonical coordinates.
+// Coast pixels (land and sea disagree with a neighbour) are anti-aliased with four sub-samples, so the shore is not
+// a pixel staircase when a tile is overzoomed or seen far off in a tilted view (lane #31 follow-up, display only).
 export function tilePixels(z, x, y, size = TILE_SIZE) {
-  const n = 2 ** z, px = new Uint8Array(size * size * 3), b = tileBounds(z, x, y);
+  const n = 2 ** z, px = new Uint8Array(size * size * 3), b = tileBounds(z, x, y), sea = new Uint8Array(size * size);
   const ps = (b.east - b.west) / size / .12; // canonical units per pixel
-  for (let j = 0; j < size; j++) {
-    const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + (j + .5) / size) / n))) * 180 / Math.PI, cy = 100 - lat / .12;
-    for (let i = 0; i < size; i++) {
-      const lng = b.west + (b.east - b.west) * (i + .5) / size, cx = lng / .12 + 150;
-      const c = paintAt(cx, cy, ps), k = (j * size + i) * 3;
-      px[k] = c[0] < 0 ? 0 : c[0] > 255 ? 255 : c[0]; px[k + 1] = c[1] < 0 ? 0 : c[1] > 255 ? 255 : c[1]; px[k + 2] = c[2] < 0 ? 0 : c[2] > 255 ? 255 : c[2];
+  const at = (fi, fj) => { const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + fj / size) / n))) * 180 / Math.PI; return [(b.west + (b.east - b.west) * fi / size) / .12 + 150, 100 - lat / .12]; };
+  const put = (k, c) => { px[k] = c[0] < 0 ? 0 : c[0] > 255 ? 255 : c[0]; px[k + 1] = c[1] < 0 ? 0 : c[1] > 255 ? 255 : c[1]; px[k + 2] = c[2] < 0 ? 0 : c[2] > 255 ? 255 : c[2]; };
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const [cx, cy] = at(i + .5, j + .5);
+    put((j * size + i) * 3, paintAt(cx, cy, ps)); sea[j * size + i] = elevation(cx, cy) === 0 ? 1 : 0;
+  }
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const s = sea[j * size + i];
+    if ((i > 0 && sea[j * size + i - 1] !== s) || (i < size - 1 && sea[j * size + i + 1] !== s) || (j > 0 && sea[(j - 1) * size + i] !== s) || (j < size - 1 && sea[(j + 1) * size + i] !== s)) {
+      const sum = [0, 0, 0];
+      for (const [di, dj] of [[.25, .25], [.75, .25], [.25, .75], [.75, .75]]) { const [cx, cy] = at(i + di, j + dj), c = paintAt(cx, cy, ps); for (let q = 0; q < 3; q++) sum[q] += (c[q] < 0 ? 0 : c[q] > 255 ? 255 : c[q]) / 4; }
+      put((j * size + i) * 3, sum);
     }
   }
   return px;

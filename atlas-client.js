@@ -1438,7 +1438,7 @@ export async function mountAtlas(ctx) {
       sky(); let skyPitch = map.getPitch(); map.on('pitchend', () => { if (Math.abs(map.getPitch() - skyPitch) > 2) { skyPitch = map.getPitch(); sky(); } });
     }
     host.dataset.terrain = useTerrain ? '3d' : tq === '0' ? 'flat' : 'shade';
-    map.addSource('terrainDetail', {type: 'raster', tiles: ['/atlas/raster-tile/{z}/{x}/{y}.png?v=5'], tileSize: 256, minzoom: 6, maxzoom: 8, bounds: [-18, -12, 18, 12]});
+    map.addSource('terrainDetail', {type: 'raster', tiles: ['/atlas/raster-tile/{z}/{x}/{y}.png?v=6'], tileSize: 256, minzoom: 6, maxzoom: 8, bounds: [-18, -12, 18, 12]});
     map.addLayer({id: 'terrainDetail', type: 'raster', source: 'terrainDetail', minzoom: 5.6, paint: {'raster-fade-duration': 250, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 5.6, 0, 6.2, 1], 'raster-resampling': 'linear'}}, 'provinceBorders');
     map.setLayoutProperty('terrain', 'visibility', 'none');
   }

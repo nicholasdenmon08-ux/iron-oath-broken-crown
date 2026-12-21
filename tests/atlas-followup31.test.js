@@ -56,3 +56,23 @@ test('Yamamah glyphs read on sand: a dark parapet and doorway in its own timber 
   for (const t of ['village', 'city']) { const fills = glyphShapes(t, 1, 'Yamamah').map(s => s.fill); assert.ok(fills.includes(STYLES.Yamamah.timber[0]), t + ' has dark trim'); }
   assert.equal(GLYPH_STYLE.Yamamah.form, 'flat');
 });
+
+test('detail tiles anti-alias the coast: shore pixels blend land and sea, inland pixels are the plain paint', async () => {
+  const {tilePixels, tileBounds} = await import('../atlas-tiles.js');
+  const {paintAt} = await import('../atlas-paint.js');
+  const {elevation} = await import('../atlas-terrain.js');
+  // the Northreach coast near canonical (207, 13), where the capture showed a staircase at local zoom
+  const z = 8, n = 2 ** z, lng = (207 - 150) * .12, lat = (100 - 13) * .12, x = Math.floor((lng + 180) / 360 * n);
+  const y = Math.floor((1 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / Math.PI) / 2 * n), size = 32;
+  const px = tilePixels(z, x, y, size), b = tileBounds(z, x, y), ps = (b.east - b.west) / size / .12;
+  let blended = 0, plain = 0, coast = 0;
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const la = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + (j + .5) / size) / n))) * 180 / Math.PI, cx = (b.west + (b.east - b.west) * (i + .5) / size) / .12 + 150, cy = 100 - la / .12;
+    const c = paintAt(cx, cy, ps).map(v => Math.floor(Math.max(0, Math.min(255, v)))), k = (j * size + i) * 3, same = c.every((v, q) => v === px[k + q]);
+    const s = elevation(cx, cy) === 0, nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([di, dj]) => { const la2 = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + (j + dj + .5) / size) / n))) * 180 / Math.PI; return (elevation((b.west + (b.east - b.west) * (i + di + .5) / size) / .12 + 150, 100 - la2 / .12) === 0) !== s; });
+    if (nb && i > 0 && j > 0 && i < size - 1 && j < size - 1) { coast++; if (!same) blended++; } else if (!nb) { if (same) plain++; else assert.fail('inland pixel changed at ' + i + ',' + j); }
+  }
+  assert.ok(coast > 5, 'tile crosses the coast: ' + coast);
+  assert.ok(blended > coast * .5, `shore pixels blended: ${blended}/${coast}`);
+  assert.ok(plain > 100);
+});
