@@ -376,3 +376,20 @@ The two gates are **independent**. Passing the engineering gate is a preconditio
 - **Captures:** `scripts/benchmark-shots.mjs`, one gated batch.
 - **Phone links:** `scripts/benchmark-serve.mjs`.
 - **Tests:** `tests/benchmark-dev.test.js`.
+
+**Round 2 (build 62019dc; one gated job containing the full `npm test` (829/829 passed) and the capture batch with vsync off):**
+- **Fixed:** the High-tier navy cast (the grade's additive shadow lift) and the road-ribbon zig-zag (decor relief now fades over 1.5 terrain cells plus 3 m from the road, and the ribbon has a polygon offset).
+- **The round-1 "9.5 fps" stamp was a one-off warm-up stall, not steady-state speed.** The first frame after load takes 840–1,280 ms on High and 240–260 ms on Standard (shader linking on first draw on ANGLE/Metal, texture uploads and render-target allocation; `renderer.compile` alone takes about 9 ms). The overlay averaged it into its first 30-frame window.
+  - The overlay now resets on every station change.
+  - The entry hitch is real user experience and is still open: precompile asynchronously, upload textures progressively, and show a loading veil until the first frame is drawn.
+- **Fly-through with vsync off** (headless; this indicates headroom only and is not a device fps):
+
+  | Tier | Light | Mean fps | Median / p95 frame time |
+  |---|---|---|---|
+  | High | golden | ≈ 199 | 4.9 / 6.9 ms |
+  | High | overcast | ≈ 191 | 4.9 / 9.4 ms |
+  | Standard | golden | ≈ 508 | 2.4 / 3.4 ms |
+  | Standard | overcast | ≈ 439 | 2.6 / 4.1 ms |
+
+  The scene is proxy massing, so these numbers say little about the final cinematic load.
+- **Owner direction 2026-12-21:** model no new castle or building geometry until the asset comparison has been made. The proxies stay as they are.

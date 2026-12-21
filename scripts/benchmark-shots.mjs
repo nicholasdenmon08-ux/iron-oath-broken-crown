@@ -60,7 +60,7 @@ try {
       try {
       await fixture.clockAt(L.hour);
       const base = fixture.base;
-      await send('Page.navigate', {url: base + '/dev/benchmark/index.html'}); await sleep(800);
+      await send('Page.navigate', {url: base + '/manifest.webmanifest'}); await sleep(500); // any same-origin page without the benchmark, just to store the token
       await evaluate(`localStorage.setItem('token', ${JSON.stringify(fixture.token)})`);
       await send('Page.navigate', {url: `${base}/dev/benchmark/?tier=${tier}&corridor=${CORRIDOR}&freeze=1&station=S1&build=${encodeURIComponent(BUILD)}`});
       const info = await evaluate(`(async()=>{for(let i=0;i<200&&!window.__bench?.ready;i++)await new Promise(r=>setTimeout(r,100));return await window.__bench.ready;})()`, 180000);
