@@ -126,9 +126,9 @@ try {
     let opened=null;for(const p of people.slice(0,12)){p.click();await sleep(500);const sp=[...sec.querySelectorAll('.ioTownPanel button')].find(b=>/^Speak with/.test(b.textContent)&&!b.disabled);if(sp){sp.click();opened=sp.textContent;break;}}
     if(!opened){const l=[...sec.querySelectorAll('button')].find(b=>/^Listen to /.test(b.textContent)&&!b.disabled);if(l){l.click();opened=l.textContent;}}
     for(let i=0;i<60&&!sec.querySelector('.ioTownConversation, .ioTownTalk p:not(.ioNote), .ioTownDone, .ioOutcome');i++)await sleep(200);await sleep(500);
-    const panel=sec.querySelector('.ioTownConversation')??sec.querySelector('.ioTownPanel');panel?.scrollIntoView({block:'center'});await sleep(800);
+    const sec2=$q('main > section:not([hidden])');const panel=sec2?.querySelector('.ioTownConversation')??sec2?.querySelector('.ioTownPanel'); // the page re-renders after speakingpanel?.scrollIntoView({block:'center'});await sleep(800);
     const who=(opened??'').replace(/^(Speak with|Listen to) /,'').trim();
-    return {opened,who,text:panel?.textContent?.replace(/\s+/g,' ').slice(0,400),conversation:!!sec.querySelector('.ioTownConversation'),travelHere:/Travel here to meet/.test(panel?.textContent??'')};`,
+    return {opened,who,text:panel?.textContent?.replace(/\s+/g,' ').slice(0,400),conversation:!!sec2?.querySelector('.ioTownConversation'),travelHere:/Travel here to meet/.test(panel?.textContent??'')};`,
     v => v.opened && v.who && (v.text ?? '').includes(v.who) && !v.travelHere);
   await shot('06-conversation');
 } catch (e) { console.error('acceptance aborted', e); steps.push({name: 'aborted', ok: false, v: String(e)}); }
