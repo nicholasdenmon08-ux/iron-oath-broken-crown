@@ -557,7 +557,7 @@ const ATLAS_CSS = `
 .ioAtlasToast[hidden]{display:block;opacity:0}
 .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group{display:none}
 /* map-first HUD (#14a) and your own medallion (#15) */
-.ioAtlasHud{position:absolute;left:14px;top:62px;z-index:3;width:276px;box-sizing:border-box;padding:10px 12px;border:1px solid #8d7142;border-radius:10px;background:#1b1711eb;color:#f3e4c4;font:13px/1.35 system-ui,sans-serif;box-shadow:0 6px 20px #0009}
+.ioAtlasHud{position:absolute;left:14px;top:62px;z-index:50;width:276px;box-sizing:border-box;padding:10px 12px;border:1px solid #8d7142;border-radius:10px;background:#1b1711eb;color:#f3e4c4;font:13px/1.35 system-ui,sans-serif;box-shadow:0 6px 20px #0009}
 body.ioMapFirst .ioAtlasBar{top:56px}body.ioMapFirst .ioAtlasHud{top:104px}
 .ioHudHead{display:flex;align-items:center;gap:10px}
 .ioHudMe{flex:none;width:44px;height:44px;padding:0!important;margin:0!important;min-width:0!important;min-height:0!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:50%;cursor:pointer}
@@ -577,9 +577,10 @@ body.ioMapFirst .ioAtlasBar{top:56px}body.ioMapFirst .ioAtlasHud{top:104px}
 .ioSelfTail{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:9px solid #e6c36a;margin-top:-1px;filter:drop-shadow(0 2px 2px #0008)}
 .ioSelf.ioSelfBeside .ioSelfTail{display:none}
 .ioSelf.ioSelfFigure .ioSelfFace{border:0;box-shadow:none;background:none;border-radius:0;width:auto;height:auto;overflow:visible}
-.ioAtlasBrowse{position:absolute;left:300px;top:62px;z-index:5;width:300px;max-height:calc(100% - 140px);display:flex;flex-direction:column;box-sizing:border-box;padding:10px 12px;border:1px solid #8d7142;border-radius:10px;background:#1b1711f5;color:#f3e4c4;font:13px system-ui;box-shadow:0 10px 28px #000b}
+.ioAtlasBrowse{position:absolute;left:300px;top:62px;z-index:60;width:300px;max-height:calc(100% - 140px);display:flex;flex-direction:column;box-sizing:border-box;padding:10px 12px;border:1px solid #8d7142;border-radius:10px;background:#1b1711f5;color:#f3e4c4;font:13px system-ui;box-shadow:0 10px 28px #000b}
 body.ioMapFirst .ioAtlasBrowse{top:104px}
 .ioAtlasBrowse[hidden]{display:none}
+body:has(.ioAtlasBrowse:not([hidden])) .ioResume{display:none} /* HUD and list sit above map markers (z up to 45); the shell's Continue chip steps aside while browsing */
 .ioBrowseHead{display:flex;align-items:center;justify-content:space-between;font:600 15px Georgia,serif;margin-bottom:8px}
 .ioBrowseFind{min-height:36px;padding:6px 10px!important;border-radius:8px!important;border:1px solid #8d7142!important;background:#120f0c!important;color:#f3e4c4!important;font:14px system-ui!important;margin:0 0 8px!important}
 .ioBrowseList{overflow-y:auto;min-height:0}
