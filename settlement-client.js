@@ -192,24 +192,48 @@ async function createInstance(host, ctx) {
     const r = view.region, v = view.viewer;
     head.replaceChildren(el('h3', {textContent: view.place.name + (venue ? ' \u00b7 ' + venue.name : insideView ? ' \u00b7 ' + insideView.building.name : '')})); if (!insideView) cinematicHeader(head, view, venue); // inside, the backdrop is the scene itself: keep it above the fold
     const remote = view.access === 'remote';
-    head.append(el('p', {className: 'ioTownStatus ioTownStatus-' + (view.access ?? 'observed'), textContent: view.status ?? (v.present ? 'Currently present' : 'Viewing from afar')}));
-    if (!insideView) head.append(el('p', {className: 'ioNote', textContent: (remote ? [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), view.public?.terrain, r.season]
-      : [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), r.prosperity, r.season, r.weather, r.war ? 'at war' : null, view.presentCount + ' named ' + (view.presentCount === 1 ? 'person' : 'people') + ' here now, ' + view.residents + ' living here', ex?.encounter ? 'a traveller has stopped you on the road' : talk && talk.placeId === view.place.id ? 'speaking with a traveller met on the road' : null]).filter(Boolean).join(' \u00b7 ')}));
+    // #21: one explicit state. While travelling you are nowhere in a town: no "visited today" / "you are here".
+    const jr = ex?.journey, travelling = !!(jr || v.marching);
+    root.classList.toggle('ioTownTravelling', travelling); root.classList.toggle('ioTownAbsent', !v.present && !travelling);
+    if (!travelling) head.append(el('p', {className: 'ioTownStatus ioTownStatus-' + (view.access ?? 'observed'), textContent: view.status ?? (v.present ? 'Currently present' : 'Viewing from afar')}));
+    // compact context: kind of place and realm, then who is here. Named people are the notable inhabitants the world
+    // simulates (settlement-view.js); the region's population is a separate, larger number (region.population).
+    const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    const who = remote ? null : [v.present || view.presentCount ? plural(view.presentCount, 'notable person', 'notable people') + ' here now' : null, view.residents ? plural(view.residents, 'notable resident', 'notable residents') : null, r.population ? 'about ' + Number(r.population).toLocaleString() + ' people in ' + r.name : null].filter(Boolean).join(', ');
+    if (!insideView) head.append(el('p', {className: 'ioNote ioTownContext', textContent: (remote ? [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), view.public?.terrain, r.season]
+      : [view.place.type, r.name + (r.ruler ? ', ruled by ' + r.ruler : ''), r.season, r.weather, r.war ? 'at war' : null, travelling ? null : who, ex?.encounter ? 'a traveller has stopped you on the road' : talk && talk.placeId === view.place.id ? 'speaking with a traveller met on the road' : null]).filter(Boolean).join(' \u00b7 ')}));
     if (view.life && v.present && !insideView) { // the hour of the game day (one day per real hour) and what the town is doing
       const here = view.people.filter(p => p.present && p.schedule), out = here.filter(p => !p.schedule.indoors).length;
       head.append(el('p', {className: 'ioTownLife', textContent: view.life.label + (view.life.holyDay ? ', a holy day' : '') + ' \u00b7 ' + out + ' about the streets, ' + (here.length - out) + ' indoors at work, at prayer or at home'}));
     }
     const j = ex?.journey;
     if (j) {
-      const to = view.establishments.find(e => e.id === j.destination)?.name ?? (j.destination === view.place.id ? view.place.name : 'your destination');
-      head.append(el('p', {className: 'ioTownAway', textContent: 'You are on the way to ' + to + ', arriving on day ' + j.due + ' (today is day ' + view.day + ').'}));
-      actionButton(head, 'Turn back and stay here', () => api('/army', {action: 'turn-back'}));
+      // #21 travelling state from the journey record (exploration.js: destination, departed, due) and the named journey
+      // in /state (army.journey.destinationName). route.from/to/via are road-network node ids: never shown to players.
+      const named = window.__ioLastState?.army?.journey ?? ctx.state?.army?.journey ?? null;
+      const to = j.destinationName ?? named?.destinationName ?? view.establishments.find(e => e.id === j.destination)?.name ?? (j.destination === view.place.id ? view.place.name : 'your destination');
+      const total = Math.max(1, (j.due ?? view.day) - (j.departed ?? view.day)), done = Math.min(total, Math.max(0, view.day - (j.departed ?? view.day))), left = Math.max(0, (j.due ?? view.day) - view.day);
+      const card = el('div', {className: 'ioTownTravel ioCard'}); card.setAttribute('role', 'status');
+      card.append(el('h4', {textContent: 'Travelling to ' + to}));
+      const from = j.originName ?? named?.originName ?? null;
+      card.append(el('p', {className: 'ioNote', textContent: (from ? 'From ' + from + '. ' : '') + 'You are on the road: towns, people and buildings open again when you arrive.'}));
+      const bar = el('div', {className: 'ioTownTrip'}); for (const [k, x] of [['role', 'progressbar'], ['aria-valuemin', '0'], ['aria-valuemax', String(total)], ['aria-valuenow', String(done)], ['aria-label', 'Journey progress']]) bar.setAttribute(k, x);
+      const fill = el('span'); fill.style.width = Math.round(100 * done / total) + '%'; bar.append(fill); card.append(bar);
+      card.append(el('p', {textContent: 'Day ' + done + ' of ' + total + ' on the road · arrives on day ' + j.due + (left ? ' · ' + left + (left === 1 ? ' day' : ' days') + ' to go' : ' · arriving today') + ' (today is day ' + view.day + ').'}));
+      head.append(card);
+      actionButton(card, 'Turn back from the journey', () => api('/army', {action: 'turn-back'}));
+      card.append(nav('Follow the journey on the atlas', 'Map'));
     } else if (v.marching) {
       head.append(el('p', {className: 'ioTownAway', textContent: 'Your army is on the march. Halt it to make camp where the column stands; you can then walk the streets and enter buildings while it holds camp.'}));
-      actionButton(head, 'Halt the march and make camp', async () => { await api('/army', {action: 'cancel'}); await api('/army', {action: 'encamp'}).catch(() => {}); });
+      actionButton(head, 'Halt the march and make camp', async () => { await api('/army', {action: 'cancel'}); try { await api('/army', {action: 'encamp'}); } catch (e) { flash('The march is halted. The army could not make camp here: ' + e.message, true); } });
     } else if (!v.present) {
       const t = view.travel, days = n => n + (n === 1 ? ' day' : ' days');
       head.append(el('p', {className: 'ioTownAway', textContent: remote ? 'You see what is publicly known of ' + view.place.name + ' and what you saw yourself. Travel here to meet its people and use its buildings.' : 'Travel here to meet people and use its buildings.'}));
+      // #21: the walkable scene is for where you stand; from afar it is a look, on request
+      const peek = el('button', {type: 'button', className: 'ioTownPeekBtn', textContent: root.classList.contains('ioTownPeek') ? 'Hide the view of ' + view.place.name : 'Look at ' + view.place.name + ' from afar'});
+      peek.setAttribute('aria-expanded', String(root.classList.contains('ioTownPeek')));
+      peek.onclick = () => { const on = root.classList.toggle('ioTownPeek'); peek.textContent = on ? 'Hide the view of ' + view.place.name : 'Look at ' + view.place.name + ' from afar'; peek.setAttribute('aria-expanded', String(on)); window.dispatchEvent(new Event('resize')); };
+      head.append(peek);
       if (t?.reachable && t.direct) { const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '') + (t.weatherSlowed ? ', slowed by weather' : '') + ') …'}); b.onclick = () => import('/travel-ui.js?v=2').then(m => m.confirmTravel({to: view.place.id, name: view.place.name, api, done: async () => { await load(); ctx.onChanged?.(); }})); head.append(b); }
       else if (t?.reachable) head.append(el('p', {className: 'ioNote', textContent: 'About ' + days(t.days) + ' away over ' + t.hops + ' borders. The road leads through ' + t.via + ' first.'}));
       else if (t?.reason) head.append(el('p', {className: 'ioNote', textContent: t.reason}));
@@ -330,7 +354,14 @@ async function createInstance(host, ctx) {
     b.onclick = async () => {
       if (confirmText && !(await (await import('/ui-kit.js')).askConfirm(confirmText))) return;
       b.disabled = true; const status = document.getElementById('status');
-      try { await run(); if (status) status.textContent = ''; flash(label + ' \u2014 done.'); await load(); ctx.onChanged?.(); }
+      // #21: say what the server did (its reply, the journal entry, the gold/food it changed), read after the refresh
+      const before = window.__ioLastState, log0 = (window.__ioPostLog ?? []).length;
+      try {
+        await run(); if (status) status.textContent = ''; await load(); await ctx.onChanged?.();
+        const m = await window.ioOutcomeUi?.().catch(() => null);
+        const o = m?.describeOutcome({label, before, after: window.__ioLastState, responses: (window.__ioPostLog ?? []).slice(log0).map(x => x.d)});
+        flash(o ? [o.title, ...o.lines, ...o.changes].join(' \u00b7 ') : label + ' \u2014 done.');
+      }
       catch (e) { if (status) status.textContent = e.message; flash(e.message, true); }
       finally { b.disabled = false; }
     };
@@ -416,8 +447,12 @@ async function createInstance(host, ctx) {
       }
       if (kind !== 'patron' && v.present && p.present) {
         actionButton(panel, 'Invite ' + p.name + ' to dinner at your table (costs gold and food)', () => api('/hospitality', {action: 'host', kind: 'dinner', guests: [p.id], honored: p.id}));
-        if (partners.has(p.id)) actionButton(panel, 'Propose marriage to ' + p.name, () => api('/dynastic', {action: 'propose', other: p.id, gold: 0}), {confirmText: 'They accept once their trust in you reaches 60 (now ' + (p.trust ?? 0) + '). Propose now?'});
-      } else panel.append(el('p', {className: 'ioNote', textContent: !p.present ? p.name + ' is away from home right now.' : 'Travel here to meet ' + p.name + ' in person.'}));
+        if (partners.has(p.id)) {
+          const pb = actionButton(panel, 'Propose marriage to ' + p.name, () => api('/dynastic', {action: 'propose', other: p.id, gold: 0}), {confirmText: 'They accept once their trust in you reaches 60 (now ' + (p.trust ?? 0) + '). Propose now?'});
+          // #21 precondition shown up front (dynastic.js): courtship must be allowed by you (players start with it off)
+          if (window.__ioLastState?.actor?.romance?.courtshipEnabled !== true) { pb.disabled = true; pb.title = 'Courtship is off for you: allow it under Character › Courtship & marriage first.'; panel.append(el('p', {className: 'ioNote ioWhy', textContent: pb.title})); }
+        }
+      } else if (kind !== 'patron') panel.append(el('p', {className: 'ioNote', textContent: !p.present ? p.name + ' is away from home right now.' : 'You are not in ' + view.place.name + '. Travel here to meet ' + p.name + ' in person.'})); // #21: never "travel here" to someone already beside you
     } else {
       const b = ref, note = el('p', {className: 'ioNote'});
       panel.append(el('h4', {textContent: b.name}), note);

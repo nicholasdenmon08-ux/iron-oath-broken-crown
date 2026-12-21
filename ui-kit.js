@@ -103,9 +103,21 @@ export function sheet({title, kicker, body, actions = [], onClose, crest = null,
         const b = h('button', {type: 'button', class: 'ioBtn' + (a.primary ? ' primary' : ''), disabled: a.disabled || null, title: a.why ?? null, text: a.label});
         b.onclick = async () => {
           if (a.close) return close();
-          b.disabled = true;
-          try { await a.run?.(api); }
-          catch (e) { content.append(consequence({why: e.message})); b.disabled = false; }
+          if (b.dataset.ioBusy) return; // no double submission
+          b.dataset.ioBusy = '1'; b.disabled = true; b.setAttribute('aria-busy', 'true'); b.classList.add('ioPending');
+          // #21: the host page (mobile.html) reports what the server did once the action has run; a sheet that
+          // closes leaves its result on the page, a sheet that stays open shows it at the top of its body.
+          const track = globalThis.ioTrackStart?.();
+          try {
+            await a.run?.(api);
+            content.querySelectorAll('.ioSheetErr').forEach(x => x.remove());
+            await globalThis.ioTrackEnd?.(track, {label: a.label, sheet: api});
+          } catch (e) {
+            content.querySelectorAll('.ioSheetErr').forEach(x => x.remove()); // one reason at a time, the latest
+            const why = consequence({why: e.message}); why.classList.add('ioSheetErr'); content.append(why); why.scrollIntoView?.({block: 'nearest'});
+          } finally {
+            delete b.dataset.ioBusy; b.disabled = !!a.disabled; b.removeAttribute('aria-busy'); b.classList.remove('ioPending');
+          }
         };
         return b;
       }));
@@ -166,7 +178,20 @@ export function askConfirm(message, {title = 'Are you sure?', confirmLabel = 'Co
   });
 }
 const AMOUNT = /gold|price|rent|shares?|soldiers|count|amount|number|how many|days|\(\d+\s*[–-]\s*\d+\)/i;
-export function askValue(label, {initial = '', options = [], title = null} = {}) {
+export function askValue(label, {initial = '', options = [], title = null, choices = null, multi = false} = {}) {
+  // #21: a choice among known people, places or holdings is picked from cards, never typed as an internal id
+  if (choices?.length) return new Promise(done => {
+    let settled = false; const end = v => { if (!settled) { settled = true; done(v); } };
+    const picked = new Set(multi ? [] : [choices[0].value]);
+    const root = h('div', {class: 'ioKitChoices', role: multi ? 'group' : 'radiogroup', 'aria-label': label});
+    const paint = () => { for (const c of root.children) { const on = picked.has(c.dataset.id); c.classList.toggle('on', on); c.setAttribute(multi ? 'aria-pressed' : 'aria-checked', String(on)); } };
+    for (const c of choices.slice(0, 60)) root.append(h('button', {type: 'button', class: 'ioKitChoice', role: multi ? null : 'radio', 'data-id': c.value,
+      onclick: () => { if (multi) picked.has(c.value) ? picked.delete(c.value) : picked.add(c.value); else { picked.clear(); picked.add(c.value); } paint(); }},
+      h('strong', {text: c.label}), c.text ? h('span', {class: 'ioKitChoiceText', text: c.text}) : null));
+    paint();
+    const box = sheet({title: title ?? label, kicker: 'Your choice', body: [multi ? h('p', {class: 'ioNote', text: 'Choose one or more.'}) : null, root], onClose: () => end(null),
+      actions: [{label: 'Cancel', run: () => { end(null); box.close(); }}, {label: 'OK', primary: true, run: () => { if (!picked.size) throw Error('Choose at least one.'); end([...picked].join(',')); box.close(); }}]});
+  });
   return new Promise(done => {
     let settled = false; const end = v => { if (!settled) { settled = true; done(v); } };
     const id = 'ioAsk' + Math.random().toString(36).slice(2, 8);

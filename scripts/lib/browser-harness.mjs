@@ -19,7 +19,7 @@ if(!window.__ioRetry){window.__ioRetry=true;const f0=window.fetch;window.fetch=a
 async function page(name){if(!window.IronNav?.go(name))throw Error('page not reachable: '+name);await sleep(250);return $a('main > section').find(s=>!s.hidden);}
 const state=()=>api('/state');`;
 
-export async function startHarness({root, width = 390, height = 844, chrome: chromeArg, npcs = 600} = {}) {
+export async function startHarness({root, width = 390, height = 844, chrome: chromeArg, npcs = 600, gpu = false} = {}) {
   const chromePath = findChrome(chromeArg);
   if (!chromePath) throw Error('No Chrome found; pass --chrome PATH');
   const dir = mkdtempSync(join(tmpdir(), 'iron-audit-world-'));
@@ -29,7 +29,7 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
   let serverErr = ''; server.stderr.on('data', c => { serverErr = (serverErr + c).slice(-4000); });
   for (let i = 0; i < 300; i++) { try { if ((await fetch(base)).ok) break; } catch {} await sleep(100); }
   const cport = await freePort(), profile = mkdtempSync(join(tmpdir(), 'iron-audit-chrome-'));
-  const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=' + cport, '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', 'about:blank'], {stdio: 'ignore'});
+  const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=' + cport, '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', ...(gpu ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), 'about:blank'], {stdio: 'ignore'});
   const reap = () => { try { chrome.kill('SIGKILL'); } catch {} try { server.kill(); } catch {} };
   process.on('exit', reap); for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { reap(); process.exit(130); });
   let target;
