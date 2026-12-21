@@ -396,7 +396,8 @@ async function battlefield({call, done}) {
   function frame(ms = 600) {
     if (!rig || !view) return; const b = actionFrame(view), cam = rig.cam, W = view.width * T, H = view.height * T;
     const fit = Math.min(cam.width / W, cam.height / H), z = Math.max(fit, Math.min(1.6, Math.min(cam.width / ((b.x1 - b.x0 + 1) * T), cam.height / ((b.y1 - b.y0 + 1) * T))));
-    const cx = (b.x0 + b.x1 + 1) * T / 2, cy = (b.y0 + b.y1 + 1) * T / 2;
+    // When the action already spans the field, frame the whole field centred (no half-empty view).
+    const whole = z <= fit * 1.05, cx = whole ? W / 2 : (b.x0 + b.x1 + 1) * T / 2, cy = whole ? H / 2 : (b.y0 + b.y1 + 1) * T / 2;
     if (!ms) { cam.setZoom(z); cam.centerOn(cx, cy); } else { cam.zoomTo(z, ms, 'Sine.easeInOut'); cam.pan(cx, cy, ms, 'Sine.easeInOut'); }
   }
   function wholeField() { if (!rig || !view) return; const cam = rig.cam, W = view.width * T, H = view.height * T; cam.zoomTo(Math.min(cam.width / W, cam.height / H) * .98, 500); cam.pan(W / 2, H / 2, 500); }
