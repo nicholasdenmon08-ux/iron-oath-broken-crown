@@ -74,6 +74,7 @@ const WEATHER = {
   storm: {now: ['the storm is fierce', 'the wind is howling', 'this storm will not blow itself out', 'the thunder has not stopped'], tail: ['and slates came down', 'and trees are down on the road', 'and the boats stayed in', 'and nobody slept']},
   drought: {now: ['no rain for weeks', 'the ground is cracked dry', 'the wells are low', 'the heat will not break'], tail: ['and the crops are suffering', 'and water is rationed', 'and tempers are short', 'and the streams are dust']},
 };
+const SALUTE = {night: ['You are up late', 'A late hour for visiting'], dawn: ['You are up early', 'Early to be about'], morning: ['Good morning', 'Morning'], midday: ['Good day', 'Midday already'], afternoon: ['Good afternoon', 'Afternoon'], evening: ['Good evening', 'Evening']};
 const INDOORS = ['Out there', 'Outside', 'Beyond these walls'];
 const SEASON = {spring: ['now spring is here', 'with spring come at last', 'this spring'], summer: ['this summer', 'in the long summer days', 'with summer upon us'], autumn: ['this autumn', 'with the leaves turning', 'now autumn has come'], winter: ['this winter', 'in the dark of winter', 'with winter upon us']};
 const PHASE = {night: ['at this hour', 'this late at night'], dawn: ['at first light', 'this early'], morning: ['this morning', 'all morning'], midday: ['at midday', 'with the sun high'], afternoon: ['this afternoon', 'all afternoon'], evening: ['this evening', 'as the light goes']};
@@ -131,7 +132,9 @@ const CLOSE_TIER = {official: ['I am at your service', 'Send for me if I am need
 const greetingClauses = c => {
   const reg = GREET[c.register] ?? GREET.citizen, which = c.tier === 'guarded' ? 'guarded' : c.first ? 'first' : 'again';
   const out = [{id: 'greet.' + which, parts: [INTERJECTION[c.style] ?? INTERJECTION.measured, reg[which]], join: ', ', end: c => /\?$/.test(c) ? '' : '.'}];
-  if (c.tier !== 'guarded') out.push({id: 'greet.bare.' + which, parts: [reg[which]], cap: true, end: s => /\?$/.test(s) ? '' : '.'});
+  out.push({id: 'greet.bare.' + which, parts: [reg[which]], cap: true, end: s => /\?$/.test(s) ? '' : '.'});
+  // the hour of the day greets too (npc-schedule.js phase), so a regular visitor is not met by the same words
+  if (SALUTE[c.phase]) out.push({id: 'greet.hour.' + which, parts: [SALUTE[c.phase], reg[which]], join: ', ', end: s => /\?$/.test(s) ? '' : '.'});
   return out;
 };
 const memoryClauses = c => {
