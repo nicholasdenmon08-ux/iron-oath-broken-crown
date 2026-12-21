@@ -13,7 +13,7 @@ import {elevation, atlasCoordinate, terrainRaster} from './atlas-terrain.js';
 import {visualPosition, roadPath} from './atlas-cache.js';
 export {visualPosition, roadPath};
 import {initializeGeography} from './geography.js';
-import {atlasSight, relationTo, armySight, dayProgress, travelRegion, destinationKnown, nameable, reportedArmies, homeRegion} from './atlas-sight.js';
+import {atlasSight, relationTo, armySight, dayProgress, travelRegion, destinationKnown, nameable, reportedArmies, homeRegion, caravanVisible} from './atlas-sight.js';
 import {heraldryOf} from './appearance.js';
 import {seaLane, distanceToSea, anchorage} from './atlas-sea.js';
 import {withRelief} from './atlas-relief.js';
@@ -383,7 +383,7 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
     if (!own && (a.kind !== 'npc' || !nameable(sight, a))) continue;
     const merchant = !!march?.commercial, dayLen = merchant ? 2 : 3;
     const progress = dayProgress(w, trip, dayLen), region = travelRegion(w, trip, a.regionId, progress);
-    if (!relation && !seen.has(region)) continue;
+    if (merchant ? !caravanVisible(sight, own, region) : !relation && !seen.has(region)) continue; // caravan fog of war
     const path = travelPath(w, trip, a.regionId); if (!path) continue;
     const destRegion = w.regions[trip.destination] ? trip.destination : w.geography.places[trip.destination]?.region ?? null;
     const known = destinationKnown(sight, relation ?? 'observed', destRegion);
@@ -399,7 +399,7 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
     const t = {due: c.due, departed: c.due - 3, destination: c.to};
     const own = c.sender === viewerId || c.receiver === viewerId, relation = own ? 'own' : relationTo(w, sight, c.sender) ?? relationTo(w, sight, c.receiver);
     const region = travelRegion(w, t, c.from, dayProgress(w, t, 3));
-    if (!relation && !seen.has(region)) continue;
+    if (!caravanVisible(sight, own, region)) continue; // caravan fog of war: columns are caravans (world-depth.js)
     const a = regionSeat(w, c.from), b = regionSeat(w, c.to); if (!a || !b) continue;
     const n = Object.values(c.units ?? {}).reduce((s, v) => s + (Number(v) || 0), 0);
     const known = destinationKnown(sight, relation ?? 'observed', c.to);
