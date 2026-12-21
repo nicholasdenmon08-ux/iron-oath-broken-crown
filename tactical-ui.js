@@ -20,6 +20,68 @@ const hex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? parseInt(c
 const shade = (c, f) => { const ch = s => Math.max(0, Math.min(255, Math.round(((c >> s) & 255) * (1 + f)))); return (ch(16) << 16) | (ch(8) << 8) | ch(0); };
 const noise = (x, y, k = 0) => { let n = Math.imul(x * 374761393 + y * 668265263 + k * 982451653, 1274126177); n ^= n >>> 13; return ((n >>> 0) % 1000) / 1000; };
 
+// ---- Siege slice presentation helpers (lane #11). Pure functions over the server's view: no rules here. ----
+// Figures drawn per formation: a representative sample, never more soldiers than the formation really has.
+export const MAX_FIGURES = 18;
+export const figureCount = count => Math.max(1, Math.min(MAX_FIGURES, count, Math.max(3, Math.ceil(count / 6))));
+// Arms on a battlefield banner: the house's own arms (appearance.js heraldryOf), but the slice shows no crosses
+// unless they are Halvar's (canon). A cross or saltire division is drawn as a plain field; nothing is stored.
+export function bannerArms(arms, name = '') {
+  if (!arms) return arms;
+  const halvar = arms.house === 'skold' || /\bHalvar\b/.test(String(name));
+  if (halvar || !/cross|saltire/.test(arms.division ?? '')) return arms;
+  return {...arms, division: 'plain', crossOmitted: true};
+}
+const WALLISH = new Set(['wall', 'tower']);
+// Where the assault stands: gate health, the ram's distance to the gate, ladders and who is on the wall, supply.
+export function siegeProgress(view) {
+  const g = view?.siege; if (!g) return null;
+  const mine = view.units.filter(u => u.side === view.side && !u.offField && !u.withdrawn && u.count > 0);
+  const at = u => view.terrain[u.y * view.width + u.x];
+  const rams = mine.filter(u => u.type === 'engineer' && !u.routed).sort((a, b) => b.count - a.count);
+  const ram = rams[0] ?? null, d = ram ? Math.abs(ram.x - g.gate.x) + Math.abs(ram.y - g.gate.y) : null;
+  return {gate: {hp: g.gate.hp, max: g.gate.max, breached: g.breached, x: g.gate.x, y: g.gate.y},
+    ram: ram ? {id: ram.id, name: ram.name, count: ram.count, distance: d, atGate: d === 1 && ram.x < g.gate.x, canRam: !!ram.assault} : null,
+    ladders: {available: !!g.ladders, onWall: mine.filter(u => WALLISH.has(at(u))).map(u => u.name), inside: mine.filter(u => u.x > g.gate.x).map(u => u.name)},
+    supply: view.supply ?? null, attacker: !!g.attacker};
+}
+const ORDER_WORDS = {move: 'march', attack: 'attack', charge: 'charge', assault: 'ram the gate', brace: 'brace', rest: 'rest', hold: 'hold', form: 'change formation', reform: 'face about', rally: 'rally', withdraw: 'withdraw', commit: 'enter from reserve'};
+export const orderWords = o => ORDER_WORDS[o?.kind] ?? o?.kind ?? 'order';
+// What became of each order the player gave, read from the server's resolved turn (its log and the new view):
+// done (carried out), refused (the field would not allow it) or ongoing (the formation is still on its way).
+export function orderOutcomes(orders, before, after) {
+  const turn = after?.log?.find(l => l.turn === before?.turn), events = turn?.events ?? [];
+  return orders.map(o => {
+    const u0 = before.units.find(u => u.id === o.unit), u1 = after.units.find(u => u.id === o.unit), name = u1?.name ?? u0?.name ?? o.unit;
+    const said = events.filter(e => e.startsWith(name));
+    if (o.kind === 'assault') {
+      if (said.some(e => /could not reach the gate/.test(e))) return {unit: o.unit, name, status: 'refused', text: name + ' could not reach the gate'};
+      const g0 = before.siege?.gate?.hp, g1 = after.siege?.gate?.hp;
+      return {unit: o.unit, name, status: 'done', text: name + ' rammed the gate' + (Number.isFinite(g0) && Number.isFinite(g1) ? ': gate ' + g0 + ' → ' + g1 : '')};
+    }
+    if (o.kind === 'move' || o.kind === 'charge') {
+      if (!u1 || u1.withdrawn || u1.count <= 0) return {unit: o.unit, name, status: 'done', text: name + ' left the field'};
+      if (u1.x === o.x && u1.y === o.y) { const wall = WALLISH.has(after.terrain[o.y * after.width + o.x]) && !WALLISH.has(before.terrain[u0.y * before.width + u0.x]);
+        return {unit: o.unit, name, status: 'done', text: name + (wall ? ' went up the ladders onto the wall' : ' reached the ground ordered')}; }
+      return {unit: o.unit, name, status: 'refused', text: name + ' could not take that ground (' + (events.find(e => /Contested ground|took the contested/.test(e)) ? 'contested' : 'blocked') + ')'};
+    }
+    if (o.kind === 'withdraw') return {unit: o.unit, name, status: 'done', text: name + ' withdrew from the field'};
+    if (o.kind === 'attack' && said.some(e => /lost its target/.test(e))) return {unit: o.unit, name, status: 'refused', text: name + ' lost its target'};
+    return {unit: o.unit, name, status: 'done', text: name + ': ' + orderWords(o) + ' carried out'};
+  });
+}
+// The part of the field where the action is: the ram and the gate, else your engaged formations, as a cell box.
+export function actionFrame(view) {
+  const p = siegeProgress(view), pts = [];
+  if (p) { pts.push([p.gate.x, p.gate.y]); if (p.ram) pts.push(...view.units.filter(u => u.id === p.ram.id).map(u => [u.x, u.y])); }
+  const mine = view.units.filter(u => u.side === view.side && !u.offField && !u.withdrawn && u.count > 0);
+  if (!pts.length) pts.push(...mine.map(u => [u.x, u.y]));
+  if (p) pts.push(...mine.filter(u => u.x >= p.gate.x - 2).map(u => [u.x, u.y]));
+  if (!pts.length) return {x0: 0, y0: 0, x1: view.width - 1, y1: view.height - 1};
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), pad = 2;
+  return {x0: Math.max(0, Math.min(...xs) - pad), y0: Math.max(0, Math.min(...ys) - pad), x1: Math.min(view.width - 1, Math.max(...xs) + pad), y1: Math.min(view.height - 1, Math.max(...ys) + pad)};
+}
+
 export async function openFieldBattle({api, done} = {}) {
   const call = api ?? window.api; ensureStyles(); styles();
   const box = sheet({title: 'Field battle', kicker: 'Army orders', body: stateBox('loading', 'Scouting the field…'), actions: [{label: 'Close', close: true}]});
@@ -95,9 +157,12 @@ async function battlefield({call, done}) {
   const root = h('div', {class: 'tbRoot', role: 'dialog', 'aria-label': 'Field battle'});
   const stage = h('div', {class: 'tbStage', tabindex: '0'}), panel = h('div', {class: 'tbPanel'});
   root.append(stage, panel); document.body.append(root);
-  let view = null, game = null, scene = null, selected = null, mode = null, chargeAt = null, busy = false;
+  let view = null, game = null, scene = null, selected = null, mode = null, chargeAt = null, busy = false, rig = null, follow = true, feedback = [], outcomeNote = null;
+  // Accessible feedback: every accepted, refused and ongoing order is announced here (polite live region).
+  const live = h('div', {class: 'tbLive', role: 'status', 'aria-live': 'polite'}); root.append(live);
+  const announce = t => { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); };
   const orders = new Map(), placements = new Map();
-  const layers = {}, lastPos = new Map(), figures = new Map(); let flashText = '', terrainSig = '', lastLogTurn = 0;
+  const layers = {}, lastPos = new Map(), figures = new Map(), bumps = new Set(); let flashText = '', terrainSig = '', lastLogTurn = 0;
   const close = async () => { game?.destroy(true); root.remove(); await done?.(); };
   const refresh = async () => { const o = await call('/tactical'); view = o.battle ?? (o.last && view ? {...o.last.view, result: o.last.result} : null); return o; };
   await refresh();
@@ -114,14 +179,24 @@ async function battlefield({call, done}) {
     const W = view.width * T, H = view.height * T;
     layers.ground = scene.add.graphics(); layers.zone = scene.add.graphics(); layers.marks = scene.add.graphics(); layers.orders = scene.add.graphics();
     layers.units = scene.add.container(0, 0); layers.labels = scene.add.container(0, 0);
-    drawGround(); prepareFigures(); const rig = cameraRig(scene, stage, {width: W, height: H, minZoom: .35, maxZoom: 2.5});
+    drawGround(); prepareFigures(); rig = cameraRig(scene, stage, {width: W, height: H, minZoom: .35, maxZoom: 2.5});
     rig.cam.setZoom(Math.min(stage.clientWidth / W, stage.clientHeight / H) * .98); rig.cam.centerOn(W / 2, H / 2);
+    if (view.siege && view.status === 'active') frame(0);
     scene.input.on('pointerup', p => { if (rig.dragging) return; const wp = rig.cam.getWorldPoint(p.x, p.y); tap(Math.floor(wp.x / T), Math.floor(wp.y / T)); });
     if (['rain', 'snow'].includes(view.weather)) import('./game-engine.js').then(m => m.weather(scene, view.weather));
     if (view.weather === 'fog') scene.add.rectangle(W / 2, H / 2, W * 3, H * 3, 0xd8d8cc, .22).setDepth(9000);
     scene.events.on('update', time => { for (const r of ropes) { if (!r.active) { ropes.delete(r); continue; } const base = r.getData('base'); r.points.forEach((p, i) => { const f = i / (r.points.length - 1); p.x = base[i].x; p.y = Math.sin(time / 210 + i * .9) * 9 * f; }); r.setDirty(); } });
     lastLogTurn = view.log?.at(-1)?.turn ?? 0;
+    drawLight(W, H);
     render();
+  }
+  // Light with what Phaser already has (no new renderer or assets): a low sun from the west, deeper shade at the
+  // field's edges and, at a siege, a haze over the town behind the wall. One Graphics, drawn once.
+  function drawLight(W, H) {
+    const g = scene.add.graphics().setDepth(8500);
+    for (let i = 0; i < 6; i++) { const a = .05 * (6 - i) / 6, d = i * 10; g.fillStyle(0x0e0b08, a).fillRect(0, d, W, 10).fillRect(0, H - d - 10, W, 10).fillRect(d, 0, 10, H).fillRect(W - d - 10, 0, 10, H); }
+    g.fillStyle(0xffd9a0, .05).fillRect(0, 0, W / 2, H);
+    if (view.siege) { const x = (view.siege.wallX + 1) * T; for (let i = 0; i < 4; i++) g.fillStyle(0xd8d4c8, .05 + i * .02).fillRect(x + i * T, 0, W - x - i * T, H); }
   }
   function drawGround() {
     const g = layers.ground; g.clear();
@@ -159,11 +234,14 @@ async function battlefield({call, done}) {
   function drawUnit(u) {
     const c = scene.add.container(u.x * T + T / 2, u.y * T + T / 2), col = colours(u.side), g = scene.add.graphics(); c.add(g);
     const kc = u.kit?.colours, livery = hex(kc?.field) ?? col.field, trim = hex(kc?.other) ?? col.other, tier = u.kit?.tier ?? (u.type === 'levy' ? 'poor' : 'standard');
-    const body = TIER_BODY[tier] ?? livery, n = Math.max(3, Math.min(18, Math.ceil(u.count / 6))), mounted = ['cavalry', 'lightCavalry'].includes(u.type);
+    const body = TIER_BODY[tier] ?? livery, n = figureCount(u.count), mounted = ['cavalry', 'lightCavalry'].includes(u.type);
     const [fx, fy] = u.facing ?? [1, 0];
     const slots = [];
     if (u.formation === 'wedge') { let r = 0, k = 0; while (k < n) { for (let i = 0; i <= r && k < n; i++, k++) slots.push([-r * 6 + 10, (i - r / 2) * 7]); r++; } }
     else { const cols = u.formation === 'shieldwall' ? 9 : u.formation === 'loose' ? 4 : mounted ? 4 : 6, gap = u.formation === 'loose' ? 9 : u.formation === 'shieldwall' ? 4.5 : mounted ? 8.5 : 6.5; for (let k = 0; k < n; k++) slots.push([-(Math.floor(k / cols)) * (mounted ? 10 : 8) + 6, ((k % cols) - (cols - 1) / 2) * gap]); }
+    // Grounded shadows: one soft pool under the formation, one small shadow per figure (sun from the west).
+    g.fillStyle(0x14100b, .22).fillEllipse(2, 6, T - 10, T * .55);
+    for (const [a, b] of slots) { const px = fx ? a * fx : b, py = fx ? b : a * fy; g.fillStyle(0x14100b, .35).fillEllipse(px + 1.5, py + 2.5, mounted ? 10 : 5, 2.4); }
     for (const [i, [a, b]] of slots.entries()) {
       const px = fx ? a * fx : b, py = fx ? b : a * fy, dx = fx || 0, dy = fy || 0, hue = tier === 'motley' ? [0x8a6d4a, 0x6b5a3a, livery][i % 3] : body;
       if (mounted) {
@@ -190,13 +268,21 @@ async function battlefield({call, done}) {
     if (u.type === 'engineer') { const rx = fx ? 12 * fx : 0, ry = fx ? 0 : 12 * fy; g.fillStyle(0x5a3f28, 1).fillRect(rx - 9, ry - 3, 18, 6); g.fillStyle(0x2e2a24, 1).fillCircle(rx + (fx || 0) * 9, ry + (fy || 0) * 9, 3.5); g.lineStyle(1, 0x8a6d4a, 1).strokeRect(-16, 10, 10, 4); }
     if (u.formation === 'shieldwall') { g.fillStyle(trim, 1); for (const [a, b] of slots.filter(s => s[0] === 6)) { const px = fx ? (a + 3) * fx : b, py = fx ? b : (a + 3) * fy; g.fillRect(px - 2, py - 3, 3, 5); } }
     // the formation's own standard: the colours of the lord who brought it (allies are told apart at a glance)
-    if (!u.commander) { g.lineStyle(1.2, 0x3b2a18, 1).lineBetween(16, 16, 16, -10); g.fillStyle(livery, 1).fillRect(16, -10, 8, 6); g.fillStyle(trim, 1).fillRect(16, -7, 8, 1.5); }
+    if (!u.commander) { g.fillStyle(0x14100b, .3).fillEllipse(18, 17, 6, 2); g.lineStyle(1.4, 0x3b2a18, 1).lineBetween(16, 16, 16, -14); standard(g, 16.7, -14, 11, 8, livery, trim, bannerArms({division: u.kit?.division ?? 'plain'}, u.kit?.owner ?? '').division); }
     g.lineStyle(2, u.side === view.side ? 0xf0e2b8 : 0x2a1a14, .9).strokeRoundedRect(-T / 2 + 3, -T / 2 + 3, T - 6, T - 6, 6);
     if (u.veteran) g.lineStyle(2, 0xf1d27a, 1).beginPath().moveTo(-T / 2 + 6, -T / 2 + 10).lineTo(-T / 2 + 10, -T / 2 + 6).lineTo(-T / 2 + 14, -T / 2 + 10).strokePath();
     if (u.routed) c.setAlpha(.45);
     if (u.commander) drawCommander(c, u.commander, col, u.side);
     else if (u.officer) { const p = scene.add.graphics(); p.lineStyle(1.5, 0x3b2a18, 1).lineBetween(-16, 14, -16, -6); p.fillStyle(col.other, 1).fillTriangle(-16, -6, -6, -3, -16, 0); c.add(p); }
     return c;
+  }
+  // A small standard in the lord's tinctures and division (a cross or saltire is shown plain, see bannerArms).
+  function standard(g, x, y, w, hh, field, other, division) {
+    g.fillStyle(field, 1).fillRect(x, y, w, hh); g.fillStyle(other, 1);
+    if (/bend/.test(division)) g.fillTriangle(x, y, x + w * .3, y, x + w, y + hh); else if (/per-pale|^pale/.test(division)) g.fillRect(x + w / 2 - (division === 'pale' ? w / 6 : 0), y, division === 'pale' ? w / 3 : w / 2, hh);
+    else if (/fess/.test(division)) g.fillRect(x, y + (division === 'fess' ? hh / 3 : hh / 2), w, division === 'fess' ? hh / 3 : hh / 2); else if (division === 'quarterly') g.fillRect(x, y, w / 2, hh / 2).fillRect(x + w / 2, y + hh / 2, w / 2, hh / 2);
+    else if (division === 'chevron') g.fillTriangle(x, y + hh, x + w / 2, y + hh * .35, x + w, y + hh); else g.fillCircle(x + w / 2, y + hh / 2, Math.min(w, hh) / 4);
+    g.lineStyle(1, 0x1a140e, .85).strokeRect(x, y, w, hh);
   }
   // The commander: their own heraldic banner, horse if mounted, and earned distinctions (never bought).
   // The commander's own figure, baked by the paper-doll renderer from their real appearance and worn items
@@ -207,14 +293,14 @@ async function battlefield({call, done}) {
       const cmd = u.commander; if (!cmd?.look || figures.has(cmd.id)) continue;
       const mounted = !!cmd.look.worn?.mount, anims = mounted ? ['mounted'] : ['idle', 'walk'], key = 'cmdfig:' + cmd.id;
       try {
-        const sheet = pd.bakeSheet(cmd.look, {anims, scale: .5});
+        const look = {...cmd.look, heraldry: bannerArms(cmd.look.heraldry, cmd.name)}, sheet = pd.bakeSheet(look, {anims, scale: .5});
         if (!scene.textures.exists(key)) { scene.textures.addCanvas(key, sheet.canvas); const tex = scene.textures.get(key); for (const a of anims) sheet.frames[a].forEach(([x, y, w, h], i) => tex.add(a + i, 0, x, y, w, h)); }
         const seq = a => sheet.frames[a].map((_, i) => ({key, frame: a + i}));
         scene.anims.create({key: key + ':idle', frames: seq(mounted ? 'mounted' : 'idle'), frameRate: mounted ? 4 : 6, repeat: -1});
         scene.anims.create({key: key + ':walk', frames: seq(mounted ? 'mounted' : 'walk'), frameRate: 10, repeat: -1});
         figures.set(cmd.id, {key, first: anims[0] + '0', h: sheet.frameHeight, w: sheet.frameWidth});
         // Their banner: the real arms, painted once and flown on a Phaser Rope so it waves in the wind.
-        const arms = cmd.heraldry ?? cmd.look.heraldry, bkey = 'banner:' + cmd.id;
+        const arms = bannerArms(cmd.heraldry ?? cmd.look.heraldry, cmd.name), bkey = 'banner:' + cmd.id;
         if (arms && !scene.textures.exists(bkey)) { const cv = document.createElement('canvas'); cv.width = 72; cv.height = 52; pd.drawArms(cv.getContext('2d'), arms, 0, 0, 72, 52, 'banner'); scene.textures.addCanvas(bkey, cv); }
       } catch (e) { console.warn('commander figure unavailable', e.message); figures.set(cmd.id, null); }
     }
@@ -257,7 +343,11 @@ async function battlefield({call, done}) {
       const was = lastPos.get(u.id); lastPos.set(u.id, [at.x, at.y]);
       if (was && (was[0] !== at.x || was[1] !== at.y)) { c.setPosition(was[0] * T + T / 2, was[1] * T + T / 2); const sp = c.getData('figure'), k = c.getData('figureKey'); sp?.play(k + ':walk'); if (sp) sp.setFlipX(at.x < was[0]);
         scene.tweens.add({targets: c, x: at.x * T + T / 2, y: at.y * T + T / 2, duration: 700, ease: 'Sine.easeInOut', onComplete: () => { if (sp?.active) sp.play(k + ':idle'); }}); }
-      const label = scene.add.text(at.x * T + T / 2, at.y * T + T - 2, (u.side === view.side ? '' : '⚔ ') + u.count + (u.routed ? ' ROUTED' : ''), {fontFamily: 'Georgia, serif', fontSize: '11px', color: u.side === view.side ? '#fff6e3' : '#ffd2c4', stroke: '#1a140e', strokeThickness: 3}).setOrigin(.5, 1);
+      // The ram strikes home: the formation lunges at the gate three times, with dust at the timbers.
+      if (bumps.has(u.id) && view.siege) { const gx = view.siege.gate.x, gy = view.siege.gate.y, dx = Math.sign(gx - at.x) * 12, dy = Math.sign(gy - at.y) * 12, moved = was && (was[0] !== at.x || was[1] !== at.y);
+        scene.tweens.add({targets: c, x: at.x * T + T / 2 + dx, y: at.y * T + T / 2 + dy, duration: 170, ease: 'Quad.easeIn', yoyo: true, repeat: 2, delay: moved ? 720 : 120});
+        for (let i = 0; i < 6; i++) { const d = scene.add.circle(gx * T + 6, gy * T + T / 2 + (i - 2.5) * 6, 3 + (i % 3), 0xcbbf9e, .7).setDepth(8000); scene.tweens.add({targets: d, x: d.x - 10 - i * 3, y: d.y - 8 + (i % 2) * 12, alpha: 0, scale: 2.2, duration: 900, delay: (moved ? 720 : 120) + i * 60, onComplete: () => d.destroy()}); } }
+      const label = scene.add.text(at.x * T + T / 2, at.y * T + T - 2, (u.side === view.side ? '' : '⚔ ') + u.count + (u.routed ? ' ROUTED' : u.side === view.side && typeof u.morale === 'number' && u.morale < 35 ? ' shaken' : ''), {fontFamily: 'Georgia, serif', fontSize: '11px', color: u.side === view.side ? '#fff6e3' : '#ffd2c4', stroke: '#1a140e', strokeThickness: 3}).setOrigin(.5, 1);
       layers.labels.add(label);
     }
     const sel = selected && myUnit(selected);
@@ -267,7 +357,19 @@ async function battlefield({call, done}) {
       if (view.status === 'active' && ['attack', 'charge'].includes(mode)) for (const t of view.units.filter(t => (mode === 'attack' ? sel.targets?.includes(t.id) : t.side !== view.side && !t.offField))) layers.marks.lineStyle(3, 0xe0624a, .9).strokeRect(t.x * T + 3, t.y * T + 3, T - 6, T - 6);
       if (chargeAt) layers.marks.fillStyle(0xe0a24a, .4).fillRect(chargeAt.x * T + 2, chargeAt.y * T + 2, T - 4, T - 4);
     }
-    if (view.siege && !view.siege.breached) { const g = view.siege.gate, f = g.hp / g.max; layers.marks.fillStyle(0x1a140e, .8).fillRect(g.x * T + 4, g.y * T - 8, T - 8, 5).fillStyle(f > .5 ? 0x9fe0a8 : f > .25 ? 0xe0c04a : 0xe0624a, 1).fillRect(g.x * T + 5, g.y * T - 7, (T - 10) * f, 3); }
+    if (view.siege && !view.siege.breached) { const g = view.siege.gate, f = g.hp / g.max; layers.marks.fillStyle(0x1a140e, .8).fillRect(g.x * T + 4, g.y * T - 8, T - 8, 5).fillStyle(f > .5 ? 0x9fe0a8 : f > .25 ? 0xe0c04a : 0xe0624a, 1).fillRect(g.x * T + 5, g.y * T - 7, (T - 10) * f, 3);
+      // The timbers show the damage: splits and splinters grow as the gate weakens.
+      const cracks = Math.round((1 - f) * 7); for (let k = 0; k < cracks; k++) { const x0 = g.x * T + 10 + noise(g.x, k, 3) * (T - 20), y0 = g.y * T + 8 + noise(g.x, k, 5) * (T - 16); layers.marks.lineStyle(1.6, 0x1a120a, .9).lineBetween(x0, y0, x0 + (noise(k, g.y, 7) - .5) * 14, y0 + 6 + noise(k, g.y, 9) * 8); }
+      layers.labels.add(scene.add.text(g.x * T + T / 2, g.y * T - 10, 'Gate ' + g.hp + '/' + g.max, {fontFamily: 'Georgia, serif', fontSize: '11px', color: '#fff6e3', stroke: '#1a140e', strokeThickness: 3}).setOrigin(.5, 1)); }
+    const sp = view.status === 'active' ? siegeProgress(view) : null;
+    if (sp?.attacker && sp.ram && !sp.gate.breached) {
+      // The ram's road to the gate: a dashed line and the cells still to go.
+      const r = view.units.find(u => u.id === sp.ram.id), ax = r.x * T + T / 2, ay = r.y * T + T / 2, bx = sp.gate.x * T + 4, by = sp.gate.y * T + T / 2, len = Math.hypot(bx - ax, by - ay), steps = Math.floor(len / 10);
+      for (let k = 0; k < steps; k += 2) layers.marks.lineStyle(2, 0xffe9a8, .7).lineBetween(ax + (bx - ax) * k / steps, ay + (by - ay) * k / steps, ax + (bx - ax) * (k + 1) / steps, ay + (by - ay) * (k + 1) / steps);
+      layers.labels.add(scene.add.text(r.x * T + T / 2, r.y * T + 2, sp.ram.atGate ? 'RAM AT GATE' : 'Ram: ' + (sp.ram.distance - 1) + ' to gate', {fontFamily: 'Georgia, serif', fontSize: '10px', color: '#ffe9a8', stroke: '#1a140e', strokeThickness: 3}).setOrigin(.5, 0));
+    }
+    // Ladders: where the selected foot can go up the wall this turn.
+    if (sp?.ladders.available && sel && mode === 'move') for (const [x, y] of sel.reach ?? []) if (WALLISH.has(view.terrain[y * view.width + x])) { const cx = x * T, cy = y * T; layers.marks.lineStyle(2, 0x6b4a2e, 1).lineBetween(cx + 14, cy + 6, cx + 14, cy + T - 6).lineBetween(cx + T - 14, cy + 6, cx + T - 14, cy + T - 6); for (let k = 0; k < 5; k++) layers.marks.lineBetween(cx + 14, cy + 10 + k * 7, cx + T - 14, cy + 10 + k * 7); }
     if (view.status === 'active' && mode === 'commit') for (const [x, y] of view.commitCells) layers.marks.fillStyle(0x9fe0a8, .3).fillRect(x * T + 2, y * T + 2, T - 4, T - 4);
     for (const [id, o] of orders) {
       const u = myUnit(id); if (!u) continue; const from = o.kind === 'commit' ? null : [u.x * T + T / 2, u.y * T + T / 2];
@@ -277,9 +379,18 @@ async function battlefield({call, done}) {
       if (o.kind === 'commit') layers.orders.lineStyle(3, 0x9fe0a8, .9).strokeCircle(o.x * T + T / 2, o.y * T + T / 2, T / 3);
       if (from && ['brace', 'rest', 'form', 'hold', 'reform', 'rally', 'withdraw'].includes(o.kind)) layers.orders.lineStyle(2, 0xf0e2b8, .9).strokeCircle(from[0], from[1], T / 2 - 2);
     }
+    bumps.clear();
     renderPanel();
   }
-  function setOrder(o) { orders.set(o.unit, o); mode = null; chargeAt = null; render(); }
+  // Camera on the action: the ram and the gate (or your engaged formations), eased; 'Whole field' undoes it.
+  function frame(ms = 600) {
+    if (!rig || !view) return; const b = actionFrame(view), cam = rig.cam, W = view.width * T, H = view.height * T;
+    const fit = Math.min(cam.width / W, cam.height / H), z = Math.max(fit, Math.min(2.2, Math.min(cam.width / ((b.x1 - b.x0 + 1) * T), cam.height / ((b.y1 - b.y0 + 1) * T))));
+    const cx = (b.x0 + b.x1 + 1) * T / 2, cy = (b.y0 + b.y1 + 1) * T / 2;
+    if (!ms) { cam.setZoom(z); cam.centerOn(cx, cy); } else { cam.zoomTo(z, ms, 'Sine.easeInOut'); cam.pan(cx, cy, ms, 'Sine.easeInOut'); }
+  }
+  function wholeField() { if (!rig || !view) return; const cam = rig.cam, W = view.width * T, H = view.height * T; cam.zoomTo(Math.min(cam.width / W, cam.height / H) * .98, 500); cam.pan(W / 2, H / 2, 500); }
+  function setOrder(o) { orders.set(o.unit, o); mode = null; chargeAt = null; const u = myUnit(o.unit); announce('Order given: ' + (u?.name ?? 'formation') + ' will ' + orderWords(o) + ' when you end the turn.'); render(); }
   function tap(x, y) {
     if (!view || busy || x < 0 || y < 0 || x >= view.width || y >= view.height) return;
     const here = view.units.find(u => !u.offField && !u.withdrawn && u.count > 0 && (placements.get(u.id)?.x ?? u.x) === x && (placements.get(u.id)?.y ?? u.y) === y && !placements.get(u.id)?.reserve);
@@ -300,26 +411,40 @@ async function battlefield({call, done}) {
       if (here && here.side !== view.side) return setOrder({unit: sel.id, kind: 'charge', x: chargeAt.x, y: chargeAt.y, target: here.id});
     }
     if (mode === 'move' && sel && (sel.reach ?? []).some(([rx, ry]) => rx === x && ry === y)) return setOrder({unit: sel.id, kind: 'move', x, y});
+    if (mode === 'move' && sel && !here) return flash('Refused: ' + sel.name + ' cannot reach that ground this turn. Lit cells are in reach.');
+    if (mode === 'attack' && sel && here && here.side !== view.side) return flash('Refused: ' + here.name + ' is out of range or hidden from ' + sel.name + '.');
     if (here?.side === view.side) { selected = here.id; mode = null; chargeAt = null; return render(); }
     if (sel && here && here.side !== view.side && sel.targets?.includes(here.id)) return setOrder({unit: sel.id, kind: 'attack', target: here.id});
     if (sel && (sel.reach ?? []).some(([rx, ry]) => rx === x && ry === y)) return setOrder({unit: sel.id, kind: 'move', x, y});
   }
-  function flash(t) { flashText = t; renderPanel(); }
+  function flash(t) { flashText = t; announce(t); renderPanel(); }
   function btn(label, fn, opts = {}) { return h('button', {type: 'button', class: 'ioBtn' + (opts.primary ? ' primary' : '') + (opts.on ? ' tbOn' : ''), disabled: opts.disabled || busy || null, title: opts.why ?? null, onclick: fn, text: label}); }
   async function send(body) {
     busy = true; renderPanel();
-    try { await call('/tactical', body); orders.clear(); placements.clear(); mode = null; chargeAt = null; flashText = ''; await refresh(); if (view?.units.some(u => u.commander?.look && !figures.has(u.commander.id))) prepareFigures(); effects(); }
-    catch (e) { flashText = e.message; }
+    const before = view, given = [...orders.values()];
+    if (body.action === 'orders') announce('Orders sent: the turn is being fought…');
+    try { await call('/tactical', body); orders.clear(); placements.clear(); mode = null; chargeAt = null; flashText = ''; await refresh(); if (view?.units.some(u => u.commander?.look && !figures.has(u.commander.id))) prepareFigures();
+      feedback = body.action === 'orders' && before?.status === 'active' ? orderOutcomes(given, before, view) : [];
+      const p = siegeProgress(view), b = before?.siege?.gate?.hp;
+      const lines = [view.status === 'resolved' ? 'The battle is over.' : 'Turn ' + before?.turn + ' fought.', ...feedback.map(f => (f.status === 'done' ? 'Accepted: ' : 'Refused: ') + f.text + '.'),
+        p && Number.isFinite(b) && b !== p.gate.hp ? 'Gate ' + b + ' → ' + p.gate.hp + ' of ' + p.gate.max + (p.gate.breached ? ': breached.' : '.') : null,
+        p?.ram && !p.ram.atGate && view.status === 'active' ? 'Ongoing: the ram is ' + (p.ram.distance - 1) + ' cell(s) from the gate.' : null];
+      outcomeNote = body.action === 'deploy' ? ['Accepted: your host is deployed and the battle has begun.'] : lines.filter(Boolean); announce(outcomeNote.join(' '));
+      effects(before); }
+    catch (e) { flashText = 'Refused: ' + e.message + '. No turn passed; your orders are still set.'; announce(flashText); }
     busy = false; render();
   }
   // Battle feedback with Phaser's own camera effects: the gate giving way, a charge striking home, a storm on the wall.
-  function effects() {
+  function effects(before) {
     if (!scene || !view) return;
     if (view.terrain.join() !== terrainSig) drawGround();
     const fresh = (view.log ?? []).filter(l => l.turn > lastLogTurn); lastLogTurn = view.log?.at(-1)?.turn ?? lastLogTurn;
     const said = fresh.flatMap(l => l.events).join(' ');
     const cam = scene.cameras.main;
+    for (const u of view.units) if (u.side === view.side && fresh.some(l => l.events.includes(u.name + ' rammed the gate'))) bumps.add(u.id);
+    if (follow && view.siege && view.status === 'active') frame(700);
     if (/gate gave way/.test(said)) { cam.shake(450, .012); cam.flash(260, 255, 236, 200); }
+    else if (bumps.size) cam.shake(140, .004);
     else if (/ charged /.test(said)) cam.shake(220, .005);
     else if (/went up the ladders/.test(said)) cam.shake(160, .003);
   }
@@ -341,7 +466,7 @@ async function battlefield({call, done}) {
   // the storied arms they carry, each with what is documented of it.
   function commanderCard(c) {
     const fig = h('canvas', {class: 'tbPortrait', width: 96, height: 128, 'aria-label': 'Portrait of ' + c.name});
-    doll().then(pd => { const ctx = fig.getContext('2d'); if (c.look) pd.drawFigure(ctx, c.look, {anim: c.mounted ? 'mounted' : 'idle', t: 0, scale: c.mounted ? .8 : 1, y: c.mounted ? 120 : 116}); if (c.heraldry) pd.drawArms(ctx, c.heraldry, 66, 6, 24, 28); }).catch(() => {});
+    doll().then(pd => { const ctx = fig.getContext('2d'); if (c.look) pd.drawFigure(ctx, {...c.look, heraldry: bannerArms(c.look.heraldry, c.name)}, {anim: c.mounted ? 'mounted' : 'idle', t: 0, scale: c.mounted ? .8 : 1, y: c.mounted ? 120 : 116}); if (c.heraldry) pd.drawArms(ctx, bannerArms(c.heraldry, c.name), 66, 6, 24, 28); }).catch(() => {});
     const rec = c.record;
     return h('div', {class: 'tbCmd tbCmdRow'}, fig, h('div', {},
       h('b', {text: c.name}),
@@ -367,13 +492,26 @@ async function battlefield({call, done}) {
     const head = h('div', {class: 'tbHead'}, h('small', {text: (view.place?.name ?? 'The field') + ' · ' + view.terrainKind + ' · ' + view.weather}),
       h('h3', {text: view.status === 'deployment' ? 'Deploy your host' : view.status === 'active' ? 'Turn ' + view.turn + ' of ' + view.maxTurns : 'The battle is over'}),
       btn('Leave field view', close));
-    const parts = [head];
+    const parts = [head, h('div', {class: 'tbActs tbCam'}, btn(follow ? 'Following the action' : 'Follow the action', () => { follow = true; frame(500); renderPanel(); }, {on: follow}), btn('Whole field', () => { follow = false; wholeField(); renderPanel(); }))];
     const status = [];
-    if (view.siege) { const g = view.siege.gate; status.push(h('div', {class: 'tbGate'}, h('span', {text: view.siege.breached ? 'The gate is breached' : 'Gate ' + g.hp + '/' + g.max}), h('i', {style: 'width:' + Math.round(100 * g.hp / g.max) + '%'}))); status.push(h('p', {class: 'tbSmall', text: view.siege.attacker ? 'Ram the gate with foot beside it; ' + (view.siege.ladders ? 'ladders can take an unmanned stretch of wall (at a cost). ' : 'without engineers you have no ladders. ') + 'Not inside by dusk, the storm fails.' : 'Hold the wall until dusk and the storm has failed.'})); }
+    if (view.siege) { const g = view.siege.gate, sp = siegeProgress(view); status.push(h('div', {class: 'tbGate', role: 'meter', 'aria-label': 'Gate health', 'aria-valuemin': '0', 'aria-valuemax': String(g.max), 'aria-valuenow': String(g.hp)}, h('span', {text: view.siege.breached ? 'The gate is breached' : 'Gate ' + g.hp + '/' + g.max}), h('i', {style: 'width:' + Math.round(100 * g.hp / g.max) + '%'})));
+      if (sp.attacker && view.status !== 'resolved') status.push(h('ul', {class: 'tbSiege', 'aria-label': 'Siege progress'},
+        h('li', {text: sp.ram ? 'Ram — ' + sp.ram.name + ' (' + sp.ram.count + ' engineers): ' + (sp.gate.breached ? 'the gate is down' : sp.ram.atGate ? (sp.ram.canRam ? 'at the gate, ready to ram' : 'at the gate') : (sp.ram.distance - 1) + ' cell(s) from the gate') : 'Ram — none on the field: foot beside the gate can still hack at it, more slowly.'}),
+        h('li', {text: 'Ladders — ' + (sp.ladders.available ? 'carried. On the wall: ' + (sp.ladders.onWall.join(', ') || 'no one yet') : 'none (no engineers or siege equipment)')}),
+        sp.ladders.inside.length ? h('li', {text: 'Inside the walls: ' + sp.ladders.inside.join(', ')}) : null,
+        h('li', {text: 'Supply — ' + (sp.supply ?? 100) + '%' + ((sp.supply ?? 100) < 20 ? ': starving, morale falls each turn' : (sp.supply ?? 100) < 40 ? ': short, the men began tired' : ': fed')})));
+      status.push(h('p', {class: 'tbSmall', text: view.siege.attacker ? 'Ram the gate with foot beside it; ' + (view.siege.ladders ? 'ladders can take an unmanned stretch of wall (at a cost). ' : 'without engineers you have no ladders. ') + 'Not inside by dusk, the storm fails.' : 'Hold the wall until dusk and the storm has failed.'})); }
     if (view.river && view.status === 'active') status.push(h('p', {class: 'tbSmall', text: 'Two fords and a bridge cross the river. Men in a ford fight badly. If no one contests a crossing for three turns after turn ' + view.river.deadline + ', the day ends there.'}));
     if (view.supply !== undefined && view.supply < 60) status.push(h('p', {class: 'tbSmall', text: view.supply < 20 ? 'Your host is starving: it loses heart every turn.' : 'Your host is short of food: it began the day tired.'}));
     parts.push(...status);
     if (flashText) parts.push(consequence({why: flashText}));
+    if (outcomeNote?.length && view.status !== 'deployment') parts.push(h('div', {class: 'tbFeedback', 'aria-label': 'Last turn'}, ...outcomeNote.map(t => h('p', {class: /^Refused/.test(t) ? 'tbRefused' : /^Accepted/.test(t) ? 'tbAccepted' : /^Ongoing/.test(t) ? 'tbOngoing' : 'tbSmall', text: (/^Refused/.test(t) ? '✗ ' : /^Accepted/.test(t) ? '✓ ' : /^Ongoing/.test(t) ? '… ' : '') + t}))));
+    // Your formations: select from the list as well as on the field (keyboard and screen readers), with true counts.
+    if (view.status !== 'resolved') { const own = view.units.filter(u => u.side === view.side && !u.withdrawn && u.count > 0);
+      if (own.length) parts.push(h('div', {class: 'tbRoster', role: 'group', 'aria-label': 'Your formations'}, ...own.map(u => h('button', {type: 'button', class: 'tbRow' + (u.id === selected ? ' tbOn' : ''), 'aria-pressed': u.id === selected ? 'true' : 'false', onclick: () => { selected = u.id; mode = null; chargeAt = null; render(); },
+        'aria-label': u.name + ', ' + u.count + ' men, morale ' + u.morale + (orders.get(u.id) ? ', order: ' + orderWords(orders.get(u.id)) : '')},
+        h('b', {text: u.name}), h('span', {text: u.count + (u.initial ? '/' + u.initial : '') + ' men'}), h('i', {class: 'tbMor', style: 'width:' + (typeof u.morale === 'number' ? u.morale : 50) + '%', title: 'morale ' + u.morale}), orders.get(u.id) ? h('em', {text: '→ ' + orderWords(orders.get(u.id))}) : u.routed ? h('em', {text: 'routed'}) : u.offField ? h('em', {text: u.reserve ? 'reserve' : 'arriving'}) : null))));
+      parts.push(h('p', {class: 'tbSmall tbTruth', text: 'Counts are exact. Each formation is drawn with up to ' + MAX_FIGURES + ' representative figures, never more than its real men. Soldier figures are PROVISIONAL art.'})); }
     const sel = selected && myUnit(selected);
     if (view.status === 'deployment' && !view.deployed) {
       parts.push(consequence({notes: ['Tap one of your formations, then tap ground inside the lit zone to place it. Up to half may wait in reserve and enter from your edge later. Allies marked as arriving join on their own.']}));
@@ -403,23 +541,29 @@ async function battlefield({call, done}) {
       } else parts.push(consequence({notes: ['Tap a formation to command it. Untouched formations hold their ground. ' + (view.hiddenEnemy ? view.hiddenEnemy + ' enemy formation(s) are out of sight.' : '')]}));
       const reserves = view.units.filter(u => u.side === view.side && u.offField && u.count > 0);
       if (reserves.length) parts.push(h('div', {class: 'tbActs'}, ...reserves.map(u => btn((u.reserve ? 'Reserve: ' : 'Arriving: ') + u.name, () => { selected = u.id; mode = null; render(); }, {disabled: !u.reserve}))));
+      if (orders.size) parts.push(h('div', {class: 'tbFeedback', 'aria-label': 'Orders waiting'}, ...[...orders.values()].map(o => h('p', {class: 'tbOngoing', text: '… ' + (myUnit(o.unit)?.name ?? o.unit) + ' will ' + orderWords(o) + ' (waiting for End turn)'}))));
       parts.push(h('div', {class: 'tbActs tbMain'}, btn('End turn (' + orders.size + ' orders)', () => send({action: 'orders', orders: [...orders.values()], turn: view.turn}), {primary: true}),
         btn('Sound the retreat', async () => { if (await askConfirm('Retreat from the field? Formations in contact with the enemy will lose men to the pursuit.', {title: 'Retreat', confirmLabel: 'Retreat'})) send({action: 'retreat', turn: view.turn}); }),
         btn('Surrender', async () => { if (await askConfirm('Surrender? Every soldier still with you, and you, will be taken prisoner.', {title: 'Surrender', confirmLabel: 'Surrender'})) send({action: 'surrender', turn: view.turn}); })));
     } else if (view.status === 'deployment') parts.push(stateBox('loading', 'Waiting for the field…'));
     if (view.status === 'resolved') {
       const r = view.report, res = view.result;
-      parts.push(consequence({notes: [view.winner === 'you' ? 'Victory.' : view.winner === 'enemy' ? 'Defeat.' : 'The field is undecided.', res?.summary].filter(Boolean)}));
+      const OUT = {stormed: 'The walls were carried before dusk.', repulsed: 'Night fell and the assault was beaten off.', retreat: 'A host sounded the retreat.', surrender: 'A host surrendered.', field: 'One host was driven from the field.', nightfall: 'Night fell on the field.', 'stand-down': 'Both hosts stood down.'};
+      const SIEGE = {carried: 'The town is taken: the kingdom passes to you exactly as when a siege completes.', repulsed: 'The siege goes on: this assault is counted, and a gate broken in it adds to the siege works.', 'broken off': 'The siege goes on: the assault was broken off and is counted.'};
+      parts.push(h('div', {class: 'tbOutcome', role: 'status'}, h('h4', {text: (view.winner === 'you' ? 'Victory. ' : view.winner === 'enemy' ? 'Defeat. ' : 'Undecided. ') + (OUT[view.outcome] ?? '')}),
+        res?.summary ? h('p', {text: res.summary}) : null, res?.siege ? h('p', {class: 'tbHonor', text: SIEGE[res.siege] ?? res.siege}) : null,
+        view.siege ? h('p', {class: 'tbSmall', text: 'Gate at the end: ' + (view.siege.breached ? 'breached' : view.siege.gate.hp + '/' + view.siege.gate.max) + '.'}) : null));
       if (r) parts.push(h('table', {class: 'tbReport'}, h('tr', {}, h('th', {text: ''}), h('th', {text: 'Began'}), h('th', {text: 'Stand'}), h('th', {text: 'Fallen'}), h('th', {text: 'Taken'})),
         ...r.map(x => h('tr', {}, h('td', {text: x.side === view.side ? 'Yours' : 'Enemy'}), h('td', {text: x.initial}), h('td', {text: x.survivors}), h('td', {text: x.fallen}), h('td', {text: x.captured})))));
       if (res?.fates?.length) parts.push(h('div', {class: 'tbRecent'}, h('h4', {text: 'Named fates'}), ...res.fates.map(f => h('p', {text: f.name + ': ' + f.fate + (f.item ? ' (' + f.item + ' taken)' : '')}))));
-      parts.push(h('p', {class: 'tbSmall', text: 'Of the fallen, about four in ten are dead; the wounded go home to their villages to recover. Prisoners are held in the victor\'s war ledger.'}), h('div', {class: 'tbActs'}, btn('Close', close, {primary: true})));
+      parts.push(h('p', {class: 'tbSmall', text: 'Of the fallen, about four in ten are dead; the wounded go home to their villages to recover. Prisoners are held in the victor\'s war ledger.'}), h('div', {class: 'tbActs'}, btn(view.siege ? 'Return to the siege lines' : 'Return to the realm', close, {primary: true})));
     }
     const log = view.log?.slice(-3).reverse() ?? [];
     if (log.length) parts.push(h('div', {class: 'tbLog'}, ...log.map(l => h('p', {}, h('b', {text: 'Turn ' + l.turn + ': '}), l.events.slice(0, 8).join('; ')))));
     panel.replaceChildren(...parts);
   }
-  globalThis.__ioBattle = {get view() { return view; }, tap, select(id) { selected = id; mode = null; render(); }, setMode(m) { mode = m; render(); }, orders, placements, render};
+  globalThis.__ioBattle = {get view() { return view; }, tap, select(id) { selected = id; mode = null; render(); }, setMode(m) { mode = m; render(); }, orders, placements, render, frame, get feedback() { return feedback; }, get note() { return outcomeNote; }, get live() { return live.textContent; },
+    cellToScreen(x, y) { const c = rig?.cam; if (!c) return null; const r = stage.getBoundingClientRect(); return [r.left + ((x + .5) * T - c.worldView.x) * c.zoom, r.top + ((y + .5) * T - c.worldView.y) * c.zoom]; }};
 }
 
 let styled = false;
@@ -439,6 +583,14 @@ function styles() {
 .tbCmdRow{display:flex;gap:10px;align-items:flex-start}.tbPortrait{width:72px;height:96px;flex:none;background:radial-gradient(#3a3328,#1c1a17);border:1px solid #6f6046;border-radius:6px}
 .tbGate{position:relative;height:18px;background:#1c1a17;border:1px solid #6f6046;border-radius:4px;margin:4px 0;overflow:hidden}.tbGate i{position:absolute;inset:0 auto 0 0;background:#7a5a3a}.tbGate span{position:relative;z-index:1;font-size:.78rem;padding:0 6px;color:#f3e7cc}
 .tbStanding{border-top:1px dashed #4f4535;margin-top:6px}
+.tbLive{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tbSiege{list-style:none;margin:4px 0 8px;padding:0;font-size:.84rem;color:#e6d8b8}.tbSiege li{margin:3px 0;padding-left:10px;border-left:2px solid #c9aa71}
+.tbFeedback{background:#1c1a17;border:1px solid #4f4535;border-radius:8px;padding:4px 10px;margin:6px 0}.tbFeedback p{margin:4px 0;font-size:.86rem}
+.tbAccepted{color:#a8e0b0}.tbRefused{color:#f0a090}.tbOngoing{color:#ffe9a8}
+.tbRoster{display:grid;gap:4px;margin:6px 0}.tbRow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;text-align:left;background:#1c1a17;border:1px solid #4f4535;border-radius:6px;padding:6px 8px;color:#eadfc8;min-height:44px;font:inherit;cursor:pointer}
+.tbRow span{color:#bfae8c;font-size:.84rem}.tbRow em{grid-column:1/-1;color:#ffe9a8;font-size:.8rem;font-style:normal}.tbMor{grid-column:1/-1;height:3px;background:#9fe0a8;border-radius:2px;display:block}
+.tbTruth{border-top:1px dotted #4f4535;padding-top:4px}.tbOutcome{border:1px solid #c9aa71;border-radius:8px;padding:6px 10px;margin:6px 0;background:#241f18}.tbOutcome h4{margin:4px 0;font-family:Georgia,serif;color:#f3e7cc}
+.tbCam .ioBtn{min-height:32px;padding:4px 10px;font-size:.82rem}
 .tbReport{width:100%;border-collapse:collapse;font-size:.9rem;margin:6px 0}.tbReport td,.tbReport th{border-bottom:1px solid #3d362a;padding:4px;text-align:right}.tbReport td:first-child{text-align:left}
 @media (max-width:899px){.tbRoot{grid-template-columns:1fr;grid-template-rows:56vh 1fr}.tbPanel{border-left:0;border-top:1px solid #6f6046;padding-bottom:calc(18px + env(safe-area-inset-bottom))}}
 `}));
