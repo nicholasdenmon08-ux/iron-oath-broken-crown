@@ -120,3 +120,27 @@ test('budget: the dressing is cheap and adds a bounded number of drawn objects; 
   assert.ok(n >= 20, 'walled towns checked: ' + n);
   assert.ok(after <= before * .5, 'intersections ' + before + ' -> ' + after);
 });
+
+// Regression (lane 34b capture): the client must shift BOTH ends of a run (else its shape no longer matches the baked
+// sprite and every wall falls back to paint), and must not hand Graphics to the viewport culler (no getBounds).
+test('client: every set-back run still draws its baked sprite, every dressed tower is drawn, and nothing painted replaces them', async () => {
+  const {buildIsoTown} = await import('../iso-town.js');
+  const {bakedNeeds, bakedTextureKey} = await import('../baked-kit.js');
+  const m = JSON.parse(readFileSync(new URL('../assets/baked/westmark/manifest.json', import.meta.url), 'utf8'));
+  const map = settlementMap(v);
+  const any = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : any, apply: () => any, set: () => true});
+  globalThis.document ??= {createElement: () => ({width: 1, height: 1, getContext: () => any})};
+  const have = new Set(bakedNeeds(m, L, 'clear').map(sp => bakedTextureKey(sp))), drawn = [], graphics = [];
+  const image = (x, y, key) => { drawn.push(key); const p = new Proxy({}, {get: (t, k) => typeof k === 'string' && (k === 'on' || k.startsWith('set')) ? (() => p) : k in t ? t[k] : any, set: (t, k, val) => { t[k] = val; return true; }}); return p; };
+  const add = new Proxy({}, {get: (t, k) => k === 'image' ? image : k === 'graphics' ? () => { const g = new Proxy({}, {get: (t, kk) => kk === 'getBounds' ? undefined : () => g}); graphics.push(g); return g; } : () => any});
+  const textures = {exists: k => have.has(k), addCanvas: k => have.add(k), remove: k => have.delete(k), get: () => ({getSourceImage: () => ({width: 1, height: 1})})};
+  const s = new Proxy({add, textures}, {get: (t, k) => t[k] ?? any, set: (t, k, val) => { t[k] = val; return true; }});
+  buildIsoTown(s, {PH: new Proxy({Geom: {Polygon: function () {}, Rectangle: function () {}}}, {get: (t, k) => t[k] ?? any}), L, map, view: v, me: null, present: [], encounter: null, stage: any, select() {}, cameraRig: () => any, weather: () => any,
+    chimneySmoke: () => any, hearthFire: () => any, walkPath: () => null, res: 1.5, groundScale: .4, memory: {}, cache: new Map(), overrides: {}, baked: m, condition: 'clear'});
+  assert.equal(drawn.filter(k => /^bk1?:baked:Westmark:wallrun:/.test(k)).length, D.runs.length, 'every run baked');
+  assert.equal(drawn.filter(k => /^iso-wall:/.test(k)).length, 0, 'no painted fallback runs');
+  assert.equal(drawn.filter(k => /^bk1?:baked:Westmark:walltower:/.test(k)).length, D.towers.length, 'every dressed tower drawn');
+  assert.ok(graphics.length >= 2, 'approach and civic drawing');
+  const src = readFileSync(new URL('../iso-town.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /graphics\(\)[^;]*;\s*track\(/, 'Graphics are never tracked for culling');
+});

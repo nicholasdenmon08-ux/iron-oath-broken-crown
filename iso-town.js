@@ -343,7 +343,7 @@ export function buildIsoTown(s, env) {
     const W0 = L.walls;
     // lane 34b (wall-dressing.js): runs drawn on the set-back line, towers capping corners, gate joins and the layout's
     // towers slid off houses; each tower sorts in front of the runs it caps. Without a dressing, the layout as before.
-    const D = dressingFor(L), runsAt = D ? D.runs.map(r => ({...W0.runs[r.i], a: r.a})) : W0.runs, towersAt = D ? D.towers.map(t => ({at: t.at, depthSum: t.depthSum})) : W0.towers.map(t => ({at: t}));
+    const D = dressingFor(L), runsAt = D ? D.runs.map(r => ({...W0.runs[r.i], a: r.a, b: r.b})) : W0.runs, towersAt = D ? D.towers.map(t => ({at: t.at, depthSum: t.depthSum})) : W0.towers.map(t => ({at: t}));
     for (const run of runsAt) {
       const rel = [+(run.b[0] - run.a[0]).toFixed(3), +(run.b[1] - run.a[1]).toFixed(3)];
       const wk = 'wall:' + L.style.kingdom + ':' + L.walls.kind + ':' + (run.gate ? 'gate' : 'run'), bw = !L.walls.low && L.walls.kind === 'curtain' ? bk(bakedWall(BK, KD, rel, run.gate, L.season, cond), wk) : null;
@@ -353,14 +353,14 @@ export function buildIsoTown(s, env) {
     for (const T of towersAt) { const t = T.at; const tk = 'wall:' + L.style.kingdom + ':tower', bt = !L.walls.low && L.walls.kind === 'curtain' ? bk(bakedTower(BK, KD, L.season, cond), tk) : null, key = 'iso-tower:' + L.style.kingdom, m = bt || texture(key, () => paintWallRun([0, 0], [0, 0], L.style, {res, tower: true}), tk); const box = shift(m.box, t), at = L.toWorld(t[0], t[1]); place(key, m, ...at, Math.max(L.depth(box.x1, box.y1), T.depthSum != null ? L.depth(T.depthSum, 0) : -Infinity) + 1); if (!castShadow(bt, ...at)) casters.push({kind: 'box', ...box, h: m.height + 2}); }
   }
   if (L.walls) { const D = dressingFor(L); if (D) {
-    const st = L.style, g = s.add.graphics().setDepth(-8.9e5); track(g);
+    const st = L.style, g = s.add.graphics().setDepth(-8.9e5); // not tracked: the culler needs getBounds, which Graphics lack
     const quad = (p, q, w) => { const dx = q[0] - p[0], dy = q[1] - p[1], n = Math.hypot(dx, dy) || 1, ox = -dy / n * w / 2, oy = dx / n * w / 2; return [L.toWorld(p[0] + ox, p[1] + oy), L.toWorld(q[0] + ox, q[1] + oy), L.toWorld(q[0] - ox, q[1] - oy), L.toWorld(p[0] - ox, p[1] - oy)]; };
     const fill = (pts, col, a) => { g.fillStyle(parseInt(col.slice(1, 7), 16), a); g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.closePath(); g.fillPath(); };
     const diamond = (p, w) => [L.toWorld(p[0] - w / 2, p[1]), L.toWorld(p[0], p[1] - w / 2), L.toWorld(p[0] + w / 2, p[1]), L.toWorld(p[0], p[1] + w / 2)];
     for (const [w, col, a] of [[1.15, st.road?.[1] ?? '#6a5a40', .55], [.85, st.road?.[0] ?? '#8a7a5a', .95]]) for (const ap of D.approaches) { for (let i = 0; i < ap.path.length - 1; i++) fill(quad(ap.path[i], ap.path[i + 1], w), col, i === ap.path.length - 2 ? a * .7 : a); for (const p of ap.path.slice(0, -1)) fill(diamond(p, w), col, a); }
     const hall = D.civic && L.buildings.find(b => b.id === D.civic.hall), her = D.civic?.colours;
     if (hall && her) { // the town hall flies the kingdom's colours: a roof flag and two banners on its street front (sprite and hit shape untouched)
-      const h = s.add.graphics().setDepth(hall.depth + 2); track(h);
+      const h = s.add.graphics().setDepth(hall.depth + 2);
       const field = parseInt(her.field.slice(1), 16), charge = parseInt(her.charge.slice(1), 16), H = hallMass?.h ?? (hall.design?.storeys ?? 3) * (hall.design?.storeyH ?? 3);
       const cx = hall.tx + hall.tw / 2, cy = hall.ty + hall.th / 2, [px, py] = L.toWorld(cx, cy, H + 2.2), [bx, by] = L.toWorld(cx, cy, H + 8.5);
       h.lineStyle(2, 0x2a2420, 1); h.lineBetween(px, py, bx, by); h.fillStyle(field, 1); h.fillRect(bx, by, 26, 15); h.fillStyle(charge, 1); h.fillRect(bx + 3, by + 5, 20, 5);
