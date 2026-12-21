@@ -72,3 +72,12 @@ test('journeys already under way keep their arrival day after recalibration', ()
   assert.equal(JSON.stringify(w.exploration.journeys[a.id]), before, 'planning never rewrites a stored journey');
   delete w.exploration.journeys[a.id];
 });
+
+test('accepted known deviations (Nicholas, 2026-12-20) stay within their recorded bounds', () => {
+  const t = table ??= pacingTable(world());
+  // realm corners on foot: 3-5 days; 90th percentile about 3 days
+  assert.ok(t['ordinary journey in one realm'].foot[2] <= 3.5, 'realm p90 ' + t['ordinary journey in one realm'].foot[2]);
+  assert.ok(t['ordinary journey in one realm'].footDays[1] <= 5, 'realm corner days ' + t['ordinary journey in one realm'].footDays[1]);
+  // one continent pair at about 6 days on foot; never fewer
+  assert.ok(t['across the continent'].foot[0] >= 6, 'shortest continent crossing ' + t['across the continent'].foot[0]);
+});
