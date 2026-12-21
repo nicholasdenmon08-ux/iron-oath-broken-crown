@@ -93,7 +93,7 @@ export function personalTravel(w,id,destination,{mode}={}){
  const a=w.actors[id],e=w.exploration,route=plan.route;
  if(e.encounters[id])resolveEncounter(w,id,'continue');
  a.food-=route.food;if(route.toll)transferGold(w,'actor:'+id,'region:'+a.regionId,route.toll,'ferry toll');
- e.journeys[id]={destination,origin:a.regionId,due:w.day+route.days,departed:w.day,food:route.food,route:storedRoute(route)};
+ e.journeys[id]={destination,origin:a.regionId,from:e.locations[id]??null,due:w.day+route.days,departed:w.day,food:route.food,route:storedRoute(route)};
  return e.journeys[id];
 }
 // Turning back (lane #23). Before the first day on the road has passed the party has not left: the journey is
@@ -101,11 +101,18 @@ export function personalTravel(w,id,destination,{mode}={}){
 // it came: a return journey to the place it set out from, as long as it has been out, drawn on the reversed
 // road from where the party now stands (no snap back to the start). Provisions already carried cover the
 // return; any surplus comes back, a shortfall is taken from stores (or the party must press on).
+// The canonical place a journey set out from: where the traveller stood (the place they chose to leave), which
+// may be a site or district rather than the road node the route starts at (route.via[0]). The journey view's
+// `from` and the turn-back offer both read this, so they always name the same place.
+export function journeyOrigin(w,id,j=w.exploration?.journeys?.[id]){
+ if(!j)return null;
+ return j.from??w.exploration?.locations?.[id]??j.route?.via?.[0]??j.route?.from??null;
+}
 export function turnBackPlan(w,id){
  const a=w.actors[id],e=w.exploration,j=e?.journeys?.[id];
  if(!a?.alive||!j)return null;
  const departed=j.departed??j.due-1,total=Math.max(1,j.due-departed),elapsed=Math.max(0,Math.min(total,w.day-departed)),spent=j.food??0;
- const home=e.locations[id]??a.regionId;
+ const home=journeyOrigin(w,id,j)??a.regionId;
  if(j.returning)return {kind:'none',days:Math.max(0,j.due-w.day),to:j.destination,refund:0,shortfall:0};
  if(!elapsed)return {kind:'stay',days:0,to:home,refund:Math.floor(spent*Math.min(1,Math.max(0,j.due-w.day)/total)),shortfall:0};
  const net=spent*(total-2*elapsed)/total;
