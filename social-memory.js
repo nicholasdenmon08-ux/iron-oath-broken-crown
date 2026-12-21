@@ -38,10 +38,10 @@ export function tavernConversation(w,id,other,opts={}){
  if(access.code==='minor'||access.code==='unavailable')throw Error(access.reason);
  if(e.journeys[id]||w.travel?.[id]||w.warLedger?.captives?.[id])throw Error('You cannot stop to talk while travelling or held captive');
  const town=townOf(w,p.id),together=p.type==='tavern'?e.locations[other]===p.id||presentAt(w,other,town)&&!e.locations[other]:presentAt(w,other,town);
- if(!together||p.region!==a.regionId)throw Error(b.name+' is not here: '+(w.travel?.[other]||e.journeys?.[other]?'they are on the road':'find them where they are'));
+ if(!together||p.region!==a.regionId)throw Error(displayName(w,b)+' is not here: '+(w.travel?.[other]||e.journeys?.[other]?'they are on the road':'find them where they are'));
  if((b.kind==='player'||b.accountId||b.id==='rowan')&&e.consent?.[id+':'+other]!==w.day)throw Error('Conversation requires consent');
  const previous=a.travelContacts?.[other]?.lastDay??w.day-30;
- if(a.travelContacts?.[other]?.conversationDay===w.day)throw Error('You have already caught up with '+b.name+' today');
+ if(a.travelContacts?.[other]?.conversationDay===w.day)throw Error('You have already caught up with '+displayName(w,b)+' today');
  if(!access.allowed)throw Error(access.reason);
  const result={day:w.day,place:p.id,other,name:displayName(w,b),access:{tier:access.tier,code:access.code,reason:access.reason,relation:access.relation,address:access.address},since:previous,news:b.shareLifeNews===true||confides(w,b,id)?news(w,b,previous,id):[],shared:a.shareLifeNews===true?news(w,a,previous,other):[]};
  const met={...(a.travelContacts?.[other]??{})},first=previous===w.day-30&&!a.conversations?.some(c=>c.other===other),lastTalk=a.conversations?.findLast?.(c=>c.other===other);

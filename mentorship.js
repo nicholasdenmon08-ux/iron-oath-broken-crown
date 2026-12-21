@@ -12,6 +12,7 @@
 import {professions, careerCredit} from './professions.js';
 import {socialTrust} from './social-memory.js';
 import {draw} from './variation.js';
+import {displayName} from './npc-identity.js';
 import {society, refuse, Refusal, isMinor, isCaptive, isAutonomousNpc, adjustTrust} from './society-common.js';
 import {mentorCapacity, mentorLoad, apprenticeshipConflict, withApprenticeshipIndex, noteApprenticeship, apprenticeshipView} from './apprenticeship.js';
 export {mentorCapacity};
@@ -34,15 +35,15 @@ export function mentorshipEligibility(w, mentorId, studentId, p) {
   if (isMinor(w, m) || isMinor(w, st)) add('minor', 'Mentorships are between adults; children learn through upbringing');
   if (isCaptive(w, mentorId) || isCaptive(w, studentId)) add('captive', 'A captive cannot take part');
   if (!Object.hasOwn(professions, p ?? '')) { add('profession', 'Unknown profession'); return reasons; }
-  if (!m.professions?.[p]?.active) add('skill', `${m.name} does not practise as a ${p}`);
-  if (!st.professions?.[p]?.active) add('skill', `${st.name} must take up the ${p} profession first`);
-  if (mastery(m, p) < mastery(st, p) + MIN_GAP) add('skill', `${m.name} is not sufficiently more experienced than ${st.name}`);
+  if (!m.professions?.[p]?.active) add('skill', `${displayName(w, m)} does not practise as a ${p}`);
+  if (!st.professions?.[p]?.active) add('skill', `${displayName(w, st)} must take up the ${p} profession first`);
+  if (mastery(m, p) < mastery(st, p) + MIN_GAP) add('skill', `${displayName(w, m)} is not sufficiently more experienced than ${displayName(w, st)}`);
   if (m.regionId !== st.regionId) add('distance', 'Mentor and apprentice must live in the same region');
-  if (socialTrust(st, mentorId) < STUDENT_TRUST) add('trust', `${st.name} does not yet trust ${m.name} as a teacher`);
-  if (socialTrust(m, studentId) < MENTOR_TRUST) add('trust', `${m.name} does not trust ${st.name} enough to teach them`);
-  if (load(w, mentorId) >= mentorCapacity(m, p)) add('capacity', `${m.name} has no room for another apprentice`);
+  if (socialTrust(st, mentorId) < STUDENT_TRUST) add('trust', `${displayName(w, st)} does not yet trust ${displayName(w, m)} as a teacher`);
+  if (socialTrust(m, studentId) < MENTOR_TRUST) add('trust', `${displayName(w, m)} does not trust ${displayName(w, st)} enough to teach them`);
+  if (load(w, mentorId) >= mentorCapacity(m, p)) add('capacity', `${displayName(w, m)} has no room for another apprentice`);
   if (apprenticeshipConflict(w, studentId, p))
-    add('duplicate', `${st.name} already has a mentor in this profession`);
+    add('duplicate', `${displayName(w, st)} already has a mentor in this profession`);
   return reasons;
 }
 
@@ -67,7 +68,7 @@ export function mentorshipAction(w, id, b = {}) {
     if (b.action === 'decline') return end(w, bond, 'declined');
     const reasons = mentorshipEligibility(w, bond.mentor, bond.student, bond.profession).filter(r => !['duplicate', 'capacity'].includes(r.code) || r.code === 'capacity' && load(w, bond.mentor) > mentorCapacity(w.actors[bond.mentor], bond.profession));
     if (reasons.length) throw new Refusal(reasons[0].code, reasons[0].text);
-    if (apprenticeshipConflict(w, bond.student, bond.profession, 'mentorship:' + bond.id)) refuse('duplicate', `${w.actors[bond.student].name} already has a mentor in this profession`);
+    if (apprenticeshipConflict(w, bond.student, bond.profession, 'mentorship:' + bond.id)) refuse('duplicate', `${displayName(w, w.actors[bond.student])} already has a mentor in this profession`);
     bond.status = 'active'; bond.started = w.day; adjustTrust(w, id, other, 2);
     noteApprenticeship(w, 'mentorship', bond);
     return bond;
@@ -190,7 +191,7 @@ export function teach(w, mentorId, studentId, field) {
 
 export function mentorshipView(w, id) {
   const s = society(w).mentorship;
-  const name = x => w.actors[x]?.name ?? null;
+  const name = x => displayName(w, w.actors[x]) ?? null;
   return {bonds: Object.values(s.bonds).filter(b => b.mentor === id || b.student === id).map(b => ({id: b.id, role: b.mentor === id ? 'mentor' : 'apprentice',
     mentor: b.mentor, mentorName: name(b.mentor), student: b.student, studentName: name(b.student), profession: b.profession, status: b.status,
     awaitingYou: b.status === 'proposed' && b.proposer !== id, started: b.started ?? null, days: b.days ?? 0, xpGiven: b.xpGiven, closed: b.closed ?? null})),

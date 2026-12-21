@@ -9,6 +9,7 @@
 //  - Views: recipients see delivered letters; senders see what they sent and its expected arrival,
 //    never whether it was intercepted (that would be concealed information).
 import {planRoute, seatOf, journeyPlace} from './travel-network.js';
+import {displayName} from './npc-identity.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {draw} from './variation.js';
 import {society, refuse, isMinor, isCaptive, isAutonomousNpc, adjustTrust, moveGold, kin} from './society-common.js';
@@ -188,7 +189,7 @@ function autonomousLetters(w, secret) {
 }
 
 export function correspondenceView(w, id) {
-  const s = society(w).correspondence, name = x => w.actors[x]?.name ?? 'Unknown';
+  const s = society(w).correspondence, name = x => displayName(w, w.actors[x]) ?? 'Unknown';
   const hidden = hiddenHeirs(w, id);
   const inbox = Object.values(s.letters).filter(l => l.to === id && l.status === 'delivered' && !l.archived && !hidden.has(l.from))
     .sort((x, y) => y.delivered - x.delivered).slice(0, 50)

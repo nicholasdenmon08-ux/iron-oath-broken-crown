@@ -23,6 +23,7 @@ import {conversationAccess} from './conversation-access.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {adjustTrust, isAutonomousNpc} from './society-common.js';
 import {createHash} from 'node:crypto';
+import {displayName} from './npc-identity.js';
 
 export const SHARE_CAP = 60, SHARE_TRUST_CAP = 15, SHARES_PER_DAY = 2, REMEMBER = 24, NEUTRAL = 20;
 const DISCLOSE = {family: 45, history: 45, achievement: 45, grief: 60};   // trust an NPC needs to tell you
@@ -70,7 +71,7 @@ function sharingAllowed(w, id, other, opts = {}) {
   if (!a?.alive || !b?.alive || !isAutonomousNpc(b)) throw Error('Sharing is with the people of the world, not other players');
   const access = conversationAccess(w, id, other, opts);
   if (!access.allowed) throw Error(access.reason);
-  if (a.travelContacts?.[other]?.conversationDay !== w.day) throw Error('Speak with ' + b.name + ' first');
+  if (a.travelContacts?.[other]?.conversationDay !== w.day) throw Error('Speak with ' + displayName(w, b) + ' first');
   return {a, b, access};
 }
 // What you can share with them now (choices for the UI).
@@ -129,7 +130,7 @@ export function shareWith(w, id, other, body = {}, opts = {}) {
   const {a, b, access} = sharingAllowed(w, id, other, opts), r = record(b, id);
   const fact = lifeFacts(w, id, other).find(f => f.key === body.about && f.kind === body.intent);
   if (!fact) throw Error('That is not something you can share');
-  const name = b.name, guarded = access.tier === 'guarded' || access.tier === 'refused';
+  const name = displayName(w, b), guarded = access.tier === 'guarded' || access.tier === 'refused';
   r.remembered ??= [];
   if (r.remembered.some(x => x.key === fact.key)) return {status: 'known', lines: [name + ': You told me of this before.'], changes: {}};
   r.sharing ??= {day: -1, count: 0, days: []};
@@ -177,7 +178,7 @@ export function respondTo(w, id, other, body = {}, opts = {}) {
   r.told = [...(r.told ?? []), {key: s.key, kind: s.kind, day: w.day, response: body.response}].slice(-REMEMBER);
   delete r.pendingShare;
   const insensitive = Object.values(changes).some(v => v < 0) && body.response === 'make-light';
-  return {status: insensitive ? 'hurt' : 'answered', lines: [b.name + ': ' + pick(ANSWER[say], b.id, id, s.key)], changes, bond: bondOf(b, id)};
+  return {status: insensitive ? 'hurt' : 'answered', lines: [displayName(w, b) + ': ' + pick(ANSWER[say], b.id, id, s.key)], changes, bond: bondOf(b, id)};
 }
 
 // For the dialogue grammar: something they remember you told them, to bring up themselves (not the same day,

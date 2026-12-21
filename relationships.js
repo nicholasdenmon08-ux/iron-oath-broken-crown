@@ -8,6 +8,7 @@
 import {socialTrust, rememberMeeting} from './social-memory.js';
 import {migrateItems} from './possessions.js';
 import {hiddenHeirs} from './heir-privacy.js';
+import {displayName} from './npc-identity.js';
 import {society, refuse, isMinor, isCaptive, isPlayer, isAutonomousNpc, adjustTrust, moveGold, kin} from './society-common.js';
 
 export const FRIEND_TRUST = 55, INTRODUCER_TRUST = 50, GIFT_MAX = 1000, REQUEST_DAYS = 14;
@@ -27,7 +28,7 @@ function pair(w, id, other, {sameRegion = true} = {}) {
   if (!a?.alive || !b?.alive || id === other) refuse('unavailable', 'That person is not available');
   if (hiddenHeirs(w, id).has(other)) refuse('unavailable', 'That person is not available');
   if (isCaptive(w, id) || isCaptive(w, other)) refuse('captive', 'A captive cannot do this');
-  if (sameRegion && a.regionId !== b.regionId) refuse('distance', `${b.name} is not nearby`);
+  if (sameRegion && a.regionId !== b.regionId) refuse('distance', `${displayName(w, b)} is not nearby`);
   if (blocked(w, a, b)) refuse('blocked', 'That person is not accepting contact');
   return [a, b];
 }
@@ -38,12 +39,12 @@ export function relationshipAction(w, id, body = {}) {
     case 'befriend': {
       const [a, b] = pair(w, id, body.other);
       if (isMinor(w, a) || isMinor(w, b)) refuse('minor', 'Friendships between adults and minors are not available; childhood companions form through upbringing');
-      if (bond(a, b.id) === 'friend') refuse('duplicate', `You are already friends with ${b.name}`);
+      if (bond(a, b.id) === 'friend') refuse('duplicate', `You are already friends with ${displayName(w, b)}`);
       if (Object.values(s.requests).some(r => r.status === 'pending' && r.from === id && r.to === b.id)) refuse('duplicate', 'A request is already pending');
-      if (bond(b, id) === 'rival') refuse('rival', `${b.name} regards you as a rival`);
+      if (bond(b, id) === 'rival') refuse('rival', `${displayName(w, b)} regards you as a rival`);
       const trust = socialTrust(b, id);
       if (isAutonomousNpc(b)) {
-        if (trust < FRIEND_TRUST) refuse('trust', `${b.name} does not know you well enough yet (trust grows through conversation, hospitality, gifts and introductions)`);
+        if (trust < FRIEND_TRUST) refuse('trust', `${displayName(w, b)} does not know you well enough yet (trust grows through conversation, hospitality, gifts and introductions)`);
         makeFriends(w, a, b); return {status: 'accepted'};
       }
       const k = String(++s.serial);
@@ -98,9 +99,9 @@ function makeFriends(w, a, b) {
 function gift(w, id, body) {
   const [a, b] = pair(w, id, body.other);
   if (isMinor(w, a) && !kin(w, a, b) || isMinor(w, b) && !kin(w, a, b)) refuse('minor', 'Gifts involving minors are only possible within the family');
-  if (bond(b, id) === 'rival') refuse('rival', `${b.name} will not accept gifts from a rival`);
+  if (bond(b, id) === 'rival') refuse('rival', `${displayName(w, b)} will not accept gifts from a rival`);
   const s = society(w).relationships, k = id + '>' + b.id;
-  if (s.gifts[k] === w.day) refuse('rested', `You have already given ${b.name} a gift today`);
+  if (s.gifts[k] === w.day) refuse('rested', `You have already given ${displayName(w, b)} a gift today`);
   let worth;
   if (body.gold !== undefined) {
     if (!Number.isSafeInteger(body.gold) || body.gold < 1 || body.gold > GIFT_MAX) refuse('amount', `Gifts of gold must be 1 to ${GIFT_MAX}`);
@@ -136,11 +137,11 @@ function introduce(w, id, body) {
   if ([a, b, c].some(x => isMinor(w, x))) refuse('minor', 'Introductions are between adults');
   if (hiddenHeirs(w, b.id).has(c.id) || hiddenHeirs(w, c.id).has(b.id) || blocked(w, b, c)) refuse('unavailable', 'That introduction is not possible');
   for (const x of [b, c]) {
-    if (isPlayer(x) && x.socialPreferences?.acceptIntroductions !== true) refuse('consent', `${x.name} has not agreed to be introduced`);
-    if (socialTrust(x, id) < INTRODUCER_TRUST) refuse('trust', `${x.name} does not trust you enough to accept your introduction`);
+    if (isPlayer(x) && x.socialPreferences?.acceptIntroductions !== true) refuse('consent', `${displayName(w, x)} has not agreed to be introduced`);
+    if (socialTrust(x, id) < INTRODUCER_TRUST) refuse('trust', `${displayName(w, x)} does not trust you enough to accept your introduction`);
   }
-  if (bond(b, c.id) === 'rival' || bond(c, b.id) === 'rival') refuse('rival', `${b.name} and ${c.name} are rivals`);
-  if ((b.travelContacts?.[c.id]?.meetings ?? 0) > 0) refuse('duplicate', `${b.name} and ${c.name} already know each other`);
+  if (bond(b, c.id) === 'rival' || bond(c, b.id) === 'rival') refuse('rival', `${displayName(w, b)} and ${displayName(w, c)} are rivals`);
+  if ((b.travelContacts?.[c.id]?.meetings ?? 0) > 0) refuse('duplicate', `${displayName(w, b)} and ${displayName(w, c)} already know each other`);
   const warmth = Math.floor((socialTrust(b, id) + socialTrust(c, id)) / 2 * .6);
   for (const [x, y] of [[b, c], [c, b]]) if (socialTrust(x, y.id) < warmth) adjustTrust(w, x.id, y.id, warmth - socialTrust(x, y.id));
   rememberMeeting(w, b.id, c.id, 'introduction');
