@@ -1,4 +1,5 @@
-import {presentAt,townOf,TALK_TRUST} from './settlement-view.js';
+import {presentAt,townOf,residenceOf,TALK_TRUST} from './settlement-view.js';
+import {conversationAccess} from './conversation-access.js';
 import {canSpendTurn,spendTurn} from './integration.js';
 import {displayName} from './npc-identity.js';
 export {TALK_TRUST};
@@ -23,15 +24,17 @@ export function tavernConversation(w,id,other){
  // Anyone physically in the same settlement can be approached (owner-approved local rule, 2026-12-20): in a
  // tavern, in the street, at a monastery. Taverns still matter: they are where travellers and patrons gather.
  if(!a?.alive||!b?.alive||id===other||!p)throw Error('Conversation unavailable');
- if(a.age<18||b.age<18)throw Error('Conversations with minors are not available');
+ // one decision (conversation-access.js): minors, concealed heirs, relation, rank, unrest, hostility and trust
+ const access=conversationAccess(w,id,other,{residence:residenceOf});
+ if(access.code==='minor'||access.code==='unavailable')throw Error(access.reason);
  if(e.journeys[id]||w.travel?.[id]||w.warLedger?.captives?.[id])throw Error('You cannot stop to talk while travelling or held captive');
  const town=townOf(w,p.id),together=p.type==='tavern'?e.locations[other]===p.id||presentAt(w,other,town)&&!e.locations[other]:presentAt(w,other,town);
  if(!together||p.region!==a.regionId)throw Error(b.name+' is not here: '+(w.travel?.[other]||e.journeys?.[other]?'they are on the road':'find them where they are'));
  if((b.kind==='player'||b.accountId||b.id==='rowan')&&e.consent?.[id+':'+other]!==w.day)throw Error('Conversation requires consent');
  const previous=a.travelContacts?.[other]?.lastDay??w.day-30;
  if(a.travelContacts?.[other]?.conversationDay===w.day)throw Error('You have already caught up with '+b.name+' today');
- if(socialTrust(b,id)<TALK_TRUST)throw Error(b.name+' is wary of you and declines to talk for now. Trust grows through hospitality, shared meals and introductions.');
- const result={day:w.day,place:p.id,other,name:displayName(w,b),since:previous,news:b.shareLifeNews===true?news(w,b,previous):[],shared:a.shareLifeNews===true?news(w,a,previous):[]};
+ if(!access.allowed)throw Error(access.reason);
+ const result={day:w.day,place:p.id,other,name:displayName(w,b),access:{tier:access.tier,code:access.code,reason:access.reason,relation:access.relation,address:access.address},since:previous,news:b.shareLifeNews===true?news(w,b,previous):[],shared:a.shareLifeNews===true?news(w,a,previous):[]};
  rememberMeeting(w,id,other,'tavern conversation');a.travelContacts[other].conversationDay=w.day;
  if(e.consent)delete e.consent[id+':'+other];
  const place=w.geography?.places?.[town],region=w.regions?.[a.regionId];

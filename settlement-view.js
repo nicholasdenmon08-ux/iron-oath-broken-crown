@@ -18,9 +18,11 @@ import {currentEmployment} from './employment.js';
 // westmark.js `courtiers` (not imported: westmark.js pulls in engine.js and would close an import cycle via catalog.js)
 const WESTMARK_COURTIERS = ['npc-5-2', 'npc-5-3', 'npc-5-4'];
 import {displayName, occupationOf, humanize} from './npc-identity.js';
-// Trust someone must hold in you before they will talk (tavernConversation in social-memory.js applies it). The
-// trust reading mirrors social-memory's socialTrust; it lives here so this module stays free of an import cycle.
-export const TALK_TRUST = 25;
+// Whether someone will talk with you, and why not: conversation-access.js decides (owner canon A and B,
+// 2026-12-20) and tavernConversation in social-memory.js enforces the same decision. The trust reading below
+// mirrors social-memory's socialTrust; it lives here so this module stays free of an import cycle.
+import {conversationAccess, TALK_TRUST} from './conversation-access.js';
+export {TALK_TRUST};
 const socialTrust = (a, id) => { const v = [a?.relationships?.[id]?.trust, a?.trust?.[id], a?.travelContacts?.[id]?.trust].filter(Number.isFinite); return v.length ? Math.max(0, Math.min(100, v.reduce((s, n) => s + n, 0) / v.length)) : 50; };
 
 export const SETTLEMENT_VIEW_VERSION = 1;
@@ -47,7 +49,7 @@ function homeTable(w) {
 
 // Seats (mailbox task #4): a settlement's lord or governor lives at it, and its commander keeps their post
 // there, instead of wherever the residence hash would put them. Read from canonical geography (owner, governor,
-// commander), so Lord Delmont lives in Castle Delmont and Ser Aldric Mcray commands from it. Computed, never
+// commander), so Lord Delmont lives in Castle Delmont and Ser Aldric McCray commands from it. Computed, never
 // stored; rebuilt each game day or when the geography object changes.
 const SEAT_RANK = {fortress: 0, fiefdom: 1, city: 2, religious: 3, village: 4};
 const seats = new WeakMap();
@@ -185,7 +187,8 @@ export function settlementView(w, viewerId, placeId, {hour} = {}) {
       professions: professionsOf(a), house: (h => h ? 'House ' + h.replace(/^./, c => c.toUpperCase()) : null)(houseOf(a, w)), requiresConsent: a.kind === 'player' || !!a.accountId || a.id === 'rowan', rank: a.rank ?? 0, employment: (() => { try { const j = publicEmployment(w, a.id); return j && typeof j.employer === 'string' ? {...j, employer: humanize(w, j.employer)} : j; } catch { return null; } })(), friends: (() => { try { return (publicRelationships(w, viewerId, a.id)?.friends ?? []).map(f => f && typeof f === 'object' && w.actors[f.id] ? {...f, name: displayName(w, w.actors[f.id])} : f); } catch { return []; } })(), renown: a.renown ?? 0, faith: a.faith ?? null,
       married: !!a.spouse, trust: typeof a.trust === 'object' ? a.trust?.[viewerId] ?? 0 : 0,
       // whether speaking is possible now, and why not (the same rule tavernConversation applies)
-      talk: a.id === viewerId ? null : (t => ({trust: t, needed: TALK_TRUST, today: met?.conversationDay === w.day, minor: (a.age ?? 0) < 18 || (viewer.age ?? 18) < 18}))(Math.round(socialTrust(a, viewerId)))});
+      talk: a.id === viewerId ? null : (t => (c => ({trust: t, needed: c.needed, today: met?.conversationDay === w.day, minor: (a.age ?? 0) < 18 || (viewer.age ?? 18) < 18,
+        allowed: c.allowed, tier: c.tier, code: c.code, reason: c.reason, relation: c.relation ?? null, address: c.address ?? null}))(conversationAccess(w, viewerId, a.id, {residence: residenceOf})))(Math.round(socialTrust(a, viewerId)))});
   }
   people.sort((x, y) => Number(y.present) - Number(x.present) || y.renown - x.renown || x.name.localeCompare(y.name));
   // Daily life (npc-schedule.js): what each listed person is doing at this hour, from their own simulation.
