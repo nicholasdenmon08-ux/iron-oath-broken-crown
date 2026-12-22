@@ -29,6 +29,14 @@ const facts = rows => { rows = rows.filter(r => r && r[1] != null && r[1] !== ''
 const who = p => p ? p.name + (p.self ? ' (you)' : '') + (p.house ? ' \u00b7 ' + p.house : '') : null;
 const note = t => t ? h('p', {class: 'ioInspectNote', text: t}) : null;
 
+// The pure status model (routeStatus, hereLine) lives in atlas-client.js and arrives as `statusOf(v)`.
+function statusStrip(v, statusOf) {
+  const {route: r, here: n, hereLabel} = statusOf?.(v) ?? {}; if (!r && !n) return null;
+  return h('div', {class: 'ioRouteStatus ' + (r?.tone ?? ''), role: 'status', 'data-destination': v.place.id},
+    r ? h('p', {class: 'ioRS1'}, h('b', {text: '\u2192 ' + r.destination}), ' ' + r.text) : null,
+    n ? h('p', {class: 'ioRS2', text: (hereLabel ?? 'Here now') + ': ' + n}) : null);
+}
+
 function placeBody(v) {
   const k = v.kingdom, d = v.defences, c = v.condition, t = v.travel;
   const chips = [c ? chip('gold', c.prosperity, 'prosperity') : null, d ? chip('soldiers', d.garrison, 'garrison') : null,
@@ -90,11 +98,11 @@ function placeArt(v) {
 }
 
 // Opens the panel. actions: [{label, run, confirm?, primary?}] contextual actions supplied by the atlas.
-export async function inspectSheet({kind, id, api, actions = [], fallbackTitle = '', onDone}) {
+export async function inspectSheet({kind, id, api, actions = [], fallbackTitle = '', onDone, statusOf = null}) {
   const box = sheet({title: fallbackTitle || 'Looking closer…', kicker: kind === 'army' ? 'Army' : kind === 'convoy' ? 'Trade' : 'Place', body: stateBox('loading', 'Gathering what you know…'), wide: true, actions: [{label: 'Close', close: true}]});
   let v;
   try { v = await api('/inspect?kind=' + kind + '&id=' + encodeURIComponent(id)); }
-  catch (e) { box.setBody(stateBox('error', e.message === 'Not visible' ? (kind === 'convoy' ? 'This shipment is out of sight now.' : 'You have no news of this army.') : e.message, () => { box.close(); inspectSheet({kind, id, api, actions, fallbackTitle, onDone}); })); return box; }
+  catch (e) { box.setBody(stateBox('error', e.message === 'Not visible' ? (kind === 'convoy' ? 'This shipment is out of sight now.' : 'You have no news of this army.') : e.message, () => { box.close(); inspectSheet({kind, id, api, actions, fallbackTitle, statusOf, onDone}); })); return box; }
   if (kind === 'convoy') { // caravans and ships: good, route, progress; owner and cargo only for your own
     const c = v.convoy, head = box.root.querySelector('.ioSheetHead');
     head.querySelector('h3').textContent = (v.own ? 'Your ' : 'A ') + (c.type === 'ship' ? 'merchant ship' : 'caravan'); head.querySelector('small').textContent = c.from.name + ' \u2192 ' + c.to.name;
@@ -112,7 +120,7 @@ export async function inspectSheet({kind, id, api, actions = [], fallbackTitle =
   head.querySelector('h3').textContent = title; head.querySelector('small').textContent = kicker;
   if (arms) head.prepend(h('div', {class: 'ioSheetCrest'}, crest(arms)));
   const body = kind === 'army' ? armyBody(v) : placeBody(v);
-  if (kind === 'place') body.unshift(placeArt(v));
+  if (kind === 'place') { body.unshift(placeArt(v)); body.unshift(statusStrip(v, statusOf)); }
   box.setBody(h('div', {class: 'ioInspect'}, ...body.filter(Boolean)));
   const run = async (path, b) => { const r = await api(path, b); return r; };
   const finish = async label => { box.close(); await onDone?.(label); };
@@ -136,8 +144,13 @@ const CSS = `.ioInspect{display:grid;gap:12px}.ioChips{display:flex;flex-wrap:wr
 .ioInspectList{margin:0;padding:0;list-style:none;display:grid;gap:4px}.ioInspectList b{color:#f1e6cf;font-weight:600}.ioInspectNote{margin:0;color:#a8957a;font-size:.92em}
 .ioCrest{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
 .ioInspectArt{position:relative;margin:0;border-radius:8px;overflow:hidden;border:1px solid #8e7954;aspect-ratio:21/9;max-height:150px;background:#3a332b;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
+.ioRouteStatus{border-left:3px solid #8e7954;padding:4px 10px;background:rgba(201,170,113,.08);border-radius:0 6px 6px 0;font-size:.92rem;color:#f1e6cf}.ioRouteStatus p{margin:0}.ioRouteStatus.ok{border-color:#d9a441}.ioRouteStatus.good{border-color:#7fae6b}.ioRouteStatus.warn{border-color:#c97a5a}.ioRS2{color:#a8957a;font-size:.85em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ioInspectArtImg{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 60%}
 .ioInspectArt figcaption{position:absolute;inset:auto 0 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:22px 10px 7px;background:linear-gradient(transparent,rgba(18,15,12,.88));color:#f3e7cc;text-shadow:0 1px 2px #000}
 .ioInspectArt figcaption b{font:600 1.02rem/1.2 Georgia,serif}.ioInspectArt figcaption span{color:#e0c78f;font-size:.85em}.ioInspectArt figcaption small{flex-basis:100%;color:#cdbb9a;font-size:.72em;opacity:.85}
+/* Lane #51: the card never hides the map it describes. Desktop docks right (the flown-to place stays in view); on a
+   phone the bottom sheet is capped lower and its actions share two columns instead of a tall stack. */
+@media (min-width:900px){.ioKitSheet:has(.ioInspect){place-items:center end;padding-right:28px}.ioSheetCard:has(.ioInspect) .ioSheetFoot{gap:6px;padding:8px 14px 12px}.ioSheetCard:has(.ioInspect) .ioBtn{min-height:34px;padding:5px 11px;font-size:.88rem}}
+@media (max-width:899px){.ioSheetCard:has(.ioInspect){max-height:56vh}.ioSheetCard:has(.ioInspect) .ioSheetHead{padding:10px 14px 6px}.ioSheetCard:has(.ioInspect) .ioSheetBody{padding:8px 14px}.ioSheetCard:has(.ioInspect) .ioSheetFoot{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 12px 10px}.ioSheetCard:has(.ioInspect) .ioBtn{min-height:38px;padding:4px 8px;font-size:.84rem;line-height:1.15}.ioSheetCard:has(.ioInspect) .ioBtn.primary{grid-column:1/-1}}
 @media (max-width:899px){.ioInspectArt{aspect-ratio:auto;height:88px}.ioInspectArt figcaption{padding:14px 8px 5px}.ioInspectArt figcaption b{font-size:.95rem}}`;
 if (typeof document !== 'undefined' && !document.getElementById('ioInspectCss')) document.head.append(h('style', {id: 'ioInspectCss', text: CSS}));

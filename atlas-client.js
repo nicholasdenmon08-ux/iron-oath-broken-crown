@@ -655,6 +655,24 @@ export function browseList(settlements = [], query = '', {first = null, cap = In
 }
 // What a person's sheet offers: their settlement's actions when they stand at a known place (travel there,
 // view it), otherwise a way to look at their region. Derived only from data the client already has.
+// Concise route/access status for the top of the place card (visible without scrolling): destination, days, food
+// and toll, or the plain refusal reason. Same facts as 'Getting there' below it, from the same server estimate.
+export function routeStatus(v) {
+  const t = v?.travel, name = v?.place?.name ?? '';
+  if (!v || v.place?.type === 'kingdom') return null;
+  if (v.here) return {tone: 'good', destination: name, text: 'You are here'};
+  if (!t) return null;
+  if (!t.reachable) return {tone: 'warn', destination: name, text: 'Not on foot \u00b7 ' + (t.reason ?? 'no route'), refused: true};
+  return {tone: 'ok', destination: name, text: plural(t.days, 'day') + ' \u00b7 ' + t.food + ' food' + (t.toll ? ' \u00b7 ' + t.toll + ' gold toll' : '') + (t.road?.main ? ' \u00b7 ' + t.road.main : '')};
+}
+// Real public people at the selected place (already filtered by what this viewer may see). Capped, so the line
+// never piles up; the remainder is a count.
+export function hereLine(here, cap = 3) {
+  const list = (here?.people ?? []).filter(p => p?.name && !p.own);
+  if (!list.length) return null;
+  const shown = list.slice(0, cap).map(p => p.name + (p.role ? ' (' + p.role + ')' : ''));
+  return shown.join(', ') + (list.length > cap ? ' +' + (list.length - cap) + ' more' : '');
+}
 export function personActions(person, place, s) {
   if (!person) return [];
   if (place) return settlementActions(place, s).filter(a => a.open || a.travel);
@@ -947,8 +965,8 @@ export async function mountAtlas(ctx) {
     }};
   }
   async function openInspector(kind, id, title, actions) {
-    const m = await import('/inspect-ui.js?v=8');
-    return m.inspectSheet({kind, id, api: ctxRef.api, fallbackTitle: title, actions: actions.map(sheetAction), onDone: async () => { await ctxRef.refresh?.(); }});
+    const m = await import('/inspect-ui.js?v=9');
+    return m.inspectSheet({kind, id, statusOf: kind === 'place' ? v => { const at = (live?.people ?? []).filter(p => p.place === v.place.id && !p.own); return {route: routeStatus(v), here: hereLine({people: at.length ? at : (v.figures ?? [])}), hereLabel: at.length ? 'Here now' : 'Known here'}; } : null, api: ctxRef.api, fallbackTitle: title, actions: actions.map(sheetAction), onDone: async () => { await ctxRef.refresh?.(); }});
   }
   async function openPopup(lngLat, title, lines, actions, kicker = '') {
     const kit = await import('/ui-kit.js');
@@ -1688,7 +1706,7 @@ export async function mountAtlas(ctx) {
     refreshState(s) { state = s; renderHud(); },
     self: {setFigure, get marker() { return self.marker; }, position: () => selfPosition()},
     localRoads: () => localNet?.loaded() ?? [],
-    focusPlace(id) { const q = placeInfo(id); if (q) { flyTo(q); map.once('moveend', () => showSettlement(id)); } },
+    focusPlace(id) { const q = placeInfo(id); if (q) { flyTo(q); map.once('moveend', () => { if (innerWidth < 900 && q.type !== 'kingdom') map.easeTo({center: map.getCenter(), offset: [0, -Math.round(innerHeight * .2)], duration: 0}); showSettlement(id); }); } },
   };
   instance.attach(ctx);
   return instance;
