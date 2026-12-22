@@ -19,7 +19,7 @@ const css = `
 .ioWTitle h2{margin:0;font:700 1.08rem/1.15 Georgia,serif;letter-spacing:.03em;color:#f6df9d;white-space:nowrap}
 .ioWStats{display:flex;gap:10px;font-size:.8rem;color:#cfbe9c;flex-wrap:wrap}
 .ioWStats b{color:#f3d689;font-weight:600}
-.ioWBadge{font:600 .66rem/1.2 Georgia,serif;letter-spacing:.09em;text-transform:uppercase;padding:3px 10px;border-radius:999px;border:1px solid #a88645;background:rgba(39,30,18,.92);color:#f3d997;white-space:nowrap}
+.ioWBadge{font:600 .72rem/1.2 Georgia,serif;letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:999px;border:1px solid #a88645;background:rgba(39,30,18,.92);color:#f3d997;white-space:nowrap}
 .ioWBadge.preview{border-color:#ebb954;background:rgba(98,64,16,.96);color:#fff6d6}
 
 /* Character-centric paper-doll arena */
@@ -68,8 +68,8 @@ const css = `
 .ioWItemHead{display:flex;align-items:center;gap:6px}
 .ioWItemHead .ic{width:22px;height:22px;flex:0 0 22px;border-radius:5px;display:grid;place-items:center;background:#191510;border:1px solid #6e5938;color:#e0bc68;font:700 .68rem/1 Georgia,serif}
 .ioWItem strong{font:600 .83rem/1.15 Georgia,serif;color:#f5ebd6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ioWItem small{color:#b19d7a;font-size:.69rem}
-.ioWItem .ioChips{margin:0;gap:3px}.ioWItem .ioChip{padding:1px 5px;font-size:.68rem}
+.ioWItem small{color:#b19d7a;font-size:.72rem}
+.ioWItem .ioChips{margin:0;gap:3px}.ioWItem .ioChip{padding:1px 5px;font-size:.72rem}
 
 .ioWDetail{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid #8c703c;border-radius:8px;background:linear-gradient(180deg,#272018,#1b1611)}
 .ioWDetailInfo{min-width:200px;flex:1}
@@ -94,7 +94,8 @@ const css = `
   .ioWSlotX{min-width:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:.95rem}
   .ioWViews button,.ioWFilters button,.ioWDrawerToggle,.ioWDetailActs button{min-height:44px;padding:8px 12px}
   .ioWSlotIcon{width:24px;height:24px;flex-basis:24px;font-size:.7rem}
-  .ioWSlotBody .name{font-size:.76rem}
+  .ioWStats,.ioWDetailInfo p,.ioWDetailActs .why,.ioWStatus{font-size:.875rem}
+  .ioWSlotBody .name{font-size:.8rem}
   .ioWDrawerToggle{display:inline-flex;align-items:center}
   .ioWRail{display:grid;grid-template-columns:1fr 1fr;overflow-x:visible;gap:6px}
   .ioWItem{flex:auto}
