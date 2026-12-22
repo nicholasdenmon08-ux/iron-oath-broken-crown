@@ -21,7 +21,7 @@ const css = `
 .ioWBadge.preview{border-color:#ebb954;background:rgba(98,64,16,.96);color:#fff6d6}
 
 /* Character-centric paper-doll arena */
-.ioWArena{display:grid;grid-template-columns:minmax(158px,196px) 1fr minmax(158px,196px);gap:12px;align-items:center}
+.ioWArena{display:grid;grid-template-columns:minmax(186px,218px) 1fr minmax(186px,218px);gap:12px;align-items:center}
 .ioWCol{display:flex;flex-direction:column;gap:8px}
 .ioWCenter{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:390px;border-radius:10px;background:radial-gradient(ellipse at 50% 42%,rgba(196,154,74,.14) 0%,rgba(54,43,31,.42) 48%,rgba(16,13,10,.78) 100%);border:1px solid rgba(160,128,68,.55);padding:10px;box-shadow:inset 0 0 36px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,229,165,.2)}
 .ioWHeroWrap{position:relative;width:100%;display:flex;align-items:center;justify-content:center;flex:1;min-height:310px}
@@ -39,6 +39,8 @@ const css = `
 .ioWSlot.filled{border-style:solid;border-color:#9d7e45;box-shadow:inset 0 1px 0 rgba(239,207,132,.18)}
 .ioWSlot.drop{border-color:#f0c461;background:#352a1b}
 .ioWSlotIcon{width:28px;height:28px;flex:0 0 28px;border-radius:6px;display:grid;place-items:center;background:linear-gradient(145deg,#2d251c,#191510);border:1px solid #7c643a;color:#e6c574;font:700 .76rem/1 Georgia,serif}
+.ioWSlotIcon svg{width:17px;height:17px;display:block}
+.ioWItemHead .ic svg{width:14px;height:14px;display:block}
 .ioWSlotBody{min-width:0;flex:1}
 .ioWSlotBody small{display:block;color:#b79a66;text-transform:uppercase;letter-spacing:.07em;font-size:.59rem;font-weight:600}
 .ioWSlotBody .name{display:block;font:600 .78rem/1.2 Georgia,serif;color:#f3e7cf;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -96,7 +98,22 @@ const css = `
 
 const LEFT_SLOTS = ['head', 'shoulders', 'cloak', 'arms', 'hands', 'main'];
 const RIGHT_SLOTS = ['body_alias', 'torso', 'accessory', 'off', 'legs', 'feet']; // 'body_alias' skipped cleanly
-const SLOT_GLYPH = {head: 'H', torso: 'A', shoulders: 'S', arms: 'V', hands: 'G', legs: 'L', feet: 'B', cloak: 'C', main: 'W', off: 'D', accessory: 'R', mount: 'M'};
+const SLOT_GLYPH = {
+  head: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 13c0-5 3-9 7-9s7 4 7 9v4l-3 2H8l-3-2v-4Z"/><path d="M9 12h6M12 12v7"/></svg>',
+  torso: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 5 9 4h6l2 1 3 3-2 4-2-1v8l-4 1-4-1v-8l-2 1-2-4 3-3Z"/><path d="M12 4v16"/></svg>',
+  shoulders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12c0-4 3-6 6-6h6c3 0 6 2 6 6v3l-4-1-1-3H8l-1 3-4 1v-3Z"/></svg>',
+  arms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m8 4 8 0-1 16H9L8 4Z"/><path d="M9 9h6M9 14h6"/></svg>',
+  hands: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 11V6h2v4h1V4h2v6h1V5h2v6h1V7h2v8a5 5 0 0 1-5 5H11a4 4 0 0 1-4-4v-5Z"/></svg>',
+  legs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 4h10l-1 16h-3l-1-8-1 8H8L7 4Z"/></svg>',
+  feet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 4h6v9l5 3v3H7V4Z"/></svg>',
+  cloak: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4h6l4 15-7-2-7 2L9 4Z"/><circle cx="12" cy="6" r="1.4"/></svg>',
+  main: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M19 4 9 14M6 12l6 6M7 17l-3 3"/><path d="m14 4 5 0 0 5"/></svg>',
+  off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z"/><path d="M12 3v18"/></svg>',
+  accessory: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="14" r="5"/><path d="m9 6 3-2 3 2-3 3-3-3Z"/></svg>',
+  mount: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 19v-6l4-6 3-3 3 2 1 3-3 2v8M10 13h6l2 6"/></svg>',
+};
+const slotIcon = slot => { const sp = document.createElement('span'); sp.innerHTML = SLOT_GLYPH[slot] ?? ''; sp.setAttribute('aria-hidden', 'true'); return sp; };
+const formatHouse = house => { const s = String(house ?? '').trim(); if (!s) return ''; return s.toLowerCase() === 'mcray' ? 'McCray' : s.charAt(0).toUpperCase() + s.slice(1); };
 const FILTERS = [
   ['all', 'All', () => true],
   ['armour', 'Armour', it => ['head', 'torso', 'shoulders', 'arms', 'hands', 'legs', 'feet'].includes(it.slot)],
@@ -211,7 +228,7 @@ export async function mountWardrobe(host, {
     if (!s) return null;
     const item = data.owned.find(o => o.id === s.item);
     const card = h('div', {class: 'ioWSlot' + (item ? ' filled' : ''), 'data-slot': s.slot, role: 'button', tabindex: '0', 'aria-label': s.label + (item ? ': ' + item.name : ': empty')},
-      h('span', {class: 'ioWSlotIcon', 'aria-hidden': 'true', text: SLOT_GLYPH[s.slot] ?? '•'}),
+      h('span', {class: 'ioWSlotIcon', 'aria-hidden': 'true'}, slotIcon(s.slot)),
       h('span', {class: 'ioWSlotBody'},
         h('small', {text: s.label}),
         h('span', {class: 'name' + (item ? '' : ' empty'), text: item ? item.name : 'empty'})),
@@ -262,7 +279,7 @@ export async function mountWardrobe(host, {
       : null;
 
     const subNote = isKnight && (useHeroImg || spriteMode)
-      ? (ap.heraldry?.house ? `House ${ap.heraldry.house}` : 'Armoured appearance')
+      ? (ap.heraldry?.house ? `House ${formatHouse(ap.heraldry.house)}` : 'Armoured appearance')
       : lastDrawn.kind === 'approved-portrait'
         ? 'Portrait'
         : 'House Crest';
@@ -291,7 +308,7 @@ export async function mountWardrobe(host, {
       const isSel = selected?.id === it.id;
       const card = h('button', {type: 'button', class: 'ioWItem' + (isSel ? ' sel' : '') + (it.worn ? ' worn' : ''), 'aria-pressed': String(isSel), draggable: !it.market && !it.worn ? 'true' : null},
         h('span', {class: 'ioWItemHead'},
-          h('span', {class: 'ic', 'aria-hidden': 'true', text: SLOT_GLYPH[it.slot] ?? '•'}),
+          h('span', {class: 'ic', 'aria-hidden': 'true'}, slotIcon(it.slot)),
           h('strong', {text: it.name})),
         h('small', {text: (data.slots.find(s => s.slot === it.slot)?.label ?? it.slot) + (it.worn ? ' · Worn' : '') + (it.hands === 2 ? ' · 2H' : '')}),
         h('span', {class: 'ioChips'},
