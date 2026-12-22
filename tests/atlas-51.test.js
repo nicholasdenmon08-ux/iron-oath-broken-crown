@@ -62,7 +62,7 @@ test('select -> travel -> real arrival: destination ids agree (viewer.present, p
 
 test('layout: the status strip is the first thing in the place card, ahead of the picture and the long sections', () => {
   const src = readFileSync(new URL('../inspect-ui.js', import.meta.url), 'utf8');
-  assert.match(src, /body\.unshift\(statusStrip\(v, statusOf\), placeArt\(v\)\)/);
+  assert.match(src, /body\.unshift\(placeArt\(v\)\); body\.unshift\(statusStrip\(v, statusOf\)\)/);
   assert.match(src, /\.ioInspectArt\{[^}]*max-height:150px/); assert.match(src, /\.ioInspectArt\{aspect-ratio:auto;height:88px\}/);
   const atlas = readFileSync(new URL('../atlas-client.js', import.meta.url), 'utf8');
   assert.match(atlas, /visibilitychange', \(\) => \{ if \(!document\.hidden\) poll\(\); \}/);

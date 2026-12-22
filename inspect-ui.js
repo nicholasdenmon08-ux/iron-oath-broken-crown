@@ -31,10 +31,10 @@ const note = t => t ? h('p', {class: 'ioInspectNote', text: t}) : null;
 
 // The pure status model (routeStatus, hereLine) lives in atlas-client.js and arrives as `statusOf(v)`.
 function statusStrip(v, statusOf) {
-  const {route: r, here: n} = statusOf?.(v) ?? {}; if (!r && !n) return null;
+  const {route: r, here: n, hereLabel} = statusOf?.(v) ?? {}; if (!r && !n) return null;
   return h('div', {class: 'ioRouteStatus ' + (r?.tone ?? ''), role: 'status', 'data-destination': v.place.id},
     r ? h('p', {class: 'ioRS1'}, h('b', {text: '\u2192 ' + r.destination}), ' ' + r.text) : null,
-    n ? h('p', {class: 'ioRS2', text: 'Here now: ' + n}) : null);
+    n ? h('p', {class: 'ioRS2', text: (hereLabel ?? 'Here now') + ': ' + n}) : null);
 }
 
 function placeBody(v) {
@@ -120,7 +120,7 @@ export async function inspectSheet({kind, id, api, actions = [], fallbackTitle =
   head.querySelector('h3').textContent = title; head.querySelector('small').textContent = kicker;
   if (arms) head.prepend(h('div', {class: 'ioSheetCrest'}, crest(arms)));
   const body = kind === 'army' ? armyBody(v) : placeBody(v);
-  if (kind === 'place') body.unshift(statusStrip(v, statusOf), placeArt(v));
+  if (kind === 'place') { body.unshift(placeArt(v)); body.unshift(statusStrip(v, statusOf)); }
   box.setBody(h('div', {class: 'ioInspect'}, ...body.filter(Boolean)));
   const run = async (path, b) => { const r = await api(path, b); return r; };
   const finish = async label => { box.close(); await onDone?.(label); };
@@ -148,5 +148,9 @@ const CSS = `.ioInspect{display:grid;gap:12px}.ioChips{display:flex;flex-wrap:wr
 .ioInspectArtImg{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 60%}
 .ioInspectArt figcaption{position:absolute;inset:auto 0 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:22px 10px 7px;background:linear-gradient(transparent,rgba(18,15,12,.88));color:#f3e7cc;text-shadow:0 1px 2px #000}
 .ioInspectArt figcaption b{font:600 1.02rem/1.2 Georgia,serif}.ioInspectArt figcaption span{color:#e0c78f;font-size:.85em}.ioInspectArt figcaption small{flex-basis:100%;color:#cdbb9a;font-size:.72em;opacity:.85}
+/* Lane #51: the card never hides the map it describes. Desktop docks right (the flown-to place stays in view); on a
+   phone the bottom sheet is capped lower and its actions share two columns instead of a tall stack. */
+@media (min-width:900px){.ioKitSheet:has(.ioInspect){place-items:center end;padding-right:28px}.ioSheetCard:has(.ioInspect) .ioSheetFoot{gap:6px;padding:8px 14px 12px}.ioSheetCard:has(.ioInspect) .ioBtn{min-height:34px;padding:5px 11px;font-size:.88rem}}
+@media (max-width:899px){.ioSheetCard:has(.ioInspect){max-height:56vh}.ioSheetCard:has(.ioInspect) .ioSheetHead{padding:10px 14px 6px}.ioSheetCard:has(.ioInspect) .ioSheetBody{padding:8px 14px}.ioSheetCard:has(.ioInspect) .ioSheetFoot{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 12px 10px}.ioSheetCard:has(.ioInspect) .ioBtn{min-height:38px;padding:4px 8px;font-size:.84rem;line-height:1.15}.ioSheetCard:has(.ioInspect) .ioBtn.primary{grid-column:1/-1}}
 @media (max-width:899px){.ioInspectArt{aspect-ratio:auto;height:88px}.ioInspectArt figcaption{padding:14px 8px 5px}.ioInspectArt figcaption b{font-size:.95rem}}`;
 if (typeof document !== 'undefined' && !document.getElementById('ioInspectCss')) document.head.append(h('style', {id: 'ioInspectCss', text: CSS}));

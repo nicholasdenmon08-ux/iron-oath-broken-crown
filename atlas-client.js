@@ -966,7 +966,7 @@ export async function mountAtlas(ctx) {
   }
   async function openInspector(kind, id, title, actions) {
     const m = await import('/inspect-ui.js?v=9');
-    return m.inspectSheet({kind, id, statusOf: kind === 'place' ? v => ({route: routeStatus(v), here: hereLine({people: (live?.people ?? []).filter(p => p.place === v.place.id && !p.own)})}) : null, api: ctxRef.api, fallbackTitle: title, actions: actions.map(sheetAction), onDone: async () => { await ctxRef.refresh?.(); }});
+    return m.inspectSheet({kind, id, statusOf: kind === 'place' ? v => { const at = (live?.people ?? []).filter(p => p.place === v.place.id && !p.own); return {route: routeStatus(v), here: hereLine({people: at.length ? at : (v.figures ?? [])}), hereLabel: at.length ? 'Here now' : 'Known here'}; } : null, api: ctxRef.api, fallbackTitle: title, actions: actions.map(sheetAction), onDone: async () => { await ctxRef.refresh?.(); }});
   }
   async function openPopup(lngLat, title, lines, actions, kicker = '') {
     const kit = await import('/ui-kit.js');
@@ -1706,7 +1706,7 @@ export async function mountAtlas(ctx) {
     refreshState(s) { state = s; renderHud(); },
     self: {setFigure, get marker() { return self.marker; }, position: () => selfPosition()},
     localRoads: () => localNet?.loaded() ?? [],
-    focusPlace(id) { const q = placeInfo(id); if (q) { flyTo(q); map.once('moveend', () => showSettlement(id)); } },
+    focusPlace(id) { const q = placeInfo(id); if (q) { flyTo(q); map.once('moveend', () => { if (innerWidth < 900 && q.type !== 'kingdom') map.easeTo({center: map.getCenter(), offset: [0, -Math.round(innerHeight * .2)], duration: 0}); showSettlement(id); }); } },
   };
   instance.attach(ctx);
   return instance;
