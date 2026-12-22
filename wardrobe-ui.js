@@ -97,7 +97,7 @@ const css = `
 @media (prefers-reduced-motion:reduce){.ioWSlot,.ioWItem{transition:none}}`;
 
 const LEFT_SLOTS = ['head', 'shoulders', 'cloak', 'arms', 'hands', 'main'];
-const RIGHT_SLOTS = ['body_alias', 'torso', 'accessory', 'off', 'legs', 'feet']; // 'body_alias' skipped cleanly
+const RIGHT_SLOTS = ['torso', 'accessory', 'off', 'legs', 'feet', 'mount'];
 const SLOT_GLYPH = {
   head: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 13c0-5 3-9 7-9s7 4 7 9v4l-3 2H8l-3-2v-4Z"/><path d="M9 12h6M12 12v7"/></svg>',
   torso: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 5 9 4h6l2 1 3 3-2 4-2-1v8l-4 1-4-1v-8l-2 1-2-4 3-3Z"/><path d="M12 4v16"/></svg>',
@@ -114,6 +114,42 @@ const SLOT_GLYPH = {
 };
 const slotIcon = slot => { const sp = document.createElement('span'); sp.innerHTML = SLOT_GLYPH[slot] ?? ''; sp.setAttribute('aria-hidden', 'true'); return sp; };
 const formatHouse = house => { const s = String(house ?? '').trim(); if (!s) return ''; return s.toLowerCase() === 'mcray' ? 'McCray' : s.charAt(0).toUpperCase() + s.slice(1); };
+
+// Pure compatibility helper matching apparel.js rules for UI preview, comparison & market checks.
+export function describeCompatibility(item, data) {
+  if (!item || !data) return {projectedWeight: 0, overWeight: false, conflict: null, marketWhy: null, ownedCount: 0, replaces: []};
+  const owned = Array.isArray(data.owned) ? data.owned : [];
+  const limit = Number(data.limit ?? 30);
+  const curWeight = Number(data.weight ?? 0);
+  const wornInSlot = owned.find(o => o.worn && o.slot === item.slot && o.id !== item.id);
+  const wornOff = item.hands === 2 ? owned.find(o => o.worn && o.slot === 'off') : null;
+  const wornMain = item.slot === 'off' ? owned.find(o => o.worn && o.slot === 'main') : null;
+  const ownedCount = owned.filter(o => o.type === item.type).length;
+
+  const replaces = [];
+  let delta = Number(item.weight ?? 0);
+  if (!item.worn) {
+    if (wornInSlot) { delta -= Number(wornInSlot.weight ?? 0); replaces.push(wornInSlot.name); }
+    if (wornOff) { delta -= Number(wornOff.weight ?? 0); replaces.push(wornOff.name); }
+  } else {
+    delta = 0;
+  }
+  const projectedWeight = Math.max(0, Math.round((curWeight + delta) * 10) / 10);
+  const overWeight = !item.worn && projectedWeight > limit;
+
+  let conflict = null;
+  if (!item.worn && wornOff) conflict = `Two-handed: leaves ${wornOff.name} aside`;
+  else if (!item.worn && item.slot === 'off' && wornMain?.hands === 2) conflict = `${wornMain.name} needs both hands: put it away first`;
+
+  let marketWhy = null;
+  if (item.market) {
+    if (!data.market) marketWhy = 'Visit a market to buy';
+    else if (ownedCount >= 3) marketWhy = 'Already own 3 of these';
+    else if (Number(data.gold ?? 0) < Number(item.price ?? 0)) marketWhy = `Need ${item.price} gold`;
+  }
+  return {projectedWeight, overWeight, conflict, marketWhy, ownedCount, replaces};
+}
+
 const FILTERS = [
   ['all', 'All', () => true],
   ['armour', 'Armour', it => ['head', 'torso', 'shoulders', 'arms', 'hands', 'legs', 'feet'].includes(it.slot)],
@@ -132,11 +168,21 @@ export async function mountWardrobe(host, {
   heroKnightUrl = null,
   portraitUrl = null,
   allowTestOnlyProps = false,
+  itemIcons = null,
+  allowDevRefIcons = false,
 } = {}) {
   ensureStyles();
   if (!document.getElementById('ioWardrobeCss')) document.head.append(h('style', {id: 'ioWardrobeCss', text: css}));
   const call = api ?? window.api;
   host.replaceChildren(stateBox('loading', 'Opening your armory…'));
+  const iconFor = (type, slot) => {
+    const entry = itemIcons?.[type];
+    const allowed = entry && entry.src && (entry.releaseApproved === true || (allowDevRefIcons && entry.releaseStatus === 'hold-dev-ref'));
+    if (allowed) {
+      return h('img', {src: entry.src, alt: '', style: {width: '100%', height: '100%', objectFit: 'contain', borderRadius: '4px'}});
+    }
+    return slotIcon(slot);
+  };
 
   let activeKit = knightKit ?? (K2D.ok ? K2D.kit : null);
   let portraitImg = null;
@@ -183,6 +229,7 @@ export async function mountWardrobe(host, {
     if (!t) return null;
     ap.worn[t.slot] = {type: item.type, name: t.name, part: t.look.part, mat: t.look.mat, heraldic: t.heraldic, hands: t.hands};
     if (t.hands === 2) delete ap.worn.off;
+    if (t.slot === 'off' && ap.worn.main?.hands === 2) delete ap.worn.main;
     return ap;
   };
 
@@ -228,7 +275,7 @@ export async function mountWardrobe(host, {
     if (!s) return null;
     const item = data.owned.find(o => o.id === s.item);
     const card = h('div', {class: 'ioWSlot' + (item ? ' filled' : ''), 'data-slot': s.slot, role: 'button', tabindex: '0', 'aria-label': s.label + (item ? ': ' + item.name : ': empty')},
-      h('span', {class: 'ioWSlotIcon', 'aria-hidden': 'true'}, slotIcon(s.slot)),
+      h('span', {class: 'ioWSlotIcon', 'aria-hidden': 'true'}, item ? iconFor(item.type, s.slot) : slotIcon(s.slot)),
       h('span', {class: 'ioWSlotBody'},
         h('small', {text: s.label}),
         h('span', {class: 'name' + (item ? '' : ' empty'), text: item ? item.name : 'empty'})),
@@ -285,7 +332,7 @@ export async function mountWardrobe(host, {
         : 'House Crest';
 
     const leftCol = h('div', {class: 'ioWCol'}, LEFT_SLOTS.map(slotCard).filter(Boolean));
-    const rightCol = h('div', {class: 'ioWCol'}, RIGHT_SLOTS.filter(x => x !== 'body_alias').map(slotCard).filter(Boolean), slotCard('mount'));
+    const rightCol = h('div', {class: 'ioWCol'}, RIGHT_SLOTS.map(slotCard).filter(Boolean));
     const center = h('div', {class: 'ioWCenter', 'data-art-kind': lastDrawn.kind},
       h('div', {class: 'ioWHeroWrap'}, heroNode),
       h('div', {class: 'ioWCenterBar'}, viewBtns, clearBtn, h('span', {class: 'ioWSubNote', text: subNote})));
@@ -308,7 +355,7 @@ export async function mountWardrobe(host, {
       const isSel = selected?.id === it.id;
       const card = h('button', {type: 'button', class: 'ioWItem' + (isSel ? ' sel' : '') + (it.worn ? ' worn' : ''), 'aria-pressed': String(isSel), draggable: !it.market && !it.worn ? 'true' : null},
         h('span', {class: 'ioWItemHead'},
-          h('span', {class: 'ic', 'aria-hidden': 'true'}, slotIcon(it.slot)),
+          h('span', {class: 'ic', 'aria-hidden': 'true'}, iconFor(it.type, it.slot)),
           h('strong', {text: it.name})),
         h('small', {text: (data.slots.find(s => s.slot === it.slot)?.label ?? it.slot) + (it.worn ? ' · Worn' : '') + (it.hands === 2 ? ' · 2H' : '')}),
         h('span', {class: 'ioChips'},
@@ -323,10 +370,10 @@ export async function mountWardrobe(host, {
     let detail = null;
     if (selected) {
       const it = selected, acts = h('div', {class: 'ioWDetailActs'});
+      const compat = describeCompatibility(it, data);
       if (it.market) {
-        const why = !data.market ? 'Visit a market to buy' : data.gold < it.price ? 'Need ' + it.price + ' gold' : null;
-        acts.append(h('button', {type: 'button', class: 'ioBtn primary', disabled: why || null, onclick: () => act({action: 'buy', type: it.type}, 'Buying ' + it.name), text: 'Buy · ' + it.price + 'g'}));
-        if (why) acts.append(h('span', {class: 'why', text: why}));
+        acts.append(h('button', {type: 'button', class: 'ioBtn primary', disabled: compat.marketWhy || null, onclick: () => act({action: 'buy', type: it.type}, 'Buying ' + it.name), text: 'Buy · ' + it.price + 'g'}));
+        if (compat.marketWhy) acts.append(h('span', {class: 'why', text: compat.marketWhy}));
       } else if (it.worn) {
         acts.append(h('button', {type: 'button', class: 'ioBtn', onclick: () => act({action: 'remove', slot: it.slot}, 'Removing ' + it.name), text: 'Remove'}));
       } else {
@@ -334,11 +381,13 @@ export async function mountWardrobe(host, {
         if (it.why) acts.append(h('span', {class: 'why', text: it.why}));
       }
       acts.append(h('button', {type: 'button', class: 'ioBtn', onclick: () => { selected = null; preview = null; render(); }, text: 'Close'}));
+      const wtNote = !it.worn ? h('p', {class: 'ioWCmp'}, 'Projected weight: ', h('b', {class: compat.overWeight ? 'down' : 'up', text: `${compat.projectedWeight} / ${data.limit}`}), compat.conflict ? ` · ${compat.conflict}` : '') : null;
       detail = h('div', {class: 'ioWDetail', role: 'region', 'aria-label': it.name},
         h('div', {class: 'ioWDetailInfo'},
           h('strong', {text: it.name}),
           h('p', {text: 'Protection ' + it.protection + ' · Weight ' + it.weight + (it.hands === 2 ? ' · Two-handed' : '') + (it.heraldic ? ' · House arms' : '') + (preview ? ' · Preview' : '')}),
-          cmp(it)),
+          cmp(it),
+          wtNote),
         acts);
     }
 
