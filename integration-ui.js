@@ -478,6 +478,67 @@ async function localPlaces(api, s) {
   return placesCache.places;
 }
 const PRICES = {home: 60, farm: 120, shop: 180, estate: 400};
+const WORKSITE_OPTIONS = {
+  farm: [{craft: null, label: 'Provisions (2 food → 6 provisions/wk)', input: 'food', amount: 2, output: 'provisions', yield: 6}],
+  estate: [
+    {craft: null, label: 'Provisions (3 food → 8 provisions/wk)', input: 'food', amount: 3, output: 'provisions', yield: 8},
+    {craft: 'sawmill', label: 'Sawmill (3 food → 5 wood/wk to market)', input: 'food', amount: 3, output: 'wood', yield: 5},
+  ],
+  shop: [
+    {craft: null, label: 'Provisions (2 food → 4 provisions/wk)', input: 'food', amount: 2, output: 'provisions', yield: 4},
+    {craft: 'smithy', label: 'Smithy (2 wood → 3 iron/wk to market)', input: 'wood', amount: 2, output: 'iron', yield: 3},
+  ],
+};
+export function worksitePreview(prop, s) {
+  const opts = WORKSITE_OPTIONS[prop?.kind] ?? null;
+  if (!opts) return null;
+  const gold = s?.actor?.gold ?? 0, assigned = new Set((s?.properties ?? []).map(p => p.production?.worker).filter(Boolean));
+  const followers = (s?.service?.followers ?? []).map(([fid, tie]) => ({id: fid, name: (s?.localContacts ?? []).find(c => c.id === fid)?.name ?? 'Follower', role: tie?.role ?? 'household', busy: assigned.has(fid)}));
+  const eligible = followers.filter(f => !f.busy);
+  const market = s?.treasurySummary?.market ?? s?.region?.market ?? {};
+  const foodSupply = s?.treasurySummary?.foodSupply ?? s?.region?.foodSupply ?? 0;
+  const blockers = [];
+  if (prop.owner !== s?.actor?.id) blockers.push('You must own this property.');
+  if ((prop.shares ?? 100) !== 100) blockers.push('Requires 100% undivided ownership.');
+  if (prop.dispute) blockers.push('Resolve the ownership dispute first.');
+  if (prop.condition) blockers.push('Fulfil the conditional service obligation first.');
+  if (!prop.production && gold < 15) blockers.push(`Opening costs 15g; you have ${gold}g.`);
+  if (!prop.production && !eligible.length) blockers.push('No unassigned follower available in your service.');
+  return {
+    propertyId: prop.id, kind: prop.kind, open: !!prop.production,
+    openFee: 15, weeklyWage: 2, gold, options: opts.map(o => ({...o, stockAvailable: o.input === 'food' ? foodSupply : (market[o.input] ?? 0)})),
+    eligibleFollowers: eligible, totalFollowers: followers.length, blockers,
+  };
+}
+function worksiteControls(ctx, section) {
+  const {s, api, navigate} = ctx, c = controls(ctx);
+  const owned = (s.properties ?? []).filter(p => p.owner === s.actor?.id && WORKSITE_OPTIONS[p.kind]);
+  if (!owned.length || (s.actor.age ?? 0) < 18) return;
+  const box = c.el('div', '', section); box.className = 'ioCard ioWorksites';
+  c.heading(box, 'Worksites & weekly production');
+  c.note(box, 'Assign a follower in your service to run a farm, estate or shop. Opening fee: 15 gold (to regional treasury). Weekly wage: 2 gold (to your worker).');
+  for (const prop of owned) {
+    const pv = worksitePreview(prop, s); if (!pv) continue;
+    const row = c.el('div', '', box); row.className = 'ioWorksiteRow';
+    c.el('strong', `${PRETTY(prop.kind)} #${prop.id} — ${pv.open ? 'Running' : 'Idle'}`, row);
+    if (pv.open) {
+      const q = prop.production;
+      c.note(row, `Mode: ${q.craft ? PRETTY(q.craft) : 'Provisions'} · Output so far: ${q.output ?? 0} · Wage: 2g/week.`);
+      c.button(row, 'Close worksite', () => api('/property', {action: 'close', property: prop.id}));
+    } else {
+      const optSel = c.select(row, pv.options.map(o => [o.craft ?? '', `${o.label} [stock: ${o.stockAvailable}]`]));
+      const workerSel = pv.eligibleFollowers.length ? c.select(row, pv.eligibleFollowers.map(f => [f.id, `${f.name} (${PRETTY(f.role)})`])) : null;
+      const openBtn = c.button(row, 'Open worksite (15 gold)', () => api('/property', {action: 'open', property: prop.id, worker: workerSel?.value, craft: optSel.value || null}));
+      if (pv.blockers.length) {
+        gate(openBtn, pv.blockers.join(' '));
+        if (!pv.eligibleFollowers.length && typeof navigate === 'function') {
+          const link = c.button(row, 'Find a follower in Service →', () => navigate('Service'));
+          link.className = 'ioStep';
+        }
+      }
+    }
+  }
+}
 const BASE_WEEKLY_REVENUE = {home: 1, farm: 8, shop: 12, estate: 20};
 const WORKSITE_RECIPES = {
   farm: 'Open worksite (15 gold + 2 gold/week wage, eligible follower): 2 regional food → 6 personal provisions/week.',
@@ -543,6 +604,19 @@ function stewardBriefingCard(ctx, overview) {
   }
   if (b.activeCampaigns.length) {
     el('p', 'Active realm movements: ' + b.activeCampaigns.map(c => `${PRETTY(c.type)} (${c.status})`).join(' · '), box).className = 'ioNote';
+  }
+  const ts = s.treasurySummary;
+  if (ts) {
+    const det = el('details', '', box); det.className = 'ioTreasuryBreakdown';
+    el('summary', `Treasury & supply breakdown (${ts.treasury}g / ${ts.reserve}g reserve)`, det);
+    const daysLeft = ts.foodDemand > 0 ? Math.floor(ts.foodSupply / ts.foodDemand) : null;
+    const mk = ts.market ? `Food ${ts.market.food} (target ${ts.marketFoodTarget}) · Wood ${ts.market.wood} · Iron ${ts.market.iron}` : 'unavailable';
+    el('p', `Surplus above reserve: ${ts.surplus}g · Daily wage pool: ${ts.wagePoolDaily}g · Tax rate: ${ts.taxRate}% · Fiscal pressure: ${ts.fiscalPressure}`, det).className = 'ioNote';
+    el('p', `Granary: ${ts.foodSupply} (${ts.foodNetDaily >= 0 ? '+' : ''}${ts.foodNetDaily}/day${daysLeft != null ? `, ~${daysLeft}d stock` : ''}) · Market: ${mk}`, det).className = 'ioNote';
+    const row = el('div', '', det); row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px';
+    for (const [label, page] of [['Estates & worksites →', 'Campaigns'], ['Market & trade →', 'Market'], ['Tax & programs →', 'Governance']]) {
+      const btn = el('button', label, row); btn.className = 'ioStep'; btn.onclick = () => navigate(page);
+    }
   }
   if (b.objectives.length) {
     const sub = el('p', 'Realm objectives', box); sub.className = 'ioNote'; sub.style.fontWeight = '600';
@@ -1135,6 +1209,9 @@ const UX21_CSS = `.ioTownTravelling .ioTownStage,.ioTownTravelling .ioTownPanel,
 .ioBriefGrid dt{font-size:.78rem;color:#b9ab8e;text-transform:uppercase;letter-spacing:.05em}
 .ioBriefGrid dd{margin:0;font-weight:600;color:#f1e6cf}
 .ioPropPreview{background:rgba(207,174,107,.08);border-left:3px solid #a07a45;padding:.45rem .7rem;border-radius:0 6px 6px 0}
+.ioTreasuryBreakdown{margin:.5rem 0;padding:.45rem .7rem;border:1px solid rgba(160,122,69,.38);border-radius:6px;background:rgba(20,16,12,.55)}
+.ioTreasuryBreakdown>summary{cursor:pointer;color:#e0c78f;font-weight:600;min-height:36px;display:flex;align-items:center}
+.ioWorksiteRow{padding:.55rem .7rem;margin:.45rem 0;border:1px solid rgba(160,122,69,.35);border-radius:6px;background:rgba(255,255,255,.02)}
 @media (max-width:899px){body.ioShell #ioNotices{bottom:74px!important;left:10px!important;right:10px!important;max-width:none!important}}`;
 export function enhance(ctx) {
   const {main, s, el, navigate} = ctx;
@@ -1170,7 +1247,8 @@ export function enhance(ctx) {
   const missionsPage = sectionOf(main, 'Missions'); if (missionsPage) missionHelp(wrapped, missionsPage);
   const beliefs = sectionOf(main, 'Beliefs'); if (beliefs) ritualControls(wrapped, beliefs);
   const campaigns = sectionOf(main, 'Campaigns'); if (campaigns) warChestControls(wrapped, campaigns);
-  const estatesPage = sectionOf(main, 'Campaigns') ?? sectionOf(main, 'Estates'); if (estatesPage) propertyControls(wrapped, estatesPage);
+  const estatesPage = sectionOf(main, 'Campaigns') ?? sectionOf(main, 'Estates'); if (estatesPage) { propertyControls(wrapped, estatesPage); worksiteControls(wrapped, estatesPage); }
+  const estatesOnly = sectionOf(main, 'Estates'); if (estatesOnly && estatesOnly !== estatesPage) worksiteControls(wrapped, estatesOnly);
   journeys(wrapped, main, s);
   clarifyChoices(main);
   gateKnownRules(main, s);
