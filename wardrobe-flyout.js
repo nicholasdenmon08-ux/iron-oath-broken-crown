@@ -7,7 +7,7 @@
 //   - Opening, closing, or previewing NEVER pauses the game clock or mutates server state.
 //   - Uses optional shell.saveView() / shell.restoreView() hooks (window.IronShell) when provided.
 import {h, stateBox, ensureStyles} from './ui-kit.js';
-import {drawFigure, isKnightLook, loadKnight2DFromBase, K2D} from './paperdoll.js';
+import {drawFigure, isKnightLook, loadKnight2DFromBase, loadBaseCharacterFromBase, K2D, B2D} from './paperdoll.js';
 import {mountWardrobe} from './wardrobe-ui.js';
 
 export const SLOT_ICONS = {
@@ -91,6 +91,8 @@ export function mountWardrobeFlyout(host, {
   shell = null,
   knightKit = null,
   knightBaseUrl = null,
+  baseKit = null,
+  baseCharUrl = null,
   heroKnightUrl = null,
   portraitUrl = null,
   allowTestOnlyProps = false,
@@ -106,6 +108,7 @@ export function mountWardrobeFlyout(host, {
   let data = null;
   let loading = false;
   let activeKit = knightKit ?? (K2D.ok ? K2D.kit : null);
+  let activeBaseKit = baseKit ?? (B2D.ok ? B2D.kit : null);
   let portraitImg = null;
   let backdrop = null;
   let fullCtrl = null;
@@ -118,6 +121,10 @@ export function mountWardrobeFlyout(host, {
     if (!activeKit && knightBaseUrl) {
       const r = await loadKnight2DFromBase(knightBaseUrl, {verifyHashes: true});
       if (r.ok) activeKit = r.kit;
+    }
+    if (!activeBaseKit && baseCharUrl) {
+      const br = await loadBaseCharacterFromBase(baseCharUrl, {verifyHashes: true});
+      if (br.ok) activeBaseKit = br.kit;
     }
     if (portraitUrl && !portraitImg && typeof Image === 'function') {
       portraitImg = await new Promise(resolve => {
@@ -162,7 +169,8 @@ export function mountWardrobeFlyout(host, {
     const figCv = h('canvas', {width: 168, height: 208, role: 'img', 'aria-label': ap.name ?? 'Character'});
     const fctx = figCv.getContext('2d');
     const useK = !!activeKit && isKnightLook(ap);
-    drawFigure(fctx, ap, {anim: 'idle', t: 0, x: 84, y: useK ? 196 : 170, scale: useK ? 1.72 : 1.28, view: '3q', knightKit: activeKit, portrait: portraitImg, allowTestOnlyProps});
+    const useB = !useK && !!activeBaseKit;
+    drawFigure(fctx, ap, {anim: 'idle', t: 0, x: 84, y: (useK || useB) ? 196 : 170, scale: (useK || useB) ? 1.72 : 1.28, view: '3q', knightKit: activeKit, baseKit: activeBaseKit, portrait: portraitImg, allowTestOnlyProps});
 
     const house = formatHouse(ap.heraldry?.house);
     const slotGrid = h('div', {class: 'ioFlySlots'}, QUICK_SLOTS.map(slotName => {
@@ -228,6 +236,8 @@ export function mountWardrobeFlyout(host, {
       api: call,
       knightKit: activeKit,
       knightBaseUrl,
+      baseKit: activeBaseKit,
+      baseCharUrl,
       heroKnightUrl,
       portraitUrl,
       allowTestOnlyProps,

@@ -184,6 +184,7 @@ export function drawArms(ctx, arms, x, y, w, h, shape = 'heater', {textile = fal
 }
 
 export const K2D = {on: false, ok: false, why: 'not loaded', mod: null, kit: null};
+export const B2D = {on: false, ok: false, why: 'not loaded', kit: null};
 
 const armsKey = a => a ? [a.house ?? '', a.colours?.field, a.colours?.other, a.division, a.charge].join('|') : 'none';
 const makeCv = (w, h, doc = globalThis.document) => Object.assign(doc.createElement('canvas'), {width: w, height: h});
@@ -361,6 +362,86 @@ export function drawCrestFallback(ctx, ap, {x = 48, y = 116, scale = 1, portrait
   return {kind: 'crest-fallback'};
 }
 
+export async function loadBaseCharacterFromBase(baseUrl = '/character/base', {fetcher = globalThis.fetch, doc = globalThis.document, verifyHashes = true} = {}) {
+  try {
+    const clean = String(baseUrl).replace(/\/+$/, '');
+    const mr = await fetcher(`${clean}/base-character.json`, {credentials: 'same-origin'});
+    if (!mr.ok) return {ok: false, why: `base manifest unavailable (${mr.status})`};
+    const man = await mr.json();
+    const spec = man.spec;
+    if (!spec?.frame || !Array.isArray(spec.rows)) return {ok: false, why: 'invalid base manifest spec'};
+    const [fw, fh] = spec.frame;
+    const baseRec = man.files?.['base.png'];
+    const br = await fetcher(`${clean}/base.png`, {credentials: 'same-origin'});
+    if (!br.ok) return {ok: false, why: 'base.png unavailable'};
+    const bbuf = await br.arrayBuffer();
+    if (verifyHashes && baseRec && (bbuf.byteLength !== baseRec.bytes || await shaHex(bbuf) !== baseRec.sha256)) {
+      return {ok: false, why: 'base.png checksum mismatch'};
+    }
+    const bimg = await createImageBitmap(new Blob([bbuf], {type: 'image/png'}));
+    const bc = makeCv(bimg.width, bimg.height, doc);
+    bc.getContext('2d').drawImage(bimg, 0, 0);
+
+    const layers = {};
+    for (const [key, meta] of Object.entries(man.layers ?? {})) {
+      if (!meta?.file || meta.testOnly === true) continue;
+      const lr = await fetcher(`${clean}/${meta.file}`, {credentials: 'same-origin'});
+      if (!lr.ok) continue;
+      const lbuf = await lr.arrayBuffer();
+      if (verifyHashes && meta.sha256 && (lbuf.byteLength !== meta.bytes || await shaHex(lbuf) !== meta.sha256)) continue;
+      const limg = await createImageBitmap(new Blob([lbuf], {type: 'image/png'}));
+      const lc = makeCv(limg.width, limg.height, doc);
+      lc.getContext('2d').drawImage(limg, 0, 0);
+      layers[key] = {sheet: lc, slot: meta.slot, part: meta.part ?? null, z: Number(meta.z ?? LAYER_SPEC[meta.slot]?.z ?? 15), transparent: meta.transparent === true};
+    }
+    return {ok: true, kit: {man, spec, fw, fh, base: bc, layers, doc}};
+  } catch (e) {
+    return {ok: false, why: e?.message ?? String(e)};
+  }
+}
+
+export function drawBaseCharacter2D(ctx, baseKit, ap, {anim = 'idle', t = 0, x = 48, y = 116, height = 104, facing = 1, view = '3q', allowTestOnlyProps = false} = {}) {
+  const spec = baseKit.spec;
+  const rows = spec.rows ?? ['idle-3q'];
+  const walk = ['walk', 'run', 'mounted'].includes(anim);
+  const v = view ?? (walk ? 'side' : '3q');
+  const wanted = (walk ? 'walk-' : 'idle-') + v;
+  const row = Math.max(0, rows.indexOf(wanted) >= 0 ? rows.indexOf(wanted) : rows.indexOf('idle-3q'));
+  const col = walk ? Math.floor(((t % 1) + 1) % 1 * (spec.walkFrames ?? 1)) % Math.max(1, spec.walkFrames ?? 1) : 0;
+  const footY = spec.footY ?? Math.round(baseKit.fh * 0.94);
+  const sd = height / Math.max(1, footY - 14);
+  const fw = baseKit.fw, fh = baseKit.fh, dx = -fw / 2 * sd, dy = -footY * sd;
+  const worn = ap?.worn ?? {};
+
+  const matched = [];
+  const unlayeredEquipped = [];
+  for (const [slot, item] of Object.entries(worn)) {
+    if (!item) continue;
+    const exactKey = `${slot}:${item.part}`;
+    const layer = baseKit.layers?.[exactKey] ?? baseKit.layers?.[slot] ?? null;
+    if (layer && layer.transparent && (!layer.testOnly || allowTestOnlyProps)) {
+      matched.push({slot, z: layer.z, sheet: layer.sheet});
+    } else {
+      unlayeredEquipped.push(slot);
+    }
+  }
+  matched.sort((a, b) => a.z - b.z);
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(facing, 1);
+  ctx.fillStyle = 'rgba(0,0,0,.38)';
+  ctx.beginPath(); ctx.ellipse(0, 2, height * .20, height * .042, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  // Draw back layers (z < 12), base clothed character, then front/worn layers (z >= 12)
+  for (const l of matched) if (l.z < 12) ctx.drawImage(l.sheet, col * fw, row * fh, fw, fh, dx, dy, fw * sd, fh * sd);
+  ctx.drawImage(baseKit.base, col * fw, row * fh, fw, fh, dx, dy, fw * sd, fh * sd);
+  for (const l of matched) if (l.z >= 12) ctx.drawImage(l.sheet, col * fw, row * fh, fw, fh, dx, dy, fw * sd, fh * sd);
+  ctx.restore();
+  return {kind: 'approved-base-character', row, col, drawnLayers: matched.map(m => m.slot), unlayeredEquipped, sword: false, shield: false};
+}
+
 if (typeof document !== 'undefined' && typeof fetch === 'function') {
   try {
     const st = await fetch('/knight/2d/status.json', {credentials: 'same-origin'});
@@ -370,17 +451,29 @@ if (typeof document !== 'undefined' && typeof fetch === 'function') {
       K2D.ok = r.ok; K2D.kit = r.kit ?? null; K2D.why = r.ok ? null : r.why;
     }
   } catch { /* flag off or offline: honest crest/portrait fallback */ }
+  try {
+    const bs = await fetch('/character/base/status.json', {credentials: 'same-origin'});
+    if (bs.ok && (await bs.json()).enabled) {
+      B2D.on = true; B2D.why = 'loading';
+      const br = await loadBaseCharacterFromBase('/character/base');
+      B2D.ok = br.ok; B2D.kit = br.kit ?? null; B2D.why = br.ok ? null : br.why;
+    }
+  } catch { /* base character art optional until private volume / Option B supplies it */ }
 }
 
 const KNIGHT_PX = 104;
 
 export function drawFigure(ctx, ap, opts = {}) {
-  const {anim = 'idle', t = 0, x = FRAME.w / 2, y = 116, scale = 1, facing = 1, view = '3q', knightKit = null, portrait = null, allowTestOnlyProps = false} = opts;
+  const {anim = 'idle', t = 0, x = FRAME.w / 2, y = 116, scale = 1, facing = 1, view = '3q', knightKit = null, baseKit = null, portrait = null, allowTestOnlyProps = false} = opts;
   const kit = knightKit ?? (K2D.ok ? K2D.kit : null);
+  const bkit = baseKit ?? (B2D.ok ? B2D.kit : null);
   const body = ap?.body ?? {};
   const height = KNIGHT_PX * scale * (body.stage === 'child' ? .62 : body.stage === 'youth' ? .85 : 1) * (body.height ?? 1);
   if (kit && isKnightLook(ap)) {
     return drawKnightSprite2D(ctx, kit, ap, {anim, t, x, y, height, facing, view, allowTestOnlyProps});
+  }
+  if (bkit) {
+    return drawBaseCharacter2D(ctx, bkit, ap, {anim, t, x, y, height, facing, view, allowTestOnlyProps});
   }
   return drawCrestFallback(ctx, ap, {x, y, scale, portrait});
 }

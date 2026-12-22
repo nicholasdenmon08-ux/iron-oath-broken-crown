@@ -7,7 +7,9 @@ import {
   drawFigure,
   isKnightLook,
   loadKnight2DFromBase,
+  loadBaseCharacterFromBase,
   K2D,
+  B2D,
 } from './paperdoll.js';
 
 const css = `
@@ -165,6 +167,8 @@ export async function mountWardrobe(host, {
   onChanged,
   knightKit = null,
   knightBaseUrl = null,
+  baseKit = null,
+  baseCharUrl = null,
   heroKnightUrl = null,
   portraitUrl = null,
   allowTestOnlyProps = false,
@@ -185,6 +189,7 @@ export async function mountWardrobe(host, {
   };
 
   let activeKit = knightKit ?? (K2D.ok ? K2D.kit : null);
+  let activeBaseKit = baseKit ?? (B2D.ok ? B2D.kit : null);
   let portraitImg = null;
   let data, view = '3q', filter = 'all', selected = null, preview = null;
   let drawerCollapsed = typeof matchMedia === 'function' && matchMedia('(max-width: 899px)').matches;
@@ -193,6 +198,10 @@ export async function mountWardrobe(host, {
   if (!activeKit && knightBaseUrl) {
     const res = await loadKnight2DFromBase(knightBaseUrl, {verifyHashes: true});
     if (res.ok) activeKit = res.kit;
+  }
+  if (!activeBaseKit && baseCharUrl) {
+    const bres = await loadBaseCharacterFromBase(baseCharUrl, {verifyHashes: true});
+    if (bres.ok) activeBaseKit = bres.kit;
   }
   if (portraitUrl && typeof Image === 'function') {
     portraitImg = await new Promise(resolve => {
@@ -211,13 +220,15 @@ export async function mountWardrobe(host, {
     if (!ap) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const useKnight = !!activeKit && isKnightLook(ap);
+    const useBase = !useKnight && !!activeBaseKit;
     lastDrawn = drawFigure(ctx, ap, {
       anim: 'idle', t: 0,
       x: canvas.width / 2,
-      y: useKnight ? 372 : 318,
-      scale: useKnight ? 3.25 : 2.35,
+      y: (useKnight || useBase) ? 372 : 318,
+      scale: (useKnight || useBase) ? 3.25 : 2.35,
       view,
       knightKit: activeKit,
+      baseKit: activeBaseKit,
       portrait: portraitImg,
       allowTestOnlyProps,
     });
@@ -327,9 +338,11 @@ export async function mountWardrobe(host, {
 
     const subNote = isKnight && (useHeroImg || spriteMode)
       ? (ap.heraldry?.house ? `House ${formatHouse(ap.heraldry.house)}` : 'Armoured appearance')
-      : lastDrawn.kind === 'approved-portrait'
-        ? 'Portrait'
-        : 'House Crest';
+      : lastDrawn.kind === 'approved-base-character'
+        ? (lastDrawn.drawnLayers?.length ? `Base attire · ${lastDrawn.drawnLayers.length} layered` : 'Base attire')
+        : lastDrawn.kind === 'approved-portrait'
+          ? 'Portrait'
+          : 'House Crest · Character art pending';
 
     const leftCol = h('div', {class: 'ioWCol'}, LEFT_SLOTS.map(slotCard).filter(Boolean));
     const rightCol = h('div', {class: 'ioWCol'}, RIGHT_SLOTS.map(slotCard).filter(Boolean));
