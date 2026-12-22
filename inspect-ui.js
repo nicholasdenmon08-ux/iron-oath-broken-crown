@@ -12,14 +12,14 @@ let doll = null;
 function crest(arms, size = 52) {
   const c = h('canvas', {class: 'ioCrest', width: size * 2, height: Math.round(size * 2.3), 'aria-hidden': 'true'});
   c.style.width = size + 'px'; c.style.height = Math.round(size * 1.15) + 'px';
-  (doll ??= import('/paperdoll.js?v=2')).then(m => { const ctx = c.getContext('2d'); ctx.lineWidth = 3; m.drawArms(ctx, arms, 6, 6, c.width - 12, c.height - 12); });
+  (doll ??= import('/paperdoll.js?v=3')).then(m => { const ctx = c.getContext('2d'); ctx.lineWidth = 3; m.drawArms(ctx, arms, 6, 6, c.width - 12, c.height - 12); });
   return c;
 }
 // The commander drawn by the paper-doll renderer from their real appearance and worn equipment, gently idling.
 function figure(look) {
   const mounted = !!look.worn?.mount, c = h('canvas', {class: 'ioInspectFigure', width: 192, height: mounted ? 300 : 256, 'aria-label': 'How ' + (look.name ?? 'the commander') + ' looks'});
   c.style.width = '96px'; c.style.height = (mounted ? 150 : 128) + 'px';
-  (doll ??= import('/paperdoll.js?v=2')).then(m => { let t = 0; const ctx = c.getContext('2d');
+  (doll ??= import('/paperdoll.js?v=3')).then(m => { let t = 0; const ctx = c.getContext('2d');
     const step = () => { if (!c.isConnected && t > 0) return clearInterval(timer); ctx.clearRect(0, 0, c.width, c.height); m.drawFigure(ctx, look, {anim: mounted ? 'mounted' : 'idle', t: (t++ % 8) / 8, x: 96, y: c.height - 24, scale: 2 * (mounted ? .72 : 1)}); };
     const timer = setInterval(step, 160); step(); }).catch(() => {});
   return c;

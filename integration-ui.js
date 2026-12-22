@@ -739,7 +739,7 @@ function mountDefaultAtlas(ctx, section) {
   const status = document.createElement('p'); status.className = 'ioNote'; status.textContent = 'Loading the world atlas…'; holder.append(status);
   const start = async () => {
     try {
-      atlasModule ??= await import('/atlas-client.js?v=0.40.76');
+      atlasModule ??= await import('/atlas-client.js?v=0.40.77');
       await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, refresh: ctx.refresh, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place); else if (a.open === 'page' && a.page) ctx.navigate(a.page); else if (a.open === 'military') { window.dispatchEvent(new CustomEvent('io:military-encounter', {detail: {opponent: a.opponent ?? null, region: a.region ?? null, from: 'atlas'}})); ctx.navigate('Military'); } }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
       status.remove();
     } catch (e) {
@@ -763,7 +763,7 @@ function mountWardrobePage(ctx, section) {
   if (!section) return;
   const host = document.createElement('div'); host.className = 'ioWardrobeHost';
   section.querySelector('.pageHero')?.after(host) ?? section.prepend(host);
-  const start = () => import('/wardrobe-ui.js?v=1').then(m => m.mountWardrobe(host, {api: ctx.rawApi})).catch(e => { host.textContent = 'The wardrobe could not load (' + e.message + ').'; });
+  const start = () => import('/wardrobe-ui.js?v=2').then(m => m.mountWardrobe(host, {api: ctx.rawApi})).catch(e => { host.textContent = 'The wardrobe could not load (' + e.message + ').'; });
   setTimeout(() => {
     if (!section.isConnected) return;
     if (!section.hidden) { start(); return; }

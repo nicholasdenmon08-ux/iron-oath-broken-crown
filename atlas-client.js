@@ -965,7 +965,7 @@ export async function mountAtlas(ctx) {
     }};
   }
   async function openInspector(kind, id, title, actions) {
-    const m = await import('/inspect-ui.js?v=9');
+    const m = await import('/inspect-ui.js?v=10');
     return m.inspectSheet({kind, id, statusOf: kind === 'place' ? v => { const at = (live?.people ?? []).filter(p => p.place === v.place.id && !p.own); return {route: routeStatus(v), here: hereLine({people: at.length ? at : (v.figures ?? [])}), hereLabel: at.length ? 'Here now' : 'Known here'}; } : null, api: ctxRef.api, fallbackTitle: title, actions: actions.map(sheetAction), onDone: async () => { await ctxRef.refresh?.(); }});
   }
   async function openPopup(lngLat, title, lines, actions, kicker = '') {

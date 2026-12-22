@@ -168,9 +168,9 @@ async function createInstance(host, ctx) {
 
   async function load() {
     self.loadedAt = performance.now();
-    if (!knightProbed) { knightProbed = true; try { if ((await fetch('/knight/2d/status.json', {credentials: 'same-origin'})).ok) { const pd = await import('/paperdoll.js?v=2'); if (pd.K2D?.ok) knightPd = pd; } } catch {} } // lane #46 / rc-58: killed or no sprites = a 404, nothing changes
+    if (!knightProbed) { knightProbed = true; try { if ((await fetch('/knight/2d/status.json', {credentials: 'same-origin'})).ok) { const pd = await import('/paperdoll.js?v=3'); if (pd.K2D?.ok) knightPd = pd; } } catch {} } // lane #46 / rc-58: killed or no sprites = a 404, nothing changes
     view = await api('/settlement?place=' + encodeURIComponent(self.placeId)); ex = view.exploration ?? {}; // one request: the route includes your journey, encounter and company
-    if (view.viewer.present && !myLook) try { const [ap, pd] = await Promise.all([api('/appearance'), import('/paperdoll.js?v=2')]); myLook = {ap, pd}; } catch (e) { console.warn('appearance unavailable', e); } // once per visit; the wardrobe announces changes
+    if (view.viewer.present && !myLook) try { const [ap, pd] = await Promise.all([api('/appearance'), import('/paperdoll.js?v=3')]); myLook = {ap, pd}; } catch (e) { console.warn('appearance unavailable', e); } // once per visit; the wardrobe announces changes
     venue = view.establishments.find(e => e.id === view.viewer.venue && VENUES.includes(e.type)) ?? null;
     map = settlementMap(view);
     if (view.place.type === 'religious') for (const b of map.buildings) if (b.kind === 'stable' || b.kind === 'library') b.interactive = true; // the guest house and scriptorium serve visitors
@@ -178,7 +178,7 @@ async function createInstance(host, ctx) {
     if (venue || !view.viewer.present) inside = null;
     insideView = null;
     if (inside) try { insideView = await api('/settlement-interior?place=' + encodeURIComponent(view.place.id) + '&building=' + encodeURIComponent(inside.id)); } catch (e) { inside = null; console.warn('interior', e.message); }
-    if (insideView && PAINTED.has(insideView.building.kind)) { await lookUp(insideView.occupants.slice(0, 12).map(o => o.id)); if (!myLook?.pd && ![...looks.values()].some(x => x?.pd)) try { const pd = await import('/paperdoll.js?v=2'); looks.set('__pd', {pd, ap: null}); } catch {} } // figures through the appearance contract (paperdoll.js)
+    if (insideView && PAINTED.has(insideView.building.kind)) { await lookUp(insideView.occupants.slice(0, 12).map(o => o.id)); if (!myLook?.pd && ![...looks.values()].some(x => x?.pd)) try { const pd = await import('/paperdoll.js?v=3'); looks.set('__pd', {pd, ap: null}); } catch {} } // figures through the appearance contract (paperdoll.js)
     libView = venue?.type === 'library' ? await api('/library?place=' + encodeURIComponent(venue.id)).catch(() => null) : null; // the Grand Library's seat has three rooms
     room = venue ? interiorMap(venue.type, venue.id, {grand: !!libView?.grand}) : inside ? interiorMap(inside.kind, view.place.id + ':' + inside.id) : null;
     renderReturn(); // P0 (lane 57): the way out never depends on the canvas
@@ -209,7 +209,7 @@ async function createInstance(host, ctx) {
   const looks = new Map();
   async function lookUp(ids) {
     const need = ids.filter(id => !looks.has(id)); if (!need.length) return;
-    let pd = myLook?.pd; try { pd ??= await import('/paperdoll.js?v=2'); } catch { pd = null; }
+    let pd = myLook?.pd; try { pd ??= await import('/paperdoll.js?v=3'); } catch { pd = null; }
     await Promise.all(need.map(id => api('/appearance?id=' + encodeURIComponent(id)).then(ap => looks.set(id, pd && ap ? {ap, pd} : null)).catch(() => looks.set(id, null))));
   }
   const lookChanged = () => { if (!root.isConnected) return window.removeEventListener('io:appearance-changed', lookChanged); myLook = null; lastSig = null; };
