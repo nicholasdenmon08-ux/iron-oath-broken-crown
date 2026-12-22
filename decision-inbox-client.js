@@ -43,12 +43,25 @@ export function applyBadge(bell, count) {
   bell.setAttribute('aria-label', count ? count + ' decisions await you' : 'No pending decisions');
 }
 
+const findPage = main => [...(main?.children ?? [])].find(x => x.dataset?.page === 'Pending decisions');
+// One watcher per <main>: enhance() (integration-ui) runs BEFORE nav-shell's mount() creates the Pending decisions
+// section, so the section can appear after /decisions has already answered. Mounting is idempotent
+// (renderDecisionInbox replaces any earlier box) and happens when the section exists, whichever came first.
+const watchers = new WeakMap();
+function whenPageExists(main, run) {
+  watchers.get(main)?.disconnect();
+  const page = findPage(main);
+  if (page) { watchers.delete(main); run(page); return; }
+  if (typeof MutationObserver === 'undefined' || !main?.nodeType) return;
+  const mo = new MutationObserver(() => { const p = findPage(main); if (p) { mo.disconnect(); watchers.delete(main); run(p); } });
+  watchers.set(main, mo); mo.observe(main, {childList: true});
+}
+
 // Fetch and render into the existing "Pending decisions" page; update the bell. Returns the view (or null).
 export async function mountDecisionInbox({api, main, navigate}) {
   let view;
   try { view = await api('/decisions'); } catch { return null; }
-  const page = [...(main?.children ?? [])].find(x => x.dataset?.page === 'Pending decisions');
-  if (page) renderDecisionInbox(page, view, p => p && navigate(p));
+  whenPageExists(main, page => renderDecisionInbox(page, view, p => p && navigate(p)));
   applyBadge(document.querySelector('.ioBell'), badgeCount(view));
   return view;
 }

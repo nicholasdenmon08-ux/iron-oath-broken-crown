@@ -4,7 +4,7 @@
 // pages, and adds a "What can I do now?" guide. It adds no mechanics: every control calls an
 // existing route with the payload that route already accepts.
 import {marketCards} from './market-ui.js?v=1';
-import {mountDecisionInbox} from './decision-inbox-client.js?v=1';
+import {mountDecisionInbox} from './decision-inbox-client.js?v=2';
 import {clarifyLabel, explainRefusal, hospitalityOptions, institutionOptions, familyOptions, claimOptions, rivalryOptions, rulerOptions, factionOptions, journalLines, installIdPrompt, renderOptions} from './journeys.js?v=1.40.4';
 
 const HINTS = {
