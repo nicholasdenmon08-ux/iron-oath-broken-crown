@@ -1,30 +1,42 @@
-# Gravity Checkpoint: Layered 2D Wardrobe & Asset Compatibility
+# Gravity Checkpoint: P0 Stick-Figure Removal, P1 Asset Sheet & P2/P3 Wardrobe Integration
 
 Base: `origin/rowan-chat-development` @ `f06a1c5` (branch `antigravity-standby`, isolated worktree `iron-oath-wt-antigravity-standby`).
-No Claude-owned files touched (`walkable*.js`, `gameplay-core/*`, `road-view*.js`, `settlement-*.js`, `dialogue-grammar.js`, `relationships.js`, `social-memory.js`, `conversation-bonds.js`, `employment.js`, `mentorship.js`, `server.js`, `atlas-*.js`, `mobile.html`, `travel-*.js`, `tests/*-50*`, `docs/populated-50.md`).
+Prior checkpoint: `bf43eda` (procedural layered upgrade — superseded by Nicholas/Rowan P0 directive `7934075559` / `7934859242` removing all stick figures).
+Zero Claude-owned files touched (`tactical-ui.js`, `iso-town.js`, `iso-painter.js`, `settlement-*.js`, `server.js`, `gameplay-core/*`, `nav-shell.js`, `mobile.html`, `atlas-*.js`, `travel-*.js`, `road-view*.js`, `walkable*.js`). `inspect-ui.js` untouched (keeps `placeArt(v)`).
 
-## Asset Inventory & Provenance Audit (Read-Only)
-- **Repo `assets/manifest.json` (`f06a1c5`):** 50 entries (2 approved procedural placeholders, 48 interim across 6 kingdoms × 8 each), `0` with files, `0` release-eligible.
-- **Merlin `~/Downloads/Merlin_Studios/iron-oath/game-manifest.json`:** 26 approved Westmark entries (`8 vegetation`, `17 modular building kit`, `1 prop`), `0` SHA-256 hash mismatches. **Finding:** all 26 entries contain uppercase `Westmark` in `file` (e.g. `tree_Westmark_pine_0_summer-*.webp`), which fails `asset-manifest.js`'s lowercase-only `FILE` regex on `f06a1c5`. Already fixed on unmerged `westmark-art-45` (`scripts/merlin-sync.mjs` lowercases filenames during pull). Not duplicated here.
-- **`~/Movies/Merlin Studios/Inbox/optimized/knight-sprites46/`:** 5/5 files verified (`body.png`, `body-mask.png`, `sword.png`, `shield.png`, `shield-mask.png`). **Fusion reality:** `body.png` fuses `head`, `torso`, `shoulders`, `arms`, `hands`, `legs`, `feet`. Only tabard mask, sword toggle, and shield+mask are independent overlays — it cannot masquerade as interchangeable body equipment.
-- **Test-only equipment approvals:** `sword_g6.glb` (`sha256: 188c88e7…`) and `kite_shield_lod1400.glb` (`sha256: bd6c22bf…`) carry Rowan approvals strictly for isolated flag-off testing (`notRelease: true`, mailbox `7930489080`). Validator blocks marking test-only approvals as `playerFacing: true`.
-- **Unapproved 3D modular kits:** `free-system-g6-modular-rpg-characters` (43-bone A-pose) and Quaternius knight (31-bone T-pose) remain `UNAPPROVED`; direct animation sharing is incompatible (baked UAL retarget only).
+## P0 — Zero Stick Figures in Player-Facing Wardrobe
+- **`paperdoll.js`:**
+  - Removed all procedural stick-figure / geometric human drawing (`NO_STICK_FIGURES = true`, `DEV_ART = false`).
+  - Integrates the approved Delmont knight 2D sprite compositor (`#46` compatible: `K2D`, `isKnightLook`, `loadKnight2DFromBase`, `tintedKnightSheet`, `drawKnightSprite2D`, `paintTabardArms`, `KNIGHT46_LAYER_MAP`).
+  - Runtime house heraldry (`ap.heraldry`) composited through `body-mask.png` and `shield-mask.png` (preserving folds & steel shading; refuses `cross` division to match `knight-core.js`).
+  - Independent toggle layers: `sword.png` draws ONLY when `worn.main.part === 'sword'`; `shield.png` + mask draws ONLY when `worn.off` is `heater`/`round`.
+  - Non-knights (or missing kit) render ONLY an approved character portrait medallion (`portrait` opt) OR an antique-gold engraved house crest medallion (`drawCrestFallback`) — never a stick figure, never a fake knight.
+  - Preserves `FRAME`, `ANIMS`, `pose`, `drawArms`, `LAYER_ORDER`, `LAYER_SPEC`, `classifyAppearanceLayers`, `bakeSheet`, `bakeTownStrip`.
+- **`wardrobe-ui.js`:**
+  - Compact antique gold / steel / dark leather styling; `390px` mobile stacked `Take off` buttons, zero horizontal overflow.
+  - Auto-probes `/knight/2d/status.json` (like `#46`) OR accepts `{knightKit, knightBaseUrl, portraitUrl}`.
+  - Live stage tags (`Sword layer: ON/OFF`, `Shield layer: ON/OFF`, `Body/helm: fused`), `Front / 3/4 / Side` view switcher when knight active, explicit `Preview only — not equipped` badge + `Clear preview`, exact server refusal reasons, `Escape`, `aria-pressed`, `:focus-visible`, `prefers-reduced-motion`, and zero dev animation clutter.
 
-## Implemented Changes (Gravity-Owned Files Only)
-- `scripts/validate-asset-compatibility.mjs`: reusable manifest + layered 2D compatibility validator (kingdom matrix, SHA-256 check, anti-fusion guard, test-only separation, `knight-sprites.json` audit).
-- `paperdoll.js`:
-  - Preserves all existing exports (`DEV_ART = true`, `FRAME`, `ANIMS`, `pose`, `drawArms`, `drawFigure`, `bakeSheet`, `bakeTownStrip`) and splits `drawFigureProcedural` to match `knight-sprites-46` merge shape.
-  - Adds `LAYER_ORDER`, `LAYER_SPEC` (12 canonical `SLOTS`, all 30 `WARDROBE` part ids), and `classifyAppearanceLayers` (blocks fused sheets from claiming interchangeable slots).
-  - Upgrades layered 2D procedural rendering for all 12 slots (contact shadow, ink contours, mail rings, quilted gambeson, riveted plate cuirass, distinct pauldrons/spaulders, bracers/vambraces, gloves/gauntlets, chausses/knees, turnshoes/boots, cloak clasp/folds, heraldic surcoat trim, kettle/nasal/greathelm/coif detail, belt pouch, signet ring, regional fur collar, `body.stoop`). Still honestly labeled `DEV_ART = true`.
-- `wardrobe-ui.js`:
-  - Antique gold / steel / dark leather compact flyout styling with responsive `390px` mobile grid.
-  - Removes dev animation controls from normal player presentation (`showDevAnims = false`); adds `aria-pressed` when opted in (`docs/interaction-audit.md` #6).
-  - Explicit `Preview only — not equipped` badge and `Clear preview` button; committed appearance updates only after `POST /wardrobe` + `GET /wardrobe` confirm.
-  - Keyboard `Escape` dismisses preview/selection, `:focus-visible` antique-gold outlines, `prefers-reduced-motion`, and honest `classifyAppearanceLayers` status line.
-- `tests/asset-compatibility.test.js` & `tests/paperdoll-layers.test.js`: deterministic unit tests covering catalog completeness, fusion blocking, test-only separation, all 30 wardrobe renders, and UI authority/accessibility rules.
+## P1 — Existing Equipment Contact Sheet
+Captured real preview thumbnails from existing local files (zero downloads / generation / spend):
+- `p1-equipment-contact-sheet.png`:
+  - **ACCEPT (Player-Facing):** `Inbox/optimized/knight-sprites46/body.png` (Hyper3D approved appearance, SHA-256 verified, fused body/helm + runtime tabard mask)
+  - **FLAG-OFF TEST ONLY:** `Inbox/optimized/knight-sprites46/{sword,shield}.png` (Rowan approval `#7930489080`, `notRelease: true`)
+  - **ACCEPT (Fallback):** `assets/cinematic/derived/18eabbb16fd34f58906fefef9013326b6624953c342787564c2c4df34e6e5efa-320.jpg` (approved Nicholas portrait fallback)
+  - **HOLD (Dev Ref Only):** `Inbox/review-9b/contact-sheet-knight-substitute-9b.jpg` (CC0 System G6 43-bone swappable armour/weapons)
+  - **HOLD (Dev Ref Only):** `Inbox/review-9c/contact-sheet-shield-9c.jpg` (CC0 Poly Haven kite shield + G6 socket test)
+  - **HOLD / REJECT (Player):** `Inbox/optimized/free-quaternius-lowpoly-animated-knight/contact_sheet_knight.png` (chibi toy proportions; socket ref only)
 
-## #46 (`knight-sprites-46`) Merge Note
-`paperdoll.js` exports `drawFigureProcedural` and delegates `drawFigure` to it, matching `#46`. Merging `#46` later only needs `#46`'s `K2D` probe wrapper around `drawFigureProcedural` (keep `LAYER_ORDER`, `LAYER_SPEC`, and `classifyAppearanceLayers`). Do not drop `placeArt(v)` from `inspect-ui.js`.
+## P2 — Real Chrome CDP Screenshots (All Inspected Directly)
+Stored at `/Users/nicholasdenmon/.gemini/antigravity-cli/brain/e02666a0-4ef7-4f5f-87f0-ee2ab3c0bcf5/scratch/p0-p1-shots/`:
+- `p0-knight-equipped-desktop.png` (`1280×900`, `approved-knight`, `Sword layer: ON`, `Shield layer: ON`, `29.3 / 30`)
+- `p0-knight-unarmed-desktop.png` (`1280×900`, `approved-knight`, `Sword layer: OFF`, `Shield layer: OFF`, `24.6 / 30`)
+- `p0-knight-front-desktop.png` (`1280×900`, `Front` view, sword + shield rim visible)
+- `p0-knight-preview-desktop.png` (`1280×985`, `PREVIEW ONLY — NOT EQUIPPED`, fused note, disabled `Wear`: `Too heavy: 31 of 30 weight`)
+- `p0-civilian-crest-desktop.png` (`1280×900`, `crest-fallback`, canon McCray `or/plain` arms, zero stick figure)
+- `p0-civilian-portrait-desktop.png` (`1280×900`, `approved-portrait` fallback inside engraved gold medallion)
+- `p0-knight-equipped-mobile.png` (`390×2050@2x`, stacked `Take off`, `overflowX=false`)
+- `p1-equipment-contact-sheet.png` (`1360×860`, labeled real thumbnails)
 
-## Offline Mailbox Watcher Checkpoint
-Installed at `~/.local/share/antigravity-mailbox/{watcher.py,test_watcher.py}` (stdlib-only Python 3, **not launched, no cron/launchd, no live polling, no model calls**). Verified `10/10` offline tests passing (pagination >400, cold-start max ID, no ETag, crash-safe ACK reconciliation, remote-STOP refusal, code-block rejection, `flock` exit 75, local `STOP` <5s, backoff/fail-closed, low-disk guard, zero model/http imports).
+## #46 / #54 RC Merge Note
+`figures-54` (`9087c05`) explicitly leaves `paperdoll.js` and `wardrobe-ui.js` to Gravity. When building the RC (`f06a1c5 + #51 + #46 + #54 + #57`), take Gravity's `paperdoll.js` and `wardrobe-ui.js` (and `tests/paperdoll-layers.test.js`, `scripts/validate-asset-compatibility.mjs`, `tests/asset-compatibility.test.js`) cleanly — `K2D`, `isKnightLook`, and `drawFigure` match `#46`'s contract with zero procedural stick figures anywhere. Note: `server.js` continues to serve `/knight/2d/*` when `IRON_OATH_APPROVED_KNIGHT_2D=1` (unchanged by Gravity).

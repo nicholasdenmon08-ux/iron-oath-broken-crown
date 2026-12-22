@@ -1,29 +1,43 @@
-// Illustrated layered 2D inventory and equipment (v0.40 Phase II, workstream C; refined by Gravity).
+// Illustrated wardrobe and equipment (v0.40 Phase II; P0 stick-figure removal by Gravity).
 // Styled in antique gold, steel, and dark leather for compact flyout presentation.
-// Authoritative rule: the committed figure only changes after the server confirms (GET /wardrobe again).
-// Selecting an unworn item shows an explicit "Preview only" state until worn or cleared.
-// Dev animation controls are hidden from normal player presentation (opt-in via {showDevAnims: true}).
+// Renders ONLY:
+//   - Approved Delmont knight 2D sprites (#46: body + runtime heraldic tabard + independent sword/shield overlays)
+//     when the authoritative look is a knight (plate, or mail with a helm).
+//   - Approved character portrait image (when provided).
+//   - Honest antique-gold heraldic crest medallion otherwise (never a stick figure, never a fake knight).
+// Authoritative rule: committed appearance only changes after POST /wardrobe + GET /wardrobe succeed.
 import {h, chip, stateBox, ensureStyles} from './ui-kit.js';
-import {drawFigure, FRAME, ANIMS, DEV_ART, LAYER_SPEC, classifyAppearanceLayers} from './paperdoll.js';
+import {
+  drawFigure,
+  isKnightLook,
+  loadKnight2DFromBase,
+  classifyAppearanceLayers,
+  K2D,
+} from './paperdoll.js';
 
 const css = `
-.ioWardrobe{display:grid;grid-template-columns:minmax(224px,284px) 1fr;gap:14px;color:#ede1c8;background:linear-gradient(160deg,#1f1a15 0%,#15120f 100%);border:1px solid #8a6f3d;border-radius:10px;padding:12px;box-shadow:inset 0 1px 0 rgba(232,199,122,.22),0 10px 28px rgba(0,0,0,.45)}
-.ioWStage{position:relative;background:radial-gradient(ellipse at 50% 34%,#443829 0%,#221d17 58%,#14110e 100%);border:1px solid #9d8048;border-radius:9px;padding:12px 10px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:inset 0 0 22px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,228,164,.2)}
-.ioWStage canvas{width:100%;max-width:236px;image-rendering:auto;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
-.ioWBadge{font:600 .7rem/1.2 Georgia,serif;letter-spacing:.08em;text-transform:uppercase;padding:3px 9px;border-radius:999px;border:1px solid #b89143;background:rgba(46,35,20,.9);color:#f3d893}
-.ioWBadge.preview{border-color:#e0b557;background:rgba(82,56,18,.95);color:#fff2cc}
-.ioWAnims{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
-.ioWAnims button{font-size:.74rem;padding:3px 8px;min-height:auto;background:#26201a;color:#d9c7a3;border:1px solid #6b593c;border-radius:4px;cursor:pointer}
-.ioWAnims button.on{border-color:#d4a93a;color:#fff6e3;background:#3a2f20}
-.ioWDev{margin:0;font-size:.71rem;line-height:1.3;color:#b8a584;text-align:center}
-.ioWSummary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:0 0 8px;padding:6px 9px;background:rgba(28,23,18,.8);border:1px solid #594a33;border-radius:7px;font-size:.82rem;color:#d8c6a5}
+.ioWardrobe{display:grid;grid-template-columns:minmax(244px,304px) 1fr;gap:14px;color:#ede1c8;background:linear-gradient(160deg,#1f1a15 0%,#14110e 100%);border:1px solid #8a6f3d;border-radius:10px;padding:12px;box-shadow:inset 0 1px 0 rgba(232,199,122,.22),0 10px 28px rgba(0,0,0,.45)}
+.ioWStage{position:relative;background:radial-gradient(ellipse at 50% 34%,#493c2b 0%,#221d17 56%,#120f0c 100%);border:1px solid #a08249;border-radius:9px;padding:12px 10px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:inset 0 0 26px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,228,164,.22)}
+.ioWStage canvas{width:100%;max-width:252px;height:auto;image-rendering:auto;filter:drop-shadow(0 8px 14px rgba(0,0,0,.5))}
+.ioWBadge{font:600 .69rem/1.2 Georgia,serif;letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:999px;border:1px solid #b89143;background:rgba(44,34,20,.92);color:#f3d893;text-align:center}
+.ioWBadge.preview{border-color:#e5b957;background:rgba(88,60,18,.96);color:#fff4d0}
+.ioWViews{display:flex;gap:5px;justify-content:center}
+.ioWViews button{font:600 .72rem/1 Georgia,serif;padding:5px 10px;min-height:auto;background:#241e18;color:#d9c7a3;border:1px solid #6b593c;border-radius:5px;cursor:pointer}
+.ioWViews button.on{border-color:#e0b557;color:#fff6e3;background:linear-gradient(180deg,#3f3222,#292116)}
+.ioWLayerNote{margin:0;font-size:.71rem;line-height:1.35;color:#c2ae89;text-align:center}
+.ioWLayerTags{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.ioWTag{font-size:.66rem;padding:2px 7px;border-radius:999px;border:1px solid #69573b;background:rgba(28,23,18,.88);color:#d7c5a1}
+.ioWTag.live{border-color:#7ea16b;color:#cce8bd}
+.ioWTag.fused{border-color:#8a6b3e;color:#ebd199}
+.ioWSummary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:0 0 8px;padding:6px 9px;background:rgba(28,23,18,.82);border:1px solid #594a33;border-radius:7px;font-size:.82rem;color:#d8c6a5}
 .ioWSummary b{color:#f0d48a;font-weight:600}
-.ioWSlots{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;margin-bottom:10px}
-.ioWSlot{border:1px dashed #69573b;border-radius:7px;padding:6px 8px;min-height:46px;background:linear-gradient(180deg,#221d18,#191511);font-size:.8rem;transition:border-color .15s,background .15s}
-.ioWSlot small{display:block;color:#b89c6a;text-transform:uppercase;letter-spacing:.06em;font-size:.63rem;font-weight:600}
+.ioWSlots{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;margin-bottom:10px}
+.ioWSlot{border:1px dashed #69573b;border-radius:7px;padding:6px 8px;min-height:48px;background:linear-gradient(180deg,#221d18,#191511);font-size:.8rem;transition:border-color .15s,background .15s}
+.ioWSlot small{display:block;color:#b89c6a;text-transform:uppercase;letter-spacing:.06em;font-size:.62rem;font-weight:600}
+.ioWSlot .name{display:block;color:#f1e4ca;line-height:1.25;margin-top:1px}
 .ioWSlot.filled{border-style:solid;border-color:#9e814b;box-shadow:inset 0 1px 0 rgba(235,204,132,.16)}
 .ioWSlot.drop{border-color:#e5b95c;background:#33281a}
-.ioWSlot button{margin-top:4px;font-size:.71rem;padding:2px 7px;min-height:auto;background:#261f18;color:#e0c078;border:1px solid #6e5b3d;border-radius:4px;cursor:pointer}
+.ioWSlot button{display:block;width:fit-content;margin-top:6px;font-size:.7rem;padding:2px 8px;min-height:auto;background:#261f18;color:#e0c078;border:1px solid #6e5b3d;border-radius:4px;cursor:pointer}
 .ioWTabs{display:flex;gap:6px;margin:4px 0 8px}
 .ioWTabs button{background:#241e18;color:#d9c7a3;border:1px solid #635238;border-radius:6px;padding:6px 12px;min-height:auto;cursor:pointer;font-family:Georgia,serif}
 .ioWTabs button.on{border-color:#d4a93a;color:#fff6e3;background:linear-gradient(180deg,#3d3121,#2a2217)}
@@ -40,32 +54,55 @@ const css = `
 .ioWDetail .why{color:#f2b6a6;font-size:.84rem}
 .ioWCmp{font-size:.83rem;color:#d6c5a3}.ioWCmp b.up{color:#a1d89c}.ioWCmp b.down{color:#f2a591}
 .ioWStage button:focus-visible,.ioWSlot button:focus-visible,.ioWTabs button:focus-visible,.ioWItem:focus-visible,.ioWDetail button:focus-visible{outline:2px solid #f0c969;outline-offset:2px}
-@media (max-width:899px){.ioWardrobe{grid-template-columns:1fr;padding:10px;gap:10px}.ioWStage canvas{max-width:184px}.ioWSlots{grid-template-columns:repeat(2,minmax(0,1fr))}.ioWGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:899px){.ioWardrobe{grid-template-columns:1fr;padding:10px;gap:10px}.ioWStage canvas{max-width:210px}.ioWSlots{grid-template-columns:repeat(2,minmax(0,1fr))}.ioWGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.ioWSlot,.ioWItem{transition:none}}`;
 
-export async function mountWardrobe(host, {api, onChanged, showDevAnims = false, assetLayers} = {}) {
+const VIEW_OPTS = [['front', 'Front'], ['3q', '3/4'], ['side', 'Side']];
+
+export async function mountWardrobe(host, {api, onChanged, knightKit = null, knightBaseUrl = null, portraitUrl = null, assetLayers = null, showDevAnims = false} = {}) {
   ensureStyles();
   if (!document.getElementById('ioWardrobeCss')) document.head.append(h('style', {id: 'ioWardrobeCss', text: css}));
   const call = api ?? window.api;
   host.replaceChildren(stateBox('loading', 'Opening your chests…'));
-  let data, anim = 'idle', tab = 'owned', selected = null, preview = null, raf = 0, t0 = performance.now();
-  const canvas = h('canvas', {width: FRAME.w * 2, height: FRAME.h * 2, role: 'img', 'aria-label': 'Your character'});
+
+  let activeKit = knightKit ?? (K2D.ok ? K2D.kit : null);
+  let portraitImg = null;
+  let data, view = '3q', tab = 'owned', selected = null, preview = null, lastDrawn = {kind: 'crest-fallback'};
+
+  if (!activeKit && knightBaseUrl) {
+    const res = await loadKnight2DFromBase(knightBaseUrl, {verifyHashes: true});
+    if (res.ok) activeKit = res.kit;
+  }
+  if (portraitUrl && typeof Image === 'function') {
+    portraitImg = await new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = portraitUrl;
+    });
+  }
+
+  const canvas = h('canvas', {width: 280, height: 340, role: 'img', 'aria-label': 'Your character appearance'});
   const ctx = canvas.getContext('2d');
-  const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const loop = now => {
-    if (!canvas.isConnected) { cancelAnimationFrame(raf); return; }
+
+  function paintStage() {
     const ap = preview ?? data?.appearance;
-    if (ap) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const effectiveAnim = (!showDevAnims && ap.worn?.mount && anim === 'idle') ? 'mounted' : anim;
-      const n = ANIMS[effectiveAnim] ?? ANIMS.idle;
-      const t = reducedMotion() ? 0 : ((now - t0) / (n * 110)) % 1;
-      drawFigure(ctx, ap, {anim: effectiveAnim, t, x: canvas.width / 2, y: effectiveAnim === 'mounted' ? 240 : 236, scale: 2});
-    }
-    raf = requestAnimationFrame(loop);
-  };
+    if (!ap) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const useKnight = !!activeKit && isKnightLook(ap);
+    lastDrawn = drawFigure(ctx, ap, {
+      anim: 'idle',
+      t: 0,
+      x: canvas.width / 2,
+      y: useKnight ? 318 : 276,
+      scale: useKnight ? 2.8 : 2.1,
+      view,
+      knightKit: activeKit,
+      portrait: portraitImg,
+    });
+  }
+
   const lookWith = item => {
-    // Client-side preview only; never alters committed appearance until POST /wardrobe + GET /wardrobe succeed.
     if (!item || !data) return null;
     const ap = structuredClone(data.appearance), t = data.catalogue.find(c => c.type === item.type);
     if (!t) return null;
@@ -73,13 +110,14 @@ export async function mountWardrobe(host, {api, onChanged, showDevAnims = false,
     if (t.hands === 2) delete ap.worn.off;
     return ap;
   };
+
   async function load() {
     try { data = await call('/wardrobe'); } catch (e) { host.replaceChildren(stateBox('error', e.message, load)); return; }
-    if (!showDevAnims) anim = 'idle';
     preview = null;
     selected = null;
     render();
   }
+
   async function act(body, label) {
     const status = host.querySelector('.ioWStatus');
     try {
@@ -94,8 +132,9 @@ export async function mountWardrobe(host, {api, onChanged, showDevAnims = false,
       if (status) status.textContent = e.message;
     }
   }
+
   function cmp(item) {
-    const slot = item.slot, cur = data.owned.find(o => o.worn && o.slot === slot);
+    const cur = data.owned.find(o => o.worn && o.slot === item.slot);
     if (!cur || cur.id === item.id) return null;
     const d = (a, b, inv) => {
       const x = Math.round((a - b) * 10) / 10;
@@ -103,6 +142,7 @@ export async function mountWardrobe(host, {api, onChanged, showDevAnims = false,
     };
     return h('p', {class: 'ioWCmp'}, 'Compared with your ' + cur.name + ': protection ', d(item.protection, cur.protection), ', weight ', d(item.weight, cur.weight, true));
   }
+
   function onKeyDown(e) {
     if (e.key === 'Escape' && (selected || preview)) {
       selected = null;
@@ -113,25 +153,41 @@ export async function mountWardrobe(host, {api, onChanged, showDevAnims = false,
   host.addEventListener('keydown', onKeyDown);
 
   function render() {
-    const a = data.appearance;
-    const layerAudit = classifyAppearanceLayers(a, {assetLayers});
+    paintStage();
+    const ap = preview ?? data.appearance;
+    const knightShown = lastDrawn.kind === 'approved-knight';
+    const layerAudit = classifyAppearanceLayers(ap, {assetLayers, knightActive: knightShown});
     const fusedBlocked = Object.values(layerAudit).filter(x => x.mode === 'fused-blocked').length;
-    const animControls = showDevAnims
-      ? h('div', {class: 'ioWAnims', role: 'group', 'aria-label': 'Developer pose controls'},
-          ['idle', 'walk', 'run', 'talk', 'work', 'gesture', 'draw', 'attack', 'block', ...(a.worn?.mount ? ['mounted'] : [])].map(n =>
-            h('button', {type: 'button', class: n === anim ? 'on' : '', 'aria-pressed': String(n === anim), onclick: () => { anim = n; t0 = performance.now(); render(); }, text: n})))
-      : null;
+
     const stageBadge = h('span', {
       class: 'ioWBadge' + (preview ? ' preview' : ''),
       text: preview ? 'Preview only — not equipped' : 'Equipped appearance',
     });
+
+    const viewBtns = knightShown
+      ? h('div', {class: 'ioWViews', role: 'group', 'aria-label': 'Knight viewing angle'}, VIEW_OPTS.map(([k, label]) =>
+          h('button', {type: 'button', class: view === k ? 'on' : '', 'aria-pressed': String(view === k), onclick: () => { view = k; render(); }, text: label})))
+      : null;
+
+    const tags = knightShown
+      ? h('div', {class: 'ioWLayerTags'},
+          h('span', {class: 'ioWTag live', text: lastDrawn.sword ? 'Sword layer: ON' : 'Sword layer: OFF'}),
+          h('span', {class: 'ioWTag live', text: lastDrawn.shield ? 'Shield layer: ON' : 'Shield layer: OFF'}),
+          h('span', {class: 'ioWTag fused', text: 'Body/helm: fused'}))
+      : null;
+
+    const captionText = knightShown
+      ? `Approved Delmont knight · house arms on tabard · sword & shield toggle independently; body/helm are fused${fusedBlocked ? ` (${fusedBlocked} blocked)` : ''}.`
+      : lastDrawn.kind === 'approved-portrait'
+        ? 'Approved portrait fallback · no modular civilian wardrobe layers yet; all equipped items remain tracked authoritatively.'
+        : 'Heraldic crest fallback · approved Delmont knight appears in plate or mail + helm; no stick-figure placeholder used.';
+
     const clearPreviewBtn = preview
       ? h('button', {type: 'button', class: 'ioBtn', onclick: () => { preview = null; selected = null; render(); }, text: 'Clear preview'})
       : null;
-    const devNote = DEV_ART
-      ? h('p', {class: 'ioWDev', text: `Layered 2D dev art · ${Object.keys(LAYER_SPEC).length} independent slots${fusedBlocked ? ` · ${fusedBlocked} fused blocked` : ''} · finished modular art pending approval.`})
-      : null;
-    const stage = h('div', {class: 'ioWStage'}, stageBadge, canvas, clearPreviewBtn, animControls, devNote);
+
+    const stage = h('div', {class: 'ioWStage', 'data-art-kind': lastDrawn.kind, 'data-show-dev-anims': String(showDevAnims)},
+      stageBadge, canvas, viewBtns, tags, clearPreviewBtn, h('p', {class: 'ioWLayerNote', text: captionText}));
     stage.addEventListener('dragover', e => e.preventDefault());
     stage.addEventListener('drop', e => { e.preventDefault(); const id = e.dataTransfer.getData('text/item'); if (id) act({action: 'wear', item: id}, 'Putting it on'); });
 
@@ -139,7 +195,7 @@ export async function mountWardrobe(host, {api, onChanged, showDevAnims = false,
       const item = data.owned.find(o => o.id === s.item);
       const box = h('div', {class: 'ioWSlot' + (item ? ' filled' : ''), 'data-slot': s.slot},
         h('small', {text: s.label}),
-        item ? item.name : h('span', {style: {color: '#88795f'}, text: 'empty'}),
+        item ? h('span', {class: 'name', text: item.name}) : h('span', {class: 'name', style: {color: '#88795f'}, text: 'empty'}),
         item ? h('button', {type: 'button', onclick: () => act({action: 'remove', slot: s.slot}, 'Taking off ' + item.name), text: 'Take off'}) : null);
       box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drop'); });
       box.addEventListener('dragleave', () => box.classList.remove('drop'));
@@ -168,6 +224,7 @@ export async function mountWardrobe(host, {api, onChanged, showDevAnims = false,
     let detail = null;
     if (selected) {
       const it = selected, row = h('div', {class: 'row'});
+      const isFusedNote = knightShown && layerAudit[it.slot]?.mode === 'fused-read-only';
       if (it.market) {
         const why = !data.market ? 'You must be at a market, not on the road' : data.gold < it.price ? 'You have ' + data.gold + ' gold' : null;
         row.append(h('button', {type: 'button', class: 'ioBtn primary', disabled: why || null, onclick: () => act({action: 'buy', type: it.type}, 'Buying ' + it.name), text: 'Buy for ' + it.price + ' gold'}));
@@ -181,7 +238,7 @@ export async function mountWardrobe(host, {api, onChanged, showDevAnims = false,
       row.append(h('button', {type: 'button', class: 'ioBtn', onclick: () => { selected = null; preview = null; render(); }, text: 'Close'}));
       detail = h('div', {class: 'ioWDetail', role: 'region', 'aria-label': it.name + ' details'},
         h('strong', {text: it.name}),
-        h('p', {class: 'ioNote', text: 'Protection ' + it.protection + ' · weight ' + it.weight + (it.hands === 2 ? ' · needs both hands' : '') + (it.heraldic ? ' · bears your arms' : '') + (preview ? ' · preview only (not saved)' : '')}),
+        h('p', {class: 'ioNote', text: 'Protection ' + it.protection + ' · weight ' + it.weight + (it.hands === 2 ? ' · needs both hands' : '') + (it.heraldic ? ' · bears your arms' : '') + (preview ? ' · preview only (not saved)' : '') + (isFusedNote ? ' · fused on knight sprite (tracked authoritatively)' : '')}),
         cmp(it),
         row);
     }
@@ -191,8 +248,8 @@ export async function mountWardrobe(host, {api, onChanged, showDevAnims = false,
       h('span', {}, 'Treasury ', h('b', {text: data.gold + ' gold'})));
     const side = h('div', {}, summary, slots, tabs, grid, detail, h('p', {class: 'ioWStatus ioNote', 'aria-live': 'polite'}));
     host.replaceChildren(h('div', {class: 'ioWardrobe'}, stage, side));
-    if (!raf || !canvas.isConnected) raf = requestAnimationFrame(loop);
   }
+
   await load();
-  return {reload: load, destroy: () => { cancelAnimationFrame(raf); host.removeEventListener('keydown', onKeyDown); }};
+  return {reload: load, destroy: () => { host.removeEventListener('keydown', onKeyDown); }};
 }

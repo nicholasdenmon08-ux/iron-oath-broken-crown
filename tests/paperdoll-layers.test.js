@@ -1,23 +1,27 @@
-// Layered 2D paper-doll & wardrobe UI contract tests (Gravity).
+// Approved-art & zero-stick-figure wardrobe contract tests (Gravity).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {SLOTS, WARDROBE} from '../apparel.js';
 import {
   DEV_ART,
+  NO_STICK_FIGURES,
   FRAME,
   ANIMS,
   LAYER_ORDER,
   LAYER_SPEC,
+  KNIGHT46_LAYER_MAP,
+  isKnightLook,
   classifyAppearanceLayers,
   pose,
   drawFigure,
-  drawFigureProcedural,
+  drawCrestFallback,
+  drawKnightSprite2D,
 } from '../paperdoll.js';
 
 function mockCtx() {
   const ops = [];
-  const noop = name => (...args) => ops.push([name, args.length]);
+  const noop = name => (...args) => ops.push([name, ...args]);
   return {
     ops,
     save: noop('save'),
@@ -33,86 +37,105 @@ function mockCtx() {
     ellipse: noop('ellipse'),
     arc: noop('arc'),
     rect: noop('rect'),
-    roundRect: noop('roundRect'),
     fill: noop('fill'),
     stroke: noop('stroke'),
     clip: noop('clip'),
     fillRect: noop('fillRect'),
     strokeRect: noop('strokeRect'),
     clearRect: noop('clearRect'),
+    drawImage: noop('drawImage'),
   };
 }
 
-test('LAYER_SPEC covers every canonical apparel slot and every WARDROBE part id', () => {
-  assert.equal(DEV_ART, true);
+test('NO_STICK_FIGURES is true, DEV_ART is false, and LAYER_SPEC covers all 12 slots / 30 items', () => {
+  assert.equal(NO_STICK_FIGURES, true);
+  assert.equal(DEV_ART, false);
   assert.deepEqual(FRAME, {w: 96, h: 128});
   assert.deepEqual(Object.keys(LAYER_SPEC).sort(), [...SLOTS].sort());
   for (const [type, item] of Object.entries(WARDROBE)) {
     const spec = LAYER_SPEC[item.slot];
-    assert.ok(spec, `missing spec for ${type}`);
-    assert.ok(spec.parts.includes(item.look.part), `${type}: part ${item.look.part} not in LAYER_SPEC.${item.slot}.parts`);
-    assert.equal(spec.interchangeable, true);
-    assert.equal(spec.fused, false);
+    assert.ok(spec && spec.parts.includes(item.look.part), `${type} missing from LAYER_SPEC`);
   }
-  assert.ok(LAYER_ORDER.length >= 20);
-  assert.equal(new Set(LAYER_ORDER).size, LAYER_ORDER.length, 'no duplicate layer ids');
+  assert.equal(new Set(LAYER_ORDER).size, LAYER_ORDER.length);
+  assert.equal(KNIGHT46_LAYER_MAP.torso.layerMode, 'fused');
+  assert.equal(KNIGHT46_LAYER_MAP.main.layerMode, 'independent');
+  assert.equal(KNIGHT46_LAYER_MAP.off.layerMode, 'independent');
 });
 
-test('classifyAppearanceLayers refuses fused sheets claiming interchangeable slots', () => {
+test('isKnightLook requires plate, or mail with a helm; civilians stay non-knights', () => {
+  assert.equal(isKnightLook({worn: {torso: {part: 'plates', mat: 'steel'}}}), true);
+  assert.equal(isKnightLook({worn: {torso: {part: 'hauberk', mat: 'mail'}, head: {part: 'nasal', mat: 'steel'}}}), true);
+  assert.equal(isKnightLook({worn: {torso: {part: 'hauberk', mat: 'mail'}}}), false);
+  assert.equal(isKnightLook({worn: {torso: {part: 'tunic', mat: 'wool'}}}), false);
+  assert.equal(isKnightLook({worn: {}}), false);
+});
+
+test('classifyAppearanceLayers honestly labels fused knight body vs independent weapon/shield', () => {
   const ap = {
     worn: {
       head: {type: 'nasal_helm', name: 'Nasal helm', part: 'nasal', mat: 'steel'},
       torso: {type: 'coat_of_plates', name: 'Coat of plates', part: 'plates', mat: 'steel'},
       main: {type: 'arming_sword', name: 'Arming sword', part: 'sword', mat: 'steel'},
+      off: {type: 'heater_shield', name: 'Heater shield', part: 'heater', mat: 'wood'},
     },
   };
-  const audited = classifyAppearanceLayers(ap, {
-    assetLayers: {
-      head: {layerMode: 'fused', interchangeable: true},
-      torso: {layerMode: 'fused', interchangeable: false},
-      main: {layerMode: 'independent', transparent: true},
-      off: {layerMode: 'independent', transparent: false},
-    },
-  });
-  assert.equal(audited.head.mode, 'fused-blocked');
-  assert.equal(audited.head.interchangeable, false);
-  assert.equal(audited.torso.mode, 'fused-read-only');
-  assert.equal(audited.main.mode, 'independent-layer');
-  assert.equal(audited.main.interchangeable, true);
-  assert.equal(audited.off.mode, 'portrait-fallback');
-  assert.equal(audited.feet.mode, 'empty');
+  const active = classifyAppearanceLayers(ap, {knightActive: true});
+  assert.equal(active.head.mode, 'fused-read-only');
+  assert.equal(active.torso.mode, 'fused-read-only');
+  assert.equal(active.main.mode, 'independent-layer');
+  assert.equal(active.off.mode, 'independent-layer');
+
+  const blocked = classifyAppearanceLayers(ap, {assetLayers: {head: {layerMode: 'fused', interchangeable: true}}});
+  assert.equal(blocked.head.mode, 'fused-blocked');
+  assert.equal(blocked.head.interchangeable, false);
 });
 
-test('drawFigure renders all 30 canonical wardrobe items cleanly without throwing', () => {
-  assert.equal(typeof drawFigureProcedural, 'function');
-  const full = {
-    identity: {skin: [25, 40, 60], hair: [25, 40, 25], eyes: [30, 40, 25], beard: 1, hairStyle: 1, face: 1, jaw: 1},
-    body: {age: 68, stage: 'elder', build: 'broad', height: 1.02, stoop: 0.05},
-    dress: {cloth: '#2b4f8c', trim: '#d4a93a', fur: true},
-    heraldry: {colours: {field: '#2b4f8c', other: '#e8e4d8'}, division: 'chevron', charge: 'star'},
-    worn: {},
+test('drawFigure uses approved knight sprites for knights with equipped-only sword/shield, crest/portrait fallback otherwise', () => {
+  const fakeSheet = {width: 960, height: 1680};
+  const kit = {
+    spec: {frame: [160, 280], footY: 266, cols: 6, walkFrames: 6, rows: ['idle-front', 'idle-3q', 'idle-side', 'walk-front', 'walk-3q', 'walk-side']},
+    fw: 160,
+    fh: 280,
+    sheets: {body: fakeSheet, 'body-mask': fakeSheet, sword: fakeSheet, shield: fakeSheet, 'shield-mask': fakeSheet},
+    boxes: {body: {}, shield: {}},
+    cache: new Map([['body|none', fakeSheet], ['shield|none', fakeSheet]]),
+    doc: {createElement: () => ({width: 0, height: 0, getContext: () => mockCtx()})},
   };
-  for (const [type, item] of Object.entries(WARDROBE)) {
-    const ctx = mockCtx();
-    full.worn = {[item.slot]: {type, name: item.name, part: item.look.part, mat: item.look.mat, heraldic: !!item.heraldic, storied: type === 'arming_sword'}};
-    const anim = item.slot === 'mount' ? 'mounted' : 'idle';
-    drawFigure(ctx, full, {anim, t: 0.25, x: 48, y: 116, scale: 1});
-    assert.ok(ctx.ops.length > 25, `${type} produced draw ops`);
-  }
+  const ctx1 = mockCtx();
+  const r1 = drawFigure(ctx1, {worn: {torso: {part: 'plates', mat: 'steel'}, main: {part: 'sword', mat: 'steel'}, off: {part: 'heater', mat: 'wood', heraldic: false}}}, {knightKit: kit});
+  assert.equal(r1.kind, 'approved-knight');
+  assert.equal(r1.sword, true);
+  assert.equal(r1.shield, true);
+
+  const ctx2 = mockCtx();
+  const r2 = drawFigure(ctx2, {worn: {torso: {part: 'plates', mat: 'steel'}}}, {knightKit: kit});
+  assert.equal(r2.kind, 'approved-knight');
+  assert.equal(r2.sword, false);
+  assert.equal(r2.shield, false);
+
+  // Non-knight NEVER renders as knight even when kit is available!
+  const ctx3 = mockCtx();
+  const r3 = drawFigure(ctx3, {worn: {torso: {part: 'tunic', mat: 'wool'}}}, {knightKit: kit});
+  assert.equal(r3.kind, 'crest-fallback');
+
+  // Approved portrait fallback when provided for non-knight
+  const ctx4 = mockCtx();
+  const r4 = drawCrestFallback(ctx4, {worn: {}}, {portrait: {width: 320, height: 320}});
+  assert.equal(r4.kind, 'approved-portrait');
+
   for (const anim of Object.keys(ANIMS)) {
-    const p = pose(anim, 0.5, 'sword');
-    assert.equal(typeof p.bob, 'number');
+    assert.equal(typeof pose(anim, 0.5, 'sword').bob, 'number');
   }
 });
 
-test('wardrobe-ui hides dev animation controls by default and preserves #46 compatibility', () => {
+test('wardrobe-ui enforces no stick figures, truthful fused label, mobile slot button wrap, and authority', () => {
   const src = readFileSync(new URL('../wardrobe-ui.js', import.meta.url), 'utf8');
-  assert.match(src, /showDevAnims\s*=\s*false/);
   assert.match(src, /Preview only — not equipped/);
+  assert.match(src, /body\/helm are fused/);
+  assert.match(src, /no stick-figure placeholder/);
   assert.match(src, /aria-pressed/);
   assert.match(src, /Escape/);
-  assert.match(src, /prefers-reduced-motion/);
-  assert.match(src, /classifyAppearanceLayers/);
-  // Must remain strictly authoritative (POST /wardrobe then reload GET /wardrobe)
+  assert.match(src, /\.ioWSlot button\{display:block/);
   assert.match(src, /await call\('\/wardrobe', body\);\s*await load\(\)/);
+  assert.doesNotMatch(src, /drawFigureProcedural/);
 });
