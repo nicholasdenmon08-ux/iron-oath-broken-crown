@@ -478,11 +478,100 @@ async function localPlaces(api, s) {
   return placesCache.places;
 }
 const PRICES = {home: 60, farm: 120, shop: 180, estate: 400};
+const BASE_WEEKLY_REVENUE = {home: 1, farm: 8, shop: 12, estate: 20};
+const WORKSITE_RECIPES = {
+  farm: 'Open worksite (15 gold + 2 gold/week wage, eligible follower): 2 regional food → 6 personal provisions/week.',
+  estate: 'Open worksite (15 gold + 2 gold/week wage): 3 food → 8 provisions/week, or Sawmill craft (3 food → 5 wood/week to market).',
+  shop: 'Open worksite (15 gold + 2 gold/week wage): 2 food → 4 provisions/week, or Smithy craft (2 wood → 3 iron/week to market).',
+  home: 'Shelter & household base (no worksite production slot).',
+};
+export function propertyPreview(kind, s) {
+  const cost = PRICES[kind] ?? 0, gold = s?.actor?.gold ?? 0, r = s?.region ?? {}, cap = s?.life?.populationCapacity ?? null;
+  const baseWeekly = BASE_WEEKLY_REVENUE[kind] ?? 0, defaultTax = Math.floor(baseWeekly * 5 / 100);
+  return {
+    kind, cost, gold, shortfall: Math.max(0, cost - gold), affordable: gold >= cost,
+    weeklyBase: baseWeekly, weeklyNetAtDefaultTax: baseWeekly - defaultTax,
+    regionTreasury: typeof r.treasury === 'number' ? r.treasury : null,
+    workers: typeof cap?.workers === 'number' ? cap.workers : null,
+    recruitable: typeof cap?.recruitable === 'number' ? cap.recruitable : null,
+    worksiteNote: WORKSITE_RECIPES[kind] ?? '',
+  };
+}
+// Pure Steward's Briefing model computed strictly from authoritative /state fields (zero fabricated stats).
+export function stewardBriefing(s) {
+  const a = s?.actor ?? {}, r = s?.region ?? {}, cap = s?.life?.populationCapacity ?? null, pol = s?.politics ?? {};
+  const vassals = (pol.vassals ?? []).map(v => ({id: v.id, name: v.name ?? v.id, loyalty: v.loyalty ?? null, fiefdom: v.fiefdom ?? null}));
+  const localUnsworn = (pol.lords ?? []).filter(l => l.regionId === r.id && !l.swornTo && l.id !== a.id);
+  const activeCampaigns = (s?.campaigns ?? []).filter(c => ['active', 'besieging', 'organizing'].includes(c.status));
+  const pendingCount = (pol.requests ?? []).filter(x => x.to === a.id && x.status === 'pending').length;
+  const foodNet = typeof r.foodSupply === 'number' && typeof r.foodDemand === 'number' ? r.foodSupply - r.foodDemand : null;
+  const objectives = [];
+  if (pendingCount > 0) objectives.push({text: `${pendingCount} diplomatic request${pendingCount === 1 ? '' : 's'} await your answer.`, page: 'Fealty'});
+  if (localUnsworn.length > 0 && (a.age ?? 0) >= 18) objectives.push({text: `${localUnsworn.length} noble${localUnsworn.length === 1 ? '' : 's'} in ${r.name ?? 'your realm'} ${localUnsworn.length === 1 ? 'is' : 'are'} unsworn — seek oaths or patronage.`, page: 'Fealty'});
+  if ((a.age ?? 0) >= 18 && !(a.soldiers > 0)) objectives.push({text: 'Raise a levy to defend your estates and answer summons.', page: 'Military'});
+  if ((a.age ?? 0) >= 18) objectives.push({text: 'Review arms, heraldry & equipment weight in your Wardrobe.', page: 'Health & gear'});
+  if ((a.age ?? 0) >= 18 && !(s?.properties ?? []).length) objectives.push({text: 'Acquire land (farm, shop or estate) to establish weekly income & worksite output.', page: 'Campaigns'});
+  if (activeCampaigns.length > 0) objectives.push({text: `${activeCampaigns.length} active campaign${activeCampaigns.length === 1 ? '' : 's'} in ${r.name ?? 'your realm'}.`, page: 'Campaigns'});
+  const metrics = [
+    r.name ? {label: 'Seat / Region', value: r.name} : null,
+    typeof r.treasury === 'number' ? {label: 'Regional Treasury', value: `${r.treasury}g`} : null,
+    typeof cap?.workers === 'number' ? {label: 'Workforce / Recruitable', value: `${cap.workers} / ${cap.recruitable ?? 0}`} : null,
+    foodNet != null ? {label: 'Food Reserve (Net/day)', value: `${r.foodSupply} (${foodNet >= 0 ? '+' : ''}${foodNet})`} : null,
+    typeof r.loyalty === 'number' ? {label: 'Loyalty / Unrest', value: `${r.loyalty} / ${r.unrest ?? 0}`} : null,
+    typeof r.tax === 'number' ? {label: 'Tax Rate', value: `${r.tax}%`} : null,
+    {label: 'Turns Left Today', value: `${turnsLeft(s)} / 3`},
+  ].filter(Boolean);
+  return {metrics, vassals, localUnsworn, activeCampaigns, pendingCount, objectives};
+}
+function stewardBriefingCard(ctx, overview) {
+  const {s, el, navigate} = ctx, b = stewardBriefing(s);
+  const box = el('div', '', overview); box.className = 'ioCard ioBriefing';
+  const h = el('h3', `Steward\u2019s Briefing \u2014 ${s.region?.name ?? 'The Realm'} (Day ${s.day ?? 0})`, box); h.className = 'ioHeading';
+  const grid = el('dl', '', box); grid.className = 'ioBriefGrid';
+  for (const m of b.metrics) { el('dt', m.label, grid); el('dd', m.value, grid); }
+  if (b.vassals.length) {
+    el('p', 'Sworn vassals: ' + b.vassals.map(v => `${v.name}${v.fiefdom ? ` (${v.fiefdom})` : ''}${v.loyalty != null ? ` \u00b7 loyalty ${v.loyalty}` : ''}`).join(' · '), box).className = 'ioNote';
+  }
+  if (b.localUnsworn.length) {
+    el('p', `Unsworn nobles in ${s.region?.name ?? 'your region'}: ` + b.localUnsworn.slice(0, 6).map(l => `${l.name}${l.fiefdom ? ` (${l.fiefdom})` : ''}`).join(' · '), box).className = 'ioNote';
+  }
+  if (b.activeCampaigns.length) {
+    el('p', 'Active realm movements: ' + b.activeCampaigns.map(c => `${PRETTY(c.type)} (${c.status})`).join(' · '), box).className = 'ioNote';
+  }
+  if (b.objectives.length) {
+    const sub = el('p', 'Realm objectives', box); sub.className = 'ioNote'; sub.style.fontWeight = '600';
+    for (const o of b.objectives) {
+      const btn = el('button', o.text + ' →', box); btn.className = 'ioStep'; btn.onclick = () => navigate(o.page);
+    }
+  }
+}
+function fealtyLordLabels(ctx, section) {
+  const {s, el} = ctx, pol = s.politics ?? {};
+  const byId = new Map((pol.lords ?? []).map(l => [l.id, l]));
+  const regions = new Map((s.regions ?? []).map(r => [r.id, r.name]));
+  const sel = section.querySelector('select');
+  if (sel) for (const o of sel.options) {
+    const info = byId.get(o.value); if (!info) continue;
+    const parts = [info.name];
+    if (info.fiefdom) parts.push(info.fiefdom);
+    if (info.regionId) parts.push(info.regionId === s.region?.id ? 'here' : (regions.get(info.regionId) ?? info.regionId));
+    parts.push(info.swornTo === s.actor.id ? `sworn to you · loyalty ${info.loyalty ?? '?'}` : info.swornTo ? 'sworn' : 'unsworn');
+    o.textContent = parts.join(' — ');
+  }
+  const localUnsworn = (pol.lords ?? []).filter(l => l.regionId === s.region?.id && !l.swornTo);
+  if (localUnsworn.length || (pol.vassals ?? []).length) {
+    const box = el('div', '', section); box.className = 'ioCard ioFealtyMap';
+    const h = el('h3', `Allegiance in ${s.region?.name ?? 'your region'}`, box); h.className = 'ioHeading';
+    if ((pol.vassals ?? []).length) el('p', 'Sworn to you: ' + pol.vassals.map(v => `${v.name}${v.fiefdom ? ` (${v.fiefdom})` : ''} · loyalty ${v.loyalty ?? '?'}`).join(' · '), box).className = 'ioNote';
+    if (localUnsworn.length) el('p', 'Unsworn local nobles: ' + localUnsworn.slice(0, 8).map(l => `${l.name}${l.fiefdom ? ` (${l.fiefdom})` : ''}`).join(' · '), box).className = 'ioNote';
+    section.querySelector('.pageHero')?.after(box);
+  }
+}
 function propertyControls(ctx, section) {
   const {s, api} = ctx, c = controls(ctx);
   if ((s.actor.age ?? 0) < 18) return;
   const box = c.el('div', '', section); box.className = 'ioCard';
-  c.heading(box, 'Buy property');
+  c.heading(box, 'Buy property & build income');
   c.note(box, 'Choose a village or holding in ' + (s.region?.name ?? 'your region') + '. Homes 60, farms 120, shops 180, estates 400 gold. You can also buy from the map: tap a settlement.');
   const place = c.select(box, [['', 'Find property for sale…']]);
   place.onfocus = place.onpointerdown = async () => {
@@ -494,12 +583,15 @@ function propertyControls(ctx, section) {
   // what you cannot afford is shown as unavailable, with the shortfall, instead of failing after the press
   const gold = s.actor.gold ?? 0, short = k => Math.max(0, PRICES[k] - gold);
   const kind = c.select(box, Object.entries(PRICES).map(([k, v]) => [k, PRETTY(k) + ' — ' + v + ' gold' + (short(k) ? ' (you need ' + short(k) + ' more)' : '')]));
+  const preview = c.note(box, ''); preview.classList.add('ioPropPreview');
   const why = c.note(box, ''); why.classList.add('ioWhy');
   const buy = c.button(box, 'Buy selected property', () => { if (!place.value) throw Error('Choose a place first.'); return api('/property', {action: 'buy', place: place.value, kind: kind.value}); });
   const sync = () => {
     const sold = (place.selectedOptions[0]?.dataset.sold ?? '').split(' ');
     for (const o of kind.options) o.disabled = sold.includes(o.value) || short(o.value) > 0;
     if (kind.selectedOptions[0]?.disabled) kind.value = [...kind.options].find(o => !o.disabled)?.value ?? kind.value;
+    const p = propertyPreview(kind.value, s);
+    preview.textContent = `Preview — Cost: ${p.cost}g (you have ${p.gold}g${p.regionTreasury != null ? `, region treasury ${p.regionTreasury}g` : ''}${p.workers != null ? `, workforce ${p.workers} / ${p.recruitable} recruitable` : ''}). Base income: +${p.weeklyBase}g/week (${p.weeklyNetAtDefaultTax}g net at 5% tax). ${p.worksiteNote}`;
     const reason = !place.value ? 'Choose a place first: open the list to see what is for sale.' : sold.includes(kind.value) ? 'That kind of property is already sold here.' : short(kind.value) ? 'You have ' + gold + ' gold; a ' + kind.value + ' costs ' + PRICES[kind.value] + '. Earn gold at the Market or through Professions and missions.' : '';
     if (buy) { buy.disabled = !!reason; buy.title = reason; }
     why.textContent = reason; why.hidden = !reason;
@@ -763,7 +855,7 @@ function mountWardrobePage(ctx, section) {
   if (!section) return;
   const host = document.createElement('div'); host.className = 'ioWardrobeHost';
   section.querySelector('.pageHero')?.after(host) ?? section.prepend(host);
-  const start = () => import('/wardrobe-ui.js?v=2').then(m => m.mountWardrobe(host, {api: ctx.rawApi})).catch(e => { host.textContent = 'The wardrobe could not load (' + e.message + ').'; });
+  const start = () => import('/wardrobe-ui.js?v=3').then(m => m.mountWardrobe(host, {api: ctx.rawApi})).catch(e => { host.textContent = 'The wardrobe could not load (' + e.message + ').'; });
   setTimeout(() => {
     if (!section.isConnected) return;
     if (!section.hidden) { start(); return; }
@@ -1031,7 +1123,11 @@ const UX21_CSS = `.ioTownTravelling .ioTownStage,.ioTownTravelling .ioTownPanel,
 .ioRerouteBanner{border-color:var(--io-gold,#d6b15e);margin:.5rem 0}.ioRerouteBanner .ioRow{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.4rem}
 .ioTripCan{margin-top:.6rem}.ioTripCan summary{cursor:pointer;font-weight:600}.ioTripCanList{list-style:none;padding:0;margin:.4rem 0;display:grid;gap:.35rem}.ioTripCanList button{width:100%;text-align:left}.ioCannot .ioWhy{margin:.15rem 0 0;font-size:.85em}
 .ioTripActs{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-start}.ioTripOffer{flex:1 1 15rem;min-width:0}.ioTripOffer>button{width:100%}.ioTripOffer .ioNote{margin:.3rem 0 0;font-size:.9em}.ioTripOutcome{margin:.6rem 0}
-.ioTownTravelling .ioTownHead>h3,.ioTownTravelling .ioCinematic,.ioTownTravelling .ioTownContext{display:none!important}`;
+.ioTownTravelling .ioTownHead>h3,.ioTownTravelling .ioCinematic,.ioTownTravelling .ioTownContext{display:none!important}
+.ioBriefGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr));gap:.45rem .8rem;margin:.5rem 0}
+.ioBriefGrid dt{font-size:.78rem;color:#b9ab8e;text-transform:uppercase;letter-spacing:.05em}
+.ioBriefGrid dd{margin:0;font-weight:600;color:#f1e6cf}
+.ioPropPreview{background:rgba(207,174,107,.08);border-left:3px solid #a07a45;padding:.45rem .7rem;border-radius:0 6px 6px 0}`;
 export function enhance(ctx) {
   const {main, s, el, navigate} = ctx;
   if (!s?.actor) return;
@@ -1041,6 +1137,7 @@ export function enhance(ctx) {
   // Guide on the Overview page.
   const overview = sectionOf(main, 'Overview');
   if (overview) {
+    stewardBriefingCard(wrapped, overview);
     consequenceCard(ctx, overview);
     absenceCard(wrapped, overview);
     const box = el('div', '', overview); box.className = 'ioCard ioGuide';
@@ -1050,6 +1147,7 @@ export function enhance(ctx) {
       else el('p', step.text, box).className = 'ioNote';
     }
   }
+  const fealtyPage = sectionOf(main, 'Fealty'); if (fealtyPage) fealtyLordLabels(wrapped, fealtyPage);
   const military = sectionOf(main, 'Military'); if (military) { readableArmy(s, military); militaryControls(wrapped, military); }
   const market = sectionOf(main, 'Market'); if (market) { marketCards(wrapped, market); productionControls(wrapped, market); }
   const trading = sectionOf(main, 'Trading houses') ?? market; if (trading) commerceControls(wrapped, trading);
