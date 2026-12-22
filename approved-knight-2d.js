@@ -17,7 +17,11 @@ import {createHash} from 'node:crypto';
 import {KNIGHT2D_RECORD} from './gameplay-core/asset-records.js';
 
 export const KNIGHT2D_KILL = ['0', 'off', 'false', 'no'];
-export const knight2dEnabled = (env = process.env) => !KNIGHT2D_KILL.includes(String(env?.IRON_OATH_APPROVED_KNIGHT_2D ?? '').trim().toLowerCase());
+const flagOn = v => !KNIGHT2D_KILL.includes(String(v ?? '').trim().toLowerCase());
+export const knight2dEnabled = (env = process.env) => flagOn(env?.IRON_OATH_APPROVED_KNIGHT_2D);
+// Lane #54 slot: no stick figures (figure-art.js reads `noStickFigures` from the status probe). rc-58: default ON, =0 kills it.
+// It does not need the knight sprites: without them knights and everyone else draw an honest marker/portrait.
+export const noStickFiguresEnabled = (env = process.env) => flagOn(env?.IRON_OATH_NO_STICK_FIGURES);
 export const KNIGHT2D_DEFAULT_DIR = fileURLToPath(new URL('./assets/knight-2d/', import.meta.url));
 export const knight2dDir = (env = process.env) => env?.APPROVED_KNIGHT_2D_DIR || KNIGHT2D_DEFAULT_DIR;
 const read0 = p => (existsSync(p) ? readFileSync(p) : null);
@@ -39,12 +43,14 @@ export const knight2dReady = (env = process.env, o) => !!knight2dAsset('knight-s
 export function knight2dRoute(req, res, {json, env = process.env}) {
   const path = (req.url ?? '').split('?')[0], status = path === '/knight/2d/status.json', m = /^\/knight\/2d\/([a-z-]+\.(?:png|json))$/.exec(path);
   const core = path === '/gameplay-core/knight-core.js';
-  if (!m && !status && !(core && knight2dEnabled(env))) return false;
+  const any = knight2dEnabled(env) || noStickFiguresEnabled(env);
+  if (!m && !status && !(core && any)) return false;
   if (req.method !== 'GET') { json(res, 405, {error: 'Method not allowed'}); return true; }
   if (core) { res.writeHead(200, {'Content-Type': 'text/javascript; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache'}); res.end(readFileSync(new URL('./gameplay-core/knight-core.js', import.meta.url))); return true; }
-  if (!knight2dEnabled(env)) { json(res, 404, {error: 'Not found'}); return true; } // killed: indistinguishable from no route
-  // status says enabled only when every pinned file is servable, so a client never starts loading a kit that cannot load
-  if (status) { if (!knight2dReady(env)) { json(res, 404, {error: 'Not found'}); return true; } json(res, 200, {enabled: true, ok: true}); return true; }
+  if (status) { if (!any) { json(res, 404, {error: 'Not found'}); return true; } // both killed: indistinguishable from no route
+    // enabled (the knight art) only when every pinned file is servable, so paperdoll.js never starts loading a kit that cannot load
+    const on = knight2dEnabled(env) && knight2dReady(env); json(res, 200, {enabled: on, ok: on, noStickFigures: noStickFiguresEnabled(env)}); return true; }
+  if (!knight2dEnabled(env)) { json(res, 404, {error: 'Not found'}); return true; } // knight killed: no sprite bytes
   const a = knight2dAsset(m[1], env); if (!a) { json(res, 404, {error: 'Not found'}); return true; }
   res.writeHead(200, {'Content-Type': a.type, 'Content-Length': a.bytes.length, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff'}); res.end(a.bytes); return true;
 }
