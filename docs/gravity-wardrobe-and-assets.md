@@ -40,3 +40,20 @@ Stored at `/Users/nicholasdenmon/.gemini/antigravity-cli/brain/e02666a0-4ef7-4f5
 
 ## #46 / #54 RC Merge Note
 `figures-54` (`9087c05`) explicitly leaves `paperdoll.js` and `wardrobe-ui.js` to Gravity. When building the RC (`f06a1c5 + #51 + #46 + #54 + #57`), take Gravity's `paperdoll.js` and `wardrobe-ui.js` (and `tests/paperdoll-layers.test.js`, `scripts/validate-asset-compatibility.mjs`, `tests/asset-compatibility.test.js`) cleanly — `K2D`, `isKnightLook`, and `drawFigure` match `#46`'s contract with zero procedural stick figures anywhere. Note: `server.js` continues to serve `/knight/2d/*` when `IRON_OATH_APPROVED_KNIGHT_2D=1` (unchanged by Gravity).
+
+## V2 Character-Centric Wardrobe Redesign (re `7935438426`)
+Layered on top of `ea9c296` (keeping `ea9c296` bundle untouched for RC).
+- **Layout (`wardrobe-ui.js`):** Character-centric RPG paper-doll arena — 6 Left (`Head`, `Shoulders`, `Cloak`, `Arms`, `Hands`, `Main hand`) + 6 Right (`Body`, `Accessory`, `Off hand`, `Legs`, `Feet`, `Mount`) engraved body-region slots flanking a large central hero stage, plus a compact horizontal-scrolling illustrated inventory drawer with category filters (`All`, `Armour`, `Arms`, `Attire`, `Mounts`, `Market`) and inline detail/comparison bar.
+- **Mobile (`390px`):** Character-first hero + compact 2-column slot grid + **collapsible inventory drawer** (closed by default; fits hero + all 12 slots on `390×936`).
+- **Heraldry cloth shading (`paperdoll.js`):** Replaced flat bright yellow `multiply` with per-pixel luminance-modulated antiqued textile dyes (`#d4a93a → #b38d3a`), woven linen grain, vertical drapery shading, and dark-pixel preservation (`luma < 0.28` keeps leather belt & deep creases untouched).
+- **Test-only props OFF by default:** `allowTestOnlyProps = false` hides the floating/edge-on `sword.png` and `shield.png` (`notRelease: true`, `#7930489080`) on release builds; occlusion places shield behind torso when idle.
+- **Zero developer labels in player UI:** Scrubbed `Sword layer`, `Shield layer`, `Body/helm: fused`, `DEV_ART`, and `stick-figure` text from `wardrobe-ui.js`.
+- **V2 Screenshots** (`/Users/nicholasdenmon/.gemini/antigravity-cli/brain/e02666a0-4ef7-4f5f-87f0-ee2ab3c0bcf5/scratch/v2-wardrobe-shots/`):
+  - `v2-sprite-heraldry-desktop.png` (`1280×900`): **recommended live player path** (transparent backdrop, textured woven-gold McCray arms, zero test props, zero dev labels)
+  - `v2-hero-desktop.png` (`1280×900`): high-res `knight_v3_00003.png` frame demo (notes: has light grey studio backdrop rectangle + Delmont arms)
+  - `v2-preview-desktop.png` (`1280×900`): `Great helm` preview (`PREVIEW — NOT EQUIPPED`, `Clear preview`, disabled `Equip`: `Too heavy: 31 of 30 weight`)
+  - `v2-portrait-desktop.png` (`1280×900`): non-knight approved portrait in center stage
+  - `v2-hero-mobile.png` (`390×936@2x`): collapsed drawer fits hero + all 12 slots
+  - `v2-hero-mobile-open.png` (`390×1825@2x`): expanded 2-column mobile drawer
+- **Minor honest polish noted:** `Leather pauldr...` truncates slightly in the `196px` left slot column; `House mcray` casing comes from `ap.heraldry.house`; `knight_v3_00003.png` would need a transparent cutout export before using as a static hero background.
+- **Tests:** `21/21` targeted tests pass (`1.10s`).

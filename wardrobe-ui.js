@@ -1,73 +1,131 @@
-// Illustrated wardrobe and equipment (v0.40 Phase II; P0 stick-figure removal by Gravity).
-// Styled in antique gold, steel, and dark leather for compact flyout presentation.
-// Renders ONLY:
-//   - Approved Delmont knight 2D sprites (#46: body + runtime heraldic tabard + independent sword/shield overlays)
-//     when the authoritative look is a knight (plate, or mail with a helm).
-//   - Approved character portrait image (when provided).
-//   - Honest antique-gold heraldic crest medallion otherwise (never a stick figure, never a fake knight).
-// Authoritative rule: committed appearance only changes after POST /wardrobe + GET /wardrobe succeed.
+// Character-centric RPG wardrobe overlay (v0.40 Phase II; Gravity design pass re 7935438426).
+// Large central approved knight flanked by body-region equipment slots, plus a compact illustrated
+// inventory drawer with category filters (collapsible on 390px mobile). Zero developer labels in
+// player-facing UI. Test-only sword/shield overlay sheets remain OFF by default.
 import {h, chip, stateBox, ensureStyles} from './ui-kit.js';
 import {
   drawFigure,
   isKnightLook,
   loadKnight2DFromBase,
-  classifyAppearanceLayers,
   K2D,
 } from './paperdoll.js';
 
 const css = `
-.ioWardrobe{display:grid;grid-template-columns:minmax(244px,304px) 1fr;gap:14px;color:#ede1c8;background:linear-gradient(160deg,#1f1a15 0%,#14110e 100%);border:1px solid #8a6f3d;border-radius:10px;padding:12px;box-shadow:inset 0 1px 0 rgba(232,199,122,.22),0 10px 28px rgba(0,0,0,.45)}
-.ioWStage{position:relative;background:radial-gradient(ellipse at 50% 34%,#493c2b 0%,#221d17 56%,#120f0c 100%);border:1px solid #a08249;border-radius:9px;padding:12px 10px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:inset 0 0 26px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,228,164,.22)}
-.ioWStage canvas{width:100%;max-width:252px;height:auto;image-rendering:auto;filter:drop-shadow(0 8px 14px rgba(0,0,0,.5))}
-.ioWBadge{font:600 .69rem/1.2 Georgia,serif;letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:999px;border:1px solid #b89143;background:rgba(44,34,20,.92);color:#f3d893;text-align:center}
-.ioWBadge.preview{border-color:#e5b957;background:rgba(88,60,18,.96);color:#fff4d0}
-.ioWViews{display:flex;gap:5px;justify-content:center}
-.ioWViews button{font:600 .72rem/1 Georgia,serif;padding:5px 10px;min-height:auto;background:#241e18;color:#d9c7a3;border:1px solid #6b593c;border-radius:5px;cursor:pointer}
-.ioWViews button.on{border-color:#e0b557;color:#fff6e3;background:linear-gradient(180deg,#3f3222,#292116)}
-.ioWLayerNote{margin:0;font-size:.71rem;line-height:1.35;color:#c2ae89;text-align:center}
-.ioWLayerTags{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
-.ioWTag{font-size:.66rem;padding:2px 7px;border-radius:999px;border:1px solid #69573b;background:rgba(28,23,18,.88);color:#d7c5a1}
-.ioWTag.live{border-color:#7ea16b;color:#cce8bd}
-.ioWTag.fused{border-color:#8a6b3e;color:#ebd199}
-.ioWSummary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:0 0 8px;padding:6px 9px;background:rgba(28,23,18,.82);border:1px solid #594a33;border-radius:7px;font-size:.82rem;color:#d8c6a5}
-.ioWSummary b{color:#f0d48a;font-weight:600}
-.ioWSlots{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;margin-bottom:10px}
-.ioWSlot{border:1px dashed #69573b;border-radius:7px;padding:6px 8px;min-height:48px;background:linear-gradient(180deg,#221d18,#191511);font-size:.8rem;transition:border-color .15s,background .15s}
-.ioWSlot small{display:block;color:#b89c6a;text-transform:uppercase;letter-spacing:.06em;font-size:.62rem;font-weight:600}
-.ioWSlot .name{display:block;color:#f1e4ca;line-height:1.25;margin-top:1px}
-.ioWSlot.filled{border-style:solid;border-color:#9e814b;box-shadow:inset 0 1px 0 rgba(235,204,132,.16)}
-.ioWSlot.drop{border-color:#e5b95c;background:#33281a}
-.ioWSlot button{display:block;width:fit-content;margin-top:6px;font-size:.7rem;padding:2px 8px;min-height:auto;background:#261f18;color:#e0c078;border:1px solid #6e5b3d;border-radius:4px;cursor:pointer}
-.ioWTabs{display:flex;gap:6px;margin:4px 0 8px}
-.ioWTabs button{background:#241e18;color:#d9c7a3;border:1px solid #635238;border-radius:6px;padding:6px 12px;min-height:auto;cursor:pointer;font-family:Georgia,serif}
-.ioWTabs button.on{border-color:#d4a93a;color:#fff6e3;background:linear-gradient(180deg,#3d3121,#2a2217)}
-.ioWGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(144px,1fr));gap:7px}
-.ioWItem{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;background:linear-gradient(180deg,#25201b,#1c1814);border:1px solid #574934;border-radius:7px;padding:8px;color:#ede1c8;cursor:pointer;font:inherit;min-height:auto;transition:border-color .15s,box-shadow .15s}
-.ioWItem:hover{border-color:#9e814b}
-.ioWItem.sel{border-color:#e0b557;box-shadow:inset 0 0 0 1px #e0b557,0 2px 8px rgba(0,0,0,.35)}
-.ioWItem.worn{background:linear-gradient(180deg,#2f281f,#231e17);border-color:#8f7442}
-.ioWItem strong{font-family:Georgia,serif;font-size:.92rem;color:#f4ead5}
-.ioWItem small{color:#b6a27e;font-size:.76rem}
-.ioWItem .ioChips{margin:0;gap:4px}.ioWItem .ioChip{padding:2px 6px;font-size:.74rem}
-.ioWDetail{margin-top:10px;padding:10px;border:1px solid #8a6f3d;border-radius:8px;background:linear-gradient(180deg,#241e18,#1a1612)}
-.ioWDetail .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
-.ioWDetail .why{color:#f2b6a6;font-size:.84rem}
-.ioWCmp{font-size:.83rem;color:#d6c5a3}.ioWCmp b.up{color:#a1d89c}.ioWCmp b.down{color:#f2a591}
-.ioWStage button:focus-visible,.ioWSlot button:focus-visible,.ioWTabs button:focus-visible,.ioWItem:focus-visible,.ioWDetail button:focus-visible{outline:2px solid #f0c969;outline-offset:2px}
-@media (max-width:899px){.ioWardrobe{grid-template-columns:1fr;padding:10px;gap:10px}.ioWStage canvas{max-width:210px}.ioWSlots{grid-template-columns:repeat(2,minmax(0,1fr))}.ioWGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ioWardrobe{position:relative;color:#f0e4ca;background:radial-gradient(ellipse at 50% 24%,#2d241b 0%,#181410 58%,#100d0a 100%);border:1px solid #96773f;border-radius:12px;padding:14px;box-shadow:inset 0 1px 0 rgba(242,209,134,.28),0 18px 42px rgba(0,0,0,.62);display:flex;flex-direction:column;gap:12px}
+.ioWTopBar{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid rgba(150,119,63,.38);padding-bottom:8px}
+.ioWTitle{display:flex;align-items:baseline;gap:10px;min-width:0}
+.ioWTitle h2{margin:0;font:700 1.08rem/1.15 Georgia,serif;letter-spacing:.03em;color:#f6df9d;white-space:nowrap}
+.ioWStats{display:flex;gap:10px;font-size:.8rem;color:#cfbe9c;flex-wrap:wrap}
+.ioWStats b{color:#f3d689;font-weight:600}
+.ioWBadge{font:600 .66rem/1.2 Georgia,serif;letter-spacing:.09em;text-transform:uppercase;padding:3px 10px;border-radius:999px;border:1px solid #a88645;background:rgba(39,30,18,.92);color:#f3d997;white-space:nowrap}
+.ioWBadge.preview{border-color:#ebb954;background:rgba(98,64,16,.96);color:#fff6d6}
+
+/* Character-centric paper-doll arena */
+.ioWArena{display:grid;grid-template-columns:minmax(158px,196px) 1fr minmax(158px,196px);gap:12px;align-items:center}
+.ioWCol{display:flex;flex-direction:column;gap:8px}
+.ioWCenter{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:390px;border-radius:10px;background:radial-gradient(ellipse at 50% 42%,rgba(196,154,74,.14) 0%,rgba(54,43,31,.42) 48%,rgba(16,13,10,.78) 100%);border:1px solid rgba(160,128,68,.55);padding:10px;box-shadow:inset 0 0 36px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,229,165,.2)}
+.ioWHeroWrap{position:relative;width:100%;display:flex;align-items:center;justify-content:center;flex:1;min-height:310px}
+.ioWHeroImg{max-width:100%;max-height:355px;width:auto;height:auto;object-fit:contain;border-radius:8px;filter:drop-shadow(0 12px 22px rgba(0,0,0,.72));mask-image:radial-gradient(ellipse 72% 90% at 50% 50%,#000 72%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse 72% 90% at 50% 50%,#000 72%,transparent 100%)}
+.ioWHeroWrap canvas{max-width:100%;max-height:355px;width:auto;height:auto;filter:drop-shadow(0 10px 18px rgba(0,0,0,.65))}
+.ioWCenterBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+.ioWViews{display:flex;gap:4px}
+.ioWViews button{font:600 .7rem/1 Georgia,serif;padding:5px 9px;min-height:auto;background:#221c16;color:#d6c49e;border:1px solid #6b5739;border-radius:5px;cursor:pointer}
+.ioWViews button.on{border-color:#e2b658;color:#fff7e2;background:linear-gradient(180deg,#403220,#282015)}
+.ioWSubNote{font-size:.7rem;color:#b8a27c;letter-spacing:.03em}
+
+/* Engraved body-region equipment slots */
+.ioWSlot{display:flex;align-items:center;gap:8px;border:1px dashed #635135;border-radius:8px;padding:7px 9px;min-height:50px;background:linear-gradient(180deg,rgba(36,30,24,.9),rgba(22,18,14,.92));cursor:pointer;text-align:left;transition:border-color .15s,background .15s;color:#f0e4ca}
+.ioWSlot:hover{border-color:#a88645}
+.ioWSlot.filled{border-style:solid;border-color:#9d7e45;box-shadow:inset 0 1px 0 rgba(239,207,132,.18)}
+.ioWSlot.drop{border-color:#f0c461;background:#352a1b}
+.ioWSlotIcon{width:28px;height:28px;flex:0 0 28px;border-radius:6px;display:grid;place-items:center;background:linear-gradient(145deg,#2d251c,#191510);border:1px solid #7c643a;color:#e6c574;font:700 .76rem/1 Georgia,serif}
+.ioWSlotBody{min-width:0;flex:1}
+.ioWSlotBody small{display:block;color:#b79a66;text-transform:uppercase;letter-spacing:.07em;font-size:.59rem;font-weight:600}
+.ioWSlotBody .name{display:block;font:600 .78rem/1.2 Georgia,serif;color:#f3e7cf;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ioWSlotBody .empty{color:#7f7058;font-style:italic;font-weight:400}
+.ioWSlotX{background:none;border:1px solid #5f4e34;color:#d6b773;border-radius:4px;font-size:.7rem;padding:2px 6px;min-height:auto;cursor:pointer;flex:0 0 auto}
+.ioWSlotX:hover{border-color:#e5b957;color:#fff4d0}
+
+/* Compact illustrated inventory drawer */
+.ioWDrawer{border:1px solid #78603a;border-radius:9px;background:rgba(20,17,13,.92);overflow:hidden}
+.ioWDrawerHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:linear-gradient(180deg,#2a2219,#1e1913);border-bottom:1px solid rgba(120,96,58,.45);flex-wrap:wrap}
+.ioWFilters{display:flex;gap:5px;flex-wrap:wrap}
+.ioWFilters button{font:600 .73rem/1 Georgia,serif;padding:5px 10px;min-height:auto;background:#1e1914;color:#cbb895;border:1px solid #594932;border-radius:999px;cursor:pointer}
+.ioWFilters button.on{border-color:#e0b557;color:#fff6e2;background:linear-gradient(180deg,#443521,#2c2215)}
+.ioWDrawerToggle{display:none;font:600 .75rem/1 Georgia,serif;padding:6px 10px;min-height:auto;background:#2f261b;color:#f3d893;border:1px solid #96773f;border-radius:6px;cursor:pointer}
+.ioWDrawerBody{padding:9px 10px;display:flex;flex-direction:column;gap:8px}
+.ioWDrawer.collapsed .ioWDrawerBody{display:none}
+.ioWRail{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}
+.ioWRail::-webkit-scrollbar{height:6px}.ioWRail::-webkit-scrollbar-thumb{background:#6b5738;border-radius:3px}
+.ioWItem{flex:0 0 156px;scroll-snap-align:start;display:flex;flex-direction:column;gap:4px;text-align:left;background:linear-gradient(180deg,#26201a,#1b1712);border:1px solid #594a34;border-radius:8px;padding:8px;color:#ede1c8;cursor:pointer;font:inherit;min-height:auto;transition:border-color .15s,box-shadow .15s}
+.ioWItem:hover{border-color:#a88645}
+.ioWItem.sel{border-color:#e5b957;box-shadow:inset 0 0 0 1px #e5b957,0 2px 10px rgba(0,0,0,.4)}
+.ioWItem.worn{border-color:#8e7342;background:linear-gradient(180deg,#30281d,#221c15)}
+.ioWItemHead{display:flex;align-items:center;gap:6px}
+.ioWItemHead .ic{width:22px;height:22px;flex:0 0 22px;border-radius:5px;display:grid;place-items:center;background:#191510;border:1px solid #6e5938;color:#e0bc68;font:700 .68rem/1 Georgia,serif}
+.ioWItem strong{font:600 .83rem/1.15 Georgia,serif;color:#f5ebd6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ioWItem small{color:#b19d7a;font-size:.69rem}
+.ioWItem .ioChips{margin:0;gap:3px}.ioWItem .ioChip{padding:1px 5px;font-size:.68rem}
+
+.ioWDetail{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid #8c703c;border-radius:8px;background:linear-gradient(180deg,#272018,#1b1611)}
+.ioWDetailInfo{min-width:200px;flex:1}
+.ioWDetailInfo strong{font:700 .9rem/1.2 Georgia,serif;color:#f7e2a5}
+.ioWDetailInfo p{margin:2px 0 0;font-size:.78rem;color:#d2c09d}
+.ioWCmp b.up{color:#9fd89b}.ioWCmp b.down{color:#f0a38f}
+.ioWDetailActs{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.ioWDetailActs .why{color:#f2b6a6;font-size:.78rem}
+.ioWStatus{margin:0;font-size:.75rem;color:#bfa982;min-height:1em}
+.ioWardrobe button:focus-visible{outline:2px solid #f0c969;outline-offset:2px}
+
+@media (max-width:899px){
+  .ioWardrobe{padding:10px;gap:9px;border-radius:10px}
+  .ioWTopBar{flex-wrap:wrap;gap:6px}
+  .ioWArena{grid-template-columns:1fr 1fr;gap:7px}
+  .ioWCenter{grid-column:1 / -1;order:-1;min-height:310px;padding:8px}
+  .ioWHeroWrap{min-height:255px}
+  .ioWHeroImg,.ioWHeroWrap canvas{max-height:290px}
+  .ioWCol{gap:6px}
+  .ioWSlot{padding:5px 7px;min-height:42px;gap:6px}
+  .ioWSlotIcon{width:24px;height:24px;flex-basis:24px;font-size:.7rem}
+  .ioWSlotBody .name{font-size:.73rem}
+  .ioWDrawerToggle{display:inline-flex;align-items:center}
+  .ioWRail{display:grid;grid-template-columns:1fr 1fr;overflow-x:visible;gap:6px}
+  .ioWItem{flex:auto}
+}
 @media (prefers-reduced-motion:reduce){.ioWSlot,.ioWItem{transition:none}}`;
 
+const LEFT_SLOTS = ['head', 'shoulders', 'cloak', 'arms', 'hands', 'main'];
+const RIGHT_SLOTS = ['body_alias', 'torso', 'accessory', 'off', 'legs', 'feet']; // 'body_alias' skipped cleanly
+const SLOT_GLYPH = {head: 'H', torso: 'A', shoulders: 'S', arms: 'V', hands: 'G', legs: 'L', feet: 'B', cloak: 'C', main: 'W', off: 'D', accessory: 'R', mount: 'M'};
+const FILTERS = [
+  ['all', 'All', () => true],
+  ['armour', 'Armour', it => ['head', 'torso', 'shoulders', 'arms', 'hands', 'legs', 'feet'].includes(it.slot)],
+  ['weapons', 'Arms', it => ['main', 'off'].includes(it.slot)],
+  ['attire', 'Attire', it => ['cloak', 'accessory'].includes(it.slot)],
+  ['mounts', 'Mounts', it => it.slot === 'mount'],
+  ['market', 'Market', () => true],
+];
 const VIEW_OPTS = [['front', 'Front'], ['3q', '3/4'], ['side', 'Side']];
 
-export async function mountWardrobe(host, {api, onChanged, knightKit = null, knightBaseUrl = null, portraitUrl = null, assetLayers = null, showDevAnims = false} = {}) {
+export async function mountWardrobe(host, {
+  api,
+  onChanged,
+  knightKit = null,
+  knightBaseUrl = null,
+  heroKnightUrl = null,
+  portraitUrl = null,
+  allowTestOnlyProps = false,
+} = {}) {
   ensureStyles();
   if (!document.getElementById('ioWardrobeCss')) document.head.append(h('style', {id: 'ioWardrobeCss', text: css}));
   const call = api ?? window.api;
-  host.replaceChildren(stateBox('loading', 'Opening your chests…'));
+  host.replaceChildren(stateBox('loading', 'Opening your armory…'));
 
   let activeKit = knightKit ?? (K2D.ok ? K2D.kit : null);
   let portraitImg = null;
-  let data, view = '3q', tab = 'owned', selected = null, preview = null, lastDrawn = {kind: 'crest-fallback'};
+  let data, view = '3q', filter = 'all', selected = null, preview = null;
+  let drawerCollapsed = typeof matchMedia === 'function' && matchMedia('(max-width: 899px)').matches;
+  let lastDrawn = {kind: 'crest-fallback'};
 
   if (!activeKit && knightBaseUrl) {
     const res = await loadKnight2DFromBase(knightBaseUrl, {verifyHashes: true});
@@ -82,7 +140,7 @@ export async function mountWardrobe(host, {api, onChanged, knightKit = null, kni
     });
   }
 
-  const canvas = h('canvas', {width: 280, height: 340, role: 'img', 'aria-label': 'Your character appearance'});
+  const canvas = h('canvas', {width: 340, height: 390, role: 'img', 'aria-label': 'Character appearance'});
   const ctx = canvas.getContext('2d');
 
   function paintStage() {
@@ -91,14 +149,14 @@ export async function mountWardrobe(host, {api, onChanged, knightKit = null, kni
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const useKnight = !!activeKit && isKnightLook(ap);
     lastDrawn = drawFigure(ctx, ap, {
-      anim: 'idle',
-      t: 0,
+      anim: 'idle', t: 0,
       x: canvas.width / 2,
-      y: useKnight ? 318 : 276,
-      scale: useKnight ? 2.8 : 2.1,
+      y: useKnight ? 372 : 318,
+      scale: useKnight ? 3.25 : 2.35,
       view,
       knightKit: activeKit,
       portrait: portraitImg,
+      allowTestOnlyProps,
     });
   }
 
@@ -113,9 +171,7 @@ export async function mountWardrobe(host, {api, onChanged, knightKit = null, kni
 
   async function load() {
     try { data = await call('/wardrobe'); } catch (e) { host.replaceChildren(stateBox('error', e.message, load)); return; }
-    preview = null;
-    selected = null;
-    render();
+    preview = null; selected = null; render();
   }
 
   async function act(body, label) {
@@ -140,114 +196,140 @@ export async function mountWardrobe(host, {api, onChanged, knightKit = null, kni
       const x = Math.round((a - b) * 10) / 10;
       return x === 0 ? h('b', {text: '±0'}) : h('b', {class: (x > 0) !== !!inv ? 'up' : 'down', text: (x > 0 ? '+' : '') + x});
     };
-    return h('p', {class: 'ioWCmp'}, 'Compared with your ' + cur.name + ': protection ', d(item.protection, cur.protection), ', weight ', d(item.weight, cur.weight, true));
+    return h('p', {class: 'ioWCmp'}, 'vs ', cur.name, ': protection ', d(item.protection, cur.protection), ', weight ', d(item.weight, cur.weight, true));
   }
 
   function onKeyDown(e) {
     if (e.key === 'Escape' && (selected || preview)) {
-      selected = null;
-      preview = null;
-      render();
+      selected = null; preview = null; render();
     }
   }
   host.addEventListener('keydown', onKeyDown);
 
-  function render() {
-    paintStage();
-    const ap = preview ?? data.appearance;
-    const knightShown = lastDrawn.kind === 'approved-knight';
-    const layerAudit = classifyAppearanceLayers(ap, {assetLayers, knightActive: knightShown});
-    const fusedBlocked = Object.values(layerAudit).filter(x => x.mode === 'fused-blocked').length;
-
-    const stageBadge = h('span', {
-      class: 'ioWBadge' + (preview ? ' preview' : ''),
-      text: preview ? 'Preview only — not equipped' : 'Equipped appearance',
+  function slotCard(slotName) {
+    const s = data.slots.find(x => x.slot === slotName);
+    if (!s) return null;
+    const item = data.owned.find(o => o.id === s.item);
+    const card = h('div', {class: 'ioWSlot' + (item ? ' filled' : ''), 'data-slot': s.slot, role: 'button', tabindex: '0', 'aria-label': s.label + (item ? ': ' + item.name : ': empty')},
+      h('span', {class: 'ioWSlotIcon', 'aria-hidden': 'true', text: SLOT_GLYPH[s.slot] ?? '•'}),
+      h('span', {class: 'ioWSlotBody'},
+        h('small', {text: s.label}),
+        h('span', {class: 'name' + (item ? '' : ' empty'), text: item ? item.name : 'empty'})),
+      item ? h('button', {type: 'button', class: 'ioWSlotX', 'aria-label': 'Remove ' + item.name, onclick: e => { e.stopPropagation(); act({action: 'remove', slot: s.slot}, 'Removing ' + item.name); }, text: '×'}) : null);
+    card.addEventListener('click', () => {
+      if (item) { selected = item; preview = null; } else { filter = 'armour'; if (['main', 'off'].includes(s.slot)) filter = 'weapons'; if (['cloak', 'accessory'].includes(s.slot)) filter = 'attire'; if (s.slot === 'mount') filter = 'mounts'; drawerCollapsed = false; }
+      render();
     });
+    card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); } });
+    card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drop'); });
+    card.addEventListener('dragleave', () => card.classList.remove('drop'));
+    card.addEventListener('drop', e => { e.preventDefault(); card.classList.remove('drop'); const id = e.dataTransfer.getData('text/item'); if (id) act({action: 'wear', item: id}, 'Equipping'); });
+    return card;
+  }
 
-    const viewBtns = knightShown
-      ? h('div', {class: 'ioWViews', role: 'group', 'aria-label': 'Knight viewing angle'}, VIEW_OPTS.map(([k, label]) =>
+  function render() {
+    const ap = preview ?? data.appearance;
+    const isKnight = isKnightLook(ap);
+    const useHeroImg = isKnight && !!heroKnightUrl && view === '3q' && !allowTestOnlyProps;
+
+    let heroNode;
+    if (useHeroImg) {
+      lastDrawn = {kind: 'hero-knight', sword: false, shield: false};
+      heroNode = h('img', {src: heroKnightUrl, alt: 'Equipped knight', class: 'ioWHeroImg'});
+    } else {
+      paintStage();
+      heroNode = canvas;
+    }
+
+    const spriteMode = !useHeroImg && lastDrawn.kind === 'approved-knight';
+    const badge = h('span', {class: 'ioWBadge' + (preview ? ' preview' : ''), text: preview ? 'Preview — Not Equipped' : 'Equipped'});
+
+    const topBar = h('div', {class: 'ioWTopBar'},
+      h('div', {class: 'ioWTitle'},
+        h('h2', {text: ap.name ?? 'Wardrobe'}),
+        h('span', {class: 'ioWStats'},
+          h('span', {}, 'Weight ', h('b', {text: data.weight + '/' + data.limit})),
+          h('span', {}, 'Gold ', h('b', {text: String(data.gold)})))),
+      badge);
+
+    const viewBtns = (spriteMode || (isKnight && heroKnightUrl && activeKit))
+      ? h('div', {class: 'ioWViews', role: 'group', 'aria-label': 'Viewing angle'}, VIEW_OPTS.map(([k, label]) =>
           h('button', {type: 'button', class: view === k ? 'on' : '', 'aria-pressed': String(view === k), onclick: () => { view = k; render(); }, text: label})))
       : null;
 
-    const tags = knightShown
-      ? h('div', {class: 'ioWLayerTags'},
-          h('span', {class: 'ioWTag live', text: lastDrawn.sword ? 'Sword layer: ON' : 'Sword layer: OFF'}),
-          h('span', {class: 'ioWTag live', text: lastDrawn.shield ? 'Shield layer: ON' : 'Shield layer: OFF'}),
-          h('span', {class: 'ioWTag fused', text: 'Body/helm: fused'}))
-      : null;
-
-    const captionText = knightShown
-      ? `Approved Delmont knight · house arms on tabard · sword & shield toggle independently; body/helm are fused${fusedBlocked ? ` (${fusedBlocked} blocked)` : ''}.`
-      : lastDrawn.kind === 'approved-portrait'
-        ? 'Approved portrait fallback · no modular civilian wardrobe layers yet; all equipped items remain tracked authoritatively.'
-        : 'Heraldic crest fallback · approved Delmont knight appears in plate or mail + helm; no stick-figure placeholder used.';
-
-    const clearPreviewBtn = preview
+    const clearBtn = preview
       ? h('button', {type: 'button', class: 'ioBtn', onclick: () => { preview = null; selected = null; render(); }, text: 'Clear preview'})
       : null;
 
-    const stage = h('div', {class: 'ioWStage', 'data-art-kind': lastDrawn.kind, 'data-show-dev-anims': String(showDevAnims)},
-      stageBadge, canvas, viewBtns, tags, clearPreviewBtn, h('p', {class: 'ioWLayerNote', text: captionText}));
-    stage.addEventListener('dragover', e => e.preventDefault());
-    stage.addEventListener('drop', e => { e.preventDefault(); const id = e.dataTransfer.getData('text/item'); if (id) act({action: 'wear', item: id}, 'Putting it on'); });
+    const subNote = isKnight && (useHeroImg || spriteMode)
+      ? (ap.heraldry?.house ? `House ${ap.heraldry.house}` : 'Armoured appearance')
+      : lastDrawn.kind === 'approved-portrait'
+        ? 'Portrait'
+        : 'House Crest';
 
-    const slots = h('div', {class: 'ioWSlots'}, data.slots.map(s => {
-      const item = data.owned.find(o => o.id === s.item);
-      const box = h('div', {class: 'ioWSlot' + (item ? ' filled' : ''), 'data-slot': s.slot},
-        h('small', {text: s.label}),
-        item ? h('span', {class: 'name', text: item.name}) : h('span', {class: 'name', style: {color: '#88795f'}, text: 'empty'}),
-        item ? h('button', {type: 'button', onclick: () => act({action: 'remove', slot: s.slot}, 'Taking off ' + item.name), text: 'Take off'}) : null);
-      box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drop'); });
-      box.addEventListener('dragleave', () => box.classList.remove('drop'));
-      box.addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drop'); const id = e.dataTransfer.getData('text/item'); if (id) act({action: 'wear', item: id}, 'Putting it on'); });
-      return box;
-    }));
+    const leftCol = h('div', {class: 'ioWCol'}, LEFT_SLOTS.map(slotCard).filter(Boolean));
+    const rightCol = h('div', {class: 'ioWCol'}, RIGHT_SLOTS.filter(x => x !== 'body_alias').map(slotCard).filter(Boolean), slotCard('mount'));
+    const center = h('div', {class: 'ioWCenter', 'data-art-kind': lastDrawn.kind},
+      h('div', {class: 'ioWHeroWrap'}, heroNode),
+      h('div', {class: 'ioWCenterBar'}, viewBtns, clearBtn, h('span', {class: 'ioWSubNote', text: subNote})));
+    center.addEventListener('dragover', e => e.preventDefault());
+    center.addEventListener('drop', e => { e.preventDefault(); const id = e.dataTransfer.getData('text/item'); if (id) act({action: 'wear', item: id}, 'Equipping'); });
 
-    const tabs = h('div', {class: 'ioWTabs', role: 'tablist'}, [['owned', 'Your belongings (' + data.owned.length + ')'], ['market', 'Market']].map(([k, label]) =>
-      h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k), class: tab === k ? 'on' : '', onclick: () => { tab = k; selected = null; preview = null; render(); }, text: label})));
+    const arena = h('div', {class: 'ioWArena'}, leftCol, center, rightCol);
 
-    const list = tab === 'owned' ? data.owned : data.catalogue.map(c => ({...c, id: 'buy:' + c.type, market: true}));
-    const grid = h('div', {class: 'ioWGrid'}, list.length ? list.map(it => {
+    const filterObj = FILTERS.find(f => f[0] === filter) ?? FILTERS[0];
+    const sourceList = filter === 'market'
+      ? data.catalogue.map(c => ({...c, id: 'buy:' + c.type, market: true}))
+      : data.owned.filter(filterObj[2]);
+
+    const filters = h('div', {class: 'ioWFilters', role: 'tablist', 'aria-label': 'Inventory categories'}, FILTERS.map(([k, label]) =>
+      h('button', {type: 'button', role: 'tab', 'aria-selected': String(filter === k), class: filter === k ? 'on' : '', onclick: () => { filter = k; drawerCollapsed = false; selected = null; preview = null; render(); }, text: label === 'All' ? `All (${data.owned.length})` : label})));
+
+    const toggleBtn = h('button', {type: 'button', class: 'ioWDrawerToggle', 'aria-expanded': String(!drawerCollapsed), onclick: () => { drawerCollapsed = !drawerCollapsed; render(); }, text: drawerCollapsed ? `Inventory (${data.owned.length})` : 'Hide'});
+
+    const rail = h('div', {class: 'ioWRail'}, sourceList.length ? sourceList.map(it => {
       const isSel = selected?.id === it.id;
       const card = h('button', {type: 'button', class: 'ioWItem' + (isSel ? ' sel' : '') + (it.worn ? ' worn' : ''), 'aria-pressed': String(isSel), draggable: !it.market && !it.worn ? 'true' : null},
-        h('strong', {text: it.name}),
-        h('small', {text: (data.slots.find(s => s.slot === it.slot)?.label ?? it.slot) + (it.worn ? ' · worn' : '') + (it.hands === 2 ? ' · two hands' : '')}),
+        h('span', {class: 'ioWItemHead'},
+          h('span', {class: 'ic', 'aria-hidden': 'true', text: SLOT_GLYPH[it.slot] ?? '•'}),
+          h('strong', {text: it.name})),
+        h('small', {text: (data.slots.find(s => s.slot === it.slot)?.label ?? it.slot) + (it.worn ? ' · Worn' : '') + (it.hands === 2 ? ' · 2H' : '')}),
         h('span', {class: 'ioChips'},
-          it.protection ? chip('soldiers', it.protection, 'protection') : null,
-          it.weight ? chip('distance', it.weight, 'weight') : null,
-          it.market ? chip('gold', it.price, 'gold') : chip('day', (it.durability ?? 100) + '%', 'condition', (it.durability ?? 100) < 35 ? 'warn' : undefined)));
+          it.protection ? chip('soldiers', it.protection, 'def') : null,
+          it.weight ? chip('distance', it.weight, 'wt') : null,
+          it.market ? chip('gold', it.price, 'g') : chip('day', (it.durability ?? 100) + '%', 'cond', (it.durability ?? 100) < 35 ? 'warn' : undefined)));
       card.onclick = () => { selected = it; preview = it.worn ? null : lookWith(it); render(); };
       card.addEventListener('dragstart', e => e.dataTransfer.setData('text/item', it.id));
       return card;
-    }) : [h('p', {class: 'ioNote', text: 'Nothing here yet. The market sells clothing, armour and arms for gold.'})]);
+    }) : [h('p', {class: 'ioNote', style: {margin: '4px 0'}, text: filter === 'market' ? 'Nothing for sale.' : 'No items in this category yet.'})]);
 
     let detail = null;
     if (selected) {
-      const it = selected, row = h('div', {class: 'row'});
-      const isFusedNote = knightShown && layerAudit[it.slot]?.mode === 'fused-read-only';
+      const it = selected, acts = h('div', {class: 'ioWDetailActs'});
       if (it.market) {
-        const why = !data.market ? 'You must be at a market, not on the road' : data.gold < it.price ? 'You have ' + data.gold + ' gold' : null;
-        row.append(h('button', {type: 'button', class: 'ioBtn primary', disabled: why || null, onclick: () => act({action: 'buy', type: it.type}, 'Buying ' + it.name), text: 'Buy for ' + it.price + ' gold'}));
-        if (why) row.append(h('span', {class: 'why', text: why}));
+        const why = !data.market ? 'Visit a market to buy' : data.gold < it.price ? 'Need ' + it.price + ' gold' : null;
+        acts.append(h('button', {type: 'button', class: 'ioBtn primary', disabled: why || null, onclick: () => act({action: 'buy', type: it.type}, 'Buying ' + it.name), text: 'Buy · ' + it.price + 'g'}));
+        if (why) acts.append(h('span', {class: 'why', text: why}));
       } else if (it.worn) {
-        row.append(h('button', {type: 'button', class: 'ioBtn', onclick: () => act({action: 'remove', slot: it.slot}, 'Taking off ' + it.name), text: 'Take off'}));
+        acts.append(h('button', {type: 'button', class: 'ioBtn', onclick: () => act({action: 'remove', slot: it.slot}, 'Removing ' + it.name), text: 'Remove'}));
       } else {
-        row.append(h('button', {type: 'button', class: 'ioBtn primary', disabled: it.why || null, onclick: () => act({action: 'wear', item: it.id}, 'Putting on ' + it.name), text: 'Wear'}));
-        if (it.why) row.append(h('span', {class: 'why', text: it.why}));
+        acts.append(h('button', {type: 'button', class: 'ioBtn primary', disabled: it.why || null, onclick: () => act({action: 'wear', item: it.id}, 'Equipping ' + it.name), text: 'Equip'}));
+        if (it.why) acts.append(h('span', {class: 'why', text: it.why}));
       }
-      row.append(h('button', {type: 'button', class: 'ioBtn', onclick: () => { selected = null; preview = null; render(); }, text: 'Close'}));
-      detail = h('div', {class: 'ioWDetail', role: 'region', 'aria-label': it.name + ' details'},
-        h('strong', {text: it.name}),
-        h('p', {class: 'ioNote', text: 'Protection ' + it.protection + ' · weight ' + it.weight + (it.hands === 2 ? ' · needs both hands' : '') + (it.heraldic ? ' · bears your arms' : '') + (preview ? ' · preview only (not saved)' : '') + (isFusedNote ? ' · fused on knight sprite (tracked authoritatively)' : '')}),
-        cmp(it),
-        row);
+      acts.append(h('button', {type: 'button', class: 'ioBtn', onclick: () => { selected = null; preview = null; render(); }, text: 'Close'}));
+      detail = h('div', {class: 'ioWDetail', role: 'region', 'aria-label': it.name},
+        h('div', {class: 'ioWDetailInfo'},
+          h('strong', {text: it.name}),
+          h('p', {text: 'Protection ' + it.protection + ' · Weight ' + it.weight + (it.hands === 2 ? ' · Two-handed' : '') + (it.heraldic ? ' · House arms' : '') + (preview ? ' · Preview' : '')}),
+          cmp(it)),
+        acts);
     }
 
-    const summary = h('div', {class: 'ioWSummary'},
-      h('span', {}, 'Carrying ', h('b', {text: data.weight + ' / ' + data.limit}), ' weight'),
-      h('span', {}, 'Treasury ', h('b', {text: data.gold + ' gold'})));
-    const side = h('div', {}, summary, slots, tabs, grid, detail, h('p', {class: 'ioWStatus ioNote', 'aria-live': 'polite'}));
-    host.replaceChildren(h('div', {class: 'ioWardrobe'}, stage, side));
+    const drawer = h('div', {class: 'ioWDrawer' + (drawerCollapsed ? ' collapsed' : '')},
+      h('div', {class: 'ioWDrawerHead'}, filters, toggleBtn),
+      h('div', {class: 'ioWDrawerBody'}, rail, detail));
+
+    host.replaceChildren(h('div', {class: 'ioWardrobe'}, topBar, arena, drawer, h('p', {class: 'ioWStatus', 'aria-live': 'polite'})));
   }
 
   await load();
