@@ -76,6 +76,16 @@ async function run(label, root, flags) {
       await step(dev + ' iso-town', () => x(`window.__qaHour=10;if(window.IronNav)window.IronNav.go('Daily life');await until(()=>active('town')||active('interior'),160);await sleep(4000);await refresh();
         $q('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-90);await sleep(1200);return {people:$a('.ioTownList button').length,place:$q('.ioTownHead h3')?.textContent};`, 180000));
       await snap('4-iso-town', dev);
+      await step(dev + ' figure kinds', () => x(`const t=globalThis.__ioPhaserGame?.textures;return t?{fig54:t.getTextureKeys().filter(k=>/^iso-fig54:/.test(k)).length,painted:t.getTextureKeys().filter(k=>/^iso-fig:/.test(k)).length,k2d:t.getTextureKeys().filter(k=>/k2d|knight2d/.test(k)).length}:null;`));
+      // 2b. an interior with patrons (guards at the barracks/keep first, for the knight art)
+      await step(dev + ' interior patrons', () => x(`let got=null;const back=async()=>{const b=$a('.ioTownPanel button').find(b=>b.textContent.startsWith('Step back out'));b?.click();await sleep(1800);};
+        outer:for(const hr of [10,19]){window.__qaHour=hr;await refresh();
+          for(const kind of ['barracks','keep','hall','tavern','smithy','chapel']){const b=$a('.ioTownList button').find(b=>b.dataset.kind===kind);if(!b)continue;b.click();await sleep(400);const go=$a('.ioTownPanel button').find(x=>x.textContent.startsWith('Go into'));if(!go)continue;go.click();
+            for(let i=0;i<80&&!active('interior');i++)await sleep(250);await sleep(2500);
+            if(!document.body.innerText.includes('Nobody')){got={hour:hr,kind,title:$q('.ioTownHead h3')?.textContent};break outer;}await back();}}
+        $q('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-90);await sleep(900);return got;`, 240000));
+      await snap('4b-interior-patrons', dev);
+      await step(dev + ' leave interior', () => x(`const b=$a('.ioTownPanel button').find(b=>b.textContent.startsWith('Step back out'));b?.click();await sleep(1800);return !!b;`));
       // 4. wardrobe (Health & gear)
       await home();
       await step(dev + ' wardrobe', () => x(`if(window.IronNav)window.IronNav.go('Health & gear');await until(()=>$q('.ioWardrobeHost canvas, .ioWardrobe canvas'),120);await sleep(2500);$q('.ioWardrobeHost')?.scrollIntoView();await sleep(600);
