@@ -2,7 +2,7 @@
 // with engine lighting, shadows, weather and seasons. Gameplay is unchanged: the same walk graph, doors,
 // selections and server calls as before (settlement-client.js supplies select/goTo handlers).
 import {rng} from './settlement-art.js?v=3';
-import {ROLE, canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=6';
+import {ROLE, professionIds, canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=7';
 import {HW, HH, ZU} from './iso-layout.js?v=5';
 import {dressingFor} from './wall-dressing.js?v=3';
 import {frameFor, returnCell, bearsArms} from './town-selection.js?v=2';
@@ -469,7 +469,7 @@ export function buildIsoTown(s, env) {
   const patrol = []; if (L.walls?.towers?.length) for (const t of L.walls.towers) { let best = null, bd = 1e9; for (const [x, y] of lanes) { const d = Math.abs(x - t[0]) + Math.abs(y - t[1]); if (d < bd) { bd = d; best = [x, y]; } } if (best && bd <= 8 && !patrol.some(q => q[0] === best[0] && q[1] === best[1])) patrol.push(best); }
   const placed = bakedStats.placed = {stall: 0, work: 0, home: 0, patrol: 0, about: 0};
   present.slice(0, 40).forEach((p, idx) => {
-    const r = rng('walk:' + p.id + ':' + view.day), role = (p.professions ?? []).join(' ');
+    const r = rng('walk:' + p.id + ':' + view.day), role = professionIds(p).join(' ');
     const pool = /merchant|trader/.test(role) && stallCells.length ? stallCells : doors;
     const sc = p.schedule, at = sc?.building && byId.get(sc.building), door = at && at.kind !== 'well' ? [at.door[0], Math.min(map.rows - 1, at.door[1])] : null;
     let a, z, mode;

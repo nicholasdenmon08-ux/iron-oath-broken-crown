@@ -5,17 +5,17 @@
 // GET /settlement, /exploration and /state; every action is an existing route. The DOM list beside the
 // canvas mirrors the scene for keyboards and screen readers, and is the whole UI if WebGL fails.
 import {TILE, refitIfCollapsed, refitToStage, drawProblem, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=11';
-import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=4';
+import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=5';
 import {portraitSVG as portraitSVG0, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
 import {mountRerouteBanner} from './reroute-banner.js?v=1';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=24';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=25';
 import {entryFor, roleOf, bearsArms, shieldSvg} from './town-selection.js?v=2';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
 import {styleFor} from './regional-styles.js?v=2';
-import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=2';
-import {paintFigure, ROLE} from './iso-painter.js?v=6';
-import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, roleLabel, markerHTML, markerDataURL} from './figure-art.js?v=1'; // lane #54: no stick figures (flag-gated)
+import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=3';
+import {paintFigure, ROLE} from './iso-painter.js?v=7';
+import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, roleLabel, markerHTML, markerDataURL, professionIds} from './figure-art.js?v=2'; // lane #54: no stick figures (flag-gated)
 
 let instance = null, PH = null, refreshing = null;
 // Painted art outlives a settlement's scene: revisiting (or returning to the previous place) only re-uploads it.
@@ -86,6 +86,9 @@ function realFace(host, id, size) {
   artFrameLib().then(f => f.mountPortrait(host, id, {kind: 'avatar', size, art: portraitArtFor(id)})).catch(() => {});
 }
 // lane #54: with the flag on the procedural face drawings become role markers (never a fabricated person)
+// Lane #63: the player's own actor (/state) keeps careers as an object map ({farmer: {active, xp, level}}); every renderer
+// (iso-town, interiors, figure-art, iso-painter ROLE, settlement-map frameFor) is handed the person with an array of ids.
+const asFigure = a => a ? {...a, professions: professionIds(a)} : a;
 const portraitSVG = (idOrP, o = {}) => !FIG.on ? portraitSVG0(idOrP, o) : markerHTML(typeof idOrP === 'object' ? idOrP : {id: idOrP, professions: o.professions ?? []}, {size: o.size ?? 96}).replace(/^<img/, '<img data-marker="1"');
 // A loaded <img> of the person's approved portrait (same cached request as realFace), else their procedural one.
 function faceImage(o) {
@@ -756,7 +759,7 @@ async function createInstance(host, ctx) {
   const clearLoading = () => stage.querySelector('.ioTownLoading')?.remove();
   function townEnvBase() { const coarse = isCoarse(); return {L: isoLayout(view, map), view, res: coarse ? 1 : 1.5, cache: isoCache, baked, abort: () => destroyed || (ctx.isCurrent && !ctx.isCurrent()), condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear')}; }
   function buildTown(s) {
-    const me = ctx.state?.actor, v = view.viewer, coarse = isCoarse();
+    const me = asFigure(ctx.state?.actor), v = view.viewer, coarse = isCoarse();
     const gl = game?.renderer?.gl, maxTex = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 4096;
     const L = isoLayout(view, map), groundScale = Math.min(coarse ? .42 : .6, (maxTex - 8) / L.width, (maxTex - 8) / L.height);
     const env = {PH, L, map, view, me: v.present && me ? me : null, present: view.people.filter(p => p.present && p.id !== me?.id && !p.schedule?.indoors), /* indoors people are inside their buildings */ encounter: v.present ? ex?.encounter : null,
@@ -867,7 +870,7 @@ async function createInstance(host, ctx) {
       if (s.textures.exists(bk)) return show();
       s.load.image(bk, url); s.load.once('complete', show); s.load.start();
     }).catch(() => {});
-    const occupants = iv.occupants.slice(0, 12), placed = assignSpots(room, occupants), me = ctx.state?.actor;
+    const occupants = iv.occupants.slice(0, 12), placed = assignSpots(room, occupants), me = asFigure(ctx.state?.actor);
     const figure = (p, h, self = false) => { // one standing frame, drawn at the size its depth needs
       const look = self ? myLook : looks.get(p.id), c = document.createElement('canvas'), k = 'room-fig:' + p.id + ':' + Math.round(h);
       if (FIG.on) { // lane #54: knight art / approved portrait / role marker: never drawFigure, never the pixel walker
@@ -936,7 +939,7 @@ async function createInstance(host, ctx) {
     }
     if (!patrons.length && !room.zones) label(s, W / 2, H / 2 - 6, insideView?.building.kind === 'house' ? 'Nobody is at home.' : 'The room is quiet. Nobody you could speak with is here.', W - 40);
     if (insideView) label(s, W / 2, 2.1 * TILE, insideView.building.name, W - 2 * TILE);
-    const me = ctx.state?.actor;
+    const me = asFigure(ctx.state?.actor);
     if (me) { const a = addPerson(s, me, room.door, frameFor(me), myLook?.ap ?? null).clearTint(); s.tweens.add({targets: a, y: a.y - 3 * TILE, duration: 700}); }
     const exit = s.add.zone(room.door[0] * TILE - 8, room.door[1] * TILE, TILE * 2, TILE).setOrigin(0).setInteractive({useHandCursor: true}); exit.footprint = {tx: room.door[0], ty: room.door[1], tw: 1, th: 1};
     s.__objects.set('exit', exit); exit.on('pointerup', () => select('exit', {id: 'exit'}));

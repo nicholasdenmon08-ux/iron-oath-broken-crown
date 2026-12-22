@@ -4,7 +4,7 @@
 // Desktop: field beside an orders panel. Phone: field above a scrolling orders panel.
 import {h, sheet, choiceCards, chip, consequence, stateBox, askConfirm, ensureStyles} from './ui-kit.js';
 import {createGame, cameraRig} from './game-engine.js?v=11';
-import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, drawMarkerChip} from './figure-art.js?v=1'; // lane #54: no stick figures (flag-gated)
+import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, drawMarkerChip} from './figure-art.js?v=2'; // lane #54: no stick figures (flag-gated)
 
 const T = 48; // world pixels per battlefield cell
 const GROUND = {plain: 0x8f9a5a, hill: 0xa39a66, woods: 0x4d6b3a, rough: 0x8d8466, river: 0x4d7f99, ford: 0x7fa3ad, marsh: 0x6f7d55, water: 0x3e6f8f, bridge: 0x4d7f99, wall: 0x8f8a80, tower: 0x7c776e, gate: 0x8f8a80, breach: 0x8d8466};

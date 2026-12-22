@@ -14,13 +14,25 @@ export const FIG = {on: false, ok: false, kit: null, why: 'flag off', ready: nul
 export const isKnightLook = ap => { const w = ap?.worn ?? {}, t = w.torso; return !!t && (t.part === 'plates' || (t.mat === 'mail' && ['greathelm', 'kettle', 'nasal'].includes(w.head?.part))); };
 export const BUST_BELOW = 48; // px: a figure shown shorter than this becomes a framed bust
 export const KNIGHT_ROLE = /knight|soldier|guard|captain|marshal|swordsman|man-at-arms|sergeant/i;
-const rolesOf = p => [...(p?.professions ?? []).map(x => String(x?.id ?? x)), p?.rank ?? '', p?.role ?? '', p?.title ?? ''].join(' ');
+// Lane #63 (rc-58 hotfix): ONE contract for a person's professions. The server keeps a character's careers as an object map
+// ({farmer: {active, xp, level}}, professions.js careerAction) and /state hands the player's own actor over in that shape;
+// /settlement people carry an array of ids (settlement-view.js professionsOf); occupants, stubs and tests may carry {id}
+// objects, a single string, or nothing. Every client reader goes through this: an array of profession ids, never throws.
+export function professionIds(p) {
+  const v = p?.professions;
+  if (v == null || typeof v === 'boolean' || typeof v === 'number') return [];
+  if (typeof v === 'string') return v.trim() ? [v.trim()] : [];
+  if (Array.isArray(v)) return v.map(x => x != null && typeof x === 'object' ? x.id : x).filter(x => typeof x === 'string' ? !!x : typeof x === 'number').map(String);
+  if (typeof v === 'object') return Object.entries(v).filter(([k, c]) => k && (c === true || !!(c && typeof c === 'object' && c.active))).map(([k]) => k); // active careers only, as the server's professionsOf
+  return [];
+}
+export const rolesOf = p => [...professionIds(p), p?.rank ?? '', p?.role ?? '', p?.title ?? ''].join(' ');
 export const isKnightPerson = (p, look = null) => !!(look && isKnightLook(look)) || KNIGHT_ROLE.test(rolesOf(p));
 const GLYPHS = [[/farmer|peasant|labour.*farm/i, 'sheaf'], [/fisher|boat/i, 'fish'], [/merchant|trader|innkeeper|taverner|brewer/i, 'scales'], [/miner|labourer|quarry/i, 'pick'],
   [/carpenter|artisan|smith|mason|craft/i, 'hammer'], [/clergy|priest|monk|chaplain/i, 'book'], [/scholar|scribe|librarian|keeper/i, 'book'], [/physician|healer|herbal/i, 'leaf'],
   [/seer|mystic/i, 'star'], [/household|diplomat|noble|steward|lord|lady|king|queen/i, 'crown'], [/explorer|ranger|scout/i, 'compass'], [/commander/i, 'banner']];
 export const roleGlyph = (p, look = null) => isKnightPerson(p, look) ? 'sword' : (GLYPHS.find(([re]) => re.test(rolesOf(p)))?.[1] ?? 'plain');
-export const roleLabel = (p, look = null) => isKnightPerson(p, look) ? 'Man-at-arms' : (String(p?.professions?.[0]?.id ?? p?.professions?.[0] ?? p?.role ?? 'Townsperson').replace(/^./, c => c.toUpperCase()));
+export const roleLabel = (p, look = null) => isKnightPerson(p, look) ? 'Man-at-arms' : (String(professionIds(p)[0] ?? p?.role ?? 'Townsperson').replace(/^./, c => c.toUpperCase()));
 
 // What a person is drawn as. `portrait` is an already-loaded approved portrait image (null when none is approved).
 export function figureKind(p, {look = null, portrait = null} = {}) {

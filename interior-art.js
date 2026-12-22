@@ -10,7 +10,7 @@
 // canvas drawn over the people (the near edge of the table, stall partitions, pews) and named spots where people
 // stand or sit. Spots are positions, not people: the client places only the occupants the server lists
 // (settlement-interiors.js), so an empty room is drawn empty and says in words when and where to find people.
-import {shade, canvas} from './iso-painter.js?v=6';
+import {shade, canvas, professionIds} from './iso-painter.js?v=7';
 import {rng} from './settlement-art.js?v=3';
 
 export const ROOM_W = 1200, ROOM_H = 760;
@@ -289,7 +289,7 @@ export function paintRoom(kind, {style, phase = 'morning', weather = 'clear', se
 // Which spot each occupant takes: the lord on the dais, office holders and courtiers at the table, guards at the
 // walls, servants by the hearth or the horses, a scholar at the desk, everyone else where visitors stand.
 export function spotRole(o) {
-  const head = o.role ?? o.occupation ?? '', all = [o.role, o.occupation, o.calling, ...(o.professions ?? [])].filter(Boolean).join(' ');
+  const head = o.role ?? o.occupation ?? '', all = [o.role, o.occupation, o.calling, ...professionIds(o)].filter(Boolean).join(' ');
   if (/^(Lord|Holder) of/.test(head)) return 'lord';
   if (/Man-at-arms|soldier|swordsman|Commander|Soldier|Swordsman/.test(all) && !/Protector|Courtier|Steward/.test(head)) return 'guard';
   if (/Steward|Courtier|Councillor|Chancellor|Protector|Marshal|Castellan|Regent|diplomat|Envoy/.test(all)) return 'council';
