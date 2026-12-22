@@ -152,8 +152,8 @@ async function cinematicHeader(head, view, venue) {
 async function createInstance(host, ctx) {
   const started = performance.now(), trace = globalThis.__ioLoadTrace = {}, tr = k => { trace[k] = Math.round(performance.now() - started); };
   const root = el('section', {className: 'ioTown'}); root.setAttribute('aria-label', 'Settlement view');
-  root.innerHTML = '<div class="ioTownHead"></div><div class="ioTownStage" tabindex="0" aria-label="Settlement scene. Arrow keys move you, or pan when you are not here. Plus and minus zoom. Enter uses the nearest door."></div><div class="ioTownPanel" aria-live="polite"></div><details class="ioTownList" open><summary>Places and people here</summary><div></div></details>';
-  const head = root.querySelector('.ioTownHead'), stage = root.querySelector('.ioTownStage'), panel = root.querySelector('.ioTownPanel'), list = root.querySelector('.ioTownList div');
+  root.innerHTML = '<div class="ioTownHead"></div><div class="ioTownReturn"></div><div class="ioTownStage" tabindex="0" aria-label="Settlement scene. Arrow keys move you, or pan when you are not here. Plus and minus zoom. Enter uses the nearest door."></div><div class="ioTownPanel" aria-live="polite"></div><details class="ioTownList" open><summary>Places and people here</summary><div></div></details>';
+  const head = root.querySelector('.ioTownHead'), retBox = root.querySelector('.ioTownReturn'), stage = root.querySelector('.ioTownStage'), panel = root.querySelector('.ioTownPanel'), list = root.querySelector('.ioTownList div');
   let tripOutcome = null; // #21: the last journey action's result, kept on the travelling card across re-renders
   let view = null, ex = null, map = null, room = null, venue = null, game = null, selected = null, destroyed = false, libView = null, inside = null, insideView = null;
   let talk = null; // a conversation in progress stays in the scene across re-reads and page renders until the player closes it
@@ -180,6 +180,7 @@ async function createInstance(host, ctx) {
     if (insideView && PAINTED.has(insideView.building.kind)) { await lookUp(insideView.occupants.slice(0, 12).map(o => o.id)); if (!myLook?.pd && ![...looks.values()].some(x => x?.pd)) try { const pd = await import('/paperdoll.js?v=2'); looks.set('__pd', {pd, ap: null}); } catch {} } // figures through the appearance contract (paperdoll.js)
     libView = venue?.type === 'library' ? await api('/library?place=' + encodeURIComponent(venue.id)).catch(() => null) : null; // the Grand Library's seat has three rooms
     room = venue ? interiorMap(venue.type, venue.id, {grand: !!libView?.grand}) : inside ? interiorMap(inside.kind, view.place.id + ':' + inside.id) : null;
+    renderReturn(); // P0 (lane 57): the way out never depends on the canvas
     const sig = JSON.stringify([mode(), inside?.id, view.life?.phase, (insideView?.occupants ?? []).map(o => o.id), view.people.map(p => p.schedule?.building), view.day, view.viewer, view.people.map(p => p.id + p.present), ex.encounter?.contact, ex.journey?.due, (ex.contacts ?? []).map(c => c.id), view.region.weather, view.region.season]);
     const changed = sig !== lastSig; lastSig = sig;
     if (!changed && game) return; // nothing visible changed: keep the camera where the player left it
@@ -209,6 +210,17 @@ async function createInstance(host, ctx) {
   const lookChanged = () => { if (!root.isConnected) return window.removeEventListener('io:appearance-changed', lookChanged); myLook = null; lastSig = null; };
   window.addEventListener('io:appearance-changed', lookChanged);
   const mode = () => venue || inside ? 'interior' : 'town';
+  // P0 soft-lock (lane 57): a real DOM button, outside the canvas and Phaser, present whenever the viewer is in a venue or a
+  // building (also on the "Scene could not be drawn" card and after a reload). It is the existing exit and nothing new:
+  // a venue (tavern, library) leaves by POST /personal-travel to the place (as the "Leave" list item does), a building
+  // steps out locally (no server call).
+  let retKey = null;
+  function returnToStreets() { if (venue) { returnTo = venue.id; return api('/personal-travel', {destination: view.place.id}); } return leaveBuilding(); }
+  function renderReturn() {
+    const key = venue ? 'v:' + venue.id : inside ? 'i:' + inside.id : null;
+    if (key === retKey && (!key || retBox.firstChild)) return; retKey = key; retBox.replaceChildren();
+    if (key) actionButton(retBox, 'Return to the streets of ' + view.place.name, async () => { await returnToStreets(); });
+  }
   // Step into one of the town's buildings, or back out: client-side, no route is called that could cost time.
   const enterBuilding = b => { inside = {id: b.id, kind: b.kind, name: b.name}; selected = null; lastSig = null; return load(); };
   const leaveBuilding = () => { returnTo = inside?.id ?? null; inside = null; insideView = null; selected = null; lastSig = null; return load(); };
@@ -671,6 +683,7 @@ async function createInstance(host, ctx) {
     const card = loadingCard('Scene could not be drawn (' + why + ').'); card.classList.add('ioTownBlank');
     card.querySelector('.ioTownLoadingBar')?.remove();
     if (!card.querySelector('button')) card.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Retry', onclick: () => { card.remove(); show(); }}));
+    if ((venue || inside) && !card.querySelector('.ioTownCardReturn')) actionButton(card, 'Return to the streets of ' + view.place.name, async () => { await returnToStreets(); }).classList.add('ioTownCardReturn'); // P0: a way out that needs no canvas
   }
 
   function addPerson(s, p, cell, frame) {
