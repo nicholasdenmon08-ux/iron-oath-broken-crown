@@ -343,7 +343,7 @@ export function paintTree(species, variant, season, {res = 1, snow = false} = {}
 }
 
 // ---------- people (named figures are real, present characters; iso-town adds unselectable decorative townsfolk, scaled to the real resident count, in HD towns) ----------
-const ROLE = p => { const prof = (p.professions ?? []).map(x => String(x?.id ?? x)).join(' '); return /sword|soldier|archer|guard|knight|spear|cavalry/.test(prof) ? 'guard' : /merchant|trader|banker/.test(prof) ? 'merchant' : /scholar|witch|sorcer|priest|cleric|monk|druid|bard/.test(prof) ? 'robe' : /farm|labour|miner|smith|artisan|carpenter|fisher|hunter/.test(prof) ? 'worker' : (p.rank ?? 0) >= 3 ? 'noble' : 'common'; };
+export const ROLE = p => { const prof = (p.professions ?? []).map(x => String(x?.id ?? x)).join(' '); return /sword|soldier|archer|guard|knight|spear|cavalry/.test(prof) ? 'guard' : /merchant|trader|banker/.test(prof) ? 'merchant' : /scholar|witch|sorcer|priest|cleric|monk|druid|bard/.test(prof) ? 'robe' : /farm|labour|miner|smith|artisan|carpenter|fisher|hunter/.test(prof) ? 'worker' : (p.rank ?? 0) >= 3 ? 'noble' : 'common'; };
 // Life stage from age, the same thresholds as appearance.js body.stage (child < 13, youth < 18, elder from 55), so a
 // person reads as the same age in the town as on their portrait and paper doll.
 export const ageStage = age => { age = age ?? 30; return age < 13 ? 'child' : age < 18 ? 'youth' : age < 55 ? 'adult' : 'elder'; };

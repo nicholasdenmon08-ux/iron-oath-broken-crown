@@ -9,12 +9,12 @@ import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_IC
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
 import {mountRerouteBanner} from './reroute-banner.js?v=1';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=23';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=24';
 import {entryFor, roleOf, bearsArms, shieldSvg} from './town-selection.js?v=2';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
 import {styleFor} from './regional-styles.js?v=2';
 import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=2';
-import {paintFigure} from './iso-painter.js?v=5';
+import {paintFigure, ROLE} from './iso-painter.js?v=6';
 
 let instance = null, PH = null, refreshing = null;
 // Painted art outlives a settlement's scene: revisiting (or returning to the previous place) only re-uploads it.
@@ -168,6 +168,7 @@ async function createInstance(host, ctx) {
 
   async function load() {
     self.loadedAt = performance.now();
+    if (!knightProbed) { knightProbed = true; try { if ((await fetch('/knight/2d/status.json', {credentials: 'same-origin'})).ok) { const pd = await import('/paperdoll.js?v=2'); if (pd.K2D?.ok) knightPd = pd; } } catch {} } // lane #46 / rc-58: killed or no sprites = a 404, nothing changes
     view = await api('/settlement?place=' + encodeURIComponent(self.placeId)); ex = view.exploration ?? {}; // one request: the route includes your journey, encounter and company
     if (view.viewer.present && !myLook) try { const [ap, pd] = await Promise.all([api('/appearance'), import('/paperdoll.js?v=2')]); myLook = {ap, pd}; } catch (e) { console.warn('appearance unavailable', e); } // once per visit; the wardrobe announces changes
     venue = view.establishments.find(e => e.id === view.viewer.venue && VENUES.includes(e.type)) ?? null;
@@ -199,6 +200,10 @@ async function createInstance(host, ctx) {
     await Promise.all(needs.flatMap(sp => [one(bakedTextureKey(sp, mob), bakedUrl(baked, sp, mob)), ...(sp.shadow ? [one(bakedShadowKey(sp), bakedShadowUrl(baked, sp))] : [])]));
     setTimeout(() => { if (destroyed || !game) return; for (const k of game.textures.getTextureKeys()) if (/^bks?1?:/.test(k) && !keep.has(k)) game.textures.remove(k); }, 1500);
   }
+  // knightPd: lane #46 / rc-58, paperdoll.js once the approved 2D knight sprites loaded (K2D.ok); null otherwise
+  let knightPd = null, knightProbed = false;
+  const KNIGHT_LOOK = {worn: {torso: {part: 'plates', mat: 'steel'}, head: {part: 'greathelm', mat: 'steel'}}, body: {}, identity: {}};
+  const knightStrip = (arms, {res = 1.5} = {}) => knightPd?.K2D?.ok ? knightPd.bakeTownStrip({...KNIGHT_LOOK, heraldry: arms}, {res}) : null;
   let lastSig = null, myLook = null, libUi = null, returnTo = null; // returnTo: the building or venue just stepped out of (lane 34d)
   // Appearance of the people inside (GET /appearance?id=, the character-rendering contract), kept for the visit.
   const looks = new Map();
@@ -693,6 +698,9 @@ async function createInstance(host, ctx) {
 
   function addPerson(s, p, cell, frame) {
     // Visible age from persistent age (appearance.js stages): elders grey and stoop a little; youths are smaller.
+    // lane #46 / rc-58: guards and soldiers only (iso-painter ROLE, never a civilian) draw the approved knight when it loaded
+    const kk = knightPd && ROLE(p) === 'guard' && p.id !== ctx.state?.actor?.id ? knightStrip(null, {res: 1}) : null;
+    if (kk) { const key = 'knight2d-tile'; if (!s.textures.exists(key)) s.textures.addCanvas(key, kk.canvas); const sp = s.add.image(cell[0] * TILE + TILE / 2, cell[1] * TILE + TILE - 2, key).setOrigin(.5, 1).setDepth(cell[1] * TILE); sp.setCrop(0, 0, kk.frameWidth, kk.frameHeight); sp.setScale(TILE * 1.5 / kk.frameHeight); sp.setInteractive({hitArea: new PH.Geom.Rectangle(0, 0, kk.frameWidth, kk.frameHeight), hitAreaCallback: PH.Geom.Rectangle.Contains, useHandCursor: true}); return sp; }
     const age = p.age ?? 30, elder = age >= 55, young = age < 18, t = tintFor(p.id), grey = c => elder ? Math.round(c * .55 + 0xb8 * .45) : c;
     const spr = s.add.sprite(cell[0] * TILE + TILE / 2, cell[1] * TILE + TILE - 2, 'dungeon', frame ?? frameFor(p)).setOrigin(.5, 1).setTint((grey(t >> 16 & 255) << 16) | (grey(t >> 8 & 255) << 8) | grey(t & 255)).setDepth(cell[1] * TILE);
     if (elder) spr.setScale(1, .94); else if (young) spr.setScale(age < 13 ? .72 : .86);
@@ -743,6 +751,7 @@ async function createInstance(host, ctx) {
       condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear'), // live weather elsewhere is intelligence
       onEncounterTap: () => { head.querySelector('.ioTownEncounter')?.scrollIntoView({block: 'nearest'}); head.querySelector('.ioTownEncounter button')?.focus(); }};
     if (v.present && me && myLook) { env.appearance = myLook.ap; env.paperdoll = myLook.pd; env.appearanceKey = Object.values(myLook.ap.worn).map(x => x.type).join(',') || 'plain'; }
+    if (knightPd) env.knightGuard = knightStrip;
     townEnv = env;
     const t0 = performance.now();
     try { buildIsoTown(s, env); keepToTheirPlaces(s, env); clearLoading(); afterReturn(env); globalThis.__ioLoadTrace && (globalThis.__ioLoadTrace.built = Math.round(performance.now() - started)); }

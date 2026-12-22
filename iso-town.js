@@ -2,7 +2,7 @@
 // with engine lighting, shadows, weather and seasons. Gameplay is unchanged: the same walk graph, doors,
 // selections and server calls as before (settlement-client.js supplies select/goTo handlers).
 import {rng} from './settlement-art.js?v=3';
-import {canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=5';
+import {ROLE, canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=6';
 import {HW, HH, ZU} from './iso-layout.js?v=5';
 import {dressingFor} from './wall-dressing.js?v=3';
 import {frameFor, returnCell, bearsArms} from './town-selection.js?v=2';
@@ -425,7 +425,10 @@ export function buildIsoTown(s, env) {
   const addFigure = (p, cell, self = false) => {
     let key = 'iso-fig:' + p.id + ':' + L.style.kingdom + (self ? ':me' : '');
     const doll = self && env.appearance && env.paperdoll; if (doll) key += ':' + env.appearanceKey; // your figure wears what the server says you wear
-    const m = texture(key, () => { const f = doll ? env.paperdoll.bakeTownStrip(env.appearance, {res: Math.max(1.5, res), self}) : paintFigure(p, L.style, {res: Math.max(1.5, res), self}); return {...f, anchor: [0, 0]}; });
+    // lane #46 / rc-58: the approved knight for guards and soldiers only (never a civilian); arms = the guard livery.
+    // env.knightGuard is set only when the approved sprites loaded; otherwise the guard keeps its painted figure.
+    const kg = !doll && ROLE(p) === 'guard' ? env.knightGuard : null; if (kg) key += ':k2d';
+    const m = texture(key, () => { const f = (kg && kg({house: null, colours: {field: L.style.clothing.guard.tabard, other: L.style.clothing.guard.trim}, division: 'plain', charge: 'none'}, {res: Math.max(1.5, res)})) || (doll ? env.paperdoll.bakeTownStrip(env.appearance, {res: Math.max(1.5, res), self}) : paintFigure(p, L.style, {res: Math.max(1.5, res), self})); return {...f, anchor: [0, 0]}; });
     const tex = s.textures.get(key); if (!tex.has('1')) for (let f = 0; f < m.frames; f++) tex.add(String(f), 0, f * m.frameWidth, 0, m.frameWidth, m.frameHeight);
     const [x, y] = L.toWorld(cell[0] + .5, cell[1] + .5);
     // round 5: persistent people read at game zoom: a touch larger than decorative passers-by (who stay at 1x) and on a
