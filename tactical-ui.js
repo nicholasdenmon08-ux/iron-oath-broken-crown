@@ -4,6 +4,7 @@
 // Desktop: field beside an orders panel. Phone: field above a scrolling orders panel.
 import {h, sheet, choiceCards, chip, consequence, stateBox, askConfirm, ensureStyles} from './ui-kit.js';
 import {createGame, cameraRig} from './game-engine.js?v=11';
+import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, drawMarkerChip} from './figure-art.js?v=1'; // lane #54: no stick figures (flag-gated)
 
 const T = 48; // world pixels per battlefield cell
 const GROUND = {plain: 0x8f9a5a, hill: 0xa39a66, woods: 0x4d6b3a, rough: 0x8d8466, river: 0x4d7f99, ford: 0x7fa3ad, marsh: 0x6f7d55, water: 0x3e6f8f, bridge: 0x4d7f99, wall: 0x8f8a80, tower: 0x7c776e, gate: 0x8f8a80, breach: 0x8d8466};
@@ -154,6 +155,7 @@ function standingEditor(o, call, reopen) {
 }
 
 async function battlefield({call, done}) {
+  await initFigureArt().catch(() => {}); // lane #54: FIG.on only when IRON_OATH_NO_STICK_FIGURES=1
   const root = h('div', {class: 'tbRoot', role: 'dialog', 'aria-label': 'Field battle'});
   const stage = h('div', {class: 'tbStage', tabindex: '0'}), panel = h('div', {class: 'tbPanel'});
   root.append(stage, panel); document.body.append(root);
@@ -254,6 +256,8 @@ async function battlefield({call, done}) {
     g.fillStyle(0x14100b, .26).fillEllipse(2, 7, T - 8, T * .6);
     for (const [i, [a, b]] of slots.entries()) {
       const px = fx ? a * fx : b, py = fx ? b : a * fy, dx = fx || 0, dy = fy || 0, hue = tier === 'motley' ? [0x8a6d4a, 0x6b5a3a, livery][i % 3] : body;
+      if (FIG.on) { // lane #54: a shield chip in the lord's livery, not a little person
+        g.fillStyle(livery, 1).fillRect(px - 2.5, py - 4, 5, 4).fillTriangle(px - 2.5, py, px + 2.5, py, px, py + 3.5); g.fillStyle(trim, 1).fillRect(px - 2.5, py - 4, 5, 1.2); g.lineStyle(.6, 0x1a140e, .9).strokeRect(px - 2.5, py - 4, 5, 4); continue; }
       if (mounted) {
         const knight = u.type === 'cavalry';
         g.fillStyle(knight ? 0x4a3524 : 0x7a5a3a, 1).fillEllipse(px, py + 2, knight ? 11 : 9, knight ? 6 : 5);
@@ -298,6 +302,12 @@ async function battlefield({call, done}) {
   // The commander's own figure, baked by the paper-doll renderer from their real appearance and worn items
   // (surcoat in their arms, helm shape, shield, weapon, horse colour and caparison), idle or walking.
   async function prepareFigures() {
+    if (FIG.on) { // lane #54: the commander token is the approved knight (bust) or a role marker, never the paper-doll figure
+      for (const u of view.units) { const cmd = u.commander; if (!cmd || figures.has(cmd.id)) continue; figures.set(cmd.id, null);
+        const portrait = await approvedPortrait(cmd.id).catch(() => null), key = 'cmd54:' + cmd.id; if (!scene) return;
+        if (!scene.textures.exists(key)) { const strip = bakeFigureStrip({id: cmd.id, professions: ['commander']}, {res: 3, look: cmd.look, portrait, arms: cmd.heraldry ?? cmd.look?.heraldry, w: 34, h: 46}); const one = document.createElement('canvas'); one.width = strip.frameWidth; one.height = strip.frameHeight; one.getContext('2d').drawImage(strip.canvas, 0, 0, strip.frameWidth, strip.frameHeight, 0, 0, strip.frameWidth, strip.frameHeight); scene.textures.addCanvas(key, one); }
+        figures.set(cmd.id, {chip54: key}); }
+      render(); return; }
     const pd = await doll().catch(() => null); if (!pd || !scene) return;
     for (const u of view.units) {
       const cmd = u.commander; if (!cmd?.look || figures.has(cmd.id)) continue;
@@ -319,7 +329,8 @@ async function battlefield({call, done}) {
   function drawCommander(c, cmd, col, side) {
     const g = scene.add.graphics(); c.add(g);
     const fig = figures.get(cmd.id);
-    if (fig) { const sp = scene.add.sprite(-11, 20, fig.key, fig.first).setOrigin(.5, 58 / 64).setFlipX(side === 1); sp.play(fig.key + ':idle'); c.add(sp); c.setData('figure', sp); c.setData('figureKey', fig.key); }
+    if (FIG.on) { if (fig?.chip54) { const sp = scene.add.image(-11, 20, fig.chip54).setOrigin(.5, 1).setScale(30 / 138); c.add(sp); } else { g.fillStyle(col.field, 1).fillRect(-16, 6, 10, 10).fillTriangle(-16, 16, -6, 16, -11, 21); } }
+    else if (fig) { const sp = scene.add.sprite(-11, 20, fig.key, fig.first).setOrigin(.5, 58 / 64).setFlipX(side === 1); sp.play(fig.key + ':idle'); c.add(sp); c.setData('figure', sp); c.setData('figureKey', fig.key); }
     else {
     if (cmd.mounted) { g.fillStyle(0x6b4a2e, 1).fillEllipse(-14, 13, 16, 8); g.fillStyle(0x4a321e, 1).fillRect(-21, 12, 2, 6).fillRect(-9, 12, 2, 6); }
     g.fillStyle(col.field, 1).fillRect(-16, 4, 5, 7); g.fillStyle(0xe7c9a4, 1).fillCircle(-13.5, 2, 2.6);
@@ -477,7 +488,9 @@ async function battlefield({call, done}) {
   // the storied arms they carry, each with what is documented of it.
   function commanderCard(c) {
     const fig = h('canvas', {class: 'tbPortrait', width: 96, height: 128, 'aria-label': 'Portrait of ' + c.name});
-    doll().then(pd => { const ctx = fig.getContext('2d'); if (c.look) pd.drawFigure(ctx, {...c.look, heraldry: bannerArms(c.look.heraldry, c.name)}, {anim: c.mounted ? 'mounted' : 'idle', t: 0, scale: c.mounted ? .8 : 1, y: c.mounted ? 120 : 116}); if (c.heraldry) pd.drawArms(ctx, bannerArms(c.heraldry, c.name), 66, 6, 24, 28); }).catch(() => {});
+    if (FIG.on) { fig.width = 192; fig.height = 256; fig.style.width = '96px'; fig.style.height = '128px'; // lane #54: knight art / approved portrait / role marker; never drawFigure
+      approvedPortrait(c.id).catch(() => null).then(portrait => { const ctx = fig.getContext('2d'); fig.dataset.kind = drawFigureArt(ctx, {id: c.id, name: c.name, professions: ['commander']}, {x: 6, y: 6, w: 180, h: 244, shownH: 120, look: c.look, portrait, arms: c.heraldry ?? c.look?.heraldry, label: 'Commander'}); }); }
+    else doll().then(pd => { const ctx = fig.getContext('2d'); if (c.look) pd.drawFigure(ctx, {...c.look, heraldry: bannerArms(c.look.heraldry, c.name)}, {anim: c.mounted ? 'mounted' : 'idle', t: 0, scale: c.mounted ? .8 : 1, y: c.mounted ? 120 : 116}); if (c.heraldry) pd.drawArms(ctx, bannerArms(c.heraldry, c.name), 66, 6, 24, 28); }).catch(() => {});
     const rec = c.record;
     return h('div', {class: 'tbCmd tbCmdRow'}, fig, h('div', {},
       h('b', {text: c.name}),

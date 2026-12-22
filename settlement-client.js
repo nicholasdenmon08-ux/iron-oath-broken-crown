@@ -6,7 +6,7 @@
 // canvas mirrors the scene for keyboards and screen readers, and is the whole UI if WebGL fails.
 import {TILE, refitIfCollapsed, refitToStage, drawProblem, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=11';
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=4';
-import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
+import {portraitSVG as portraitSVG0, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
 import {mountRerouteBanner} from './reroute-banner.js?v=1';
 import {buildIsoTown, prepaintTown} from './iso-town.js?v=24';
@@ -15,6 +15,7 @@ import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, baked
 import {styleFor} from './regional-styles.js?v=2';
 import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=2';
 import {paintFigure, ROLE} from './iso-painter.js?v=6';
+import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, roleLabel, markerHTML, markerDataURL} from './figure-art.js?v=1'; // lane #54: no stick figures (flag-gated)
 
 let instance = null, PH = null, refreshing = null;
 // Painted art outlives a settlement's scene: revisiting (or returning to the previous place) only re-uploads it.
@@ -84,11 +85,13 @@ function realFace(host, id, size) {
   if (!id) return;
   artFrameLib().then(f => f.mountPortrait(host, id, {kind: 'avatar', size, art: portraitArtFor(id)})).catch(() => {});
 }
+// lane #54: with the flag on the procedural face drawings become role markers (never a fabricated person)
+const portraitSVG = (idOrP, o = {}) => !FIG.on ? portraitSVG0(idOrP, o) : markerHTML(typeof idOrP === 'object' ? idOrP : {id: idOrP, professions: o.professions ?? []}, {size: o.size ?? 96}).replace(/^<img/, '<img data-marker="1"');
 // A loaded <img> of the person's approved portrait (same cached request as realFace), else their procedural one.
 function faceImage(o) {
   const load = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
   return portraitArtFor(o.id).then(art => art ? load(art.src) : null)
-    .then(im => im ?? load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(portraitSVG(o.id, {age: o.age ?? 35, name: o.name, size: 160}))));
+    .then(im => im ?? load(FIG.on ? markerDataURL({id: o.id, professions: o.professions ?? []}, {size: 160}) : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(portraitSVG(o.id, {age: o.age ?? 35, name: o.name, size: 160}))));
 }
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
 const VENUES = ['tavern', 'library'];
@@ -171,6 +174,7 @@ async function createInstance(host, ctx) {
     if (!knightProbed) { knightProbed = true; try { if ((await fetch('/knight/2d/status.json', {credentials: 'same-origin'})).ok) { const pd = await import('/paperdoll.js?v=3'); if (pd.K2D?.ok) knightPd = pd; } } catch {} } // lane #46 / rc-58: killed or no sprites = a 404, nothing changes
     view = await api('/settlement?place=' + encodeURIComponent(self.placeId)); ex = view.exploration ?? {}; // one request: the route includes your journey, encounter and company
     if (view.viewer.present && !myLook) try { const [ap, pd] = await Promise.all([api('/appearance'), import('/paperdoll.js?v=3')]); myLook = {ap, pd}; } catch (e) { console.warn('appearance unavailable', e); } // once per visit; the wardrobe announces changes
+    await initFigureArt().catch(() => {}); // lane #54
     venue = view.establishments.find(e => e.id === view.viewer.venue && VENUES.includes(e.type)) ?? null;
     map = settlementMap(view);
     if (view.place.type === 'religious') for (const b of map.buildings) if (b.kind === 'stable' || b.kind === 'library') b.interactive = true; // the guest house and scriptorium serve visitors
@@ -179,6 +183,7 @@ async function createInstance(host, ctx) {
     insideView = null;
     if (inside) try { insideView = await api('/settlement-interior?place=' + encodeURIComponent(view.place.id) + '&building=' + encodeURIComponent(inside.id)); } catch (e) { inside = null; console.warn('interior', e.message); }
     if (insideView && PAINTED.has(insideView.building.kind)) { await lookUp(insideView.occupants.slice(0, 12).map(o => o.id)); if (!myLook?.pd && ![...looks.values()].some(x => x?.pd)) try { const pd = await import('/paperdoll.js?v=3'); looks.set('__pd', {pd, ap: null}); } catch {} } // figures through the appearance contract (paperdoll.js)
+    if (FIG.on) await prefetchPortraits([...(insideView?.occupants ?? []).map(o => o.id), ...view.people.filter(p => p.present).slice(0, 40).map(p => p.id)]); // lane #54: approved portraits only
     libView = venue?.type === 'library' ? await api('/library?place=' + encodeURIComponent(venue.id)).catch(() => null) : null; // the Grand Library's seat has three rooms
     room = venue ? interiorMap(venue.type, venue.id, {grand: !!libView?.grand}) : inside ? interiorMap(inside.kind, view.place.id + ':' + inside.id) : null;
     renderReturn(); // P0 (lane 57): the way out never depends on the canvas
@@ -212,6 +217,8 @@ async function createInstance(host, ctx) {
     let pd = myLook?.pd; try { pd ??= await import('/paperdoll.js?v=3'); } catch { pd = null; }
     await Promise.all(need.map(id => api('/appearance?id=' + encodeURIComponent(id)).then(ap => looks.set(id, pd && ap ? {ap, pd} : null)).catch(() => looks.set(id, null))));
   }
+  const portraitOf = new Map(); // lane #54: id -> loaded approved portrait (null when none is approved)
+  const prefetchPortraits = ids => Promise.all([...new Set(ids)].filter(id => !portraitOf.has(id)).map(id => approvedPortrait(id).then(im => portraitOf.set(id, im)).catch(() => portraitOf.set(id, null))));
   const lookChanged = () => { if (!root.isConnected) return window.removeEventListener('io:appearance-changed', lookChanged); myLook = null; lastSig = null; };
   window.addEventListener('io:appearance-changed', lookChanged);
   const mode = () => venue || inside ? 'interior' : 'town';
@@ -504,7 +511,7 @@ async function createInstance(host, ctx) {
     // the speaker's face beside their name: the approved portrait assigned to this person (cinematic person -> portrait
     // contract, server-gated) when there is one, else the same procedural face the roster draws for this id and age
     const face = el('div', {className: 'ioTownPortrait ioTalkFace'}); face.style.cssText = 'flex:0 0 96px;width:96px;min-height:96px;border-radius:8px;overflow:hidden;border:1px solid #6b5532';
-    face.innerHTML = portraitSVG(talk.contact, {age: who?.age ?? talk.age ?? 40, name: talk.name, size: 96});
+    face.innerHTML = portraitSVG(talk.contact, {professions: who?.professions, age: who?.age ?? talk.age ?? 40, name: talk.name, size: 96});
     artFrameLib().then(f => f.mountPortrait(face, talk.contact, {kind: 'conversation', size: 96, alt: talk.name, art: portraitArtFor(talk.contact), round: 0})).catch(() => {});
     card.append(el('div', {className: 'ioTownWho'}, face, el('div', {}, el('h4', {textContent: talk.name + (talk.kind ? ' \u2014 ' + talk.kind : '')}), el('p', {className: 'ioNote', textContent: talk.placeName ? 'Stopped you on the road as you arrived at ' + talk.placeName + '.' : 'Stopped you on the road.'}))));
     card.append(el('div', {className: 'ioTownTalk', role: 'log', 'aria-live': 'polite'}, ...talk.lines.map(t => el('p', {textContent: t}))));
@@ -555,7 +562,7 @@ async function createInstance(host, ctx) {
     else if (kind === 'exit') actionButton(panel, 'Step back out into ' + view.place.name, () => { returnTo = venue?.id ?? null; return api('/personal-travel', {destination: view.place.id}); });
     else if (kind === 'person' || kind === 'patron') {
       const p = view.people.find(x => x.id === ref.id) ?? {...ref, age: null, professions: [], resident: false, present: true, trust: 0};
-      const card = el('div', {className: 'ioTownPerson'}), face = el('span', {className: 'ioTownWhoPic'}); face.innerHTML = portraitSVG(p.id, {age: p.age ?? 30, name: p.name, size: 88}); card.append(face); realFace(face, p.id, 88);
+      const card = el('div', {className: 'ioTownPerson'}), face = el('span', {className: 'ioTownWhoPic'}); face.innerHTML = portraitSVG(p.id, {professions: p.professions, age: p.age ?? 30, name: p.name, size: 88}); card.append(face); realFace(face, p.id, 88);
       const known = p.acquaintance;
       card.append(el('div', {}, el('h4', {textContent: p.name}), el('p', {className: 'ioTownRole', textContent: [p.role ?? p.schedule?.role ?? p.occupation, p.age ? p.age + ' years' : null, p.house].filter(Boolean).join(' \u00b7 ')}),
         el('p', {textContent: (p.resident ? 'Lives here' : p.commuter || p.duty ? 'Comes here for their duties' : 'Visiting') + '. ' + regard(p.trust) + (known ? ' You have spoken ' + (known.meetings === 1 ? 'once' : known.meetings + ' times') + ', last on day ' + known.lastDay + (known.talkedToday ? ' (today)' : '') + '.' : ' You have not met.')})));
@@ -696,11 +703,17 @@ async function createInstance(host, ctx) {
     if ((venue || inside) && !card.querySelector('.ioTownCardReturn')) actionButton(card, 'Return to the streets of ' + view.place.name, async () => { await returnToStreets(); }).classList.add('ioTownCardReturn'); // P0: a way out that needs no canvas
   }
 
-  function addPerson(s, p, cell, frame) {
+  const roleLabel54 = (p, ap) => FIG.on ? roleLabel(p, ap) : null; // lane #54
+  function addPerson(s, p, cell, frame, look = null) {
     // Visible age from persistent age (appearance.js stages): elders grey and stoop a little; youths are smaller.
     // lane #46 / rc-58: guards and soldiers only (iso-painter ROLE, never a civilian) draw the approved knight when it loaded
     const kk = knightPd && ROLE(p) === 'guard' && p.id !== ctx.state?.actor?.id ? knightStrip(null, {res: 1}) : null;
     if (kk) { const key = 'knight2d-tile'; if (!s.textures.exists(key)) s.textures.addCanvas(key, kk.canvas); const sp = s.add.image(cell[0] * TILE + TILE / 2, cell[1] * TILE + TILE - 2, key).setOrigin(.5, 1).setDepth(cell[1] * TILE); sp.setCrop(0, 0, kk.frameWidth, kk.frameHeight); sp.setScale(TILE * 1.5 / kk.frameHeight); sp.setInteractive({hitArea: new PH.Geom.Rectangle(0, 0, kk.frameWidth, kk.frameHeight), hitAreaCallback: PH.Geom.Rectangle.Contains, useHandCursor: true}); return sp; }
+    if (FIG.on) { // lane #54: no Kenney pixel people: framed knight bust / approved portrait / role chip
+      const key = 'fig54:' + p.id + ':' + (portraitOf.get(p.id) ? 'p' : 'n') + (look ? ':l' : ''), H = TILE * 1.9;
+      if (!s.textures.exists(key)) { const st = bakeFigureStrip(p, {res: 4, look, portrait: portraitOf.get(p.id) ?? null, w: 34, h: 46}), one = document.createElement('canvas'); one.width = st.frameWidth; one.height = st.frameHeight; one.getContext('2d').drawImage(st.canvas, 0, 0, st.frameWidth, st.frameHeight, 0, 0, st.frameWidth, st.frameHeight); s.textures.addCanvas(key, one); }
+      const src = s.textures.get(key).getSourceImage(), sp = s.add.image(cell[0] * TILE + TILE / 2, cell[1] * TILE + TILE - 2, key).setOrigin(.5, 1).setDepth(cell[1] * TILE); sp.setScale(H / src.height);
+      sp.setInteractive({hitArea: new PH.Geom.Rectangle(-4, -4, TILE + 8, TILE + 8), hitAreaCallback: PH.Geom.Rectangle.Contains, useHandCursor: true}); return sp; }
     const age = p.age ?? 30, elder = age >= 55, young = age < 18, t = tintFor(p.id), grey = c => elder ? Math.round(c * .55 + 0xb8 * .45) : c;
     const spr = s.add.sprite(cell[0] * TILE + TILE / 2, cell[1] * TILE + TILE - 2, 'dungeon', frame ?? frameFor(p)).setOrigin(.5, 1).setTint((grey(t >> 16 & 255) << 16) | (grey(t >> 8 & 255) << 8) | grey(t & 255)).setDepth(cell[1] * TILE);
     if (elder) spr.setScale(1, .94); else if (young) spr.setScale(age < 13 ? .72 : .86);
@@ -750,6 +763,7 @@ async function createInstance(host, ctx) {
       stage, select, cameraRig, weather, enterable: new Set(INSIDE), coarse, returnTo, chimneySmoke, hearthFire, walkPath, res: coarse ? 1 : 1.5, groundScale, memory: camMemory, cache: isoCache, overrides, baked,
       condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear'), // live weather elsewhere is intelligence
       onEncounterTap: () => { head.querySelector('.ioTownEncounter')?.scrollIntoView({block: 'nearest'}); head.querySelector('.ioTownEncounter button')?.focus(); }};
+    if (FIG.on) env.figureArt = {bake: (p, o) => bakeFigureStrip(p, {...o, portrait: portraitOf.get(p.id) ?? null})}; // lane #54: iso-town figures: knight bust / approved portrait / role marker
     if (v.present && me && myLook) { env.appearance = myLook.ap; env.paperdoll = myLook.pd; env.appearanceKey = Object.values(myLook.ap.worn).map(x => x.type).join(',') || 'plain'; }
     if (knightPd) env.knightGuard = knightStrip;
     townEnv = env;
@@ -856,11 +870,14 @@ async function createInstance(host, ctx) {
     const occupants = iv.occupants.slice(0, 12), placed = assignSpots(room, occupants), me = ctx.state?.actor;
     const figure = (p, h, self = false) => { // one standing frame, drawn at the size its depth needs
       const look = self ? myLook : looks.get(p.id), c = document.createElement('canvas'), k = 'room-fig:' + p.id + ':' + Math.round(h);
+      if (FIG.on) { // lane #54: knight art / approved portrait / role marker: never drawFigure, never the pixel walker
+        c.width = Math.ceil(h * .8 * res); c.height = Math.ceil(h * res); drawFigureArt(c.getContext('2d'), p, {x: 0, y: 0, w: c.width, h: c.height, shownH: h, look: look?.ap ?? null, portrait: portraitOf.get(p.id) ?? null, label: roleLabel54(p, look?.ap)});
+        if (s.textures.exists(k)) s.textures.remove(k); s.textures.addCanvas(k, c); return k; }
       if (look?.pd?.drawFigure && look.ap) { const sc = h / 112 * res; c.width = Math.ceil(110 * sc); c.height = Math.ceil(132 * sc); look.pd.drawFigure(c.getContext('2d'), look.ap, {anim: 'idle', t: 0, x: c.width / 2, y: c.height - 6 * sc, scale: sc, facing: self ? 1 : -1}); }
       else { const f = paintFigure({...p, professions: p.professions ?? []}, L0, {res: h / 40 * res, self}); c.width = f.frameWidth; c.height = f.frameHeight; c.getContext('2d').drawImage(f.canvas, 0, 0, f.frameWidth, f.frameHeight, 0, 0, f.frameWidth, f.frameHeight); }
       if (s.textures.exists(k)) s.textures.remove(k); s.textures.addCanvas(k, c); return k;
     };
-    const L0 = styleFor(view.region);
+    const L0 = FIG.on ? null : styleFor(view.region);
     placed.forEach(({id, at}, i) => {
       const o = occupants.find(x => x.id === id), h = figureHeightAt(at[1]);
       drawn.push(s.add.ellipse(at[0] + 6, at[1], h * .42, h * .1, 0x06080c, .5).setDepth(at[1] - 1)); // contact shadow
@@ -920,7 +937,7 @@ async function createInstance(host, ctx) {
     if (!patrons.length && !room.zones) label(s, W / 2, H / 2 - 6, insideView?.building.kind === 'house' ? 'Nobody is at home.' : 'The room is quiet. Nobody you could speak with is here.', W - 40);
     if (insideView) label(s, W / 2, 2.1 * TILE, insideView.building.name, W - 2 * TILE);
     const me = ctx.state?.actor;
-    if (me) { const a = addPerson(s, me, room.door, frameFor(me)).clearTint(); s.tweens.add({targets: a, y: a.y - 3 * TILE, duration: 700}); }
+    if (me) { const a = addPerson(s, me, room.door, frameFor(me), myLook?.ap ?? null).clearTint(); s.tweens.add({targets: a, y: a.y - 3 * TILE, duration: 700}); }
     const exit = s.add.zone(room.door[0] * TILE - 8, room.door[1] * TILE, TILE * 2, TILE).setOrigin(0).setInteractive({useHandCursor: true}); exit.footprint = {tx: room.door[0], ty: room.door[1], tw: 1, th: 1};
     s.__objects.set('exit', exit); exit.on('pointerup', () => select('exit', {id: 'exit'}));
     const fitZoom = () => Math.min(s.scale.width / W, s.scale.height / H);
@@ -941,7 +958,7 @@ async function createInstance(host, ctx) {
   // come and where the town's people are now, with a way to go there (settlement-interiors.js expected/elsewhere).
   function personRow(o, sub, onclick, label) {
     const why = talkBlocked(o);
-    const row = el('div', {className: 'ioTownWhoRow'}), pic = el('span', {className: 'ioTownWhoPic'}); pic.innerHTML = portraitSVG(o.id, {age: o.age ?? 35, name: o.name, size: 48}); realFace(pic, o.id, 48);
+    const row = el('div', {className: 'ioTownWhoRow'}), pic = el('span', {className: 'ioTownWhoPic'}); pic.innerHTML = portraitSVG(o.id, {professions: o.professions, age: o.age ?? 35, name: o.name, size: 48}); realFace(pic, o.id, 48);
     row.append(pic, el('span', {className: 'ioTownWhoText'}, el('strong', {textContent: o.name}), el('span', {textContent: sub})));
     if (onclick && why) { row.querySelector('.ioTownWhoText').onclick = onclick; row.querySelector('.ioTownWhoText').style.cursor = 'pointer'; disabledAction(row, label, why); }
     else if (onclick) row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: label, onclick}));

@@ -18,10 +18,11 @@ import {KNIGHT2D_RECORD} from './gameplay-core/asset-records.js';
 
 export const KNIGHT2D_KILL = ['0', 'off', 'false', 'no'];
 const flagOn = v => !KNIGHT2D_KILL.includes(String(v ?? '').trim().toLowerCase());
-export const knight2dEnabled = (env = process.env) => flagOn(env?.IRON_OATH_APPROVED_KNIGHT_2D);
-// Lane #54 slot: no stick figures (figure-art.js reads `noStickFigures` from the status probe). rc-58: default ON, =0 kills it.
-// It does not need the knight sprites: without them knights and everyone else draw an honest marker/portrait.
+// Lane #54: no stick figures (figure-art.js reads `noStickFigures` from the status probe). rc-58: default ON, =0 kills it.
+// As in #54 it IMPLIES the approved-knight path: to turn the knight art off, set BOTH flags to 0. Without servable sprites
+// knights (and everyone else) draw an honest marker/portrait.
 export const noStickFiguresEnabled = (env = process.env) => flagOn(env?.IRON_OATH_NO_STICK_FIGURES);
+export const knight2dEnabled = (env = process.env) => flagOn(env?.IRON_OATH_APPROVED_KNIGHT_2D) || noStickFiguresEnabled(env);
 export const KNIGHT2D_DEFAULT_DIR = fileURLToPath(new URL('./assets/knight-2d/', import.meta.url));
 export const knight2dDir = (env = process.env) => env?.APPROVED_KNIGHT_2D_DIR || KNIGHT2D_DEFAULT_DIR;
 const read0 = p => (existsSync(p) ? readFileSync(p) : null);

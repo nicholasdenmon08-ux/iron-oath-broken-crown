@@ -18,14 +18,11 @@ const SPRITES = join(homedir(), 'Movies/Merlin Studios/Inbox/optimized/knight-sp
 test('rc-58 flag: default ON when unset; =0 (or off/false/no) is the kill switch', () => {
   assert.equal(knight2dEnabled({}), true);
   assert.equal(knight2dEnabled({IRON_OATH_APPROVED_KNIGHT_2D: '1'}), true);
-  for (const v of ['0', 'off', 'false', 'no', ' 0 ', 'OFF']) assert.equal(knight2dEnabled({IRON_OATH_APPROVED_KNIGHT_2D: v}), false, v);
+  for (const v of ['0', 'off', 'false', 'no', ' 0 ', 'OFF']) assert.equal(knight2dEnabled({IRON_OATH_APPROVED_KNIGHT_2D: v, IRON_OATH_NO_STICK_FIGURES: '0'}), false, v);
   assert.equal(noStickFiguresEnabled({}), true, '#54 slot: default ON'); assert.equal(noStickFiguresEnabled({IRON_OATH_NO_STICK_FIGURES: '0'}), false);
 });
-test('kill switches: knight killed = no sprite bytes and enabled:false; both killed = every route 404 (indistinguishable from no route)', () => {
-  const k = {IRON_OATH_APPROVED_KNIGHT_2D: '0', APPROVED_KNIGHT_2D_DIR: SPRITES};
-  for (const url of ['/knight/2d/body.png', '/knight/2d/knight-sprites.json']) { const r = res(); knight2dRoute({url, method: 'GET'}, r, {json, env: k}); assert.equal(r.code, 404, url); }
-  const st = res(); knight2dRoute({url: '/knight/2d/status.json', method: 'GET'}, st, {json, env: k}); assert.equal(st.code, 200); assert.deepEqual(JSON.parse(st.body), {enabled: false, ok: false, noStickFigures: true});
-  const env = {...k, IRON_OATH_NO_STICK_FIGURES: '0'};
+test('kill switches: both flags =0 = every route 404 (indistinguishable from no route); knight=0 alone is overridden by no-stick (#54 implies it)', () => {
+  const env = {IRON_OATH_APPROVED_KNIGHT_2D: '0', IRON_OATH_NO_STICK_FIGURES: '0', APPROVED_KNIGHT_2D_DIR: SPRITES};
   for (const url of ['/knight/2d/status.json', '/knight/2d/body.png', '/knight/2d/knight-sprites.json', '/knight/2d/sword.png']) { const r = res(); assert.equal(knight2dRoute({url, method: 'GET'}, r, {json, env}), true); assert.equal(r.code, 404, url); }
   assert.equal(knight2dRoute({url: '/state', method: 'GET'}, res(), {json, env: {}}), false);
   assert.equal(knight2dRoute({url: '/gameplay-core/knight-core.js', method: 'GET'}, res(), {json, env}), false, 'killed: knight-core is not served');

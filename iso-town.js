@@ -428,7 +428,9 @@ export function buildIsoTown(s, env) {
     // lane #46 / rc-58: the approved knight for guards and soldiers only (never a civilian); arms = the guard livery.
     // env.knightGuard is set only when the approved sprites loaded; otherwise the guard keeps its painted figure.
     const kg = !doll && ROLE(p) === 'guard' ? env.knightGuard : null; if (kg) key += ':k2d';
-    const m = texture(key, () => { const f = (kg && kg({house: null, colours: {field: L.style.clothing.guard.tabard, other: L.style.clothing.guard.trim}, division: 'plain', charge: 'none'}, {res: Math.max(1.5, res)})) || (doll ? env.paperdoll.bakeTownStrip(env.appearance, {res: Math.max(1.5, res), self}) : paintFigure(p, L.style, {res: Math.max(1.5, res), self})); return {...f, anchor: [0, 0]}; });
+    const fa = env.figureArt; // lane #54: no stick figures: knight bust / approved portrait / role marker (never paintFigure, never bakeTownStrip)
+    if (fa) key = 'iso-fig54:' + p.id + ':' + (self ? 'me' : 'p') + ':' + (env.portraits?.get?.(p.id) ? 'img' : 'x') + (self && env.appearanceKey ? ':' + env.appearanceKey : '');
+    const m = texture(key, () => { if (fa) return {...fa.bake(p, {res: Math.max(2, res * 1.5), look: self ? env.appearance : null, w: 52, h: 70}), anchor: [0, 0]}; const f = (kg && kg({house: null, colours: {field: L.style.clothing.guard.tabard, other: L.style.clothing.guard.trim}, division: 'plain', charge: 'none'}, {res: Math.max(1.5, res)})) || (doll ? env.paperdoll.bakeTownStrip(env.appearance, {res: Math.max(1.5, res), self}) : paintFigure(p, L.style, {res: Math.max(1.5, res), self})); return {...f, anchor: [0, 0]}; });
     const tex = s.textures.get(key); if (!tex.has('1')) for (let f = 0; f < m.frames; f++) tex.add(String(f), 0, f * m.frameWidth, 0, m.frameWidth, m.frameHeight);
     const [x, y] = L.toWorld(cell[0] + .5, cell[1] + .5);
     // round 5: persistent people read at game zoom: a touch larger than decorative passers-by (who stay at 1x) and on a
@@ -497,7 +499,7 @@ export function buildIsoTown(s, env) {
       const r = rng('decor:' + view.place.id + ':' + i + ':' + view.day), v = i % 10, fig = {id: 'decor:' + L.style.kingdom + ':' + v, age: 20 + (v * 7) % 38, professions: roles[v % roles.length]};
       const a = doors[Math.floor(r() * doors.length)], z = doors[Math.floor(r() * doors.length)], cells = walkPath(map, a, z);
       if (!cells || cells.length < 3) continue;
-      const key = 'iso-fig:' + fig.id, m = texture(key, () => ({...paintFigure(fig, L.style, {res: Math.max(1.5, res)}), anchor: [0, 0]}));
+      const key = (env.figureArt ? 'iso-fig54:' : 'iso-fig:') + fig.id, m = texture(key, () => env.figureArt ? ({...env.figureArt.bake(fig, {res: Math.max(2, res * 1.5), w: 40, h: 54}), anchor: [0, 0]}) : ({...paintFigure(fig, L.style, {res: Math.max(1.5, res)}), anchor: [0, 0]}));
       const tex = s.textures.get(key); if (tex?.has && !tex.has('1')) for (let f = 0; f < m.frames; f++) tex.add(String(f), 0, f * m.frameWidth, 0, m.frameWidth, m.frameHeight);
       const start = Math.floor(r() * (cells.length - 1)), [x, y] = L.toWorld(cells[start][0] + .5, cells[start][1] + .5);
       const spr = s.add.sprite(x, y, key, '0').setOrigin(.5, 1).setScale(1 / m.res).setDepth(y); spr.__decor = true;
