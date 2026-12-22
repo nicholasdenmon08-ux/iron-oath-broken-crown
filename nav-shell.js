@@ -539,9 +539,82 @@ export function show(page, {fromHistory = false} = {}) {
 export function go(page) { return window.navigate ? (window.navigate(page), sectionOf(page) != null) : show(page); }
 export function saveScroll() { nav.refreshY = window.scrollY; }
 
+// --- Shell hook for map-first flyouts (lane #60) ----------------------------------------------------------------
+// window.IronShell.mountFlyout(el, {anchor}) docks `el` in one fixed host above the page; the atlas map is never touched
+// or remounted by opening/closing it. saveView()/restoreView() capture/put back the atlas camera, selection (open
+// place card) and route lines through window.IronAtlas (atlas-client.js). Nothing here pauses or mutates game state.
+// Anchors (one host, #ioFlyoutHost, shown only on the Map page):
+//   'dock'  desktop (>=900px): bottom-right of the viewport (right 14px, bottom 18px, 296px wide). The #51 place card is
+//           itself right-docked on desktop (about 560px wide), so while a card is open at >=1100px the flyout slides to the
+//           LEFT of the card (right edge = card left edge - 12px) and rises above the card scrim so it stays usable; below
+//           1100px the card's scrim covers it until the card closes.
+//   'sheet' phone (<900px): a bottom sheet sitting above the 64px nav bar, capped at 56vh. While the place card (an
+//           82vh bottom sheet) is open the collapsed button is hidden; an open panel stays put under the scrim.
+// Either anchor lifts above the one-time release notice (#ioNotices, fixed bottom-right) while that is showing.
+const FLYOUT_CSS = `
+#ioFlyoutHost{position:fixed;z-index:840;pointer-events:none;right:14px;bottom:calc(18px + var(--io-lift,0px));width:296px}
+#ioFlyoutHost>*{pointer-events:none}
+#ioFlyoutHost .ioFlyRoot{position:static;pointer-events:none;display:flex;justify-content:flex-end}
+#ioFlyoutHost .ioFlyRoot>*{pointer-events:auto}
+#ioFlyoutHost .ioFlyPanel{box-sizing:border-box}
+body:not(.ioMapFirst) #ioFlyoutHost{display:none}
+@media (min-width:1100px){body.ioCardOpen #ioFlyoutHost{z-index:4001}}
+@media (max-width: 899px){
+  #ioFlyoutHost{left:10px;right:10px;width:auto;bottom:calc(64px + env(safe-area-inset-bottom,0px) + 10px + var(--io-lift,0px))}
+  #ioFlyoutHost .ioFlyRoot.open{display:block}
+  #ioFlyoutHost .ioFlyPanel{max-height:56vh}
+  body.ioCardOpen #ioFlyoutHost .ioFlyBtn{visibility:hidden}
+}`;
+let flyoutHost = null, flyoutObservers = [];
+function syncFlyoutHost() {
+  if (!flyoutHost?.isConnected) return;
+  const card = document.querySelector('.ioKitSheet .ioSheetCard'), notice = document.getElementById('ioNotices');
+  document.body.classList.toggle('ioCardOpen', !!document.querySelector('.ioKitSheet'));
+  flyoutHost.style.setProperty('--io-lift', notice && !notice.hidden ? (notice.offsetHeight + 12) + 'px' : '0px');
+  const left = card && innerWidth >= 1100 ? card.getBoundingClientRect().left : null;
+  flyoutHost.style.right = left != null && left > 0 ? Math.max(14, innerWidth - left + 12) + 'px' : '';
+}
+export function mountFlyout(el, {anchor = 'auto'} = {}) {
+  if (typeof document === 'undefined' || !el) return null;
+  if (!document.getElementById('ioFlyoutCss')) { const st = document.createElement('style'); st.id = 'ioFlyoutCss'; st.textContent = FLYOUT_CSS; document.head.append(st); }
+  if (!flyoutHost?.isConnected) {
+    flyoutHost = document.createElement('div'); flyoutHost.id = 'ioFlyoutHost'; document.body.append(flyoutHost);
+    for (const o of flyoutObservers) o.disconnect();
+    const bodyMo = new MutationObserver(() => { syncFlyoutHost(); requestAnimationFrame(syncFlyoutHost); });
+    bodyMo.observe(document.body, {childList: true});
+    flyoutObservers = [bodyMo];
+    const notice = document.getElementById('ioNotices');
+    if (notice) { const mo = new MutationObserver(syncFlyoutHost); mo.observe(notice, {attributes: true, attributeFilter: ['hidden'], childList: true}); flyoutObservers.push(mo); }
+    addEventListener('resize', syncFlyoutHost); flyoutObservers.push({disconnect: clearInterval.bind(null, setInterval(syncFlyoutHost, 1000))}); syncFlyoutHost();
+  }
+  const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 899px)').matches;
+  flyoutHost.dataset.anchor = anchor === 'auto' ? (phone ? 'sheet' : 'dock') : anchor;
+  flyoutHost.append(el);
+  return {host: flyoutHost, anchor: flyoutHost.dataset.anchor, destroy() { el.remove(); }};
+}
+export function saveView() { return window.IronAtlas?.saveView?.() ?? null; }
+export function restoreView(view) { return view ? (window.IronAtlas?.restoreView?.(view) ?? false) : false; }
+
+// Behind IRON_OATH_MAP_FLYOUT (server env, default off; read from GET /shell-flags): mount Gravity's quick wardrobe
+// flyout. Off means this does nothing at all: no host, no module load, no request beyond the flag read.
+let flyoutStarted = false;
+async function maybeMountFlyout(ctx) {
+  if (flyoutStarted || typeof fetch !== 'function') return;
+  flyoutStarted = true;
+  try {
+    const flags = await fetch('/shell-flags', {cache: 'no-store'}).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+    if (!flags.mapFlyout) return;
+    const slot = document.createElement('div'); slot.dataset.flyoutSlot = '1';
+    mountFlyout(slot, {anchor: 'auto'});
+    const m = await import('/wardrobe-flyout.js?v=1');
+    window.__ioFlyout = m.mountWardrobeFlyout(slot, {api: ctx.api, shell: window.IronShell});
+  } catch (e) { console.warn('Map flyout unavailable', e); }
+}
+
 // Called by mobile.html after each full render of the game panels.
 export function mount(ctx) {
   build();
+  maybeMountFlyout(ctx);
   nav.ctx = ctx; nav.s = ctx.s;
   ensurePendingSection();
   renderStatus(); renderAccount(); renderPending();
@@ -549,4 +622,4 @@ export function mount(ctx) {
   return nav;
 }
 
-if (typeof window !== 'undefined') window.IronNav = Object.assign(nav, {show, go, mount, saveScroll, routes: ROUTES, routeForPage});
+if (typeof window !== 'undefined') { window.IronNav = Object.assign(nav, {show, go, mount, saveScroll, routes: ROUTES, routeForPage}); window.IronShell = {mountFlyout, saveView, restoreView}; }
