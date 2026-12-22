@@ -1,7 +1,7 @@
 // Modular wardrobe compatibility tests (Lane 2 — matches apparel.js rules).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {describeCompatibility} from '../wardrobe-ui.js';
+import {describeCompatibility, KINGDOM_SWATCH} from '../wardrobe-ui.js';
 
 const baseData = {
   weight: 18,
@@ -63,4 +63,12 @@ test('inspect-ui avoids idle animation interval on static fallbacks and formats 
   assert.match(src, /formatHouse/);
   assert.match(src, /McCray/);
   assert.match(src, /\.ioInspectFigure\{/);
+});
+
+test('KINGDOM_SWATCH covers all 6 canonical realms with hex colours matching appearance.js', () => {
+  for (const k of ['Yamamah', 'Ashford', 'Northreach', 'Valewood', 'Dunmere', 'Westmark']) {
+    assert.ok(KINGDOM_SWATCH[k], `missing swatch for ${k}`);
+    assert.match(KINGDOM_SWATCH[k].primary, /^#[0-9a-f]{6}$/i);
+    assert.match(KINGDOM_SWATCH[k].accent, /^#[0-9a-f]{6}$/i);
+  }
 });

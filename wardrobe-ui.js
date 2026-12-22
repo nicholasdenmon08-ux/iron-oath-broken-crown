@@ -119,6 +119,14 @@ const SLOT_GLYPH = {
 };
 const slotIcon = slot => { const sp = document.createElement('span'); sp.innerHTML = SLOT_GLYPH[slot] ?? ''; sp.setAttribute('aria-hidden', 'true'); return sp; };
 const formatHouse = house => { const s = String(house ?? '').trim(); if (!s) return ''; return s.toLowerCase() === 'mcray' ? 'McCray' : s.charAt(0).toUpperCase() + s.slice(1); };
+export const KINGDOM_SWATCH = Object.freeze({
+  Yamamah:    Object.freeze({primary: '#c9a26b', accent: '#7f3b2a', note: 'Wrapped linen & sun-dyed wool'}),
+  Ashford:    Object.freeze({primary: '#5d6f3a', accent: '#8b5a2b', note: 'Hearthland wool & russet leather'}),
+  Northreach: Object.freeze({primary: '#4a5560', accent: '#2b4f8c', note: 'Slate wool & fur-trimmed cloak'}),
+  Valewood:   Object.freeze({primary: '#3d5a35', accent: '#6b4a2e', note: 'Forest green & hooded wool'}),
+  Dunmere:    Object.freeze({primary: '#556b5a', accent: '#3c4a54', note: 'Fen-green & greyed stormcloth'}),
+  Westmark:   Object.freeze({primary: '#2b4f8c', accent: '#e8e4d8', note: 'Maritime blue & salt-linen'}),
+});
 
 // Pure compatibility helper matching apparel.js rules for UI preview, comparison & market checks.
 export function describeCompatibility(item, data) {
@@ -347,11 +355,18 @@ export async function mountWardrobe(host, {
           ? 'Portrait'
           : 'House Crest · Character art pending';
 
+    const swatch = KINGDOM_SWATCH[ap.culture] ?? null;
+    const realmBadge = swatch
+      ? h('span', {class: 'ioWSubNote', title: swatch.note, style: {display: 'inline-flex', alignItems: 'center', gap: '5px'}},
+          h('span', {'aria-hidden': 'true', style: {width: '9px', height: '9px', borderRadius: '999px', background: swatch.primary, border: `1px solid ${swatch.accent}`, display: 'inline-block'}}),
+          ap.culture)
+      : null;
+
     const leftCol = h('div', {class: 'ioWCol'}, LEFT_SLOTS.map(slotCard).filter(Boolean));
     const rightCol = h('div', {class: 'ioWCol'}, RIGHT_SLOTS.map(slotCard).filter(Boolean));
     const center = h('div', {class: 'ioWCenter', 'data-art-kind': lastDrawn.kind},
       h('div', {class: 'ioWHeroWrap'}, heroNode),
-      h('div', {class: 'ioWCenterBar'}, viewBtns, clearBtn, h('span', {class: 'ioWSubNote', text: subNote})));
+      h('div', {class: 'ioWCenterBar'}, viewBtns, clearBtn, realmBadge, h('span', {class: 'ioWSubNote', text: subNote})));
     center.addEventListener('dragover', e => e.preventDefault());
     center.addEventListener('drop', e => { e.preventDefault(); const id = e.dataTransfer.getData('text/item'); if (id) act({action: 'wear', item: id}, 'Equipping'); });
 
