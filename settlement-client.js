@@ -190,7 +190,7 @@ async function createInstance(host, ctx) {
     libView = venue?.type === 'library' ? await api('/library?place=' + encodeURIComponent(venue.id)).catch(() => null) : null; // the Grand Library's seat has three rooms
     room = venue ? interiorMap(venue.type, venue.id, {grand: !!libView?.grand}) : inside ? interiorMap(inside.kind, view.place.id + ':' + inside.id) : null;
     renderReturn(); // P0 (lane 57): the way out never depends on the canvas
-    const sig = JSON.stringify([mode(), inside?.id, view.life?.phase, (insideView?.occupants ?? []).map(o => o.id), view.people.map(p => p.schedule?.building), view.day, view.viewer, view.people.map(p => p.id + p.present), ex.encounter?.contact, ex.journey?.due, (ex.contacts ?? []).map(c => c.id), view.region.weather, view.region.season]);
+    const sig = JSON.stringify([mode(), inside?.id, view.life?.phase, (insideView?.occupants ?? []).map(o => o.id), view.people.map(p => p.schedule?.building), view.day, view.viewer, view.people.map(p => p.id + p.present), ex.encounter?.contact, ex.bout?.status, ex.bout?.round, ex.journey?.due, (ex.contacts ?? []).map(c => c.id), view.region.weather, view.region.season]);
     const changed = sig !== lastSig; lastSig = sig;
     if (!changed && game) return; // nothing visible changed: keep the camera where the player left it
     renderHead(); renderList();
@@ -293,6 +293,7 @@ async function createInstance(host, ctx) {
         } catch (e) { flash(e.message, true); listen.disabled = moveOn.disabled = false; listen.removeAttribute('aria-busy'); }
       };
       box.append(listen);
+      if (ex.bout) boutControls(box, ex.bout, enc);
       const moveOn = actionButton(box, 'Excuse yourself and move on', () => api('/road-encounter', {choice: 'continue'}));
       head.append(box);
     } else if (talk) head.append(conversationCard());
@@ -486,6 +487,27 @@ async function createInstance(host, ctx) {
     return box;
   }
   function showTrip(o) { tripOutcome = {...o, at: Date.now()}; const card = root.querySelector('.ioTownTravel'); if (!card) return false; card.querySelector('.ioTripOutcome')?.remove(); card.querySelector('.ioTripActs')?.before(tripBox(tripOutcome)); return true; }
+  // A friendly bout with whoever stopped you (personal-combat.js). The server resolves every round.
+  function boutControls(box, bout, enc) {
+    const send = body => () => api('/personal-combat', body), note = text => box.append(el('p', {className: 'ioNote', textContent: text}));
+    if (bout.status === 'offer') {
+      if (!bout.available) { note('Friendly bout: ' + bout.reason + '.'); return; }
+      note('Or offer a friendly bout. It uses one of today\u2019s activity turns. Nobody can die and nothing is wagered, but anyone who goes down is wounded.');
+      actionButton(box, 'Spar with ' + enc.name, send({action: 'start'}));
+      for (const c of bout.companions) actionButton(box, 'Spar two against two, with ' + c.name, send({action: 'start', companion: c.id}));
+      return;
+    }
+    const list = el('ul', {className: 'ioBout'});
+    for (const f of bout.fighters) list.append(el('li', {textContent: (f.you ? 'You' : f.name) + (f.side === 0 ? '' : ' (opponent)') + ': health ' + f.hp + ', stamina ' + f.stamina + (f.status === 'fighting' ? '' : ', ' + f.status)}));
+    box.append(el('h5', {textContent: bout.status === 'active' ? 'Friendly bout, round ' + (bout.round + 1) : 'The bout is over: ' + ({won: 'you won', lost: 'you lost', draw: 'neither side won'})[bout.result]}), list);
+    const said = el('div', {role: 'status'}); for (const line of bout.events) said.append(el('p', {textContent: line})); box.append(said);
+    const labels = {attack: 'Strike', heavy: 'Heavy strike', block: 'Block', parry: 'Parry', dodge: 'Dodge', recover: 'Catch your breath', surrender: 'Yield'};
+    const foes = bout.fighters.filter(f => f.side === 1 && f.status === 'fighting');
+    for (const a of bout.actions) {
+      if (['attack', 'heavy'].includes(a) && foes.length > 1) for (const f of foes) actionButton(box, labels[a] + ': ' + f.name, send({action: a, target: f.id}));
+      else actionButton(box, labels[a], send({action: a}));
+    }
+  }
   function actionButton(parent, label, run, {confirmText} = {}) {
     const b = el('button', {type: 'button', textContent: label, className: 'ioTownAct'});
     b.onclick = async () => {

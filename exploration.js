@@ -1,5 +1,6 @@
 import {mayExplore} from './army-movement.js';
 import {rememberMeeting,renderConversation,socialTrust} from './social-memory.js';
+import {boutView} from './personal-combat.js';
 import {initializeGeography} from './geography.js';
 import {transferGold,canSpendTurn,spendTurn} from './integration.js';
 import {draw} from './variation.js';
@@ -24,7 +25,7 @@ export function explorationMap(w,id){
  const e=w.exploration;
  const location=g.places[e.locations[id]]?.region===a.regionId?e.locations[id]:a.regionId;
  const here=g.places[location];const contacts=here?.type==='tavern'?Object.values(w.actors).filter(b=>b.id!==id&&b.alive&&b.age>=18&&a.age>=18&&b.regionId===a.regionId&&e.locations[b.id]===location&&!e.journeys[b.id]&&!w.travel?.[b.id]&&!w.warLedger?.captives?.[b.id]).map(b=>({id:b.id,name:displayName(w,b),requiresConsent:b.kind==='player'||!!b.accountId||b.id==='rowan'})):[];
- return {location,town:localTown(w,location),venue:here?.type??null,contacts,journey:e.journeys[id]??null,encounter:e.encounters[id]?{...e.encounters[id],name:humanize(w,e.encounters[id].name),figure:figureHint(w.actors[e.encounters[id].contact])}:null,places:Object.values(g.places).filter(p=>p.region===a.regionId&&['village','city','tavern','library','fortress','religious','fiefdom'].includes(p.type)),neighborPlaces:Object.values(g.places).filter(p=>(w.regions[a.regionId].neighbors??[]).includes(p.region)&&['city','village'].includes(p.type)).map(p=>({id:p.id,name:p.name,region:w.regions[p.region].name})),neighbors:w.regions[a.regionId].neighbors??[]};
+ return {location,town:localTown(w,location),venue:here?.type??null,contacts,journey:e.journeys[id]??null,encounter:e.encounters[id]?{...e.encounters[id],name:humanize(w,e.encounters[id].name),figure:figureHint(w.actors[e.encounters[id].contact])}:null,bout:boutView(w,id),places:Object.values(g.places).filter(p=>p.region===a.regionId&&['village','city','tavern','library','fortress','religious','fiefdom'].includes(p.type)),neighborPlaces:Object.values(g.places).filter(p=>(w.regions[a.regionId].neighbors??[]).includes(p.region)&&['city','village'].includes(p.type)).map(p=>({id:p.id,name:p.name,region:w.regions[p.region].name})),neighbors:w.regions[a.regionId].neighbors??[]};
 }
 // Why a journey cannot start, or null. Shared by the journey itself and the route preview so the player is
 // told exactly what blocks them (a pending road encounter no longer does: setting out again moves on from it).
