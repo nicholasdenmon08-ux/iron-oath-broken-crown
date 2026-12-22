@@ -1127,7 +1127,8 @@ const UX21_CSS = `.ioTownTravelling .ioTownStage,.ioTownTravelling .ioTownPanel,
 .ioBriefGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr));gap:.45rem .8rem;margin:.5rem 0}
 .ioBriefGrid dt{font-size:.78rem;color:#b9ab8e;text-transform:uppercase;letter-spacing:.05em}
 .ioBriefGrid dd{margin:0;font-weight:600;color:#f1e6cf}
-.ioPropPreview{background:rgba(207,174,107,.08);border-left:3px solid #a07a45;padding:.45rem .7rem;border-radius:0 6px 6px 0}`;
+.ioPropPreview{background:rgba(207,174,107,.08);border-left:3px solid #a07a45;padding:.45rem .7rem;border-radius:0 6px 6px 0}
+@media (max-width:899px){body.ioShell #ioNotices{bottom:74px!important;left:10px!important;right:10px!important;max-width:none!important}}`;
 export function enhance(ctx) {
   const {main, s, el, navigate} = ctx;
   if (!s?.actor) return;
