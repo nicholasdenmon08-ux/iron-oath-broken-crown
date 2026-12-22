@@ -539,6 +539,16 @@ export function show(page, {fromHistory = false} = {}) {
 export function go(page) { return window.navigate ? (window.navigate(page), sectionOf(page) != null) : show(page); }
 export function saveScroll() { nav.refreshY = window.scrollY; }
 
+// Lane #64: the cinematic page shell, behind IRON_OATH_CINEMATIC_SHELL (server env, default off; GET /shell-flags).
+// Off means nothing at all: page-shell.js is never requested, no class, style or element is added. Pure, tested.
+let cineFlag = null;
+export async function cinematicGate({fetchImpl = globalThis.fetch, load = () => import('/page-shell.js?v=1')} = {}) {
+  cineFlag ??= Promise.resolve().then(() => fetchImpl('/shell-flags', {cache: 'no-store'})).then(r => r.ok ? r.json() : {}).then(f => f?.cinematicShell === true).catch(() => false);
+  if (!(await cineFlag)) return null;
+  return load();
+}
+export function resetCinematicGate() { cineFlag = null; }
+
 // Called by mobile.html after each full render of the game panels.
 export function mount(ctx) {
   build();
@@ -546,6 +556,7 @@ export function mount(ctx) {
   ensurePendingSection();
   renderStatus(); renderAccount(); renderPending();
   if (nav.current) renderRail();
+  cinematicGate().then(m => m?.mountCinematicShell(ctx)).catch(e => console.warn('Cinematic shell unavailable', e));
   return nav;
 }
 
