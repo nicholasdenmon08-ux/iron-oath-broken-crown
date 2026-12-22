@@ -1,20 +1,104 @@
-// Paper-doll character renderer (v0.40 Phase II, workstream C). TEMPORARY DEVELOPMENT ART: every layer is drawn
-// procedurally on one shared skeleton so the pipeline (appearance model -> layers -> animation -> sprite
-// sheet) can be built and tested before finished artwork exists. Finished Merlin layers will replace the
-// draw functions per part while keeping the same joints and attachment points (docs/character-rendering.md).
-// Shared rig: one pose per animation frame drives every layer (body, clothing, armour, weapon, shield, mount),
-// so equipment never needs its own animation.
+// Paper-doll & approved knight 2D character renderer (v0.40 Phase II; character-centric redesign by Gravity).
+// NO procedural stick-figure / geometric human drawing: player-facing figures render ONLY as:
+//   1. Approved Delmont knight 2D art (#46 sprite layers with cloth-shaded runtime heraldry, or high-res hero image).
+//   2. Approved character portrait image inside an engraved medallion frame, when provided.
+//   3. Honest antique-gold/steel heraldic house crest medallion (non-character fallback) otherwise.
+// Test-only sword/shield overlay sheets (notRelease: true, #7930489080) default to OFF (allowTestOnlyProps = false).
+// Never substitutes a knight for a non-knight; never claims a fused body sheet is interchangeable modular gear.
 
-export const DEV_ART = true;
-export const FRAME = {w: 96, h: 128}; // one sprite frame at scale 1; feet at y = 116 (mounted: horse hooves)
+export const DEV_ART = false;
+export const NO_STICK_FIGURES = true;
+export const FRAME = {w: 96, h: 128};
 export const ANIMS = {idle: 8, walk: 8, run: 8, talk: 8, work: 8, draw: 6, sheathe: 6, attack: 6, block: 6, gesture: 8, mounted: 8};
 
-const MAT = {steel: '#a3acb4', iron: '#6f6a64', mail: '#8c9399', leather: '#7a4f2c', linen: '#d9cfb8', quilted: '#cdbf9a', wood: '#8a5a2e', gold: '#d4a93a', ash: '#b08d57', bay: '#6b3f22', grey: '#a29f99'};
-const hsl = (h, s, l) => `hsl(${Math.round(h)} ${Math.round(s)}% ${Math.round(l)}%)`;
-const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * f)))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
-const rad = d => d * Math.PI / 180;
+export const LAYER_ORDER = [
+  'ground-shadow', 'mount-back', 'cloak-back', 'off-back', 'weapon-back',
+  'leg-far', 'foot-far', 'arm-far', 'hand-far', 'off-held',
+  'leg-near', 'foot-near', 'torso-base', 'torso-garment', 'surcoat-heraldry',
+  'belt', 'accessory-belt', 'shoulders', 'neck', 'head-base',
+  'face-features', 'hair', 'head-gear', 'arm-near', 'hand-near',
+  'accessory-ring', 'weapon-held', 'glint',
+];
 
-// --- pose: joint angles for an animation at phase t in [0,1) --------------------------------------------
+export const LAYER_SPEC = {
+  head:      {slot: 'head',      z: 22, anchor: 'head',      parts: ['coif', 'kettle', 'nasal', 'greathelm'], interchangeable: true, fused: false},
+  torso:     {slot: 'torso',     z: 13, anchor: 'torso',     parts: ['tunic', 'gambeson', 'hauberk', 'plates'], interchangeable: true, fused: false},
+  shoulders: {slot: 'shoulders', z: 17, anchor: 'shoulder',  parts: ['pauldron'], interchangeable: true, fused: false},
+  arms:      {slot: 'arms',      z: 23, anchor: 'forearm',   parts: ['bracer'], interchangeable: true, fused: false},
+  hands:     {slot: 'hands',     z: 24, anchor: 'hand',      parts: ['glove'], interchangeable: true, fused: false},
+  legs:      {slot: 'legs',      z: 10, anchor: 'hip',       parts: ['hose'], interchangeable: true, fused: false},
+  feet:      {slot: 'feet',      z: 11, anchor: 'foot',      parts: ['shoe', 'boot'], interchangeable: true, fused: false},
+  cloak:     {slot: 'cloak',     z: 2,  anchor: 'torso',     parts: ['cloak', 'surcoat'], interchangeable: true, fused: false},
+  main:      {slot: 'main',      z: 26, anchor: 'hand.R',    parts: ['sword', 'axe', 'spear', 'pollaxe'], interchangeable: true, fused: false},
+  off:       {slot: 'off',       z: 9,  anchor: 'forearm.L', parts: ['round', 'heater'], interchangeable: true, fused: false},
+  accessory: {slot: 'accessory', z: 16, anchor: 'hip',       parts: ['belt', 'ring'], interchangeable: true, fused: false},
+  mount:     {slot: 'mount',     z: 1,  anchor: 'saddle',    parts: ['horse'], interchangeable: true, fused: false},
+};
+
+export const KNIGHT46_LAYER_MAP = Object.freeze({
+  head:      {layerMode: 'fused',       interchangeable: false, transparent: true},
+  torso:     {layerMode: 'fused',       interchangeable: false, transparent: true},
+  shoulders: {layerMode: 'fused',       interchangeable: false, transparent: true},
+  arms:      {layerMode: 'fused',       interchangeable: false, transparent: true},
+  hands:     {layerMode: 'fused',       interchangeable: false, transparent: true},
+  legs:      {layerMode: 'fused',       interchangeable: false, transparent: true},
+  feet:      {layerMode: 'fused',       interchangeable: false, transparent: true},
+  main:      {layerMode: 'independent', interchangeable: true,  transparent: true, testOnly: true},
+  off:       {layerMode: 'independent', interchangeable: true,  transparent: true, testOnly: true},
+});
+
+// Antiqued medieval textile dyes (desaturated & deepened so bright flat colours never wash out cloth folds).
+const FABRIC_TINT = {
+  '#d4a93a': '#b38d3a', // antique woven gold (replaces flat bright yellow)
+  '#e8e4d8': '#c9c3b6', // unbleached linen argent
+  '#a3272a': '#7d2629', // deep madder gules
+  '#2b4f8c': '#27436e', // woad azure
+  '#2f6b3a': '#2c5434', // forest vert
+  '#23201d': '#1f1c1a', // charcoal sable
+  '#5e3570': '#4c2d59', // tyrian purpure
+};
+const fabricColour = (hex, fallback = '#b38d3a') => FABRIC_TINT[String(hex ?? '').toLowerCase()] ?? hex ?? fallback;
+
+export function isKnightLook(ap) {
+  const w = ap?.worn ?? {}, t = w.torso;
+  if (!t) return false;
+  return t.part === 'plates' || (t.mat === 'mail' && ['greathelm', 'kettle', 'nasal'].includes(w.head?.part));
+}
+
+export function classifyAppearanceLayers(ap, {assetLayers = null, knightActive = false, allowTestOnlyProps = false} = {}) {
+  const worn = ap?.worn ?? {};
+  const layers = assetLayers ?? (knightActive && isKnightLook(ap) ? KNIGHT46_LAYER_MAP : {});
+  const result = {};
+  for (const slot of Object.keys(LAYER_SPEC)) {
+    const equipped = worn[slot] ?? null;
+    const meta = layers[slot] ?? null;
+    if (!meta) {
+      result[slot] = {slot, equipped: equipped ? {type: equipped.type, name: equipped.name, part: equipped.part, mat: equipped.mat} : null, mode: equipped ? 'tracked-no-layer' : 'empty', interchangeable: false, fallback: 'portrait-or-crest', note: equipped ? 'equipped authoritatively; independent modular art pending' : 'empty slot'};
+      continue;
+    }
+    if (meta.testOnly && !allowTestOnlyProps) {
+      result[slot] = {slot, equipped: equipped ? {type: equipped.type, name: equipped.name, part: equipped.part, mat: equipped.mat} : null, mode: 'test-only-gated-off', interchangeable: false, fallback: 'tracked-only', note: 'test-only prop held off release'};
+      continue;
+    }
+    if (meta.layerMode === 'fused' && meta.interchangeable !== false) {
+      result[slot] = {slot, equipped: equipped ? {type: equipped.type, name: equipped.name, part: equipped.part, mat: equipped.mat} : null, mode: 'fused-blocked', interchangeable: false, fallback: 'portrait-fallback', note: 'fused asset cannot masquerade as an interchangeable slot layer'};
+      continue;
+    }
+    if (meta.layerMode === 'fused') {
+      result[slot] = {slot, equipped: equipped ? {type: equipped.type, name: equipped.name, part: equipped.part, mat: equipped.mat} : null, mode: 'fused-read-only', interchangeable: false, fallback: 'approved-knight-body', note: 'fused into approved Delmont knight body sheet'};
+      continue;
+    }
+    result[slot] = {slot, equipped: equipped ? {type: equipped.type, name: equipped.name, part: equipped.part, mat: equipped.mat} : null, mode: meta.transparent === true ? 'independent-layer' : 'portrait-fallback', interchangeable: meta.transparent === true, fallback: meta.transparent === true ? null : 'portrait-fallback', note: meta.transparent === true ? 'independent transparent 2D overlay' : 'missing transparency; fallback required'};
+  }
+  return result;
+}
+
+const shade = (hex, f) => {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * f))));
+  return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+};
+
 export function pose(anim, t, weapon) {
   const s = Math.sin(t * Math.PI * 2), c = Math.cos(t * Math.PI * 2);
   const p = {bob: 0, lean: 0, head: 0, hipL: 0, hipR: 0, kneeL: 0, kneeR: 0, shL: 10, shR: -10, elL: 10, elR: 10, mouth: 0, weaponOut: false, swing: 0, raise: 0};
@@ -24,7 +108,7 @@ export function pose(anim, t, weapon) {
     case 'run': p.hipL = s * 40; p.hipR = -s * 40; p.kneeL = Math.max(0, -c) * 60; p.kneeR = Math.max(0, c) * 60; p.shL = -s * 40; p.shR = s * 40; p.elL = p.elR = 60; p.lean = 8; p.bob = Math.abs(s) * -4; break;
     case 'talk': p.bob = s * .5; p.mouth = Math.abs(Math.sin(t * Math.PI * 6)); p.shR = -20 - 25 * Math.max(0, s); p.elR = 40 + 20 * Math.max(0, s); p.head = s * 3; break;
     case 'work': p.lean = 10 + 10 * Math.max(0, s); p.shR = -60 + 80 * Math.max(0, s); p.elR = 30; p.shL = -40 + 60 * Math.max(0, s); p.elL = 30; break;
-    case 'gesture': p.shR = -150 + 30 * s; p.elR = 20 + 20 * s; p.head = 4; break; // a raised greeting
+    case 'gesture': p.shR = -150 + 30 * s; p.elR = 20 + 20 * s; p.head = 4; break;
     case 'draw': p.shR = 40 - 200 * t; p.elR = 60 - 40 * t; p.weaponOut = t > .5; break;
     case 'sheathe': p.shR = -160 + 200 * t; p.elR = 20 + 40 * t; p.weaponOut = t < .5; break;
     case 'attack': p.weaponOut = true; if (weapon === 'spear') { p.shR = -80; p.elR = 90 - 90 * Math.sin(t * Math.PI); p.lean = 8 * Math.sin(t * Math.PI); }
@@ -35,13 +119,17 @@ export function pose(anim, t, weapon) {
   return p;
 }
 
-// --- heraldry --------------------------------------------------------------------------------------------
-export function drawArms(ctx, arms, x, y, w, h, shape = 'heater') {
-  const f = arms?.colours?.field ?? '#7a2e2e', o = arms?.colours?.other ?? '#d4a93a';
-  ctx.save(); ctx.beginPath();
-  if (shape === 'round') ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
-  else if (shape === 'banner' || shape === 'surcoat') ctx.rect(x, y, w, h);
-  else { ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h * .55); ctx.quadraticCurveTo(x + w, y + h * .9, x + w / 2, y + h); ctx.quadraticCurveTo(x, y + h * .9, x, y + h * .55); ctx.closePath(); }
+export function drawArms(ctx, arms, x, y, w, h, shape = 'heater', {textile = false} = {}) {
+  const rawF = arms?.colours?.field ?? '#7a2e2e', rawO = arms?.colours?.other ?? '#d4a93a';
+  const f = textile ? fabricColour(rawF, '#7d2629') : rawF;
+  const o = textile ? fabricColour(rawO, '#b38d3a') : rawO;
+  const outline = () => {
+    ctx.beginPath();
+    if (shape === 'round') ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+    else if (shape === 'banner' || shape === 'surcoat') ctx.rect(x, y, w, h);
+    else { ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h * .55); ctx.quadraticCurveTo(x + w, y + h * .9, x + w / 2, y + h); ctx.quadraticCurveTo(x, y + h * .9, x, y + h * .55); ctx.closePath(); }
+  };
+  ctx.save(); outline();
   ctx.fillStyle = f; ctx.fill(); ctx.clip(); ctx.fillStyle = o;
   const d = arms?.division ?? 'plain';
   if (d === 'per-pale') ctx.fillRect(x + w / 2, y, w / 2, h);
@@ -53,142 +141,270 @@ export function drawArms(ctx, arms, x, y, w, h, shape = 'heater') {
   if (d === 'cross') { ctx.fillRect(x + w * .4, y, w * .2, h); ctx.fillRect(x, y + h * .36, w, h * .2); }
   if (d === 'saltire' || d === 'chevron') { ctx.strokeStyle = o; ctx.lineWidth = w * .16; ctx.beginPath(); if (d === 'saltire') { ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.moveTo(x + w, y); ctx.lineTo(x, y + h); } else { ctx.moveTo(x, y + h * .8); ctx.lineTo(x + w / 2, y + h * .35); ctx.lineTo(x + w, y + h * .8); } ctx.stroke(); }
   const charge = arms?.charge ?? 'none';
-  if (charge !== 'none' && w >= 10) { // a simple mark per charge; finished charges will come from the art pipeline
+  if (charge !== 'none' && w >= 10) {
     const cx = x + w / 2, cy = y + h * .42, r = Math.min(w, h) * .18;
-    ctx.fillStyle = d === 'plain' || d === 'fess' || d === 'pale' ? o : f; ctx.strokeStyle = shade(ctx.fillStyle, .6); ctx.lineWidth = 1;
+    ctx.fillStyle = d === 'plain' || d === 'fess' || d === 'pale' ? o : f; ctx.strokeStyle = shade(ctx.fillStyle, .55); ctx.lineWidth = .9;
     ctx.beginPath();
     if (charge === 'star') for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .45 : r; ctx[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * q, cy + Math.sin(a) * q); }
     else if (charge === 'crescent') { ctx.arc(cx, cy, r, .3 * Math.PI, 1.7 * Math.PI, true); ctx.arc(cx + r * .35, cy, r * .75, 1.7 * Math.PI, .3 * Math.PI, false); }
     else if (charge === 'tower') ctx.rect(cx - r * .6, cy - r, r * 1.2, r * 2);
     else if (charge === 'key') { ctx.arc(cx, cy - r * .6, r * .4, 0, Math.PI * 2); ctx.rect(cx - r * .1, cy - r * .2, r * .2, r * 1.4); }
     else if (charge === 'rose') for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; ctx.moveTo(cx, cy); ctx.arc(cx + Math.cos(a) * r * .5, cy + Math.sin(a) * r * .5, r * .45, 0, Math.PI * 2); }
-    else ctx.ellipse(cx, cy, r * .8, r, 0, 0, Math.PI * 2); // lion, eagle, boar, stag: a roundel until finished charges exist
+    else ctx.ellipse(cx, cy, r * .8, r, 0, 0, Math.PI * 2);
     ctx.closePath(); ctx.fill(); ctx.stroke();
   }
-  ctx.restore();
-  ctx.save(); ctx.strokeStyle = 'rgba(20,16,12,.7)'; ctx.lineWidth = 1; ctx.beginPath();
-  if (shape === 'round') ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); else if (shape === 'heater') { ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h * .55); ctx.quadraticCurveTo(x + w, y + h * .9, x + w / 2, y + h); ctx.quadraticCurveTo(x, y + h * .9, x, y + h * .55); ctx.closePath(); }
-  ctx.stroke(); ctx.restore();
-}
-
-// --- the figure ------------------------------------------------------------------------------------------
-function limb(ctx, x, y, len, angle, width, color) { // returns end point
-  const ex = x + Math.sin(rad(angle)) * len, ey = y + Math.cos(rad(angle)) * len;
-  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
-  return [ex, ey];
-}
-function weaponShape(ctx, part, mat, hx, hy, angle, k) {
-  ctx.save(); ctx.translate(hx, hy); ctx.rotate(rad(-angle) + Math.PI); ctx.lineCap = 'round';
-  const metal = MAT[mat] ?? MAT.steel;
-  if (part === 'sword') { ctx.fillStyle = '#5a3d22'; ctx.fillRect(-1.2 * k, -3 * k, 2.4 * k, 6 * k); ctx.fillStyle = MAT.gold; ctx.fillRect(-4 * k, 3 * k, 8 * k, 1.6 * k); ctx.fillStyle = metal; ctx.beginPath(); ctx.moveTo(-1.6 * k, 4.6 * k); ctx.lineTo(1.6 * k, 4.6 * k); ctx.lineTo(0, 30 * k); ctx.closePath(); ctx.fill(); }
-  else if (part === 'axe' || part === 'pollaxe') { const L = part === 'pollaxe' ? 40 : 22; ctx.strokeStyle = MAT.ash; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.moveTo(0, -4 * k); ctx.lineTo(0, L * k); ctx.stroke(); ctx.fillStyle = metal; ctx.beginPath(); ctx.moveTo(0, (L - 8) * k); ctx.quadraticCurveTo(9 * k, (L - 9) * k, 8 * k, (L + 1) * k); ctx.lineTo(0, (L - 2) * k); ctx.fill(); if (part === 'pollaxe') ctx.fillRect(-4 * k, (L - 4) * k, 4 * k, 2 * k); }
-  else if (part === 'spear') { ctx.strokeStyle = MAT.ash; ctx.lineWidth = 1.8 * k; ctx.beginPath(); ctx.moveTo(0, -14 * k); ctx.lineTo(0, 40 * k); ctx.stroke(); ctx.fillStyle = MAT.iron; ctx.beginPath(); ctx.moveTo(-2 * k, 40 * k); ctx.lineTo(2 * k, 40 * k); ctx.lineTo(0, 48 * k); ctx.closePath(); ctx.fill(); }
-  ctx.restore();
-}
-function horse(ctx, x, y, k, color, t, arms, caparison) {
-  const s = Math.sin(t * Math.PI * 2);
-  ctx.save(); ctx.fillStyle = color; ctx.strokeStyle = shade(color, .6); ctx.lineWidth = 3 * k; ctx.lineCap = 'round';
-  for (const [dx, ph] of [[-16, 0], [-10, .5], [14, .5], [20, 0]]) { const a = Math.sin((t + ph) * Math.PI * 2) * 22; ctx.beginPath(); ctx.moveTo(x + dx * k, y - 18 * k); ctx.lineTo(x + dx * k + Math.sin(rad(a)) * 18 * k, y - 18 * k + Math.cos(rad(a)) * 18 * k); ctx.stroke(); }
-  ctx.beginPath(); ctx.ellipse(x, y - 26 * k + s * k, 24 * k, 10 * k, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x + 18 * k, y - 30 * k); ctx.lineTo(x + 30 * k, y - 48 * k + s * k); ctx.lineTo(x + 38 * k, y - 44 * k + s * k); ctx.lineTo(x + 26 * k, y - 26 * k); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = shade(color, .45); ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.moveTo(x - 24 * k, y - 28 * k); ctx.quadraticCurveTo(x - 32 * k, y - 20 * k + s * 2 * k, x - 30 * k, y - 10 * k); ctx.stroke();
-  if (caparison && arms) { ctx.globalAlpha = .92; drawArms(ctx, arms, x - 22 * k, y - 34 * k, 40 * k, 14 * k, 'banner'); ctx.globalAlpha = 1; }
-  ctx.fillStyle = '#5a3d22'; ctx.fillRect(x - 6 * k, y - 38 * k + s * k, 14 * k, 5 * k); // saddle
-  ctx.restore();
-}
-
-// Draw one character frame. x,y = feet position; facing 1 right / -1 left.
-export function drawFigure(ctx, ap, {anim = 'idle', t = 0, x = FRAME.w / 2, y = 116, scale = 1, facing = 1} = {}) {
-  const worn = ap.worn ?? {}, id = ap.identity ?? {}, body = ap.body ?? {}, mounted = anim === 'mounted' && worn.mount;
-  const weapon = worn.main ? (worn.main.part === 'pollaxe' ? 'axe' : worn.main.part) : null;
-  const p = pose(anim, t, weapon), k = scale * (body.stage === 'child' ? .62 : body.stage === 'youth' ? .85 : 1) * (body.height ?? 1);
-  const bw = {slight: .9, average: 1, sturdy: 1.1, broad: 1.2}[body.build] ?? 1;
-  const skin = hsl(...(id.skin ?? [25, 40, 60])), hair = hsl(...(id.hair ?? [25, 40, 25]));
-  const cloth = ap.dress?.cloth ?? '#6b5a44', trim = ap.dress?.trim ?? '#c8b48a';
-  const mat = slot => worn[slot] ? (MAT[worn[slot].mat] ?? cloth) : null;
-  ctx.save(); ctx.translate(x, y); ctx.scale(facing, 1);
-  if (mounted) { horse(ctx, 0, 0, scale, MAT[worn.mount.mat] ?? MAT.bay, t, ap.heraldry, worn.mount.heraldic); ctx.translate(0, -34 * scale); }
-  const hipY = -46 * k + p.bob * scale, hip = [0, hipY];
-  ctx.rotate(rad(p.lean) * .3);
-  const torsoTop = [0, hipY - 30 * k], neck = [Math.sin(rad(p.lean)) * 4 * k, hipY - 32 * k];
-  const legCol = mat('legs') ?? shade(cloth, .7), shoe = mat('feet') ?? '#3b2a1c', armCol = mat('arms') ?? (worn.torso ? mat('torso') : cloth);
-  // cloak behind
-  if (worn.cloak && !worn.cloak.heraldic) { ctx.fillStyle = shade(cloth, .8); ctx.beginPath(); ctx.moveTo(-9 * k * bw, torsoTop[1]); ctx.lineTo(9 * k * bw, torsoTop[1]); ctx.lineTo(13 * k * bw - p.hipL * .1, hipY + 26 * k); ctx.lineTo(-15 * k * bw - p.hipL * .2, hipY + 28 * k); ctx.closePath(); ctx.fill(); }
-  // far leg and arm
-  const leg = (hipA, kneeA) => { if (mounted) { const [kx, ky] = limb(ctx, 4 * k, hipY, 16 * k, 60, 7 * k * bw, legCol); limb(ctx, kx, ky, 15 * k, 0, 6 * k, legCol); return; } const [kx, ky] = limb(ctx, hip[0], hip[1], 22 * k, hipA, 7.5 * k * bw, legCol); const [fx, fy] = limb(ctx, kx, ky, 21 * k, hipA - kneeA, 6.5 * k, legCol); ctx.fillStyle = shoe; ctx.beginPath(); ctx.ellipse(fx + 3 * k, fy, 5.5 * k, 2.8 * k, 0, 0, Math.PI * 2); ctx.fill(); };
-  leg(p.hipR, p.kneeR);
-  const shoulderBack = [neck[0] - 7 * k * bw, neck[1] + 4 * k], shoulderFront = [neck[0] + 5 * k * bw, neck[1] + 4 * k];
-  const [ebx, eby] = limb(ctx, ...shoulderBack, 15 * k, p.shL, 6 * k, armCol), [hbx, hby] = limb(ctx, ebx, eby, 14 * k, p.shL + p.elL, 5 * k, armCol);
-  ctx.fillStyle = mat('hands') ?? skin; ctx.beginPath(); ctx.arc(hbx, hby, 2.6 * k, 0, Math.PI * 2); ctx.fill();
-  // shield on the far arm (or on the back when a two-handed weapon is out)
-  if (worn.off) { const sw = (worn.off.part === 'round' ? 20 : 17) * k, sh = (worn.off.part === 'round' ? 20 : 23) * k; const sx = p.weaponOut || anim === 'block' ? hbx - sw * .3 : -sw * .5 - 4 * k, sy = p.weaponOut || anim === 'block' ? hby - sh * .6 : torsoTop[1] + 4 * k; drawArms(ctx, ap.heraldry, sx, sy, sw, sh, worn.off.part === 'round' ? 'round' : 'heater'); }
-  // a sheathed sword hangs at the hip and other weapons are slung on the back: behind the body
-  if (worn.main && !p.weaponOut) { if (worn.main.part === 'sword') weaponShape(ctx, 'sword', worn.main.mat, -6 * k, hipY - 1 * k, 160, k); else weaponShape(ctx, worn.main.part, worn.main.mat, -6 * k, torsoTop[1] + 2 * k, worn.main.part === 'spear' ? 200 : 195, k); }
-  // near leg, torso
-  leg(p.hipL, p.kneeL);
-  const torsoCol = mat('torso') ?? cloth;
-  ctx.fillStyle = torsoCol; ctx.beginPath(); ctx.moveTo(-9 * k * bw, torsoTop[1]); ctx.lineTo(9 * k * bw, torsoTop[1]); ctx.lineTo(8 * k * bw, hipY + (worn.torso?.part === 'hauberk' || !worn.torso ? 9 : 3) * k); ctx.lineTo(-8 * k * bw, hipY + (worn.torso?.part === 'hauberk' || !worn.torso ? 9 : 3) * k); ctx.closePath(); ctx.fill();
-  if (worn.torso?.mat === 'mail') { ctx.fillStyle = 'rgba(40,44,48,.35)'; for (let yy = torsoTop[1] + 2 * k; yy < hipY + 8 * k; yy += 2.2 * k) for (let xx = -7 * k * bw; xx < 7 * k * bw; xx += 2.2 * k) ctx.fillRect(xx + (yy % 2), yy, .9 * k, .9 * k); }
-  if (worn.torso?.part === 'gambeson') { ctx.strokeStyle = 'rgba(80,60,30,.35)'; ctx.lineWidth = .8; for (let yy = torsoTop[1] + 4 * k; yy < hipY + 8 * k; yy += 4 * k) { ctx.beginPath(); ctx.moveTo(-8 * k * bw, yy); ctx.lineTo(8 * k * bw, yy); ctx.stroke(); } }
-  if (worn.torso?.part === 'plates') { ctx.fillStyle = shade(MAT.steel, .8); for (let i = 0; i < 4; i++) ctx.fillRect(-8 * k * bw, torsoTop[1] + (4 + i * 7) * k, 16 * k * bw, 1.4 * k); }
-  if (worn.cloak?.heraldic) drawArms(ctx, ap.heraldry, -7 * k * bw, torsoTop[1] + 2 * k, 14 * k * bw, 28 * k, 'surcoat');
-  ctx.fillStyle = trim; ctx.fillRect(-8.5 * k * bw, hipY - 1 * k, 17 * k * bw, 2.4 * k); // belt
-  if (worn.accessory?.part === 'belt') { ctx.fillStyle = MAT.leather; ctx.fillRect(4 * k, hipY + 1 * k, 4 * k, 5 * k); }
-  if (worn.shoulders) { ctx.fillStyle = mat('shoulders'); for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sx * 8 * k * bw, torsoTop[1] + 2 * k, 5 * k, 3.5 * k, 0, 0, Math.PI * 2); ctx.fill(); } }
-  // head
-  const hx = neck[0] + Math.sin(rad(p.head)) * 2, hy = neck[1] - 10 * k, fw = 7.5 * k * (id.face ?? 1), fh = 9 * k * (id.jaw ?? 1);
-  ctx.fillStyle = skin; ctx.fillRect(neck[0] - 2.5 * k, neck[1] - 3 * k, 5 * k, 5 * k);
-  const helm = worn.head, closed = helm?.part === 'greathelm';
-  if (!closed) {
-    ctx.beginPath(); ctx.ellipse(hx, hy, fw, fh, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = hsl(...(id.eyes ?? [30, 40, 25])); ctx.beginPath(); ctx.arc(hx + 3 * k, hy - 1 * k, 1.1 * k, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = shade('#6b4a3a', 1); ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(hx + 1.5 * k, hy + 4.5 * k); ctx.lineTo(hx + 4.5 * k, hy + 4.5 * k + p.mouth * 1.5 * k); ctx.stroke();
-    if (id.beard >= 0) { ctx.fillStyle = hair; ctx.beginPath(); ctx.ellipse(hx + 1 * k, hy + 5 * k, fw * .8, (3 + id.beard) * k * .9, 0, 0, Math.PI); ctx.fill(); }
-    if (!helm || helm.part === 'kettle' || helm.part === 'nasal') { ctx.fillStyle = hair; ctx.beginPath(); ctx.ellipse(hx - 1 * k, hy - fh * .45, fw * 1.05, fh * .6, 0, Math.PI, Math.PI * 2); ctx.fill(); if (!helm && (id.hairStyle ?? 0) % 3 === 1) ctx.fillRect(hx - fw, hy - fh * .4, 3 * k, fh * 1.1); }
+  // Woven linen grain & subtle vertical drapery shading when painting onto cloth
+  if (textile) {
+    ctx.fillStyle = 'rgba(20,14,8,.10)';
+    for (let yy = y; yy < y + h; yy += 2) ctx.fillRect(x, yy, w, 1);
+    ctx.fillStyle = 'rgba(255,244,218,.08)';
+    for (let xx = x; xx < x + w; xx += 3) ctx.fillRect(xx, y, 1, h);
+    if (typeof ctx.createLinearGradient === 'function') {
+      const grad = ctx.createLinearGradient(x, y, x + w, y);
+      grad.addColorStop(0, 'rgba(12,8,5,.38)');
+      grad.addColorStop(.28, 'rgba(255,242,210,.08)');
+      grad.addColorStop(.68, 'rgba(0,0,0,.05)');
+      grad.addColorStop(1, 'rgba(12,8,5,.42)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, w, h);
+    }
   }
-  if (helm) {
-    ctx.fillStyle = MAT[helm.mat] ?? MAT.steel;
-    if (helm.part === 'coif') { ctx.beginPath(); ctx.ellipse(hx - 1 * k, hy - 2 * k, fw * 1.1, fh * .95, 0, Math.PI * .95, Math.PI * 2.05); ctx.fill(); }
-    if (helm.part === 'kettle') { ctx.beginPath(); ctx.ellipse(hx, hy - fh * .55, fw * .95, fh * .55, 0, Math.PI, Math.PI * 2); ctx.fill(); ctx.fillRect(hx - fw * 1.6, hy - fh * .55, fw * 3.2, 1.8 * k); }
-    if (helm.part === 'nasal') { ctx.beginPath(); ctx.ellipse(hx, hy - fh * .35, fw * 1.02, fh * .75, 0, Math.PI, Math.PI * 2); ctx.fill(); ctx.fillRect(hx + 2.4 * k, hy - fh * .4, 1.4 * k, 6 * k); }
-    if (helm.part === 'greathelm') { ctx.fillRect(hx - fw, hy - fh, fw * 2, fh * 2); ctx.fillStyle = '#1b1712'; ctx.fillRect(hx - fw * .2, hy - 2 * k, fw * 1.2, 1.4 * k); ctx.fillStyle = shade(MAT.steel, .75); ctx.fillRect(hx - fw, hy - fh, fw * 2, 2 * k); }
-  }
-  // near arm and main weapon
-  const [efx, efy] = limb(ctx, ...shoulderFront, 15 * k, p.shR, 6 * k, armCol), [hfx, hfy] = limb(ctx, efx, efy, 14 * k, p.shR + p.elR, 5 * k, armCol);
-  if (worn.main) {
-    if (p.weaponOut) weaponShape(ctx, worn.main.part, worn.main.mat, hfx, hfy, p.shR + p.elR + (weapon === 'spear' ? 90 : 0), k);
-    if (worn.main.storied) glint(ctx, hfx + 3 * k, hfy - 9 * k, k, t); // an heirloom or storied weapon, earned through recorded history
-  }
-  ctx.fillStyle = mat('hands') ?? skin; ctx.beginPath(); ctx.arc(hfx, hfy, 2.6 * k, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
+  if (!textile) {
+    ctx.save(); outline();
+    ctx.strokeStyle = 'rgba(212,169,58,.82)';
+    ctx.lineWidth = Math.max(1.2, w * .055);
+    ctx.stroke();
+    if (shape === 'round') {
+      ctx.fillStyle = '#b7c0c8'; ctx.strokeStyle = '#1a1511'; ctx.lineWidth = .8;
+      ctx.beginPath(); ctx.arc(x + w / 2, y + h / 2, Math.max(1.8, w * .12), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
 }
 
-// A small four-pointed glint that marks a storied item. Visual only: fame gives no purchasable power.
-function glint(ctx, x, y, k, t = 0) {
-  const r = (2.6 + Math.sin(t * 4) * .6) * k; ctx.save(); ctx.fillStyle = 'rgba(255,243,196,.95)'; ctx.beginPath();
-  ctx.moveTo(x, y - r * 1.8); ctx.lineTo(x + r * .35, y - r * .35); ctx.lineTo(x + r * 1.8, y); ctx.lineTo(x + r * .35, y + r * .35); ctx.lineTo(x, y + r * 1.8); ctx.lineTo(x - r * .35, y + r * .35); ctx.lineTo(x - r * 1.8, y); ctx.lineTo(x - r * .35, y - r * .35); ctx.closePath(); ctx.fill(); ctx.restore();
+export const K2D = {on: false, ok: false, why: 'not loaded', mod: null, kit: null};
+
+const armsKey = a => a ? [a.house ?? '', a.colours?.field, a.colours?.other, a.division, a.charge].join('|') : 'none';
+const makeCv = (w, h, doc = globalThis.document) => Object.assign(doc.createElement('canvas'), {width: w, height: h});
+const shaHex = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('');
+
+// Paint canon arms using rich antiqued textile shading & woven grain (refuses cross division to match knight-core).
+export function paintTabardArms(ctx, arms, w, h) {
+  if (!arms || arms.division === 'cross') {
+    ctx.fillStyle = '#c4beb2';
+    ctx.fillRect(0, 0, w, h);
+    return {neutral: true, why: arms?.division === 'cross' ? 'cross refused' : 'no arms'};
+  }
+  drawArms(ctx, arms, 0, 0, w, h, 'surcoat', {textile: true});
+  return {neutral: false};
 }
 
-// Bake a sprite sheet: one row per animation, ANIMS[anim] frames each. Returns {canvas, frames: {anim: [x,y,w,h][]}}.
-export function bakeSheet(ap, {anims = Object.keys(ANIMS), scale = 1} = {}) {
+function scanMaskBoxes(mask, spec) {
+  const [fw, fh] = spec.frame, g = mask.getContext('2d'), out = {};
+  spec.rows.forEach((_, r) => {
+    for (let c = 0; c < spec.cols; c++) {
+      const d = g.getImageData(c * fw, r * fh, fw, fh).data;
+      let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+      for (let y = 0; y < fh; y++) {
+        for (let x = 0; x < fw; x++) {
+          if (d[(y * fw + x) * 4 + 3] > 90) {
+            if (x < x0) x0 = x; if (x > x1) x1 = x;
+            if (y < y0) y0 = y; if (y > y1) y1 = y;
+          }
+        }
+      }
+      out[r + ',' + c] = x1 < 0 ? null : [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+    }
+  });
+  return out;
+}
+
+export async function loadKnight2DFromBase(baseUrl = '/knight/2d', {fetcher = globalThis.fetch, doc = globalThis.document, verifyHashes = true} = {}) {
+  try {
+    const clean = String(baseUrl).replace(/\/+$/, '');
+    const mr = await fetcher(`${clean}/knight-sprites.json`, {credentials: 'same-origin'});
+    if (!mr.ok) return {ok: false, why: `manifest unavailable (${mr.status})`};
+    const man = await mr.json(), [fw, fh] = man.spec.frame, sheets = {};
+    for (const name of ['body', 'body-mask', 'sword', 'shield', 'shield-mask']) {
+      const r = await fetcher(`${clean}/${name}.png`, {credentials: 'same-origin'});
+      if (!r.ok) return {ok: false, why: `${name}.png unavailable`};
+      const buf = await r.arrayBuffer(), rec = man.files?.[name + '.png'];
+      if (verifyHashes && rec) {
+        if (buf.byteLength !== rec.bytes || await shaHex(buf) !== rec.sha256) return {ok: false, why: `${name}.png checksum mismatch`};
+      }
+      const img = await createImageBitmap(new Blob([buf], {type: 'image/png'}));
+      const c = makeCv(img.width, img.height, doc);
+      c.getContext('2d').drawImage(img, 0, 0);
+      sheets[name] = c;
+    }
+    const boxes = {body: man.tabardBoxes ?? scanMaskBoxes(sheets['body-mask'], man.spec), shield: scanMaskBoxes(sheets['shield-mask'], man.spec)};
+    return {ok: true, kit: {man, spec: man.spec, fw, fh, sheets, boxes, cache: new Map(), doc}};
+  } catch (e) {
+    return {ok: false, why: e?.message ?? String(e)};
+  }
+}
+
+// Per-pixel luminance-modulated textile composite: keeps real folds, creases, AO, and leather belt shading.
+export function tintedKnightSheet(kit, layer, arms) {
+  const key = layer + '|' + armsKey(arms) + '|tex2';
+  if (kit.cache.has(key)) return kit.cache.get(key);
+  const src = kit.sheets[layer], mask = kit.sheets[layer + '-mask'];
+  const out = makeCv(src.width, src.height, kit.doc), og = out.getContext('2d');
+  const {fw, fh} = kit, srcCtx = src.getContext('2d'), maskCtx = mask.getContext('2d');
+  og.drawImage(src, 0, 0);
+  kit.spec.rows.forEach((_, r) => {
+    for (let c = 0; c < kit.spec.cols; c++) {
+      const b = kit.boxes[layer]?.[r + ',' + c];
+      if (!b) continue;
+      const sx = c * fw, sy = r * fh;
+      const srcImg = srcCtx.getImageData(sx, sy, fw, fh);
+      const mskImg = maskCtx.getImageData(sx, sy, fw, fh);
+      const art = makeCv(b[2], b[3], kit.doc);
+      paintTabardArms(art.getContext('2d'), arms, b[2], b[3]);
+      const dye = art.getContext('2d').getImageData(0, 0, b[2], b[3]).data;
+      const px = srcImg.data, md = mskImg.data;
+      for (let y = b[1]; y < b[1] + b[3]; y++) {
+        for (let x = b[0]; x < b[0] + b[2]; x++) {
+          const i = (y * fw + x) * 4;
+          const ma = md[i + 3] / 255;
+          if (ma < 0.2 || px[i + 3] < 40) continue;
+          // Preserve dark leather straps, shadows, and creases by computing relative luminance
+          const luma = (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) / 255;
+          if (luma < 0.28) continue; // leave deep shadows & leather belt untouched
+          const di = ((y - b[1]) * b[2] + (x - b[0])) * 4;
+          // Soft fabric blend modulated by source cloth luminance + subtle weave contrast
+          const shadeF = Math.min(1.06, Math.max(0.28, luma * 0.94));
+          const blend = Math.min(0.84, ma * 0.84);
+          const tr = dye[di] * shadeF, tg = dye[di + 1] * shadeF, tb = dye[di + 2] * shadeF;
+          px[i]     = Math.round(px[i]     * (1 - blend) + tr * blend);
+          px[i + 1] = Math.round(px[i + 1] * (1 - blend) + tg * blend);
+          px[i + 2] = Math.round(px[i + 2] * (1 - blend) + tb * blend);
+        }
+      }
+      og.putImageData(srcImg, sx, sy);
+    }
+  });
+  kit.cache.set(key, out);
+  return out;
+}
+
+export function knightCellFor(kit, {anim = 'idle', t = 0, view = '3q'} = {}) {
+  const walk = ['walk', 'run', 'mounted'].includes(anim);
+  const v = view ?? (walk ? 'side' : '3q');
+  const row = Math.max(0, kit.spec.rows.indexOf((walk ? 'walk-' : 'idle-') + v));
+  return {row, col: walk ? Math.floor(((t % 1) + 1) % 1 * (kit.spec.walkFrames ?? 6)) % (kit.spec.walkFrames ?? 6) : 0};
+}
+
+// Draws approved Delmont knight sprite layers. Test-only sword/shield props are gated OFF by default.
+export function drawKnightSprite2D(ctx, kit, ap, {anim = 'idle', t = 0, x = 48, y = 116, height = 104, facing = 1, view = '3q', allowTestOnlyProps = false} = {}) {
+  const {row, col} = knightCellFor(kit, {anim, t, view});
+  const sd = height / (kit.spec.footY - 14);
+  const fw = kit.fw, fh = kit.fh, dx = -fw / 2 * sd, dy = -kit.spec.footY * sd;
+  const worn = ap?.worn ?? {};
+  const arms = ap?.heraldry ?? null;
+  const showSword = allowTestOnlyProps && worn.main?.part === 'sword';
+  const showShield = allowTestOnlyProps && (worn.off?.part === 'heater' || worn.off?.part === 'round');
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(facing, 1);
+  ctx.fillStyle = 'rgba(0,0,0,.42)';
+  ctx.beginPath(); ctx.ellipse(0, 2, height * .22, height * .045, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  const cell = sheet => ctx.drawImage(sheet, col * fw, row * fh, fw, fh, dx, dy, fw * sd, fh * sd);
+  // Proper occlusion: slung shield behind torso in idle 3/4/side; body in center
+  if (showShield && anim === 'idle') cell(tintedKnightSheet(kit, 'shield', worn.off?.heraldic === false ? null : arms));
+  cell(tintedKnightSheet(kit, 'body', arms));
+  if (showShield && anim !== 'idle') cell(tintedKnightSheet(kit, 'shield', worn.off?.heraldic === false ? null : arms));
+  if (showSword) cell(kit.sheets.sword);
+  ctx.restore();
+  return {kind: 'approved-knight', row, col, sword: showSword, shield: showShield};
+}
+
+// High-resolution hero knight render (e.g. approved knight_v3_00003.png) blended cleanly over the dark stage.
+export function drawHeroKnight(ctx, heroImg, {w, h}) {
+  ctx.save();
+  const s = Math.min((w * 0.94) / heroImg.width, (h * 0.96) / heroImg.height);
+  const iw = heroImg.width * s, ih = heroImg.height * s;
+  const ix = (w - iw) / 2, iy = h - ih - 6;
+  ctx.drawImage(heroImg, ix, iy, iw, ih);
+  ctx.restore();
+  return {kind: 'hero-knight', sword: false, shield: false};
+}
+
+export function drawCrestFallback(ctx, ap, {x = 48, y = 116, scale = 1, portrait = null} = {}) {
+  const h = 92 * scale, cy = y - h * .56, r = h * .38;
+  ctx.save();
+  if (portrait && portrait.width > 0 && portrait.height > 0) {
+    ctx.beginPath(); ctx.ellipse(x, cy, r * .92, r * 1.12, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#1b1611'; ctx.fill();
+    ctx.save(); ctx.clip();
+    const s = Math.max((r * 1.84) / portrait.width, (r * 2.24) / portrait.height);
+    const pw = portrait.width * s, ph = portrait.height * s;
+    ctx.drawImage(portrait, x - pw / 2, cy - ph * .44, pw, ph);
+    ctx.restore();
+    ctx.strokeStyle = '#c9a452'; ctx.lineWidth = Math.max(2, 2.2 * scale); ctx.stroke();
+    ctx.restore();
+    return {kind: 'approved-portrait'};
+  }
+  ctx.fillStyle = 'rgba(0,0,0,.32)';
+  ctx.beginPath(); ctx.ellipse(x, cy + r * 1.05, r * .72, r * .16, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#241e18'; ctx.strokeStyle = '#8e713c'; ctx.lineWidth = Math.max(1.6, 1.8 * scale);
+  ctx.beginPath(); ctx.ellipse(x, cy, r * .96, r * 1.12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  const sw = r * 1.15, sh = r * 1.38;
+  drawArms(ctx, ap?.heraldry, x - sw / 2, cy - sh / 2, sw, sh, 'heater', {textile: true});
+  ctx.strokeStyle = 'rgba(212,169,58,.72)'; ctx.lineWidth = Math.max(1.4, 1.6 * scale);
+  ctx.beginPath(); ctx.moveTo(x - sw / 2, cy - sh / 2); ctx.lineTo(x + sw / 2, cy - sh / 2); ctx.lineTo(x + sw / 2, cy + sh * .05); ctx.quadraticCurveTo(x + sw / 2, cy + sh * .4, x, cy + sh / 2); ctx.quadraticCurveTo(x - sw / 2, cy + sh * .4, x - sw / 2, cy + sh * .05); ctx.closePath(); ctx.stroke();
+  ctx.restore();
+  return {kind: 'crest-fallback'};
+}
+
+if (typeof document !== 'undefined' && typeof fetch === 'function') {
+  try {
+    const st = await fetch('/knight/2d/status.json', {credentials: 'same-origin'});
+    if (st.ok && (await st.json()).enabled) {
+      K2D.on = true; K2D.why = 'loading';
+      const r = await loadKnight2DFromBase('/knight/2d');
+      K2D.ok = r.ok; K2D.kit = r.kit ?? null; K2D.why = r.ok ? null : r.why;
+    }
+  } catch { /* flag off or offline: honest crest/portrait fallback */ }
+}
+
+const KNIGHT_PX = 104;
+
+export function drawFigure(ctx, ap, opts = {}) {
+  const {anim = 'idle', t = 0, x = FRAME.w / 2, y = 116, scale = 1, facing = 1, view = '3q', knightKit = null, portrait = null, allowTestOnlyProps = false} = opts;
+  const kit = knightKit ?? (K2D.ok ? K2D.kit : null);
+  const body = ap?.body ?? {};
+  const height = KNIGHT_PX * scale * (body.stage === 'child' ? .62 : body.stage === 'youth' ? .85 : 1) * (body.height ?? 1);
+  if (kit && isKnightLook(ap)) {
+    return drawKnightSprite2D(ctx, kit, ap, {anim, t, x, y, height, facing, view, allowTestOnlyProps});
+  }
+  return drawCrestFallback(ctx, ap, {x, y, scale, portrait});
+}
+
+export function bakeSheet(ap, {anims = Object.keys(ANIMS), scale = 1, knightKit = null, portrait = null} = {}) {
   const w = Math.round(FRAME.w * scale), h = Math.round(FRAME.h * scale), cols = Math.max(...anims.map(a => ANIMS[a]));
   const canvas = Object.assign(document.createElement('canvas'), {width: w * cols, height: h * anims.length});
   const ctx = canvas.getContext('2d'), frames = {};
   anims.forEach((anim, row) => {
     frames[anim] = [];
-    for (let i = 0; i < ANIMS[anim]; i++) { drawFigure(ctx, ap, {anim, t: i / ANIMS[anim], x: i * w + w / 2, y: row * h + Math.round(116 * scale), scale}); frames[anim].push([i * w, row * h, w, h]); }
+    for (let i = 0; i < ANIMS[anim]; i++) {
+      drawFigure(ctx, ap, {anim, t: i / ANIMS[anim], x: i * w + w / 2, y: row * h + Math.round(116 * scale), scale, knightKit, portrait});
+      frames[anim].push([i * w, row * h, w, h]);
+    }
   });
-  return {canvas, frames, frameWidth: w, frameHeight: h, devArt: DEV_ART};
+  return {canvas, frames, frameWidth: w, frameHeight: h, devArt: DEV_ART, noStickFigures: NO_STICK_FIGURES};
 }
 
-// A 4-frame walking strip sized for the isometric town (same contract as iso-painter.js paintFigure: frames
-// laid out horizontally, feet at the bottom centre, frame 0 used when standing).
-export function bakeTownStrip(ap, {res = 1.5, self = false} = {}) {
+export function bakeTownStrip(ap, {res = 1.5, self = false, knightKit = null, portrait = null} = {}) {
   const scale = .46 * res, fw = Math.round(52 * scale), fh = Math.round(118 * scale), frames = 4;
   const c = document.createElement('canvas'); c.width = fw * frames; c.height = fh; const ctx = c.getContext('2d');
   for (let i = 0; i < frames; i++) {
-    drawFigure(ctx, ap, {anim: ap.worn?.mount ? 'mounted' : 'walk', t: i / frames, x: i * fw + fw / 2, y: fh - 2 * scale, scale: ap.worn?.mount ? scale * .8 : scale});
+    drawFigure(ctx, ap, {anim: isKnightLook(ap) ? 'walk' : 'idle', t: i / frames, x: i * fw + fw / 2, y: fh - 2 * scale, scale, view: 'side', knightKit, portrait});
     if (self) { ctx.fillStyle = 'rgba(255,224,138,.95)'; ctx.beginPath(); ctx.moveTo(i * fw + fw / 2 - 4 * res, 3 * res); ctx.lineTo(i * fw + fw / 2 + 4 * res, 3 * res); ctx.lineTo(i * fw + fw / 2, 8 * res); ctx.fill(); }
   }
-  return {canvas: c, frameWidth: fw, frameHeight: fh, frames, res, devArt: DEV_ART};
+  return {canvas: c, frameWidth: fw, frameHeight: fh, frames, res, devArt: DEV_ART, noStickFigures: NO_STICK_FIGURES};
 }
