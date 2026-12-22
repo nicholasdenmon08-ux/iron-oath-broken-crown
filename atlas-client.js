@@ -987,8 +987,11 @@ export async function mountAtlas(ctx) {
     return {...q, region, regionName: regionName(region)};
   }
   // Selection: a gold ring stays on the place (or person) you picked, so the sheet and the map agree.
+  // What the selection ring and route lines currently show. MapLibre keeps no readable copy, and the shell hook (saveView/restoreView) needs one.
+  const srcData = new Map();
+  function putSrc(id, data) { srcData.set(id, data); map.getSource(id)?.setData(data); }
   let selectedId = null;
-  function select(lngLat) { if (!lngLat) selectedId = null; map.getSource('io-selected')?.setData({type: 'FeatureCollection', features: lngLat ? [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: lngLat}}] : []}); }
+  function select(lngLat) { if (!lngLat) selectedId = null; putSrc('io-selected', {type: 'FeatureCollection', features: lngLat ? [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: lngLat}}] : []}); }
   let anchorBins = null;
   function onSettlement(pos) {
     if (!pos) return false;
@@ -1582,8 +1585,8 @@ export async function mountAtlas(ctx) {
     };
     routeLine('io-route-active', '#e9d9a6', false); routeLine('io-route-preview', '#d9a441', true);
     const along = (coords, f) => { const seg = coords.slice(1).map((c, i) => Math.hypot(c[0] - coords[i][0], c[1] - coords[i][1])), total = seg.reduce((a, b) => a + b, 0); let left = total * Math.max(0, Math.min(1, f)); for (let i = 0; i < seg.length; i++) { if (left <= seg[i]) { const t = seg[i] ? left / seg[i] : 0; return [coords[i][0] + (coords[i + 1][0] - coords[i][0]) * t, coords[i][1] + (coords[i + 1][1] - coords[i][1]) * t]; } left -= seg[i]; } return coords.at(-1); };
-    const showPreview = e => { if (!host.isConnected) return; const g = e.detail; map.getSource('io-route-preview')?.setData({type: 'FeatureCollection', features: g ? [g] : []}); const c = g?.geometry?.coordinates; if (c?.length > 1) { const b = c.reduce((bb, p) => bb.extend(p), new maplibregl.LngLatBounds(c[0], c[0])); const phone = innerWidth < 900, sheetH = document.querySelector('.ioSheetCard')?.getBoundingClientRect().height ?? 0, box = map.getContainer().getBoundingClientRect(); map.fitBounds(b, {padding: phone ? {top: 40, left: 30, right: 30, bottom: Math.max(40, Math.min(box.height - 120, box.bottom - (innerHeight - sheetH) + 30))} : 80, maxZoom: 7.5, duration: 600}); } };
-    const loadActive = async () => { if (!host.isConnected) return; try { const r = await ctxRef.api('/travel/routes'); const features = []; for (const t of r.routes ?? []) { if (!t.geometry) continue; features.push({...t.geometry, properties: {kind: t.kind}}); const c = t.geometry.geometry.coordinates, f = t.departed == null ? 0 : (t.day - t.departed) / Math.max(1, t.due - t.departed); features.push({type: 'Feature', properties: {kind: t.kind, to: t.to, due: t.due}, geometry: {type: 'Point', coordinates: along(c, f)}}); } map.getSource('io-route-active')?.setData({type: 'FeatureCollection', features}); globalThis.__ioActiveRoutes = r.routes?.length ?? 0; globalThis.__ioRoutesDay = r.day; } catch (e) { console.warn('Routes unavailable', e); } };
+    const showPreview = e => { if (!host.isConnected) return; const g = e.detail; putSrc('io-route-preview', {type: 'FeatureCollection', features: g ? [g] : []}); const c = g?.geometry?.coordinates; if (c?.length > 1) { const b = c.reduce((bb, p) => bb.extend(p), new maplibregl.LngLatBounds(c[0], c[0])); const phone = innerWidth < 900, sheetH = document.querySelector('.ioSheetCard')?.getBoundingClientRect().height ?? 0, box = map.getContainer().getBoundingClientRect(); map.fitBounds(b, {padding: phone ? {top: 40, left: 30, right: 30, bottom: Math.max(40, Math.min(box.height - 120, box.bottom - (innerHeight - sheetH) + 30))} : 80, maxZoom: 7.5, duration: 600}); } };
+    const loadActive = async () => { if (!host.isConnected) return; try { const r = await ctxRef.api('/travel/routes'); const features = []; for (const t of r.routes ?? []) { if (!t.geometry) continue; features.push({...t.geometry, properties: {kind: t.kind}}); const c = t.geometry.geometry.coordinates, f = t.departed == null ? 0 : (t.day - t.departed) / Math.max(1, t.due - t.departed); features.push({type: 'Feature', properties: {kind: t.kind, to: t.to, due: t.due}, geometry: {type: 'Point', coordinates: along(c, f)}}); } putSrc('io-route-active', {type: 'FeatureCollection', features}); globalThis.__ioActiveRoutes = r.routes?.length ?? 0; globalThis.__ioRoutesDay = r.day; } catch (e) { console.warn('Routes unavailable', e); } };
     window.addEventListener('io:route-preview', showPreview); window.addEventListener('io:travel-changed', loadActive);
     globalThis.__ioRoutesLoaded = loadActive();
     let localNet = null;
@@ -1704,10 +1707,31 @@ export async function mountAtlas(ctx) {
       poll();
     },
     refreshState(s) { state = s; renderHud(); },
+    // Shell hook (lane #60): the wardrobe flyout/overlay floats above the live map and never remounts it. saveView/restoreView
+    // capture and put back the camera, the selection ring + open place card and the route lines, so closing the overlay
+    // leaves the map exactly as it was. Both are read/redraw only: no server call, no game-state change, polling untouched.
+    saveView() {
+      const data = id => srcData.has(id) ? JSON.parse(JSON.stringify(srcData.get(id))) : null;
+      return {center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(),
+        selectedId, selection: data('io-selected'), card: document.querySelector('.ioSheetCard') ? selectedId : null,
+        routePreview: data('io-route-preview'), routeActive: data('io-route-active')};
+    },
+    restoreView(v) {
+      if (!v || typeof v !== 'object') return false;
+      const c = map.getCenter(), near = (a, b, e) => Math.abs(a - b) < e;
+      if (!(near(c.lng, v.center[0], 1e-7) && near(c.lat, v.center[1], 1e-7) && near(map.getZoom(), v.zoom, 1e-4) && near(map.getBearing(), v.bearing, 1e-3) && near(map.getPitch(), v.pitch, 1e-3))) map.jumpTo({center: v.center, zoom: v.zoom, bearing: v.bearing, pitch: v.pitch});
+      if (selectedId !== v.selectedId) { selectedId = v.selectedId; putSrc('io-selected', v.selection ?? {type: 'FeatureCollection', features: []}); arrangeLabels(); }
+      const same = (id, d) => JSON.stringify(srcData.get(id) ?? null) === JSON.stringify(d ?? null);
+      if (!same('io-route-preview', v.routePreview)) putSrc('io-route-preview', v.routePreview ?? {type: 'FeatureCollection', features: []});
+      if (v.routeActive?.features?.length && !(srcData.get('io-route-active')?.features?.length)) putSrc('io-route-active', v.routeActive); // today's progress is never rolled back
+      if (v.card && !document.querySelector('.ioSheetCard')) showSettlement(v.card);
+      return true;
+    },
     self: {setFigure, get marker() { return self.marker; }, position: () => selfPosition()},
     localRoads: () => localNet?.loaded() ?? [],
     focusPlace(id) { const q = placeInfo(id); if (q) { flyTo(q); map.once('moveend', () => { if (innerWidth < 900 && q.type !== 'kingdom') map.easeTo({center: map.getCenter(), offset: [0, -Math.round(innerHeight * .2)], duration: 0}); showSettlement(id); }); } },
   };
+  window.IronAtlas = instance; // the shell hook reads the one live map through this; never a second mount
   instance.attach(ctx);
   return instance;
 }
