@@ -83,6 +83,27 @@ test('test-only sword/shield props default to OFF in classifyAppearanceLayers an
 
   assert.equal(drawFigure(mockCtx(), {worn: {torso: {part: 'tunic', mat: 'wool'}}}, {knightKit: kit}).kind, 'crest-fallback');
   assert.equal(drawCrestFallback(mockCtx(), {worn: {}}, {portrait: {width: 320, height: 320}}).kind, 'approved-portrait');
+
+  // Clothed base character path (re Rowan 7939002181): unequipped or tunic-clad renders base attire + layered transparent slots, never plate knight
+  const fakeLayerSheet = {width: 160, height: 280};
+  const baseKit = {
+    spec: {frame: [160, 280], footY: 266, cols: 1, rows: ['idle-3q']},
+    fw: 160, fh: 280,
+    base: fakeLayerSheet,
+    layers: {
+      'cloak:cloak': {sheet: fakeLayerSheet, slot: 'cloak', part: 'cloak', z: 2, transparent: true},
+      'torso:gambeson': {sheet: fakeLayerSheet, slot: 'torso', part: 'gambeson', z: 13, transparent: true},
+      'main:sword': {sheet: fakeLayerSheet, slot: 'main', part: 'sword', z: 26, transparent: true, testOnly: true},
+    },
+  };
+  const rEmpty = drawFigure(mockCtx(), {worn: {}}, {knightKit: kit, baseKit});
+  assert.equal(rEmpty.kind, 'approved-base-character');
+  assert.deepEqual(rEmpty.drawnLayers, []);
+
+  const rLayered = drawFigure(mockCtx(), {worn: {cloak: {part: 'cloak'}, torso: {part: 'gambeson'}, main: {part: 'sword'}}}, {knightKit: kit, baseKit});
+  assert.equal(rLayered.kind, 'approved-base-character');
+  assert.deepEqual(rLayered.drawnLayers, ['cloak', 'torso']);
+  assert.deepEqual(rLayered.unlayeredEquipped, ['main']);
 });
 
 test('paintTabardArms refuses cross division and softens flat yellow gold to antique textile dye', () => {

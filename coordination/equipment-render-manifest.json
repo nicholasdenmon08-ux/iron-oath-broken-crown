@@ -20,10 +20,10 @@
     "total": 30,
     "approvedPlayer": 2,
     "testOnlyOff": 2,
-    "holdDevRef": 10,
-    "svgTemporary": 16,
+    "holdDevRef": 18,
+    "svgTemporary": 8,
     "realRender": 3,
-    "realRefCrop": 11
+    "realRefCrop": 19
   },
   "items": [
     {
@@ -34,13 +34,17 @@
       "mat": "linen",
       "hands": null,
       "heraldic": false,
-      "iconStatus": "svg-temporary",
-      "releaseStatus": "missing",
+      "iconStatus": "real-ref-crop",
+      "releaseStatus": "hold-dev-ref",
       "releaseApproved": false,
-      "asset": null,
+      "asset": {
+        "path": "Inbox/optimized/free-system-g6-modular-rpg-characters/contact_sheet_g6_male_presets.png",
+        "bytes": 526880,
+        "sha256": "37821243c9dc26adc49ef7082eeac93e010738d010872f379cc39fce72ca8307"
+      },
       "region56": "helm",
-      "provenance": "temporary inline SVG category icon in wardrobe-flyout.js / wardrobe-ui.js",
-      "note": "No standalone item render/photo in local acquired library; inline SVG remains temporary placeholder"
+      "provenance": "CC0 1.0 System G6 (Qoma), UNAPPROVED (below cinematic bar)",
+      "note": "g6_male_soldier_medium hooded coif shape ref (low-poly CC0, UNAPPROVED)"
     },
     {
       "type": "kettle_hat",
@@ -110,13 +114,17 @@
       "mat": "wool",
       "hands": null,
       "heraldic": false,
-      "iconStatus": "svg-temporary",
-      "releaseStatus": "missing",
+      "iconStatus": "real-ref-crop",
+      "releaseStatus": "hold-dev-ref",
       "releaseApproved": false,
-      "asset": null,
+      "asset": {
+        "path": "Inbox/optimized/free-system-g6-modular-rpg-characters/contact_sheet_g6_male_presets.png",
+        "bytes": 526880,
+        "sha256": "37821243c9dc26adc49ef7082eeac93e010738d010872f379cc39fce72ca8307"
+      },
       "region56": "cuirass",
-      "provenance": "temporary inline SVG category icon in wardrobe-flyout.js / wardrobe-ui.js",
-      "note": "No standalone item render/photo in local acquired library; inline SVG remains temporary placeholder"
+      "provenance": "CC0 1.0 System G6 (Qoma), UNAPPROVED (below cinematic bar)",
+      "note": "g6_male_villager_a linen/wool shirt shape ref (low-poly CC0, UNAPPROVED)"
     },
     {
       "type": "padded_gambeson",
@@ -126,13 +134,17 @@
       "mat": "quilted",
       "hands": null,
       "heraldic": false,
-      "iconStatus": "svg-temporary",
-      "releaseStatus": "missing",
+      "iconStatus": "real-ref-crop",
+      "releaseStatus": "hold-dev-ref",
       "releaseApproved": false,
-      "asset": null,
+      "asset": {
+        "path": "Inbox/optimized/free-system-g6-modular-rpg-characters/contact_sheet_g6_male_presets.png",
+        "bytes": 526880,
+        "sha256": "37821243c9dc26adc49ef7082eeac93e010738d010872f379cc39fce72ca8307"
+      },
       "region56": "cuirass",
-      "provenance": "temporary inline SVG category icon in wardrobe-flyout.js / wardrobe-ui.js",
-      "note": "No standalone item render/photo in local acquired library; inline SVG remains temporary placeholder"
+      "provenance": "CC0 1.0 System G6 (Qoma), UNAPPROVED (below cinematic bar)",
+      "note": "g6_male_soldier_medium strapped jerkin shape ref (low-poly CC0, UNAPPROVED)"
     },
     {
       "type": "mail_hauberk",
@@ -222,13 +234,17 @@
       "mat": "leather",
       "hands": null,
       "heraldic": false,
-      "iconStatus": "svg-temporary",
-      "releaseStatus": "missing",
+      "iconStatus": "real-ref-crop",
+      "releaseStatus": "hold-dev-ref",
       "releaseApproved": false,
-      "asset": null,
+      "asset": {
+        "path": "Inbox/optimized/free-system-g6-modular-rpg-characters/contact_sheet_g6_male_presets.png",
+        "bytes": 526880,
+        "sha256": "37821243c9dc26adc49ef7082eeac93e010738d010872f379cc39fce72ca8307"
+      },
       "region56": "arms",
-      "provenance": "temporary inline SVG category icon in wardrobe-flyout.js / wardrobe-ui.js",
-      "note": "No standalone item render/photo in local acquired library; inline SVG remains temporary placeholder"
+      "provenance": "CC0 1.0 System G6 (Qoma), UNAPPROVED (below cinematic bar)",
+      "note": "g6_male_soldier_medium forearm cuff shape ref (low-poly CC0, UNAPPROVED)"
     },
     {
       "type": "vambraces",
@@ -238,13 +254,17 @@
       "mat": "steel",
       "hands": null,
       "heraldic": false,
-      "iconStatus": "svg-temporary",
-      "releaseStatus": "missing",
+      "iconStatus": "real-ref-crop",
+      "releaseStatus": "hold-dev-ref",
       "releaseApproved": false,
-      "asset": null,
+      "asset": {
+        "path": "Inbox/optimized/free-system-g6-modular-rpg-characters/contact_sheet_g6_male_presets.png",
+        "bytes": 526880,
+        "sha256": "37821243c9dc26adc49ef7082eeac93e010738d010872f379cc39fce72ca8307"
+      },
       "region56": "arms",
-      "provenance": "temporary inline SVG category icon in wardrobe-flyout.js / wardrobe-ui.js",
-      "note": "No standalone item render/photo in local acquired library; inline SVG remains temporary placeholder"
+      "provenance": "CC0 1.0 System G6 (Qoma), UNAPPROVED (below cinematic bar)",
+      "note": "g6_male_guard_heavy steel forearm plate shape ref (low-poly CC0, UNAPPROVED)"
     },
     {
       "type": "wool_gloves",
@@ -270,13 +290,17 @@
       "mat": "steel",
       "hands": null,
       "heraldic": false,
-      "iconStatus": "svg-temporary",
-      "releaseStatus": "missing",
+      "iconStatus": "real-ref-crop",
+      "releaseStatus": "hold-dev-ref",
       "releaseApproved": false,
-      "asset": null,
+      "asset": {
+        "path": "Inbox/optimized/free-system-g6-modular-rpg-characters/contact_sheet_g6_male_presets.png",
+        "bytes": 526880,
+        "sha256": "37821243c9dc26adc49ef7082eeac93e010738d010872f379cc39fce72ca8307"
+      },
       "region56": "arms",
-      "provenance": "temporary inline SVG category icon in wardrobe-flyout.js / wardrobe-ui.js",
-      "note": "No standalone item render/photo in local acquired library; inline SVG remains temporary placeholder"
+      "provenance": "CC0 1.0 System G6 (Qoma), UNAPPROVED (below cinematic bar)",
+      "note": "g6_male_guard_heavy steel hand plate shape ref (low-poly CC0, UNAPPROVED)"
     },
     {
       "type": "wool_hose",
@@ -286,13 +310,17 @@
       "mat": "wool",
       "hands": null,
       "heraldic": false,
-      "iconStatus": "svg-temporary",
-      "releaseStatus": "missing",
+      "iconStatus": "real-ref-crop",
+      "releaseStatus": "hold-dev-ref",
       "releaseApproved": false,
-      "asset": null,
+      "asset": {
+        "path": "Inbox/optimized/free-system-g6-modular-rpg-characters/contact_sheet_g6_male_presets.png",
+        "bytes": 526880,
+        "sha256": "37821243c9dc26adc49ef7082eeac93e010738d010872f379cc39fce72ca8307"
+      },
       "region56": "legs",
-      "provenance": "temporary inline SVG category icon in wardrobe-flyout.js / wardrobe-ui.js",
-      "note": "No standalone item render/photo in local acquired library; inline SVG remains temporary placeholder"
+      "provenance": "CC0 1.0 System G6 (Qoma), UNAPPROVED (below cinematic bar)",
+      "note": "g6_male_villager_a leggings shape ref (low-poly CC0, UNAPPROVED)"
     },
     {
       "type": "mail_chausses",
@@ -334,13 +362,17 @@
       "mat": "leather",
       "hands": null,
       "heraldic": false,
-      "iconStatus": "svg-temporary",
-      "releaseStatus": "missing",
+      "iconStatus": "real-ref-crop",
+      "releaseStatus": "hold-dev-ref",
       "releaseApproved": false,
-      "asset": null,
+      "asset": {
+        "path": "Inbox/optimized/free-system-g6-modular-rpg-characters/contact_sheet_g6_male_presets.png",
+        "bytes": 526880,
+        "sha256": "37821243c9dc26adc49ef7082eeac93e010738d010872f379cc39fce72ca8307"
+      },
       "region56": "legs",
-      "provenance": "temporary inline SVG category icon in wardrobe-flyout.js / wardrobe-ui.js",
-      "note": "No standalone item render/photo in local acquired library; inline SVG remains temporary placeholder"
+      "provenance": "CC0 1.0 System G6 (Qoma), UNAPPROVED (below cinematic bar)",
+      "note": "g6_male_soldier_medium tall laced boots shape ref (low-poly CC0, UNAPPROVED)"
     },
     {
       "type": "travel_cloak",

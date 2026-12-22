@@ -7,7 +7,7 @@
 //   - Opening, closing, or previewing NEVER pauses the game clock or mutates server state.
 //   - Uses optional shell.saveView() / shell.restoreView() hooks (window.IronShell) when provided.
 import {h, stateBox, ensureStyles} from './ui-kit.js';
-import {drawFigure, isKnightLook, loadKnight2DFromBase, K2D} from './paperdoll.js';
+import {drawFigure, isKnightLook, loadKnight2DFromBase, loadBaseCharacterFromBase, K2D, B2D} from './paperdoll.js';
 import {mountWardrobe} from './wardrobe-ui.js';
 
 export const SLOT_ICONS = {
@@ -35,13 +35,14 @@ const formatHouse = house => {
 };
 
 const css = `
+.ioFlyRoot,.ioFlyRoot *,.ioFlyBackdrop,.ioFlyBackdrop *{box-sizing:border-box}
 .ioFlyRoot{position:fixed;right:14px;bottom:18px;z-index:840;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:#f0e4ca;pointer-events:none}
 .ioFlyRoot>*{pointer-events:auto}
 .ioFlyBtn{display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border-radius:999px;border:1px solid #b59148;background:linear-gradient(180deg,rgba(44,34,22,.96),rgba(22,18,13,.96));color:#f5df9c;box-shadow:0 8px 22px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,229,165,.22);cursor:pointer;font:600 .78rem/1 Georgia,serif}
 .ioFlyBtn:hover{border-color:#ebb954}
 .ioFlyBtn svg{width:20px;height:20px;color:#e8c46e}
 .ioFlyWt{font:600 .72rem/1 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:#d6c39c;padding:2px 6px;border-radius:999px;background:rgba(16,13,10,.78);border:1px solid rgba(155,123,62,.45)}
-.ioFlyPanel{width:296px;max-height:calc(100vh - 96px);overflow:auto;border-radius:11px;border:1px solid #9d7e45;background:radial-gradient(ellipse at 50% 10%,#2d241a,#17130f 64%,#100d0a);box-shadow:0 16px 38px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,229,165,.2);padding:11px;display:flex;flex-direction:column;gap:9px}
+.ioFlyPanel{box-sizing:border-box;width:min(296px,calc(100vw - 28px));max-height:min(420px,calc(100vh - 136px));overflow:auto;border-radius:11px;border:1px solid #9d7e45;background:radial-gradient(ellipse at 50% 10%,#2d241a,#17130f 64%,#100d0a);box-shadow:0 16px 38px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,229,165,.2);padding:11px;display:flex;flex-direction:column;gap:9px}
 .ioFlyHead{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(157,126,69,.32);padding-bottom:6px}
 .ioFlyHead b{font:700 .92rem/1.15 Georgia,serif;color:#f6df9d}
 .ioFlyHead small{display:block;font-size:.7rem;color:#baa47d}
@@ -60,15 +61,23 @@ const css = `
 .ioFlyExpand{width:100%;padding:8px 10px;border-radius:7px;border:1px solid #c9a14e;background:linear-gradient(180deg,#4a3920,#2e2313);color:#fff2cc;font:600 .8rem/1 Georgia,serif;cursor:pointer}
 .ioFlyExpand:hover{border-color:#f0c969}
 .ioFlyBackdrop{position:fixed;inset:0;z-index:920;background:rgba(8,6,4,.76);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
-.ioFlyModal{position:relative;width:100%;max-width:1080px;max-height:94vh;overflow:auto}
-.ioFlyModalClose{position:absolute;top:10px;right:12px;z-index:2;background:#241d15;border:1px solid #a88645;color:#f5df9c;border-radius:6px;padding:4px 10px;min-height:auto;cursor:pointer;font:600 .78rem/1 Georgia,serif}
+.ioFlyModal{box-sizing:border-box;position:relative;width:100%;max-width:1080px;max-height:94vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.ioFlyModalBar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;border-radius:8px;border:1px solid rgba(168,134,69,.55);background:linear-gradient(180deg,rgba(42,33,22,.96),rgba(24,19,14,.96))}
+.ioFlyModalTitle{font:700 .8rem/1.1 Georgia,serif;letter-spacing:.05em;text-transform:uppercase;color:#d9be82}
+.ioFlyModalClose{flex:0 0 auto;background:#241d15;border:1px solid #a88645;color:#f5df9c;border-radius:6px;padding:5px 11px;min-height:auto;cursor:pointer;font:600 .78rem/1 Georgia,serif;white-space:nowrap}
+.ioFlyModalClose:hover{border-color:#f0c969}
 .ioFlyRoot button:focus-visible,.ioFlyBackdrop button:focus-visible{outline:2px solid #f0c969;outline-offset:2px}
 @media (max-width:899px){
   .ioFlyRoot{right:10px;left:auto;bottom:14px}
   .ioFlyRoot.open{left:10px;right:10px;bottom:10px}
-  .ioFlyPanel{width:100%;max-height:42vh;border-radius:12px}
+  .ioFlyBtn,.ioFlyClose,.ioFlyExpand,.ioFlyModalClose{min-height:44px}
+  .ioFlyClose{min-width:44px;display:inline-flex;align-items:center;justify-content:center}
+  .ioFlyMeta{font-size:.875rem}
+  .ioFlyHead small,.ioFlySlot span{font-size:.72rem}
+  .ioFlyPanel{box-sizing:border-box;width:100%;max-width:100%;max-height:min(56vh,calc(100dvh - 110px));border-radius:12px}
   .ioFlyBackdrop{padding:8px;align-items:flex-end}
-  .ioFlyModal{max-height:92vh}
+  .ioFlyModal{max-height:92vh;max-height:92dvh}
+  .ioFlyModalBar{padding:6px 8px}
 }`;
 
 function svgNode(markup) {
@@ -86,6 +95,8 @@ export function mountWardrobeFlyout(host, {
   shell = null,
   knightKit = null,
   knightBaseUrl = null,
+  baseKit = null,
+  baseCharUrl = null,
   heroKnightUrl = null,
   portraitUrl = null,
   allowTestOnlyProps = false,
@@ -101,6 +112,7 @@ export function mountWardrobeFlyout(host, {
   let data = null;
   let loading = false;
   let activeKit = knightKit ?? (K2D.ok ? K2D.kit : null);
+  let activeBaseKit = baseKit ?? (B2D.ok ? B2D.kit : null);
   let portraitImg = null;
   let backdrop = null;
   let fullCtrl = null;
@@ -113,6 +125,10 @@ export function mountWardrobeFlyout(host, {
     if (!activeKit && knightBaseUrl) {
       const r = await loadKnight2DFromBase(knightBaseUrl, {verifyHashes: true});
       if (r.ok) activeKit = r.kit;
+    }
+    if (!activeBaseKit && baseCharUrl) {
+      const br = await loadBaseCharacterFromBase(baseCharUrl, {verifyHashes: true});
+      if (br.ok) activeBaseKit = br.kit;
     }
     if (portraitUrl && !portraitImg && typeof Image === 'function') {
       portraitImg = await new Promise(resolve => {
@@ -157,7 +173,8 @@ export function mountWardrobeFlyout(host, {
     const figCv = h('canvas', {width: 168, height: 208, role: 'img', 'aria-label': ap.name ?? 'Character'});
     const fctx = figCv.getContext('2d');
     const useK = !!activeKit && isKnightLook(ap);
-    drawFigure(fctx, ap, {anim: 'idle', t: 0, x: 84, y: useK ? 196 : 170, scale: useK ? 1.72 : 1.28, view: '3q', knightKit: activeKit, portrait: portraitImg, allowTestOnlyProps});
+    const useB = !useK && !!activeBaseKit;
+    drawFigure(fctx, ap, {anim: 'idle', t: 0, x: 84, y: (useK || useB) ? 196 : 170, scale: (useK || useB) ? 1.72 : 1.28, view: '3q', knightKit: activeKit, baseKit: activeBaseKit, portrait: portraitImg, allowTestOnlyProps});
 
     const house = formatHouse(ap.heraldry?.house);
     const slotGrid = h('div', {class: 'ioFlySlots'}, QUICK_SLOTS.map(slotName => {
@@ -212,7 +229,10 @@ export function mountWardrobeFlyout(host, {
     const modal = h('div', {class: 'ioFlyModal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Full Wardrobe'});
     const bodyHost = h('div', {});
     const closeBtn = h('button', {type: 'button', class: 'ioFlyModalClose', onclick: closeFull, text: 'Return to Map'});
-    modal.append(closeBtn, bodyHost);
+    const modalBar = h('div', {class: 'ioFlyModalBar'},
+      h('span', {class: 'ioFlyModalTitle', text: 'Wardrobe'}),
+      closeBtn);
+    modal.append(modalBar, bodyHost);
     backdrop = h('div', {class: 'ioFlyBackdrop'}, modal);
     backdrop.addEventListener('click', e => { if (e.target === backdrop) closeFull(); });
     document.body.append(backdrop);
@@ -220,6 +240,8 @@ export function mountWardrobeFlyout(host, {
       api: call,
       knightKit: activeKit,
       knightBaseUrl,
+      baseKit: activeBaseKit,
+      baseCharUrl,
       heroKnightUrl,
       portraitUrl,
       allowTestOnlyProps,

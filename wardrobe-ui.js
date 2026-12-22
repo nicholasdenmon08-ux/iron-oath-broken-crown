@@ -7,7 +7,9 @@ import {
   drawFigure,
   isKnightLook,
   loadKnight2DFromBase,
+  loadBaseCharacterFromBase,
   K2D,
+  B2D,
 } from './paperdoll.js';
 
 const css = `
@@ -17,7 +19,7 @@ const css = `
 .ioWTitle h2{margin:0;font:700 1.08rem/1.15 Georgia,serif;letter-spacing:.03em;color:#f6df9d;white-space:nowrap}
 .ioWStats{display:flex;gap:10px;font-size:.8rem;color:#cfbe9c;flex-wrap:wrap}
 .ioWStats b{color:#f3d689;font-weight:600}
-.ioWBadge{font:600 .66rem/1.2 Georgia,serif;letter-spacing:.09em;text-transform:uppercase;padding:3px 10px;border-radius:999px;border:1px solid #a88645;background:rgba(39,30,18,.92);color:#f3d997;white-space:nowrap}
+.ioWBadge{font:600 .72rem/1.2 Georgia,serif;letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:999px;border:1px solid #a88645;background:rgba(39,30,18,.92);color:#f3d997;white-space:nowrap}
 .ioWBadge.preview{border-color:#ebb954;background:rgba(98,64,16,.96);color:#fff6d6}
 
 /* Character-centric paper-doll arena */
@@ -42,7 +44,7 @@ const css = `
 .ioWSlotIcon svg{width:17px;height:17px;display:block}
 .ioWItemHead .ic svg{width:14px;height:14px;display:block}
 .ioWSlotBody{min-width:0;flex:1}
-.ioWSlotBody small{display:block;color:#b79a66;text-transform:uppercase;letter-spacing:.07em;font-size:.59rem;font-weight:600}
+.ioWSlotBody small{display:block;color:#b79a66;text-transform:uppercase;letter-spacing:.07em;font-size:.69rem;font-weight:600}
 .ioWSlotBody .name{display:block;font:600 .78rem/1.2 Georgia,serif;color:#f3e7cf;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ioWSlotBody .empty{color:#7f7058;font-style:italic;font-weight:400}
 .ioWSlotX{background:none;border:1px solid #5f4e34;color:#d6b773;border-radius:4px;font-size:.7rem;padding:2px 6px;min-height:auto;cursor:pointer;flex:0 0 auto}
@@ -66,8 +68,8 @@ const css = `
 .ioWItemHead{display:flex;align-items:center;gap:6px}
 .ioWItemHead .ic{width:22px;height:22px;flex:0 0 22px;border-radius:5px;display:grid;place-items:center;background:#191510;border:1px solid #6e5938;color:#e0bc68;font:700 .68rem/1 Georgia,serif}
 .ioWItem strong{font:600 .83rem/1.15 Georgia,serif;color:#f5ebd6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ioWItem small{color:#b19d7a;font-size:.69rem}
-.ioWItem .ioChips{margin:0;gap:3px}.ioWItem .ioChip{padding:1px 5px;font-size:.68rem}
+.ioWItem small{color:#b19d7a;font-size:.72rem}
+.ioWItem .ioChips{margin:0;gap:3px}.ioWItem .ioChip{padding:1px 5px;font-size:.72rem}
 
 .ioWDetail{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid #8c703c;border-radius:8px;background:linear-gradient(180deg,#272018,#1b1611)}
 .ioWDetailInfo{min-width:200px;flex:1}
@@ -82,14 +84,18 @@ const css = `
 @media (max-width:899px){
   .ioWardrobe{padding:10px;gap:9px;border-radius:10px}
   .ioWTopBar{flex-wrap:wrap;gap:6px}
-  .ioWArena{grid-template-columns:1fr 1fr;gap:7px}
+  .ioWArena{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
   .ioWCenter{grid-column:1 / -1;order:-1;min-height:310px;padding:8px}
   .ioWHeroWrap{min-height:255px}
   .ioWHeroImg,.ioWHeroWrap canvas{max-height:290px}
-  .ioWCol{gap:6px}
-  .ioWSlot{padding:5px 7px;min-height:42px;gap:6px}
+  .ioWCol{gap:6px;min-width:0}
+  .ioWSlot{padding:5px 4px 5px 7px;min-height:48px;gap:5px;min-width:0;max-width:100%;overflow:hidden}
+  .ioWSlot.filled .ioWSlotIcon{display:none}
+  .ioWSlotX{min-width:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:.95rem}
+  .ioWViews button,.ioWFilters button,.ioWDrawerToggle,.ioWDetailActs button{min-height:44px;padding:8px 12px}
   .ioWSlotIcon{width:24px;height:24px;flex-basis:24px;font-size:.7rem}
-  .ioWSlotBody .name{font-size:.73rem}
+  .ioWStats,.ioWDetailInfo p,.ioWDetailActs .why,.ioWStatus{font-size:.875rem}
+  .ioWSlotBody .name{font-size:.8rem}
   .ioWDrawerToggle{display:inline-flex;align-items:center}
   .ioWRail{display:grid;grid-template-columns:1fr 1fr;overflow-x:visible;gap:6px}
   .ioWItem{flex:auto}
@@ -97,7 +103,7 @@ const css = `
 @media (prefers-reduced-motion:reduce){.ioWSlot,.ioWItem{transition:none}}`;
 
 const LEFT_SLOTS = ['head', 'shoulders', 'cloak', 'arms', 'hands', 'main'];
-const RIGHT_SLOTS = ['body_alias', 'torso', 'accessory', 'off', 'legs', 'feet']; // 'body_alias' skipped cleanly
+const RIGHT_SLOTS = ['torso', 'accessory', 'off', 'legs', 'feet', 'mount'];
 const SLOT_GLYPH = {
   head: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 13c0-5 3-9 7-9s7 4 7 9v4l-3 2H8l-3-2v-4Z"/><path d="M9 12h6M12 12v7"/></svg>',
   torso: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 5 9 4h6l2 1 3 3-2 4-2-1v8l-4 1-4-1v-8l-2 1-2-4 3-3Z"/><path d="M12 4v16"/></svg>',
@@ -114,6 +120,50 @@ const SLOT_GLYPH = {
 };
 const slotIcon = slot => { const sp = document.createElement('span'); sp.innerHTML = SLOT_GLYPH[slot] ?? ''; sp.setAttribute('aria-hidden', 'true'); return sp; };
 const formatHouse = house => { const s = String(house ?? '').trim(); if (!s) return ''; return s.toLowerCase() === 'mcray' ? 'McCray' : s.charAt(0).toUpperCase() + s.slice(1); };
+export const KINGDOM_SWATCH = Object.freeze({
+  Yamamah:    Object.freeze({primary: '#c9a26b', accent: '#7f3b2a', note: 'Wrapped linen & sun-dyed wool'}),
+  Ashford:    Object.freeze({primary: '#5d6f3a', accent: '#8b5a2b', note: 'Hearthland wool & russet leather'}),
+  Northreach: Object.freeze({primary: '#4a5560', accent: '#2b4f8c', note: 'Slate wool & fur-trimmed cloak'}),
+  Valewood:   Object.freeze({primary: '#3d5a35', accent: '#6b4a2e', note: 'Forest green & hooded wool'}),
+  Dunmere:    Object.freeze({primary: '#556b5a', accent: '#3c4a54', note: 'Fen-green & greyed stormcloth'}),
+  Westmark:   Object.freeze({primary: '#2b4f8c', accent: '#e8e4d8', note: 'Maritime blue & salt-linen'}),
+});
+
+// Pure compatibility helper matching apparel.js rules for UI preview, comparison & market checks.
+export function describeCompatibility(item, data) {
+  if (!item || !data) return {projectedWeight: 0, overWeight: false, conflict: null, marketWhy: null, ownedCount: 0, replaces: []};
+  const owned = Array.isArray(data.owned) ? data.owned : [];
+  const limit = Number(data.limit ?? 30);
+  const curWeight = Number(data.weight ?? 0);
+  const wornInSlot = owned.find(o => o.worn && o.slot === item.slot && o.id !== item.id);
+  const wornOff = item.hands === 2 ? owned.find(o => o.worn && o.slot === 'off') : null;
+  const wornMain = item.slot === 'off' ? owned.find(o => o.worn && o.slot === 'main') : null;
+  const ownedCount = owned.filter(o => o.type === item.type).length;
+
+  const replaces = [];
+  let delta = Number(item.weight ?? 0);
+  if (!item.worn) {
+    if (wornInSlot) { delta -= Number(wornInSlot.weight ?? 0); replaces.push(wornInSlot.name); }
+    if (wornOff) { delta -= Number(wornOff.weight ?? 0); replaces.push(wornOff.name); }
+  } else {
+    delta = 0;
+  }
+  const projectedWeight = Math.max(0, Math.round((curWeight + delta) * 10) / 10);
+  const overWeight = !item.worn && projectedWeight > limit;
+
+  let conflict = null;
+  if (!item.worn && wornOff) conflict = `Two-handed: leaves ${wornOff.name} aside`;
+  else if (!item.worn && item.slot === 'off' && wornMain?.hands === 2) conflict = `${wornMain.name} needs both hands: put it away first`;
+
+  let marketWhy = null;
+  if (item.market) {
+    if (!data.market) marketWhy = 'Visit a market to buy';
+    else if (ownedCount >= 3) marketWhy = 'Already own 3 of these';
+    else if (Number(data.gold ?? 0) < Number(item.price ?? 0)) marketWhy = `Need ${item.price} gold`;
+  }
+  return {projectedWeight, overWeight, conflict, marketWhy, ownedCount, replaces};
+}
+
 const FILTERS = [
   ['all', 'All', () => true],
   ['armour', 'Armour', it => ['head', 'torso', 'shoulders', 'arms', 'hands', 'legs', 'feet'].includes(it.slot)],
@@ -129,16 +179,29 @@ export async function mountWardrobe(host, {
   onChanged,
   knightKit = null,
   knightBaseUrl = null,
+  baseKit = null,
+  baseCharUrl = null,
   heroKnightUrl = null,
   portraitUrl = null,
   allowTestOnlyProps = false,
+  itemIcons = null,
+  allowDevRefIcons = false,
 } = {}) {
   ensureStyles();
   if (!document.getElementById('ioWardrobeCss')) document.head.append(h('style', {id: 'ioWardrobeCss', text: css}));
   const call = api ?? window.api;
   host.replaceChildren(stateBox('loading', 'Opening your armory…'));
+  const iconFor = (type, slot) => {
+    const entry = itemIcons?.[type];
+    const allowed = entry && entry.src && (entry.releaseApproved === true || (allowDevRefIcons && entry.releaseStatus === 'hold-dev-ref'));
+    if (allowed) {
+      return h('img', {src: entry.src, alt: '', style: {width: '100%', height: '100%', objectFit: 'contain', borderRadius: '4px'}});
+    }
+    return slotIcon(slot);
+  };
 
   let activeKit = knightKit ?? (K2D.ok ? K2D.kit : null);
+  let activeBaseKit = baseKit ?? (B2D.ok ? B2D.kit : null);
   let portraitImg = null;
   let data, view = '3q', filter = 'all', selected = null, preview = null;
   let drawerCollapsed = typeof matchMedia === 'function' && matchMedia('(max-width: 899px)').matches;
@@ -147,6 +210,10 @@ export async function mountWardrobe(host, {
   if (!activeKit && knightBaseUrl) {
     const res = await loadKnight2DFromBase(knightBaseUrl, {verifyHashes: true});
     if (res.ok) activeKit = res.kit;
+  }
+  if (!activeBaseKit && baseCharUrl) {
+    const bres = await loadBaseCharacterFromBase(baseCharUrl, {verifyHashes: true});
+    if (bres.ok) activeBaseKit = bres.kit;
   }
   if (portraitUrl && typeof Image === 'function') {
     portraitImg = await new Promise(resolve => {
@@ -165,13 +232,15 @@ export async function mountWardrobe(host, {
     if (!ap) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const useKnight = !!activeKit && isKnightLook(ap);
+    const useBase = !useKnight && !!activeBaseKit;
     lastDrawn = drawFigure(ctx, ap, {
       anim: 'idle', t: 0,
       x: canvas.width / 2,
-      y: useKnight ? 372 : 318,
-      scale: useKnight ? 3.25 : 2.35,
+      y: (useKnight || useBase) ? 372 : 318,
+      scale: (useKnight || useBase) ? 3.25 : 2.35,
       view,
       knightKit: activeKit,
+      baseKit: activeBaseKit,
       portrait: portraitImg,
       allowTestOnlyProps,
     });
@@ -183,6 +252,7 @@ export async function mountWardrobe(host, {
     if (!t) return null;
     ap.worn[t.slot] = {type: item.type, name: t.name, part: t.look.part, mat: t.look.mat, heraldic: t.heraldic, hands: t.hands};
     if (t.hands === 2) delete ap.worn.off;
+    if (t.slot === 'off' && ap.worn.main?.hands === 2) delete ap.worn.main;
     return ap;
   };
 
@@ -228,7 +298,7 @@ export async function mountWardrobe(host, {
     if (!s) return null;
     const item = data.owned.find(o => o.id === s.item);
     const card = h('div', {class: 'ioWSlot' + (item ? ' filled' : ''), 'data-slot': s.slot, role: 'button', tabindex: '0', 'aria-label': s.label + (item ? ': ' + item.name : ': empty')},
-      h('span', {class: 'ioWSlotIcon', 'aria-hidden': 'true'}, slotIcon(s.slot)),
+      h('span', {class: 'ioWSlotIcon', 'aria-hidden': 'true'}, item ? iconFor(item.type, s.slot) : slotIcon(s.slot)),
       h('span', {class: 'ioWSlotBody'},
         h('small', {text: s.label}),
         h('span', {class: 'name' + (item ? '' : ' empty'), text: item ? item.name : 'empty'})),
@@ -280,15 +350,24 @@ export async function mountWardrobe(host, {
 
     const subNote = isKnight && (useHeroImg || spriteMode)
       ? (ap.heraldry?.house ? `House ${formatHouse(ap.heraldry.house)}` : 'Armoured appearance')
-      : lastDrawn.kind === 'approved-portrait'
-        ? 'Portrait'
-        : 'House Crest';
+      : lastDrawn.kind === 'approved-base-character'
+        ? (lastDrawn.drawnLayers?.length ? `Base attire · ${lastDrawn.drawnLayers.length} layered` : 'Base attire')
+        : lastDrawn.kind === 'approved-portrait'
+          ? 'Portrait'
+          : 'House Crest · Character art pending';
+
+    const swatch = KINGDOM_SWATCH[ap.culture] ?? null;
+    const realmBadge = swatch
+      ? h('span', {class: 'ioWSubNote', title: swatch.note, style: {display: 'inline-flex', alignItems: 'center', gap: '5px'}},
+          h('span', {'aria-hidden': 'true', style: {width: '9px', height: '9px', borderRadius: '999px', background: swatch.primary, border: `1px solid ${swatch.accent}`, display: 'inline-block'}}),
+          ap.culture)
+      : null;
 
     const leftCol = h('div', {class: 'ioWCol'}, LEFT_SLOTS.map(slotCard).filter(Boolean));
-    const rightCol = h('div', {class: 'ioWCol'}, RIGHT_SLOTS.filter(x => x !== 'body_alias').map(slotCard).filter(Boolean), slotCard('mount'));
+    const rightCol = h('div', {class: 'ioWCol'}, RIGHT_SLOTS.map(slotCard).filter(Boolean));
     const center = h('div', {class: 'ioWCenter', 'data-art-kind': lastDrawn.kind},
       h('div', {class: 'ioWHeroWrap'}, heroNode),
-      h('div', {class: 'ioWCenterBar'}, viewBtns, clearBtn, h('span', {class: 'ioWSubNote', text: subNote})));
+      h('div', {class: 'ioWCenterBar'}, viewBtns, clearBtn, realmBadge, h('span', {class: 'ioWSubNote', text: subNote})));
     center.addEventListener('dragover', e => e.preventDefault());
     center.addEventListener('drop', e => { e.preventDefault(); const id = e.dataTransfer.getData('text/item'); if (id) act({action: 'wear', item: id}, 'Equipping'); });
 
@@ -308,7 +387,7 @@ export async function mountWardrobe(host, {
       const isSel = selected?.id === it.id;
       const card = h('button', {type: 'button', class: 'ioWItem' + (isSel ? ' sel' : '') + (it.worn ? ' worn' : ''), 'aria-pressed': String(isSel), draggable: !it.market && !it.worn ? 'true' : null},
         h('span', {class: 'ioWItemHead'},
-          h('span', {class: 'ic', 'aria-hidden': 'true'}, slotIcon(it.slot)),
+          h('span', {class: 'ic', 'aria-hidden': 'true'}, iconFor(it.type, it.slot)),
           h('strong', {text: it.name})),
         h('small', {text: (data.slots.find(s => s.slot === it.slot)?.label ?? it.slot) + (it.worn ? ' · Worn' : '') + (it.hands === 2 ? ' · 2H' : '')}),
         h('span', {class: 'ioChips'},
@@ -323,10 +402,10 @@ export async function mountWardrobe(host, {
     let detail = null;
     if (selected) {
       const it = selected, acts = h('div', {class: 'ioWDetailActs'});
+      const compat = describeCompatibility(it, data);
       if (it.market) {
-        const why = !data.market ? 'Visit a market to buy' : data.gold < it.price ? 'Need ' + it.price + ' gold' : null;
-        acts.append(h('button', {type: 'button', class: 'ioBtn primary', disabled: why || null, onclick: () => act({action: 'buy', type: it.type}, 'Buying ' + it.name), text: 'Buy · ' + it.price + 'g'}));
-        if (why) acts.append(h('span', {class: 'why', text: why}));
+        acts.append(h('button', {type: 'button', class: 'ioBtn primary', disabled: compat.marketWhy || null, onclick: () => act({action: 'buy', type: it.type}, 'Buying ' + it.name), text: 'Buy · ' + it.price + 'g'}));
+        if (compat.marketWhy) acts.append(h('span', {class: 'why', text: compat.marketWhy}));
       } else if (it.worn) {
         acts.append(h('button', {type: 'button', class: 'ioBtn', onclick: () => act({action: 'remove', slot: it.slot}, 'Removing ' + it.name), text: 'Remove'}));
       } else {
@@ -334,11 +413,13 @@ export async function mountWardrobe(host, {
         if (it.why) acts.append(h('span', {class: 'why', text: it.why}));
       }
       acts.append(h('button', {type: 'button', class: 'ioBtn', onclick: () => { selected = null; preview = null; render(); }, text: 'Close'}));
+      const wtNote = !it.worn ? h('p', {class: 'ioWCmp'}, 'Projected weight: ', h('b', {class: compat.overWeight ? 'down' : 'up', text: `${compat.projectedWeight} / ${data.limit}`}), compat.conflict ? ` · ${compat.conflict}` : '') : null;
       detail = h('div', {class: 'ioWDetail', role: 'region', 'aria-label': it.name},
         h('div', {class: 'ioWDetailInfo'},
           h('strong', {text: it.name}),
           h('p', {text: 'Protection ' + it.protection + ' · Weight ' + it.weight + (it.hands === 2 ? ' · Two-handed' : '') + (it.heraldic ? ' · House arms' : '') + (preview ? ' · Preview' : '')}),
-          cmp(it)),
+          cmp(it),
+          wtNote),
         acts);
     }
 
