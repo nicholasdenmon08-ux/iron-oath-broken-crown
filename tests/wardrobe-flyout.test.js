@@ -33,10 +33,14 @@ test('wardrobe-flyout preserves map-first shell contract, never mutates on open/
   assert.doesNotMatch(src, /\.ioFlyModalClose\{[^}]*position:absolute/);
 });
 
-test('wardrobe-ui polish keeps icons, 218px columns, and House McCray casing with zero dev labels', () => {
+test('wardrobe-ui polish keeps icons, 218px columns, House McCray casing, >=11px labels, and >=44px phone tap targets', () => {
   const src = readFileSync(new URL('../wardrobe-ui.js', import.meta.url), 'utf8');
+  const fly = readFileSync(new URL('../wardrobe-flyout.js', import.meta.url), 'utf8');
   assert.match(src, /minmax\(186px,218px\)/);
   assert.match(src, /McCray/);
   assert.match(src, /<svg viewBox="0 0 24 24"/);
+  assert.doesNotMatch(src, /font-size:\.59rem/);
+  assert.match(src, /min-height:44px/);
+  assert.match(fly, /min-height:44px/);
   assert.doesNotMatch(src, /Sword layer:|Shield layer:|Body\/helm:|DEV_ART|stick-figure/i);
 });

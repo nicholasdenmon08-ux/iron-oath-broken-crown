@@ -44,7 +44,7 @@ const css = `
 .ioWSlotIcon svg{width:17px;height:17px;display:block}
 .ioWItemHead .ic svg{width:14px;height:14px;display:block}
 .ioWSlotBody{min-width:0;flex:1}
-.ioWSlotBody small{display:block;color:#b79a66;text-transform:uppercase;letter-spacing:.07em;font-size:.59rem;font-weight:600}
+.ioWSlotBody small{display:block;color:#b79a66;text-transform:uppercase;letter-spacing:.07em;font-size:.69rem;font-weight:600}
 .ioWSlotBody .name{display:block;font:600 .78rem/1.2 Georgia,serif;color:#f3e7cf;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ioWSlotBody .empty{color:#7f7058;font-style:italic;font-weight:400}
 .ioWSlotX{background:none;border:1px solid #5f4e34;color:#d6b773;border-radius:4px;font-size:.7rem;padding:2px 6px;min-height:auto;cursor:pointer;flex:0 0 auto}
@@ -89,9 +89,11 @@ const css = `
   .ioWHeroWrap{min-height:255px}
   .ioWHeroImg,.ioWHeroWrap canvas{max-height:290px}
   .ioWCol{gap:6px}
-  .ioWSlot{padding:5px 7px;min-height:42px;gap:6px}
+  .ioWSlot{padding:6px 7px;min-height:48px;gap:6px}
+  .ioWSlotX{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;font-size:.9rem}
+  .ioWViews button,.ioWFilters button,.ioWDrawerToggle,.ioWDetailActs button{min-height:44px;padding:8px 12px}
   .ioWSlotIcon{width:24px;height:24px;flex-basis:24px;font-size:.7rem}
-  .ioWSlotBody .name{font-size:.73rem}
+  .ioWSlotBody .name{font-size:.78rem}
   .ioWDrawerToggle{display:inline-flex;align-items:center}
   .ioWRail{display:grid;grid-template-columns:1fr 1fr;overflow-x:visible;gap:6px}
   .ioWItem{flex:auto}

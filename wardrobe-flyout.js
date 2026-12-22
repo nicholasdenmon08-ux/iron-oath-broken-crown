@@ -70,6 +70,8 @@ const css = `
 @media (max-width:899px){
   .ioFlyRoot{right:10px;left:auto;bottom:14px}
   .ioFlyRoot.open{left:10px;right:10px;bottom:10px}
+  .ioFlyBtn,.ioFlyClose,.ioFlyExpand,.ioFlyModalClose{min-height:44px}
+  .ioFlyClose{min-width:44px;display:inline-flex;align-items:center;justify-content:center}
   .ioFlyPanel{box-sizing:border-box;width:100%;max-width:100%;max-height:min(56vh,calc(100dvh - 110px));border-radius:12px}
   .ioFlyBackdrop{padding:8px;align-items:flex-end}
   .ioFlyModal{max-height:92vh;max-height:92dvh}
