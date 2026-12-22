@@ -21,19 +21,19 @@ test('flag: default off; only an exact "1" turns it on', () => {
   assert.equal(shellFlagOn({}), false); assert.equal(shellFlagOn(undefined), false);
   assert.equal(shellFlagOn({[FLAG_ENV]: '1'}), true);
   const server = read('server.js');
-  assert.match(server, /'\/shell-flags'\)\{res\.setHeader\('Cache-Control','no-store'\);return json\(res,200,\{cinematicShell:process\.env\.IRON_OATH_CINEMATIC_SHELL==='1'\}\)/);
+  assert.match(server, /'\/shell-flags'\)\{res\.setHeader\('Cache-Control','no-store'\);return json\(res,200,\{mapFlyout:process\.env\.IRON_OATH_MAP_FLYOUT==='1',cinematicShell:process\.env\.IRON_OATH_CINEMATIC_SHELL==='1'\}\)/);
   assert.match(server, /'\/page-shell\.js'\]\);/, 'module served from the client module allow-list');
 });
 
 test('GET /shell-flags: off by default and for "true"; on only for "1"', async () => {
   const saved = process.env[FLAG_ENV]; delete process.env[FLAG_ENV];
   try {
-    for (const [env, want] of [[{}, false], [{[FLAG_ENV]: 'true'}, false], [{[FLAG_ENV]: '1'}, true]]) {
+    for (const [env, want] of [[{IRON_OATH_MAP_FLYOUT: ''}, false], [{IRON_OATH_MAP_FLYOUT: '', [FLAG_ENV]: 'true'}, false], [{IRON_OATH_MAP_FLYOUT: '', [FLAG_ENV]: '1'}, true]]) {
       const s = await startServer(env);
       try {
         const r = await fetch(s.base + '/shell-flags');
         assert.equal(r.status, 200); assert.equal(r.headers.get('cache-control'), 'no-store');
-        assert.deepEqual(await r.json(), {cinematicShell: want}, JSON.stringify(env));
+        assert.deepEqual(await r.json(), {mapFlyout: false, cinematicShell: want}, JSON.stringify(env));
         const m = await fetch(s.base + '/page-shell.js'); assert.equal(m.status, 200); assert.match(m.headers.get('content-type'), /javascript/);
       } finally { await s.stop(); }
     }

@@ -16,7 +16,7 @@ const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 async function freePort() { const l = net.createServer(); l.listen(0, '127.0.0.1'); await once(l, 'listening'); const p = l.address().port; await new Promise(r => l.close(r)); return p; }
 async function startServer(env) {
   const dir = await mkdtemp(join(tmpdir(), 'iron-shell60-')), port = await freePort(), base = 'http://127.0.0.1:' + port;
-  const child = spawn(process.execPath, ['server.js'], {env: {...process.env, PORT: String(port), HOST: '127.0.0.1', WORLD_SECRET: 'test-world-secret-123456789', WORLD_FILE: join(dir, 'world.json'), WORLD_DB: '', NPC_COUNT: '600', RUN_CLOCK: 'no', NODE_ENV: 'development', IRON_OATH_MAP_FLYOUT: '', ...env}, stdio: ['ignore', 'ignore', 'pipe']});
+  const child = spawn(process.execPath, ['server.js'], {env: {...process.env, PORT: String(port), HOST: '127.0.0.1', WORLD_SECRET: 'test-world-secret-123456789', WORLD_FILE: join(dir, 'world.json'), WORLD_DB: '', NPC_COUNT: '600', RUN_CLOCK: 'no', NODE_ENV: 'development', IRON_OATH_MAP_FLYOUT: '', IRON_OATH_CINEMATIC_SHELL: '', ...env}, stdio: ['ignore', 'ignore', 'pipe']});
   let stderr = ''; child.stderr.on('data', c => { stderr = (stderr + c).slice(-4000); });
   for (let i = 0; i < 300; i++) { if (child.exitCode !== null) throw Error('server exited: ' + stderr); try { if ((await fetch(base)).ok) break; } catch {} await new Promise(r => setTimeout(r, 100)); }
   return {base, async stop() { if (child.exitCode === null) { const e = once(child, 'exit'); child.kill(); await e; } await rm(dir, {recursive: true, force: true}); }};
@@ -26,14 +26,14 @@ test('flag off by default: /shell-flags says false and the flyout is not mounted
   const off = await startServer({});
   try {
     const r = await fetch(off.base + '/shell-flags'); assert.equal(r.status, 200); assert.match(r.headers.get('cache-control'), /no-store/);
-    assert.deepEqual(await r.json(), {mapFlyout: false});
+    assert.deepEqual(await r.json(), {mapFlyout: false, cinematicShell: false});
     const js = await fetch(off.base + '/wardrobe-flyout.js'); assert.equal(js.status, 200); assert.match(js.headers.get('content-type'), /javascript/);
   } finally { await off.stop(); }
   const on = await startServer({IRON_OATH_MAP_FLYOUT: '1'});
-  try { assert.deepEqual(await (await fetch(on.base + '/shell-flags')).json(), {mapFlyout: true}); } finally { await on.stop(); }
+  try { assert.deepEqual(await (await fetch(on.base + '/shell-flags')).json(), {mapFlyout: true, cinematicShell: false}); } finally { await on.stop(); }
   // anything but exactly "1" is off
   const odd = await startServer({IRON_OATH_MAP_FLYOUT: 'true'});
-  try { assert.deepEqual(await (await fetch(odd.base + '/shell-flags')).json(), {mapFlyout: false}); } finally { await odd.stop(); }
+  try { assert.deepEqual(await (await fetch(odd.base + '/shell-flags')).json(), {mapFlyout: false, cinematicShell: false}); } finally { await odd.stop(); }
   // the only code path that loads the flyout module sits behind the flag
   const nav = read('nav-shell.js');
   assert.match(nav, /if \(!flags\.mapFlyout\) return;[\s\S]*import\('\/wardrobe-flyout\.js/);
@@ -70,7 +70,7 @@ test('saveView/restoreView delegate to the one live atlas and are null-safe', as
 
 test('cache keys move together and the flyout anchors are documented', () => {
   const html = read('mobile.html'), ui = read('integration-ui.js'), nav = read('nav-shell.js');
-  assert.match(html, /\/nav-shell\.js\?v=10/); assert.match(html, /\/integration-ui\.js\?v=0\.40\.93/); assert.match(ui, /\/atlas-client\.js\?v=0\.40\.78/);
+  assert.match(html, /\/nav-shell\.js\?v=10/); assert.match(html, /\/integration-ui\.js\?v=0\.40\.94/); assert.match(ui, /\/atlas-client\.js\?v=0\.40\.78/);
   assert.match(nav, /'dock'[\s\S]*'sheet'/); assert.match(nav, /56vh/); assert.match(nav, /LEFT of the card/);
 });
 
