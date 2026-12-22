@@ -33,6 +33,15 @@ export function refitIfCollapsed(game, parent) {
   if (!(w > 0 && h > 0) || (sc.width > 0 && sc.height > 0 && game.canvas?.width !== 0)) return false;
   sc.resize(w, h); return true;
 }
+// Lane 57: the game's size must follow its stage. A ResizeObserver callback can land while the canvas itself still holds
+// the stage at its old width, so the game kept 430x255 in a 734-px stage (measured: the room drew in the top-left corner
+// with the rest blank). Whenever the stage is visible and measures differently from the game, resize the game.
+export function refitToStage(game, parent) {
+  const sc = game?.scale; if (!sc) return false;
+  const w = Math.round(parent?.clientWidth ?? 0), h = Math.round(parent?.clientHeight ?? 0);
+  if (!(w > 0 && h > 0) || (Math.round(sc.width) === w && Math.round(sc.height) === h)) return false;
+  sc.resize(w, h); return true;
+}
 // Why a stage would show nothing, or null when it will draw: no game, a collapsed canvas, or the wanted scene not running.
 export function drawProblem(game, wanted) {
   if (!game) return 'no-game';
@@ -45,7 +54,7 @@ export function drawProblem(game, wanted) {
 export function syncLoopToStage(game, parent, doc = globalThis.document) {
   const loop = game?.loop; if (!loop) return false;
   const show = stageVisible(parent, doc);
-  if (show) refitIfCollapsed(game, parent);
+  if (show) { refitIfCollapsed(game, parent); refitToStage(game, parent); }
   // Phaser's TimeStep has no `sleeping` property (measured: undefined), only `running`; reading `sleeping` meant a loop
   // put to sleep while the stage was briefly hidden never woke again (frozen last frame: black or olive stage).
   const asleep = loop.sleeping ?? loop.running === false;
@@ -100,7 +109,7 @@ export function cameraRig(scene, stage, {width, height, minZoom, maxZoom = 6, on
   const bound = () => { const f = fits(); if (f) cam.centerOn(width / 2, height / 2); if (f === bounded) return; bounded = f; f ? cam.removeBounds() : cam.setBounds(0, 0, width, height); };
   bound(); cam.setRoundPixels(true); scene.events.on('update', bound); scene.events.once('shutdown', () => scene.events.off('update', bound));
   const fitZoom = () => Math.max(Math.min(cam.width / width, cam.height / height), 0.5);
-  const lo = () => minZoom ?? fitZoom();
+  const lo = () => (typeof minZoom === 'function' ? minZoom() : minZoom) ?? fitZoom();
   const clampZoom = z => Math.max(lo(), Math.min(maxZoom, z));
   let dragging = false, start = null, pinch = null;
   scene.input.on('pointerdown', p => { start = {x: p.x, y: p.y, sx: cam.scrollX, sy: cam.scrollY}; dragging = false; });

@@ -28,7 +28,7 @@ test('a visible stage whose game collapsed to 0x0 is measured again; a healthy g
   // the stage keeps its size, so the observer never fires: apply() itself and the visibility timer both recover it
   const g2 = {scale: {width: 0, height: 0, resize(w, h) { this.width = w; this.height = h; }}, canvas: {width: 0}, events: {once() {}}};
   trackParentSize(g2, stage); assert.deepEqual([g2.scale.width, g2.scale.height], [734, 646]);
-  assert.match(read('game-engine.js'), /if \(show\) refitIfCollapsed\(game, parent\)/, 'the 500 ms visibility timer recovers it');
+  assert.match(read('game-engine.js'), /if \(show\) \{ refitIfCollapsed\(game, parent\); refitToStage/, 'the 500 ms visibility timer recovers it');
 });
 
 test('town arms are public-only and identical for every viewer; a concealed heir never bears them', () => {

@@ -4,7 +4,7 @@
 // transition, weather, chimney smoke and a hearth, and an equipment interface. Every fact comes from
 // GET /settlement, /exploration and /state; every action is an existing route. The DOM list beside the
 // canvas mirrors the scene for keyboards and screen readers, and is the whole UI if WebGL fails.
-import {TILE, refitIfCollapsed, drawProblem, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=10';
+import {TILE, refitIfCollapsed, refitToStage, drawProblem, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=11';
 import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=4';
 import {portraitSVG, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
@@ -161,7 +161,7 @@ async function createInstance(host, ctx) {
   const self = {placeId: ctx.placeId, root, loadedAt: 0,
     attach(h, c) { ctx = c; if (root.parentNode !== h) h.append(root); },
     async reload() { await load(); },
-    destroy() { destroyed = true; clearInterval(hourly); try { game?.destroy(true); } catch {} root.remove(); if (instance === self) instance = null; }};
+    destroy() { destroyed = true; clearInterval(hourly); clearInterval(standing); try { game?.destroy(true); } catch {} root.remove(); if (instance === self) instance = null; }};
   // A game hour is 150 real seconds (one day per real hour): look again so people move on to their next task.
   const hourly = setInterval(() => { if (!destroyed && root.isConnected && !document.hidden && instance === self) refreshSettlement(); }, 150000);
   host.append(root);
@@ -658,6 +658,7 @@ async function createInstance(host, ctx) {
   const scene = () => game?.scene.getScene(mode());
   function show() { showNow(); watchDraw(); }
   function showNow() {
+    refitToStage(game, stage); // the game follows the stage before a scene starts (entry, Retry, wake)
     const target = mode(), other = target === 'town' ? 'interior' : 'town';
     if (game.scene.isActive(other)) { // fade, but never depend on the fade finishing (a hidden page can stall it)
       let done = false; const swap = () => { if (done || destroyed) return; if (!stage.clientWidth) return void setTimeout(swap, 250); done = true; game.scene.stop(other); game.scene.start(target); }; // scenes size themselves to the stage: wait until it is visible
@@ -670,17 +671,21 @@ async function createInstance(host, ctx) {
   // Lane 39-QA: never leave a blank viewport. 1.5 s after a scene change the stage is checked from outside Phaser: a
   // collapsed game is re-measured, a scene that is not running is started again, and if it is still not drawn the
   // stage says so (with the place's illustration card) and offers a retry. The cause is logged.
-  let drawGen = 0, drawTimer = 0;
+  let drawGen = 0, drawTimer = 0, drawPending = false;
   const stageProblem = () => drawProblem(game, mode());
-  function watchDraw() { clearTimeout(drawTimer); const gen = ++drawGen; drawTimer = setTimeout(() => checkDraw(gen, 0), 1500); }
+  function watchDraw() { clearTimeout(drawTimer); drawPending = true; const gen = ++drawGen; drawTimer = setTimeout(() => checkDraw(gen, 0), 1500); }
+  // Lane 57: the one-shot watchdog only ran on a scene change; a scene that stopped later (or never started) stayed blank with
+  // no card and no Retry. One standing check (cleared on destroy, no extra timers per scene change) arms it when the stage is
+  // visible, the draw problem is real and neither a check nor a failure card is pending.
+  const standing = setInterval(() => { if (destroyed) return clearInterval(standing); if (!game || document.hidden || !stage.clientWidth || stage.querySelector('.ioTownBlank, .ioTownLoading') || drawPending) return; if (stageProblem()) watchDraw(); }, 3000);
   function checkDraw(gen, n) {
     if (destroyed || gen !== drawGen) return;
     if (!stage.clientWidth || document.hidden) { drawTimer = setTimeout(() => checkDraw(gen, n), 1000); return; } // not visible: nothing to repair yet
     const why = stageProblem();
-    if (!why) { stage.querySelector('.ioTownBlank')?.remove(); return; }
+    if (!why) { drawPending = false; stage.querySelector('.ioTownBlank')?.remove(); return; }
     console.warn('settlement stage not drawn (' + (n ? 'retry failed' : 'repairing') + '):', why, {mode: mode(), stage: [stage.clientWidth, stage.clientHeight], game: game ? [game.scale.width, game.scale.height] : null});
-    if (n === 0) { if (why === 'canvas-0x0') refitIfCollapsed(game, stage); if (why === 'loop-stopped') game.loop.wake(); if (game && stageProblem()) showNow(); drawTimer = setTimeout(() => checkDraw(gen, 1), 1500); return; }
-    const card = loadingCard('Scene could not be drawn (' + why + ').'); card.classList.add('ioTownBlank');
+    if (n === 0) { refitToStage(game, stage); if (why === 'canvas-0x0') refitIfCollapsed(game, stage); if (why === 'loop-stopped') game.loop.wake(); if (game && stageProblem()) showNow(); drawTimer = setTimeout(() => checkDraw(gen, 1), 1500); return; }
+    drawPending = false; const card = loadingCard('Scene could not be drawn (' + why + ').'); card.classList.add('ioTownBlank');
     card.querySelector('.ioTownLoadingBar')?.remove();
     if (!card.querySelector('button')) card.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Retry', onclick: () => { card.remove(); show(); }}));
     if ((venue || inside) && !card.querySelector('.ioTownCardReturn')) actionButton(card, 'Return to the streets of ' + view.place.name, async () => { await returnToStreets(); }).classList.add('ioTownCardReturn'); // P0: a way out that needs no canvas
@@ -862,13 +867,17 @@ async function createInstance(host, ctx) {
     s.__objects.set('exit', exit); exit.on('pointerup', () => leaveBuilding());
     drawn[drawn.length] = s.add.text(ex.x + ex.w / 2 + 30, ex.y - 8, '\u2190 ' + ex.label, {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#fff3d6', backgroundColor: 'rgba(24,16,8,.78)', padding: {x: 12, y: 6}}).setOrigin(.3, 1).setScale(.55).setDepth(9e5).setResolution(2).setInteractive({useHandCursor: true}).on('pointerup', () => leaveBuilding());
     if (!occupants.length) { const next = iv.expected?.[0]; s.add.text(W / 2, H - 70, next ? 'Nobody is here at this hour. ' + next.name + ' is usually here in the ' + next.phase.toLowerCase() + '.' : 'Nobody is here at this hour.', {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#f6ead0', backgroundColor: 'rgba(14,12,10,.7)', padding: {x: 14, y: 6}}).setOrigin(.5).setScale(.6).setDepth(9e5).setResolution(2); }
-    const fitZoom = Math.min(stage.clientWidth / W, stage.clientHeight / H), fill = Math.max(stage.clientWidth / W, stage.clientHeight / H);
+    const fitZoom = () => Math.min(s.scale.width / W, s.scale.height / H), fill = () => Math.max(s.scale.width / W, s.scale.height / H);
     const rig = cameraRig(s, stage, {width: W, height: H, minZoom: fitZoom});
-    rig.cam.setZoom(isCoarse() ? Math.min(fill, fitZoom * 1.7) : fitZoom); rig.cam.centerOn(W / 2 - (isCoarse() ? 40 : 0), H / 2 + (isCoarse() ? 40 : 0));
+    const frame = () => { rig.cam.setZoom(isCoarse() ? Math.min(fill(), fitZoom() * 1.7) : fitZoom()); rig.cam.centerOn(W / 2 - (isCoarse() ? 40 : 0), H / 2 + (isCoarse() ? 40 : 0)); };
+    frame(); refitOnResize(s, frame);
     selectionMarker(s);
     s.cameras.main.fadeIn(420, 0, 0, 0);
     renderInteriorPanel();
   }
+  // Lane 57: an interior is framed to the game's size; when the stage grows or shrinks afterwards the room is framed again
+  // (the zoom stayed at the small stage's fit and the room sat in the top-left corner).
+  function refitOnResize(s, frame) { const on = () => { if (s.sys?.isActive()) frame(); }; s.scale.on('resize', on); s.events.once('shutdown', () => s.scale.off('resize', on)); s.events.once('wake', on); s.__frame = frame; }
   function buildInterior(s) {
     if (!venue && insideView && PAINTED.has(insideView.building.kind) && ROOM_KINDS.includes(insideView.building.kind)) return buildPaintedInterior(s);
     s.__objects = new Map(); s.__follow = null; s.cameras.main.setBackgroundColor('#1b130d');
@@ -905,9 +914,10 @@ async function createInstance(host, ctx) {
     if (me) { const a = addPerson(s, me, room.door, frameFor(me)).clearTint(); s.tweens.add({targets: a, y: a.y - 3 * TILE, duration: 700}); }
     const exit = s.add.zone(room.door[0] * TILE - 8, room.door[1] * TILE, TILE * 2, TILE).setOrigin(0).setInteractive({useHandCursor: true}); exit.footprint = {tx: room.door[0], ty: room.door[1], tw: 1, th: 1};
     s.__objects.set('exit', exit); exit.on('pointerup', () => select('exit', {id: 'exit'}));
-    const fitZoom = Math.min(stage.clientWidth / W, stage.clientHeight / H);
+    const fitZoom = () => Math.min(s.scale.width / W, s.scale.height / H);
     const rig = cameraRig(s, stage, {width: W, height: H, minZoom: fitZoom});
-    rig.cam.setZoom(fitZoom); rig.cam.centerOn(W / 2, H / 2);
+    const frame = () => { rig.cam.setZoom(fitZoom()); rig.cam.centerOn(W / 2, H / 2); };
+    frame(); refitOnResize(s, frame);
     selectionMarker(s);
     s.cameras.main.fadeIn(320, 0, 0, 0);
     renderInteriorPanel();
