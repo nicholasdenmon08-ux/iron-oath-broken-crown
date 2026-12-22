@@ -68,5 +68,8 @@ test('layout: the status strip is the first thing in the place card, ahead of th
   assert.match(src, /\.ioInspectArt\{[^}]*max-height:150px/); assert.match(src, /\.ioInspectArt\{aspect-ratio:auto;height:88px\}/);
   const atlas = readFileSync(new URL('../atlas-client.js', import.meta.url), 'utf8');
   assert.match(atlas, /visibilitychange', \(\) => \{ if \(!document\.hidden\) poll\(\); \}/);
-  assert.match(readFileSync(new URL('../tactical-ui.js', import.meta.url), 'utf8'), /game-engine\.js\?v=10/);
+  // One engine module instance: every importer must use the same game-engine cache key (rc-58: 57 bumped it to v=11).
+  const keys = new Set(['tactical-ui.js', 'settlement-client.js'].flatMap(f => [...readFileSync(new URL('../' + f, import.meta.url), 'utf8').matchAll(/game-engine\.js\?v=(\d+)/g)].map(m => m[1])));
+  assert.equal(keys.size, 1, `game-engine cache keys diverge: ${[...keys]}`);
+  assert.ok(Number([...keys][0]) >= 11);
 });

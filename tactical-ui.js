@@ -3,7 +3,7 @@
 // give orders, and sends them; the server validates and resolves every turn with its own seeded dice.
 // Desktop: field beside an orders panel. Phone: field above a scrolling orders panel.
 import {h, sheet, choiceCards, chip, consequence, stateBox, askConfirm, ensureStyles} from './ui-kit.js';
-import {createGame, cameraRig} from './game-engine.js?v=10';
+import {createGame, cameraRig} from './game-engine.js?v=11';
 
 const T = 48; // world pixels per battlefield cell
 const GROUND = {plain: 0x8f9a5a, hill: 0xa39a66, woods: 0x4d6b3a, rough: 0x8d8466, river: 0x4d7f99, ford: 0x7fa3ad, marsh: 0x6f7d55, water: 0x3e6f8f, bridge: 0x4d7f99, wall: 0x8f8a80, tower: 0x7c776e, gate: 0x8f8a80, breach: 0x8d8466};
@@ -183,7 +183,7 @@ async function battlefield({call, done}) {
     rig.cam.setZoom(Math.min(stage.clientWidth / W, stage.clientHeight / H) * .98); rig.cam.centerOn(W / 2, H / 2);
     if (view.siege && view.status === 'active') frame(0);
     scene.input.on('pointerup', p => { if (rig.dragging) return; const wp = rig.cam.getWorldPoint(p.x, p.y); tap(Math.floor(wp.x / T), Math.floor(wp.y / T)); });
-    if (['rain', 'snow'].includes(view.weather)) import('./game-engine.js?v=10').then(m => m.weather(scene, view.weather));
+    if (['rain', 'snow'].includes(view.weather)) import('./game-engine.js?v=11').then(m => m.weather(scene, view.weather));
     if (view.weather === 'fog') scene.add.rectangle(W / 2, H / 2, W * 3, H * 3, 0xd8d8cc, .22).setDepth(9000);
     scene.events.on('update', time => { for (const r of ropes) { if (!r.active) { ropes.delete(r); continue; } const base = r.getData('base'); r.points.forEach((p, i) => { const f = i / (r.points.length - 1); p.x = base[i].x; p.y = Math.sin(time / 210 + i * .9) * 9 * f; }); r.setDirty(); } });
     lastLogTurn = view.log?.at(-1)?.turn ?? 0;
