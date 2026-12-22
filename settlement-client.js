@@ -498,6 +498,7 @@ async function createInstance(host, ctx) {
     return box;
   }
   function showTrip(o) { tripOutcome = {...o, at: Date.now()}; const card = root.querySelector('.ioTownTravel'); if (!card) return false; card.querySelector('.ioTripOutcome')?.remove(); card.querySelector('.ioTripActs')?.before(tripBox(tripOutcome)); return true; }
+  const boutParty = new Set(); let boutTarget = null; // choices not yet sent; the server checks both
   // A friendly bout with whoever stopped you (personal-combat.js). The server resolves every round.
   function boutControls(box, bout, enc) {
     const send = body => () => api('/personal-combat', body), note = text => box.append(el('p', {className: 'ioNote', textContent: text}));
@@ -505,23 +506,62 @@ async function createInstance(host, ctx) {
       if (!bout.available) { note('Friendly bout: ' + bout.reason + '.'); return; }
       note('Or offer a friendly bout. It uses one of today\u2019s activity turns. Nobody can die and nothing is wagered, but anyone who goes down is wounded.');
       actionButton(box, 'Spar with ' + enc.name, send({action: 'start'}));
-      for (const c of bout.companions) actionButton(box, 'Spar two against two, with ' + c.name, send({action: 'start', companion: c.id}));
-      return;
+      if (!bout.companions.length) return;
+      const most = Math.min(4, bout.seconds.length), words = ['one', 'two', 'three', 'four', 'five'];
+      if (!most) { note('Your companions would stand with you, but ' + enc.name + ' has nobody to match them.'); return; }
+      note('Or fight side against side. Choose up to ' + words[most - 1] + ' to stand with you. ' + enc.name + ' would call on, in this order: ' + bout.seconds.map(x => x.name).join(', ') + '.');
+      const picks = el('div', {role: 'group'}); picks.setAttribute('aria-label', 'Companions'); picks.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:8px 0'; box.append(picks);
+      const chosen = () => bout.companions.filter(c => boutParty.has(c.id)).map(c => c.id).slice(0, most);
+      const go = actionButton(box, 'Spar beside your companions', () => api('/personal-combat', {action: 'start', companions: chosen()}));
+      const paint = () => {
+        const n = chosen().length;
+        for (const p of picks.children) { const on = chosen().includes(p.dataset.id); p.setAttribute('aria-pressed', String(on)); p.textContent = (on ? '\u2713 ' : '') + p.dataset.name; p.disabled = !on && n >= most; }
+        go.textContent = n ? 'Spar ' + words[n] + ' against ' + words[n] : 'Choose companions to fight beside you'; go.disabled = !n;
+      };
+      for (const c of bout.companions) {
+        const p = el('button', {type: 'button', className: 'ioTownAct'}); p.dataset.id = c.id; p.dataset.name = c.name;
+        p.onclick = () => { if (!boutParty.delete(c.id)) boutParty.add(c.id); paint(); }; picks.append(p);
+      }
+      paint(); return;
     }
-    const list = el('div', {className: 'ioBout'}), STATE = {down: 'down', surrendered: 'yielded', retreated: 'withdrew'};
-    const bar = (label, value, colour) => { const p = el('progress', {max: 100, value}); p.style.cssText = 'flex:1;min-width:0;height:14px;accent-color:' + colour; p.setAttribute('aria-label', label); const row = el('div', {}, el('span', {textContent: label + ' ' + value}), p); row.style.cssText = 'display:flex;gap:8px;align-items:center'; row.firstChild.style.width = '6.5em'; return row; };
-    list.style.cssText = 'display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))';
-    for (const f of bout.fighters) list.append(el('div', {}, el('strong', {textContent: (f.you ? 'You' : f.name) + (f.you ? '' : f.side === 0 ? ' (with you)' : ' (opponent)') + (f.status === 'fighting' ? '' : ', ' + (STATE[f.status] ?? f.status))}),
-      el('div', {className: 'ioNote', textContent: f.weapon + ', armour ' + f.protection}), bar('Health', f.hp, '#a33b2e'), bar('Stamina', f.stamina, '#5c86a8')));
-    box.append(el('h5', {textContent: bout.status === 'active' ? 'Friendly bout, round ' + (bout.round + 1) : 'The bout is over: ' + ({won: 'you won', lost: 'you lost', draw: 'neither side won'})[bout.result]}), list);
-    const said = el('div', {role: 'status'}); for (const line of bout.events) said.append(el('p', {textContent: line})); box.append(said);
+    const STATE = {down: 'down', surrendered: 'yielded', retreated: 'withdrew'}, active = bout.status === 'active';
+    const foes = bout.fighters.filter(f => f.side === 1 && f.status === 'fighting'), choosing = active && foes.length > 1;
+    const target = () => foes.find(f => f.id === boutTarget) ?? foes[0];
+    const bar = (label, value, colour) => { const p = el('progress', {max: 100, value}); p.style.cssText = 'flex:1 1 0;width:0;min-width:0;height:10px;accent-color:' + colour; p.setAttribute('aria-label', label + ' ' + value + ' of 100'); const row = el('span', {}, el('span', {textContent: label + ' ' + value}), p); row.style.cssText = 'display:flex;gap:6px;align-items:center;font-size:12px;min-width:0'; row.firstChild.style.cssText = 'flex:none;width:6em;white-space:nowrap'; return row; };
+    box.append(el('h5', {textContent: active ? 'Friendly bout, round ' + (bout.round + 1) : 'The bout is over: ' + ({won: 'you won', lost: 'you lost', draw: 'neither side won'})[bout.result]}));
+    if (!active) {
+      const left = side => bout.fighters.filter(f => f.side === side && f.status === 'fighting').length, each = bout.fighters.length / 2, hurt = bout.fighters.filter(f => bout.wounded.includes(f.id)).map(f => f.you ? 'you' : f.name);
+      note('Still standing: ' + left(0) + ' of ' + each + ' on your side, ' + left(1) + ' of ' + each + ' on theirs. ' + (hurt.length ? 'Went down and carry a wound that will heal: ' + hurt.join(', ') + '.' : 'Nobody was wounded.'));
+    }
+    // Two columns, yours and theirs. While there is a choice, an opponent's card is the button that picks your target.
+    const list = el('div', {className: 'ioBout'}), cards = []; list.style.cssText = 'display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start'; box.append(list);
+    for (const side of [0, 1]) {
+      const col = el('div', {role: 'group'}, el('strong', {textContent: side ? 'Opponents' : 'Your side'})); col.setAttribute('aria-label', side ? 'Opponents' : 'Your side'); col.style.cssText = 'display:grid;gap:6px;min-width:0'; list.append(col);
+      for (const f of bout.fighters.filter(x => x.side === side)) {
+        const up = f.status === 'fighting', pick = side === 1 && up && choosing, name = el('strong', {textContent: (f.you ? 'You' : f.name) + (up ? '' : ', ' + (STATE[f.status] ?? f.status))});
+        const card = el(pick ? 'button' : 'div', {className: 'ioBoutCard'}, name, el('span', {textContent: f.weapon + ', armour ' + f.protection}), bar('Health', f.hp, '#a33b2e'), bar('Stamina', f.stamina, '#5c86a8'));
+        card.lastChild.previousSibling.previousSibling.style.fontSize = '12px';
+        card.style.cssText = 'display:grid;grid-template-columns:minmax(0,1fr);gap:2px;width:100%;min-width:0;margin:0;padding:6px;box-sizing:border-box;text-align:left;font-size:14px;overflow-wrap:anywhere;border:2px solid ' + (side ? '#a33b2e55' : '#5c86a888') + ';border-radius:6px;opacity:' + (up ? 1 : .6);
+        if (pick) { card.type = 'button'; card.dataset.id = f.id; card.dataset.name = f.name; card.onclick = () => { boutTarget = f.id; aim(); }; cards.push(card); }
+        col.append(card);
+      }
+    }
     const labels = {attack: 'Strike', heavy: 'Heavy strike', block: 'Block', parry: 'Parry', dodge: 'Dodge', recover: 'Catch your breath', surrender: 'Yield'};
-    const foes = bout.fighters.filter(f => f.side === 1 && f.status === 'fighting');
-    const acts = el('div', {className: 'ioBoutActs'}); acts.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:8px 0'; box.append(acts);
+    const acts = el('div', {className: 'ioBoutActs'}), blows = []; acts.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:8px 0';
+    if (choosing) note('Tap an opponent to choose whom you strike. Your companions choose for themselves.');
+    box.append(acts);
     for (const a of bout.actions) {
-      if (['attack', 'heavy'].includes(a) && foes.length > 1) for (const f of foes) actionButton(acts, labels[a] + ': ' + f.name, send({action: a, target: f.id}));
-      else actionButton(acts, labels[a], send({action: a}));
+      const blow = ['attack', 'heavy'].includes(a), b = actionButton(acts, labels[a], () => api('/personal-combat', blow ? {action: a, target: target()?.id} : {action: a}));
+      if (blow && choosing) blows.push([b, labels[a]]);
     }
+    const aim = () => {
+      for (const c of cards) { const on = c.dataset.id === target().id; c.setAttribute('aria-pressed', String(on)); c.style.borderColor = on ? '#c9962b' : '#a33b2e55'; c.firstChild.textContent = (on ? '\u25b6 ' : '') + c.dataset.name; }
+      for (const [b, label] of blows) b.textContent = label + ': ' + target().name;
+    };
+    if (choosing) aim();
+    const said = el('div', {role: 'status'}); for (const line of bout.events.slice(-10)) said.append(el('p', {textContent: line}));
+    if (bout.events.length > 10) said.prepend(el('details', {}, el('summary', {textContent: 'Earlier in the bout'}), ...bout.events.slice(0, -10).map(line => el('p', {textContent: line}))));
+    box.append(said);
   }
   function actionButton(parent, label, run, {confirmText} = {}) {
     const b = el('button', {type: 'button', textContent: label, className: 'ioTownAct'});

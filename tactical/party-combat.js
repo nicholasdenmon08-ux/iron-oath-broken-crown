@@ -1,5 +1,6 @@
-// Recovered unchanged (import paths only) from Gravity's PERSONAL-PARTY-COMBAT-89 draft, dev/slice/party-combat.js in
+// Recovered from Gravity's PERSONAL-PARTY-COMBAT-89 draft, dev/slice/party-combat.js in
 // iron-oath-wt-westmark-67, sha256 81017a1a1c9107f22d864c9848e934623f0100e4fd78886cf99e47179dd9da62.
+// Changed since: NPC decisions (npcOrder), command experience counts as skill, and party rounds roll for initiative.
 // PERSONAL-PARTY-COMBAT-89 (DEV / PRIVATE BENCHMARK — PROVISIONAL):
 // Server-authoritative 1v1 consensual duel & 3v3 / 5v5 party road encounter engine.
 // Extends existing character wardrobe protection, injuries (life.js), transferGold conservation,
@@ -37,7 +38,8 @@ function makeFighter(w, id, side) {
     id: a.id, name: displayName(w, a), side, kind: a.kind,
     hp: clamp(a.health ?? 100, 10, 100), maxHp: 100,
     stamina: 100, maxStamina: 100,
-    morale: 85, skill: clamp(a.skill ?? 50, 10, 100),
+    morale: 85, skill: clamp((a.skill ?? 50) + Math.round((a.military?.experience ?? 0) * 0.3), 10, 100),
+    doctrine: a.military?.doctrine ?? 'balanced', lastTarget: null,
     protection: eq.protection, weapon: eq.weapon, weaponPower: eq.weaponPower,
     status: 'fighting', // 'fighting' | 'down' | 'surrendered' | 'retreated'
     lastAction: 'idle',
@@ -89,6 +91,23 @@ export function createPartyEncounter(w, {
   };
 }
 
+// What an NPC decides for itself, from what it could see: everyone's condition and last round's blows. It never reads
+// an opponent's order for this round. `taken` counts the blows its own side has already aimed at each foe.
+function npcOrder(enc, f, allies, foes, taken) {
+  const chance = part => roll(`${enc.seed}:${enc.round}:${f.id}:${part}`);
+  if (f.morale <= 22 || f.hp <= 18) return {action: f.hp <= 15 ? 'surrender' : 'retreat'};
+  const threats = foes.filter(x => x.lastTarget === f.id).length;
+  if (f.stamina < 20 || (f.stamina < 40 && !threats)) return {action: 'recover'};
+  const guard = ({assault: 0.15, defensive: 0.42}[f.doctrine] ?? 0.25) + (f.hp < 45 ? 0.15 : 0) + (threats > 1 ? 0.12 : 0);
+  if (chance('guard') < guard) return {action: f.hp < 40 && f.stamina >= 40 ? 'dodge' : threats === 1 && f.stamina >= 60 ? 'parry' : 'block'};
+  // Press the weakest, relieve a hurt ally, stay on the same foe, and do not all crowd one person.
+  const worth = x => (100 - x.hp) + x.protection * -0.5 + (x.id === f.lastTarget ? 10 : 0) - 18 * (taken[x.id] ?? 0) +
+    (allies.some(y => y !== f && y.hp < 45 && y.id === x.lastTarget) ? 25 : 0) + chance('eye:' + x.id) * 12;
+  const target = foes.map(x => [worth(x), x]).sort((a, b) => b[0] - a[0])[0]?.[1];
+  const opening = target && (target.hp <= 30 || target.stamina < 20);
+  return {action: f.stamina >= 60 && chance('heavy') < (opening ? 0.6 : f.doctrine === 'assault' ? 0.3 : 0.12) ? 'heavy' : 'attack', target: target?.id};
+}
+
 // Server-authoritative round resolution: block/parry/dodge/stamina, NPC morale & surrender/retreat.
 export function resolveCombatRound(w, enc, orders = {}) {
   if (enc.status !== 'active') throw Error('Encounter already resolved');
@@ -97,7 +116,7 @@ export function resolveCombatRound(w, enc, orders = {}) {
   const activeOf = side => enc.fighters.filter(f => f.side === side && f.status === 'fighting');
 
   // Auto-select sensible NPC actions (including morale-based surrender/retreat when broken)
-  const chosen = {};
+  const chosen = {}, taken = [{}, {}];
   for (const f of enc.fighters) {
     if (f.status !== 'fighting') continue;
     const req = orders[f.id];
@@ -105,13 +124,12 @@ export function resolveCombatRound(w, enc, orders = {}) {
       if (!ACTIONS.includes(req.action)) throw Error('Invalid combat action: ' + req.action);
       chosen[f.id] = req;
     } else if (f.kind === 'npc') {
-      const foes = activeOf(1 - f.side);
-      if (f.morale <= 22 || f.hp <= 18) chosen[f.id] = {action: f.hp <= 15 ? 'surrender' : 'retreat'};
-      else if (f.stamina < 20) chosen[f.id] = {action: 'recover'};
-      else chosen[f.id] = {action: roll(`${enc.seed}:${enc.round}:${f.id}`) < 0.28 ? 'block' : 'attack', target: foes[0]?.id};
+      chosen[f.id] = npcOrder(enc, f, activeOf(f.side), activeOf(1 - f.side), taken[f.side]);
     } else {
       chosen[f.id] = {action: 'block'};
     }
+    const aim = chosen[f.id].target;
+    if (aim) taken[f.side][aim] = (taken[f.side][aim] ?? 0) + 1;
   }
 
   // Apply stamina & defensive/yield actions first
@@ -127,12 +145,15 @@ export function resolveCombatRound(w, enc, orders = {}) {
     else if (act === 'retreat') { f.status = 'retreated'; roundEvents.push(`${f.name} retreated from the fight`); }
   }
 
-  // Resolve attacks strictly server-side
-  for (const f of enc.fighters) {
+  // Resolve attacks strictly server-side. In a party neither side always strikes first: each round rolls for initiative.
+  const order = enc.mode === 'party' ? enc.fighters.map(f => [roll(`${enc.seed}:${enc.round}:${f.id}:initiative`), f]).sort((a, b) => a[0] - b[0]).map(x => x[1]) : enc.fighters;
+  for (const f of enc.fighters) f.lastTarget = null;
+  for (const f of order) {
     if (f.status !== 'fighting' || !['attack', 'heavy'].includes(f.lastAction)) continue;
     const foes = activeOf(1 - f.side);
     const t = foes.find(x => x.id === chosen[f.id]?.target) ?? foes[0];
     if (!t) continue;
+    f.lastTarget = t.id;
     const r = roll(`${enc.seed}:${enc.round}:${f.id}:${t.id}`);
     const baseDmg = Math.round((f.weaponPower + f.skill * 0.12) * (f.lastAction === 'heavy' ? 1.35 : 1.0) * (0.85 + r * 0.3));
 

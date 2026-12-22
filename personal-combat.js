@@ -11,6 +11,7 @@ import {spendTurn} from './integration.js';
 import {draw} from './variation.js';
 
 export const BOUT_ACTIONS = Object.freeze(ACTIONS.filter(a => a !== 'retreat'));
+export const MAX_COMPANIONS = 4; // five against five
 const MIN_HEALTH = 50, MIN_TRUST = 40; // an NPC who distrusts the player declines
 
 // Whoever stopped you: on arrival, or mid-journey (exploration.js road stops) for as long as the party is held there.
@@ -29,8 +30,9 @@ const willing = (w, id, x, region) => fitNpc(w, id, x, region) && socialTrust(x,
 // Sworn officers travelling in the same kingdom: the companions the game already recognises.
 const companionsOf = (w, id) => Object.values(w.battleCommand?.officers ?? {}).filter(o => o.lord === id && o.status === 'active')
   .map(o => w.actors[o.officer]).filter(x => x && willing(w, id, x, w.actors[id].regionId) && x.id !== meeting(w, id)?.contact).sort((a, b) => a.id.localeCompare(b.id));
-const secondFor = (w, id, taken) => Object.values(w.actors).filter(x => willing(w, id, x) && !taken.includes(x.id) &&
-  w.battleCommand?.officers?.[x.id]?.lord !== id).sort((a, b) => a.id.localeCompare(b.id))[0] ?? null;
+// Who would stand with the opponent, in the order they would be called: willing people of the same place, never your own officers.
+const secondsFor = (w, id) => Object.values(w.actors).filter(x => x.id !== id && x.id !== meeting(w, id)?.contact && willing(w, id, x) &&
+  w.battleCommand?.officers?.[x.id]?.lord !== id).sort((a, b) => a.id.localeCompare(b.id)).slice(0, MAX_COMPANIONS);
 
 // A bout belongs to one meeting. Moving on or listening ends it with nothing further owed, and so does a new day,
 // except on the road, where the same meeting can last overnight: the bout keeps, so it is never paid for or fought twice.
@@ -52,12 +54,16 @@ function blockedBy(w, id) {
 export function boutView(w, id) {
   if (!meeting(w, id)) return null;
   const b = current(w, id), reason = blockedBy(w, id);
-  if (!b) return {status: 'offer', available: !reason, reason, companions: reason ? [] : companionsOf(w, id).map(x => ({id: x.id, name: displayName(w, x)}))};
-  const e = b.encounter;
+  if (!b) {
+    const named = list => list.map(x => ({id: x.id, name: displayName(w, x)})), companions = reason ? [] : companionsOf(w, id);
+    return {status: 'offer', available: !reason, reason, companions: named(companions), seconds: companions.length ? named(secondsFor(w, id)) : []};
+  }
+  const e = b.encounter, over = e.status !== 'active';
   return {status: e.status, round: e.round, actions: e.status === 'active' ? BOUT_ACTIONS : [],
     result: e.status === 'active' ? null : e.winnerSide === null ? 'draw' : e.winnerSide === 0 ? 'won' : 'lost',
     fighters: e.fighters.map(f => ({id: f.id, name: f.name, you: f.id === id, side: f.side, hp: f.hp, stamina: f.stamina, weapon: f.weapon, protection: f.protection, status: f.status})),
-    events: e.log.at(-1)?.events ?? []};
+    wounded: over ? e.fighters.filter(f => f.status === 'down').map(f => f.id) : [],
+    events: e.log.slice(b.shown ?? -1).flatMap(r => r.events)}; // everything since your last order
 }
 
 export function personalCombat(w, id, body, secret) {
@@ -66,11 +72,14 @@ export function personalCombat(w, id, body, secret) {
     const reason = blockedBy(w, id);
     if (reason) throw Error(reason);
     const m = meeting(w, id), ours = [id], theirs = [m.contact];
-    if (body.companion != null) {
-      if (!companionsOf(w, id).some(x => x.id === body.companion)) throw Error('That companion is not here or not fit to spar');
-      const second = secondFor(w, id, [id, m.contact, body.companion]);
-      if (!second) throw Error('They have nobody to stand with them: spar alone');
-      ours.push(body.companion); theirs.push(second.id);
+    const chosen = body.companions ?? (body.companion != null ? [body.companion] : []);
+    if (!Array.isArray(chosen) || new Set(chosen).size !== chosen.length) throw Error('Choose each companion once');
+    if (chosen.length > MAX_COMPANIONS) throw Error('At most ' + MAX_COMPANIONS + ' companions can stand with you');
+    if (chosen.length) {
+      const able = new Set(companionsOf(w, id).map(x => x.id)), seconds = secondsFor(w, id);
+      if (!chosen.every(x => able.has(x))) throw Error('That companion is not here or not fit to spar');
+      if (seconds.length < chosen.length) throw Error(seconds.length ? 'They have only ' + seconds.length + ' to stand with them: bring fewer companions' : 'They have nobody to stand with them: spar alone');
+      ours.push(...chosen); theirs.push(...seconds.slice(0, chosen.length).map(x => x.id));
     }
     const encounter = createPartyEncounter(w, {id: `bout:${w.day}:${id}:${m.contact}`, mode: ours.length > 1 ? 'party' : 'duel', sideA: ours, sideB: theirs, seed: ''});
     spendTurn(w, id, '/personal-combat');
@@ -81,14 +90,14 @@ export function personalCombat(w, id, body, secret) {
     const e = bout.encounter, foe = e.fighters.find(f => f.id === body.target && f.side === 1 && f.status === 'fighting');
     // The seed is derived for this call only and never stored, so a save or a response cannot reveal coming rolls.
     e.seed = String(draw(secret, id, w.day, e.id));
+    bout.shown = e.log.length;
     try {
       resolveCombatRound(w, e, {[id]: {action: body.action, target: foe?.id}});
-      // Your part is over once you are down or yield; your companion does not fight on without you.
+      // Yielding yields for your whole party. If you are knocked down, your companions decide for themselves and
+      // fight on: the rest is resolved at once (the engine stops at round 20), as you have no more orders to give.
       const me = e.fighters.find(f => f.id === id);
-      if (me.status !== 'fighting' && e.status === 'active') {
-        for (const f of e.fighters) if (f.side === 0 && f.status === 'fighting') f.status = 'surrendered';
-        resolveCombatRound(w, e);
-      }
+      if (me.status === 'surrendered' && e.status === 'active') for (const f of e.fighters) if (f.side === 0 && f.status === 'fighting') f.status = 'surrendered';
+      while (me.status !== 'fighting' && e.status === 'active') resolveCombatRound(w, e);
     } finally { e.seed = ''; }
   }
   return boutView(w, id);
