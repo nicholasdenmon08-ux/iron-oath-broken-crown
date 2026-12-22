@@ -2,31 +2,46 @@
 // Friendly bout playthrough in headless Chrome, desktop then phone, on an isolated server with a temporary world.
 // The meeting, a sworn officer and equipment are placed in that temporary world as fixtures; everything after that is
 // done with the page's own buttons: two against two, every action, the result, moving on, and setting out again.
-//   scripts/heavy.sh node scripts/bout-playtest.mjs --out DIR
+//   scripts/heavy.sh node scripts/bout-playtest.mjs --out DIR [--road]
+// --road: no meeting is placed. The player sets out on a real journey (ROAD_ENCOUNTERS_V2 on) and is stopped on the way.
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {startHarness, joinAsNewPlayer, sleep} from './lib/browser-harness.mjs';
 
 const at = process.argv.indexOf('--out'), out = resolve(at > 0 ? process.argv[at + 1] : 'bout-playtest');
 mkdirSync(out, {recursive: true});
+const road = process.argv.includes('--road');
+if (road) Object.assign(process.env, {ROAD_ENCOUNTERS_V2: 'on', ROAD_ENCOUNTERS_V2_BASE: '1'}); // inherited by the isolated server only
 const report = {}, root = new URL('..', import.meta.url).pathname;
 let failed = false;
 await Promise.all([['desktop', 1280, 800], ['phone', 390, 844]].map(async ([name, width, height]) => {
   const h = await startHarness({root, width, height}), r = report[name] = {steps: []};
   try {
     await joinAsNewPlayer(h, 'Bout Tester');
-    await h.restart(w => {
+    await h.restart(w => { // a fixture in the temporary world
       const a = Object.values(w.actors).find(x => x.name === 'Bout Tester'), g = w.geography.places;
       const [foe, friend] = Object.values(w.actors).filter(x => x.alive && x.kind === 'npc' && !x.accountId && x.age >= 25 && !x.provisionalAge && x.regionId === a.regionId && !w.exploration?.journeys?.[x.id]);
       const place = w.exploration?.locations?.[a.id] ?? Object.values(g).find(p => p.region === a.regionId && p.type === 'city').id;
       w.exploration ??= {}; for (const k of ['journeys', 'locations', 'encounters']) w.exploration[k] ??= {};
       w.exploration.locations[a.id] = place; delete w.exploration.journeys[a.id];
-      w.exploration.encounters[a.id] = {day: w.day, place, contact: foe.id, name: foe.name, kind: 'roadside pilgrim'};
+      if (road) delete w.exploration.encounters[a.id]; else w.exploration.encounters[a.id] = {day: w.day, place, contact: foe.id, name: foe.name, kind: 'roadside pilgrim'};
       w.battleCommand ??= {plans: {}, officers: {}, offers: {}};
       w.battleCommand.officers[friend.id] = {lord: a.id, officer: friend.id, status: 'active', day: w.day};
       a.items = {...a.items, bs: {id: 'bs', type: 'arming_sword', durability: 100, quality: 50, history: []}, bh: {id: 'bh', type: 'mail_hauberk', durability: 100, quality: 50, history: []}};
       a.equipment = {...a.equipment, main: 'bs', torso: 'bh'}; a.food = 200;
     });
+    const where = () => h.run(`const e=await api('/exploration');return {journey:e.journey,encounter:e.encounter,location:e.location};`);
+    let stop = null;
+    if (road) {
+      for (let i = 0; i < 25 && !stop; i++) {
+        const e = await where();
+        if (e.encounter?.road) { stop = e; break; }
+        if (e.encounter) await h.run(`await api('/road-encounter',{choice:'continue'});`);
+        if (!e.journey) await h.run(`const e=await api('/exploration');for(const p of e.neighborPlaces){try{await api('/personal-travel',{destination:p.id});if((await api('/exploration')).journey)break;}catch{}}`);
+        await h.advance(1);
+      }
+      if (!stop) throw Error('never stopped mid-journey');
+    }
     await h.send('Page.navigate', {url: h.base + '/'}); await sleep(1500);
     await h.run(`for(let i=0;i<120&&!window.IronNav?.go('Daily life');i++)await sleep(250);for(let i=0;i<80&&!$q('.ioTownEncounter');i++)await sleep(250);if(!$q('.ioTownEncounter'))throw Error('no encounter card');`);
     const look = async step => {
@@ -46,15 +61,16 @@ await Promise.all([['desktop', 1280, 800], ['phone', 390, 844]].map(async ([name
       if (!s.some(t => t.startsWith(a))) break;
       await click(a); r.used = [...(r.used ?? []), a];
     }
-    await look('3-midway');
+    r.endedEarly = /The bout is over/.test((await look('3-midway')).title ?? ''); // dice may settle it before Yield is reached
     if (await h.run(`return $a('.ioTownEncounter button').some(x=>x.textContent==='Yield')`)) { await click('Yield'); r.used.push('Yield'); }
     const end = await look('4-result');
     await click('Part as friends', true); await sleep(1500);
     r.gone = await h.run(`return !$q('.ioTownEncounter')`);
-    r.travel = await h.run(`const ex=await api('/exploration');const p=[...ex.places,...ex.neighborPlaces].find(p=>['city','village'].includes(p.type)&&p.id!==ex.location&&p.id!==ex.town);await api('/personal-travel',{destination:p.id});const e2=await api('/exploration');return {to:p.id,journey:e2.journey?.destination??null,location:e2.location,encounter:e2.encounter,bout:e2.bout};`);
+    if (road) { const e = await where(), b = stop.journey, j = e.journey; r.travel = {to: b.destination, journey: j?.destination ?? null, resumed: !!j && !j.paused && !e.encounter && j.due === b.due && e.location === stop.location && JSON.stringify(j.route) === JSON.stringify(b.route)}; }
+    else r.travel = await h.run(`const ex=await api('/exploration');const p=[...ex.places,...ex.neighborPlaces].find(p=>['city','village'].includes(p.type)&&p.id!==ex.location&&p.id!==ex.town);await api('/personal-travel',{destination:p.id});const e2=await api('/exploration');return {to:p.id,journey:e2.journey?.destination??null,location:e2.location,encounter:e2.encounter,bout:e2.bout};`);
     r.pageErrors = h.log;
     const all = r.steps;
-    r.ok = start.bars === 8 && /The bout is over/.test(end.title ?? '') && r.used.length === 7 && r.gone && (r.travel.journey === r.travel.to || r.travel.location === r.travel.to)
+    r.ok = start.bars === 8 && /The bout is over/.test(end.title ?? '') && (r.used.length === 7 || r.endedEarly) && r.gone && (!road || r.travel.resumed) && (r.travel.journey === r.travel.to || r.travel.location === r.travel.to)
       && all.every(s => !s.small.length && !s.offscreen.length && !s.overflow) && !h.log.some(l => l.startsWith('exception'));
   } catch (e) { r.ok = false; r.error = String(e.message).slice(0, 600); r.pageErrors = h.log; await h.shot(join(out, `${name}-error.png`)).catch(() => {}); }
   failed ||= !r.ok; await h.close();

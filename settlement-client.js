@@ -9,6 +9,7 @@ import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_IC
 import {portraitSVG as portraitSVG0, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
 import {mountRerouteBanner} from './reroute-banner.js?v=1';
+import {roadStopCard} from './road-encounter-card.js?v=1';
 import {buildIsoTown, prepaintTown} from './iso-town.js?v=25';
 import {entryFor, roleOf, bearsArms, shieldSvg} from './town-selection.js?v=2';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
@@ -278,7 +279,15 @@ async function createInstance(host, ctx) {
       else if (t?.reason) head.append(el('p', {className: 'ioNote', textContent: t.reason}));
     }
     const enc = ex?.encounter;
-    if (enc) { // the simulation stops you on arrival; nothing else moves until you answer
+    if (enc?.road) { // lane #12: stopped on the road mid-journey; the server lists the choices
+      // once a bout has begun the card holds only the bout and the way on; before that the offer follows the other choices
+      const bout = ex.bout, begun = bout && bout.status !== 'offer', onward = {choice: 'continue', available: true, label: bout?.status === 'resolved' ? 'Part as friends and resume your journey' : 'Break off and resume your journey'};
+      const shown = begun ? {...enc, choices: [onward]} : enc;
+      const card = roadStopCard(document, shown, {send: async body => { try { const r = await api('/road-encounter', body), x = r?.result ?? {}; if (x.dialogue?.length) talk = {placeId: x.place ?? enc.place, placeName: x.placeName ?? enc.placeName ?? null, contact: x.contact ?? enc.contact, age: x.age ?? null, name: x.name ?? enc.name, kind: x.kind ?? enc.kind, road: true, lines: x.dialogue}; lastSig = null; await load(); ctx.onChanged?.(); } catch (e) { flash(e.message, true); } }});
+      if (card && bout) { const ring = el('div'); boutControls(ring, bout, enc); if (begun) card.lastChild.before(ring); else card.append(ring); }
+      if (card) head.append(card);
+      if (talk) head.append(conversationCard());
+    } else if (enc) { // the simulation stops you on arrival; nothing else moves until you answer
       const box = el('div', {className: 'ioTownEncounter ioCard'}, el('h4', {textContent: 'On the road: ' + enc.name}), el('p', {textContent: 'A ' + enc.kind + ', ' + enc.name + ', stops you. Listening sharpens your insight a little and they will remember meeting you; moving on costs nothing. You cannot travel further until you answer.'}));
       // Listening opens the conversation here, in this settlement, with the speaker named (task #5: it used to
       // re-render the whole page and drop the player elsewhere with nothing said).
@@ -432,6 +441,8 @@ async function createInstance(host, ctx) {
       jv?.via?.length ? 'by way of ' + jv.via.join(', ') : null].filter(Boolean).join(' \u00b7 ');
     if (where) card.append(el('p', {className: 'ioNote ioTripWhere', textContent: where + '.'}));
     if (jv?.near?.name) card.append(el('p', {className: 'ioNote ioTripNear', textContent: (jv.near.name === jv.from?.name ? 'Just out of ' : 'Now near ') + jv.near.name + '.'}));
+    // lane #12: stopped on the road (travel-view.js journeyView.paused); the stop itself is answered in its own card
+    if (jv?.paused) card.append(el('p', {className: 'ioTripPaused', role: 'status', style: 'scroll-margin-top:8rem;font-weight:600', textContent: 'Stopped on the road near ' + (jv.paused.at?.name ?? 'the road') + ': your party waits where it stands' + (jv.paused.held ? ' (held ' + jv.paused.held + (jv.paused.held === 1 ? ' day' : ' days') + ')' : '') + '. Answer whoever stopped you, or resume your journey.'}));
     const bar = el('div', {className: 'ioTownTrip'}); for (const [k, x] of [['role', 'progressbar'], ['aria-valuemin', '0'], ['aria-valuemax', String(total)], ['aria-valuenow', String(dayN)], ['aria-label', 'Journey: day ' + dayN + ' of ' + total]]) bar.setAttribute(k, x);
     const fill = el('span'); fill.style.width = Math.round(100 * (jv?.progress ?? Math.max(0, dayN - 1) / total)) + '%'; bar.append(fill); card.append(bar);
     const at = jv?.arrivesAt ? new Date(jv.arrivesAt) : null;
@@ -542,7 +553,7 @@ async function createInstance(host, ctx) {
     const face = el('div', {className: 'ioTownPortrait ioTalkFace'}); face.style.cssText = 'flex:0 0 96px;width:96px;min-height:96px;border-radius:8px;overflow:hidden;border:1px solid #6b5532';
     face.innerHTML = portraitSVG(talk.contact, {professions: who?.professions, age: who?.age ?? talk.age ?? 40, name: talk.name, size: 96});
     artFrameLib().then(f => f.mountPortrait(face, talk.contact, {kind: 'conversation', size: 96, alt: talk.name, art: portraitArtFor(talk.contact), round: 0})).catch(() => {});
-    card.append(el('div', {className: 'ioTownWho'}, face, el('div', {}, el('h4', {textContent: talk.name + (talk.kind ? ' \u2014 ' + talk.kind : '')}), el('p', {className: 'ioNote', textContent: talk.placeName ? 'Stopped you on the road as you arrived at ' + talk.placeName + '.' : 'Stopped you on the road.'}))));
+    card.append(el('div', {className: 'ioTownWho'}, face, el('div', {}, el('h4', {textContent: talk.name + (talk.kind ? ' \u2014 ' + talk.kind : '')}), el('p', {className: 'ioNote', textContent: talk.placeName ? 'Stopped you on the road ' + (talk.road ? 'near ' : 'as you arrived at ') + talk.placeName + '.' : 'Stopped you on the road.'}))));
     card.append(el('div', {className: 'ioTownTalk', role: 'log', 'aria-live': 'polite'}, ...talk.lines.map(t => el('p', {textContent: t}))));
     const row = el('div', {className: 'ioRow'});
     if (who?.present && view.viewer.present) row.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Keep talking with ' + talk.name + ' \u2026', onclick: () => { select('person', who); panel.scrollIntoView?.({block: 'nearest'}); }}));

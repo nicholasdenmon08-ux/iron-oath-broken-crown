@@ -76,6 +76,8 @@ export function journeyView(w, viewerId) {
       text: 'A shorter road runs from ' + name(rr.from) + ': arrive on day ' + rr.due + ' instead of day ' + j.due + (rr.food < 0 ? ', ' + (-rr.food) + ' food to spare' : rr.food > 0 ? ', ' + rr.food + ' more food' : '') + '.'} : {available: false},
     stop: sp ? {available: true, at: {id: sp.at, name: name(sp.at)}, days: sp.days, arrivalDay: sp.due, refundFood: sp.refund,
       text: 'Stop at ' + name(sp.at) + ', the next place on the road: arrive on day ' + sp.due + (sp.refund ? ', ' + sp.refund + ' food to spare' : '') + '.'} : {available: false},
+    // stopped on the road by someone (exploration.js road encounters, lane #12): where, since when, days held so far
+    ...(j.paused ? {paused: {since: j.paused.day, at: {id: j.paused.at ?? null, name: name(j.paused.at)}, held: j.paused.held ?? 0}} : {}),
     activities: roadActivities(w, viewerId),
     turnBack: tb && tb.kind !== 'none' ? {available: true, kind: tb.kind, days: tb.days, to: {id: tb.to, name: name(tb.to)}, refundFood: tb.refund, extraFood: tb.shortfall,
       text: tb.kind === 'stay' ? 'You have not left yet: stay at ' + name(tb.to) + ' and take back ' + tb.refund + ' food.' : 'Walk back to ' + name(tb.to) + ': ' + tb.days + (tb.days === 1 ? ' day' : ' days') + ' on the road the way you came' + (tb.refund ? ', ' + tb.refund + ' food to spare' : tb.shortfall ? ', ' + tb.shortfall + ' more food needed' : '') + '.'}

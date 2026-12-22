@@ -13,23 +13,30 @@ import {draw} from './variation.js';
 export const BOUT_ACTIONS = Object.freeze(ACTIONS.filter(a => a !== 'retreat'));
 const MIN_HEALTH = 50, MIN_TRUST = 40; // an NPC who distrusts the player declines
 
-const meeting = (w, id) => w.exploration?.encounters?.[id] ?? null;
+// Whoever stopped you: on arrival, or mid-journey (exploration.js road stops) for as long as the party is held there.
+function meeting(w, id) {
+  const m = w.exploration?.encounters?.[id];
+  return m && (!m.road || w.exploration.journeys?.[id]?.paused) ? m : null;
+}
 const fit = (w, x) => !!x?.alive && !isMinor(w, x) && (x.health ?? 100) >= MIN_HEALTH && !w.travel?.[x.id] &&
-  !w.exploration?.journeys?.[x.id] && !w.warLedger?.captives?.[x.id] && !inTacticalBattle(w, x.id);
-const fitNpc = (w, id, x) => isAutonomousNpc(x) && fit(w, x) && x.regionId === w.actors[id].regionId && !hiddenHeirs(w, id).has(x.id);
+  (!w.exploration?.journeys?.[x.id] || !!meeting(w, x.id)?.road) && !w.warLedger?.captives?.[x.id] && !inTacticalBattle(w, x.id);
+// Mid-journey the traveller still counts as in the kingdom they left, while the road may already be in the next one.
+const roadside = (w, id) => meeting(w, id)?.region ?? w.actors[id].regionId;
+const fitNpc = (w, id, x, region = roadside(w, id)) => isAutonomousNpc(x) && fit(w, x) && x.regionId === region && !hiddenHeirs(w, id).has(x.id);
 
-const willing = (w, id, x) => fitNpc(w, id, x) && socialTrust(x, id) >= MIN_TRUST;
+const willing = (w, id, x, region) => fitNpc(w, id, x, region) && socialTrust(x, id) >= MIN_TRUST;
 
 // Sworn officers travelling in the same kingdom: the companions the game already recognises.
 const companionsOf = (w, id) => Object.values(w.battleCommand?.officers ?? {}).filter(o => o.lord === id && o.status === 'active')
-  .map(o => w.actors[o.officer]).filter(x => x && willing(w, id, x) && x.id !== meeting(w, id)?.contact).sort((a, b) => a.id.localeCompare(b.id));
+  .map(o => w.actors[o.officer]).filter(x => x && willing(w, id, x, w.actors[id].regionId) && x.id !== meeting(w, id)?.contact).sort((a, b) => a.id.localeCompare(b.id));
 const secondFor = (w, id, taken) => Object.values(w.actors).filter(x => willing(w, id, x) && !taken.includes(x.id) &&
   w.battleCommand?.officers?.[x.id]?.lord !== id).sort((a, b) => a.id.localeCompare(b.id))[0] ?? null;
 
-// A bout belongs to one meeting on one day. Moving on, listening or a new day ends it with nothing further owed.
+// A bout belongs to one meeting. Moving on or listening ends it with nothing further owed, and so does a new day,
+// except on the road, where the same meeting can last overnight: the bout keeps, so it is never paid for or fought twice.
 function current(w, id) {
   const b = w.personalBouts?.[id], m = meeting(w, id);
-  return b && m && b.contact === m.contact && b.met === m.day && b.day === w.day ? b : null;
+  return b && m && b.contact === m.contact && b.met === m.day && (m.road || b.day === w.day) ? b : null;
 }
 
 function blockedBy(w, id) {

@@ -104,7 +104,7 @@ export function describeActivity(item, regionName = id => id) {
       if (item.merchant) return (item.own ? 'Your merchant caravan' : item.shipper ? item.shipper + ' — a caravan' : 'A merchant caravan') + bound(item.to, item.eta);
       return (item.own ? 'Your ' : 'A ') + (item.kind === 'ship' ? 'merchant ship' : 'caravan') + ' carrying ' + (item.quantity ? item.quantity + ' ' : '') + item.good +
         ' from ' + regionName(item.from) + ' to ' + regionName(item.to) + ' — arrives in ' + item.eta + ' day' + (item.eta === 1 ? '' : 's');
-    case 'traveller': return (item.own ? 'You are travelling' : (item.traveller ?? 'A traveller') + ' on the road') + (item.destinationName ? ' to ' + item.destinationName + (item.eta != null ? ' (' + plural(item.eta, 'day') + ')' : '') : '');
+    case 'traveller': return (item.own ? (item.paused ? 'You are stopped on the road' : 'You are travelling') : (item.traveller ?? 'A traveller') + ' on the road') + (item.destinationName ? ' to ' + item.destinationName + (item.eta != null ? ' (' + plural(item.eta, 'day') + ')' : '') : '');
     case 'column': return (item.own ? 'Reinforcements for you' : 'A column of reinforcements') + ' — a ' + item.strength + (item.soldiers ? ' of ' + item.soldiers : '') + (item.sender ? ' sent by ' + item.sender : '') + bound(item.to, item.eta);
     case 'fleet': return (item.own ? 'Your fleet' : (item.owner ? item.owner + '’s ' : 'A ') + item.strength) + (item.own ? ' of ' + plural(item.ships, 'ship') : '') + (item.admiral ? ', admiral ' + item.admiral : '') +
       (item.sailing ? ', under sail' + (item.to ? ' to ' + regionName(item.to) + (item.eta != null ? ' (' + plural(item.eta, 'day') + ')' : '') : '') : ', in port in ' + regionName(item.region));
@@ -768,6 +768,7 @@ const ATLAS_CSS = `
 .ioActivity.ioStale::after{content:"?";position:absolute;right:0;top:0;font:bold 12px Georgia,serif;color:#f6ecd0;background:#5a4a35;border-radius:50%;width:15px;height:15px;line-height:15px;text-align:center}
 .ioActivity.ioAllied{background:radial-gradient(circle at 50% 58%,#c7efe4cc 0 10px,#c7efe400 19px)!important}
 .ioActivity.ioMoving svg{animation:ioMarch 1.6s ease-in-out infinite alternate}
+.ioActivity.ioPaused::after{content:'Stopped';position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:2px;padding:1px 6px;border-radius:8px;background:#2a1d10e6;color:#ffe9a0;font:600 11px/1.4 Georgia,serif;white-space:nowrap;pointer-events:none}
 @keyframes ioMarch{from{transform:translateY(0)}to{transform:translateY(-1.5px)}}
 .ioAtlas.ioPanning .ioActivity svg{animation:none}
 .ioAtlas[data-zoom-band=continent] .ioActivity{transform:scale(.72)}
@@ -1186,7 +1187,7 @@ export async function mountAtlas(ctx) {
       } else if (item.motion) entry.marker.setLngLat(at); else tween(entry.marker, item.position);
       // Swap only our own classes: MapLibre's maplibregl-marker classes (absolute position, anchor) must stay, or
       // every marker after the first falls into the normal flow, drawn sideways from where it is (atlas round 2).
-      const cls = ['ioActivity', 'ioActivity-' + item.kind, item.own && 'ioOwn', item.stale && 'ioStale', item.relation === 'allied' && 'ioAllied', item.motion && 'ioMoving'].filter(Boolean);
+      const cls = ['ioActivity', 'ioActivity-' + item.kind, item.own && 'ioOwn', item.stale && 'ioStale', item.relation === 'allied' && 'ioAllied', item.motion && 'ioMoving', item.paused && 'ioPaused'].filter(Boolean);
       if (entry.cls) entry.node.classList.remove(...entry.cls);
       entry.node.classList.add(...cls); entry.cls = cls;
       entry.node.style.zIndex = String(moverLayer(item)); // your own forces on top where parties share a spot

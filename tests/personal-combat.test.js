@@ -6,7 +6,9 @@ import {join} from 'node:path';
 import {seedWorld} from '../world.js';
 import {initializeStrategy} from '../strategy.js';
 import {initializeGeography} from '../geography.js';
-import {explorationMap, resolveEncounter, personalTravel, explorationTick} from '../exploration.js';
+import {explorationMap, resolveEncounter, personalTravel, explorationTick, configureRoadEncounters, roadEncounterAction, journeyOrigin, cancelJourney} from '../exploration.js';
+import {planRoute} from '../travel-network.js';
+import {recordPresence} from '../absence.js';
 import {personalCombat, boutView, BOUT_ACTIONS} from '../personal-combat.js';
 import {startServer} from './support/isolated-server.mjs';
 
@@ -145,4 +147,75 @@ test('real server: the settlement page is offered the bout, plays it to the end 
     assert.equal((await srv.call('/personal-travel', {token, body: {destination: to}})).status, 200);
     assert.equal((await srv.call('/exploration', {token})).data.journey.destination, to);
   } finally { await srv.stop(); }
+});
+
+// ---- Mid-journey: the same bout, offered where the road stop (exploration.js, ROAD_ENCOUNTERS_V2) holds the party.
+const NOW = 1_900_000_000_000;
+const nextDay = w => { w.day++; explorationTick(w, SECRET); };
+function onTheRoad(t, {border = false, holdDays} = {}) {
+  configureRoadEncounters({enabled: true, base: 1, adjust: false, holdDays, now: () => NOW}); t.after(() => configureRoadEncounters({}));
+  const {w, a} = setup(); delete w.exploration.encounters[a.id];
+  Object.assign(a, {accountId: 'acct-bout', soldiers: 0, army: {}, food: 200, gold: 200}); (w.accounts ??= {})['acct-bout'] = {id: 'acct-bout', actorId: a.id};
+  const from = 'region-5-p0-c0-f0-fort'; w.exploration.locations[a.id] = from;
+  const to = Object.values(w.geography.places).filter(p => p.region === 'region-0' && p.type === 'city').sort((p, q) => p.id < q.id ? -1 : 1).find(p => planRoute(w, from, p.id)?.days >= 4).id;
+  personalTravel(w, a.id, to); recordPresence(w, 'acct-bout', NOW);
+  // Across the border: keep riding past earlier stops until whoever stops the party belongs to the next kingdom.
+  for (let i = 0; i < 40; i++) {
+    nextDay(w); const m = w.exploration.encounters[a.id]; if (!w.exploration.journeys[a.id]) break;
+    if (m?.road && (!border || m.region !== a.regionId)) break;
+    if (m) roadEncounterAction(w, a.id, {choice: 'continue'});
+  }
+  const m = w.exploration.encounters[a.id]; assert.ok(m?.road && w.exploration.journeys[a.id].paused, 'stopped mid-journey');
+  const foe = w.actors[m.contact]; foe.health = 100; foe.relationships = {...foe.relationships, [a.id]: {...foe.relationships?.[a.id], trust: 60}};
+  return {w, a, foe, m, to, from};
+}
+const ride = (w, id) => { for (let i = 0; i < 60 && w.exploration.journeys[id]; i++) { nextDay(w); if (w.exploration.encounters[id]?.road) roadEncounterAction(w, id, {choice: 'continue'}); } };
+
+for (const ending of ['finish', 'yield', 'decline']) test('mid-journey ' + ending + ': the party stays where it stands, then rides the same road to the same place', t => {
+  const {w, a, foe, to, from} = onTheRoad(t), j = w.exploration.journeys[a.id], before = structuredClone(j), food = a.food, purse = gold(w), town = w.exploration.locations[a.id];
+  if (ending === 'decline') {
+    foe.relationships[a.id].trust = 10;
+    assert.match(boutView(w, a.id).reason, /do not trust you/); assert.throws(() => personalCombat(w, a.id, {action: 'start'}, SECRET), /do not trust you/);
+    assert.equal(a.turnBudget?.used ?? 0, 0, 'a refusal costs nothing');
+  } else {
+    assert.equal(explorationMap(w, a.id).bout.available, true, 'the page is offered the bout');
+    personalCombat(w, a.id, {action: 'start'}, SECRET);
+    const v = ending === 'yield' ? personalCombat(w, a.id, {action: 'surrender'}, SECRET) : fight(w, a.id);
+    assert.equal(v.status, 'resolved'); if (ending === 'yield') assert.equal(v.result, 'lost');
+    assert.throws(() => personalCombat(w, a.id, {action: 'start'}, SECRET), /already crossed blades/); assert.equal(a.turnBudget.used, 1, 'paid for once');
+  }
+  assert.deepEqual(j, before, 'the bout does not move the journey'); assert.equal(w.exploration.locations[a.id], town);
+  assert.equal(roadEncounterAction(w, a.id, {choice: 'continue'}).resumed, true);
+  const k = w.exploration.journeys[a.id];
+  assert.equal(k.paused, undefined); assert.equal(k.destination, to); assert.equal(k.due, before.due); assert.deepEqual(k.route, before.route);
+  assert.equal(a.food, food); assert.equal(gold(w), purse); assert.ok(a.alive && foe.alive);
+  assert.equal(boutView(w, a.id), null); assert.throws(() => roadEncounterAction(w, a.id, {choice: 'continue'}), /No available encounter/);
+  assert.equal(journeyOrigin(w, a.id), from);
+  ride(w, a.id); assert.equal(w.exploration.locations[a.id], to, 'arrives where it set out for');
+});
+
+test('mid-journey across a border: whoever stops you there can spar though you still count as from home', t => {
+  const {w, a, foe, m} = onTheRoad(t, {border: true});
+  assert.notEqual(m.region, a.regionId); assert.equal(foe.regionId, m.region);
+  assert.equal(boutView(w, a.id).available, true); assert.equal(personalCombat(w, a.id, {action: 'start'}, SECRET).status, 'active');
+});
+
+test('mid-journey overnight: the bout keeps through a held day and a reload, and is never paid for twice', t => {
+  let {w, a} = onTheRoad(t);
+  personalCombat(w, a.id, {action: 'start'}, SECRET); const due = w.exploration.journeys[a.id].due;
+  nextDay(w); w = JSON.parse(JSON.stringify(w)); a = w.actors[a.id];
+  assert.equal(w.exploration.journeys[a.id].due, due + 1, 'held one day, none lost'); assert.equal(boutView(w, a.id).status, 'active');
+  assert.throws(() => personalCombat(w, a.id, {action: 'start'}, SECRET), /already crossed blades/);
+  assert.equal(fight(w, a.id).status, 'resolved');
+});
+
+test('mid-journey Right of Absence: a player who leaves during a bout is not hurt and rides on; turning back ends it', t => {
+  const {w, a, to} = onTheRoad(t); personalCombat(w, a.id, {action: 'start'}, SECRET);
+  const {health, gold: purse, food} = a, due = w.exploration.journeys[a.id].due;
+  configureRoadEncounters({enabled: true, base: 1, adjust: false, now: () => NOW + 864e5}); nextDay(w);
+  assert.equal(boutView(w, a.id), null); assert.throws(() => personalCombat(w, a.id, {action: 'attack'}, SECRET), /No bout/);
+  assert.deepEqual([a.health, a.gold, a.food], [health, purse, food]);
+  const j = w.exploration.journeys[a.id]; assert.equal(j.paused, undefined); assert.equal(j.destination, to); assert.equal(j.due, due);
+  const o = onTheRoad(t); personalCombat(o.w, o.a.id, {action: 'start'}, SECRET); cancelJourney(o.w, o.a.id);
+  assert.equal(boutView(o.w, o.a.id), null);
 });

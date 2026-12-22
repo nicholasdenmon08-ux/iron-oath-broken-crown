@@ -393,7 +393,7 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
     items.push({id: (merchant ? 'merchant-' : 'traveller-') + hashString(a.id).toString(36), kind: merchant ? 'caravan' : 'traveller', merchant: merchant || undefined, own, relation: relation ?? 'observed',
       traveller: merchant && !own ? null : named(a), from: a.regionId, region, to: known ? destRegion : null, destinationName: destName,
       shipper: merchant ? (own ? 'Your caravan' : 'Merchants of ' + (w.regions[homeRegion(w, a)]?.name ?? 'the realm')) : undefined,
-      eta: known ? Math.max(0, trip.due - w.day) : null, ...placed(path, timeline(w, trip, dayLen, clock))});
+      eta: known ? Math.max(0, trip.due - w.day) : null, paused: own && !march && trip.paused ? true : undefined, ...placed(path, timeline(w, trip, dayLen, clock))});
   }
   // Reinforcement columns sent between houses (great-houses.js): a fixed three-day march.
   for (const [key, c] of Object.entries(w.greatHouses?.convoys ?? {})) {
