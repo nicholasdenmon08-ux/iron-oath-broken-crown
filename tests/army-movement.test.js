@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {seedWorld, tick} from '../world.js';
 import {march, initializeStrategy} from '../strategy.js';
-import {explorationMap, personalTravel, explorationTick} from '../exploration.js';
+import {explorationMap, personalTravel, explorationTick, travelBlock} from '../exploration.js';
 import {cancelMarch, encamp, delegateCommand, rejoinArmy, resumeMarch, armyMovementTick, armyMovementView, mayExplore, releaseStalledMarch, armyAction} from '../army-movement.js';
 import {clockCheck, clockEnabled, nextAfter, fileLease, DAY_MS, AUTHORITATIVE_DOMAIN} from '../world-clock.js';
 import * as fs from 'node:fs';
@@ -39,7 +39,7 @@ test('encamped commanders explore their own region; elsewhere they must rejoin o
   const {w, a} = commander(), home = a.regionId;
   const local = Object.values(w.geography.places).find(p => p.region === home && p.type === 'village');
   const far = Object.values(w.geography.places).find(p => p.region === w.regions[home].neighbors[0] && p.type === 'village');
-  assert.throws(() => personalTravel(w, a.id, local.id), /Travel unavailable/, 'an army in the field cannot be abandoned');
+  assert.equal(travelBlock(w, a.id, local.id), null, 'lane #96: the army accompanies its commander (never a silent lockout)');
   armyAction(w, a.id, {action: 'explore'});
   assert.ok(mayExplore(w, a.id, local)); assert.ok(!mayExplore(w, a.id, far));
   personalTravel(w, a.id, local.id);

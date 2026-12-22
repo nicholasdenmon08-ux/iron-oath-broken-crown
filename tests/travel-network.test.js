@@ -97,7 +97,8 @@ test('regression: a pending road encounter no longer blocks the next journey; re
   const {w: w2, a: b} = traveller(); b.food = 0;
   assert.throws(() => personalTravel(w2, b.id, places(w2, 'region-1', 'village')[60].id), /Insufficient provisions: \d+ food needed/);
   b.food = 100; b.soldiers = 30;
-  assert.throws(() => personalTravel(w2, b.id, places(w2, 'region-1', 'village')[60].id), /Travel unavailable: Your soldiers need you/);
+  personalTravel(w2, b.id, places(w2, 'region-1', 'village')[60].id); // lane #96: soldiers accompany their commander
+  assert.equal(b.soldiers, 30); assert.ok(w2.exploration.journeys[b.id]);
 });
 
 test('marches follow the road from the army to the neighbouring seat; tolls go to the treasury', () => {

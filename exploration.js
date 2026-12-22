@@ -28,7 +28,22 @@ export function explorationMap(w,id){
 }
 // Why a journey cannot start, or null. Shared by the journey itself and the route preview so the player is
 // told exactly what blocks them (a pending road encounter no longer does: setting out again moves on from it).
-export function travelBlock(w,id,destination){
+// How soldiers travel with their commander (lane #96). 'accompany': they march with you (an encampment, if any,
+// is broken; rations are charged like a march); 'stay': an existing camp keeps them while you explore its kingdom;
+// 'garrison': you chose to leave them at the place you stand. Otherwise `why` says exactly what blocks and how to fix it.
+export function armyTravel(w,id,p,{garrison}={}){
+ const a=w.actors[id],c=w.encampments?.[id];
+ if(!(a?.soldiers>0))return {mode:'none'};
+ const here=explorationMap(w,id).location,sameTown=!c||localTown(w,here)===localTown(w,c.place);
+ if(garrison&&!c){return p.region===a.regionId?{mode:'garrison'}:{why:'Garrisoned soldiers stay in this kingdom: choose "March with your army", or give command to a sworn officer to travel alone'};}
+ if(c&&mayExplore(w,id,p))return {mode:'stay'};
+ if(c&&c.delegate)return {why:'Your army is commanded by an officer at the camp: take command back (Rejoin army) to march it, or travel within '+(w.regions[c.region]?.name??'its kingdom')};
+ if(c&&!sameTown)return {why:'Your army is camped at '+(w.geography?.places?.[c.place]?.name??'its camp')+': rejoin it to march together, or travel within '+(w.regions[c.region]?.name??'its kingdom')+' while it holds camp'};
+ return {mode:'accompany'};
+}
+// Provisions for soldiers who travel with you: the same ration as a march (one per three soldiers a day).
+export const armyRations=(soldiers,days)=>Math.ceil(Math.max(0,soldiers)*Math.max(1,days)/3);
+export function travelBlock(w,id,destination,{garrison}={}){
  const a=w.actors[id];if(!a?.alive)return 'Living traveler required';
  const view=explorationMap(w,id),p=w.geography.places[destination],r=w.regions[a.regionId];
  if(!p)return 'Unknown destination';
@@ -37,7 +52,10 @@ export function travelBlock(w,id,destination){
  if(w.travel?.[id])return 'Your army is marching: halt the march to travel on your own';
  if(w.warLedger?.captives?.[id])return 'You are held captive';
  if(Object.values(w.missions??{}).some(m=>m.status==='active'&&m.assignment?.actorId===id))return 'You are on an assigned mission';
- if(!mayExplore(w,id,p))return (a.soldiers>0&&!w.encampments?.[id])?'Your soldiers need you: encamp or delegate the army first':'Your army is encamped in another kingdom';
+ if(a.soldiers>0){ // lane #96: a levy never immobilises its commander. By default the soldiers go with you.
+  const mode=armyTravel(w,id,p,{garrison});
+  if(mode.why)return mode.why;
+ }
  if(p.region!==a.regionId&&!(r.neighbors??[]).includes(p.region))return 'Destination is not adjacent';
  return null;
 }
@@ -79,19 +97,25 @@ export function walkLocal(w,id,destination){
 export const RIDING=new Set(['horse','camel']);
 export function mountOf(w,id){return Object.values(w.companions?.pets??{}).filter(p=>p.owner===id&&p.alive&&RIDING.has(p.species)).sort((x,y)=>x.id<y.id?-1:1)[0]??null;}
 export function travelMode(w,id,mode){if(mode==='foot')return 'foot';if(mode==='mounted')return mountOf(w,id)?'mounted':null;return mountOf(w,id)?'mounted':'foot';}
-export function travelPlan(w,id,destination,{mode}={}){
- const why=travelBlock(w,id,destination);if(why)return {ok:false,why};
- const m=travelMode(w,id,mode);if(!m)return {ok:false,why:'You have no horse or camel to ride'};
- const a=w.actors[id],route=planRoute(w,explorationMap(w,id).location,destination,{mode:m});
+export function travelPlan(w,id,destination,{mode,garrison}={}){
+ const why=travelBlock(w,id,destination,{garrison});if(why)return {ok:false,why};
+ const a=w.actors[id],army=armyTravel(w,id,w.geography.places[destination],{garrison}).mode==='accompany';
+ if(army&&mode==='mounted')return {ok:false,why:'Your soldiers march on foot: you cannot ride ahead without them'};
+ const m=travelMode(w,id,army?'foot':mode);if(!m)return {ok:false,why:'You have no horse or camel to ride'};
+ const route=planRoute(w,explorationMap(w,id).location,destination,{mode:m});
  if(!route)return {ok:false,why:'No road or crossing reaches that place'};
- const lacks=a.food<route.food?'Insufficient provisions: '+route.food+' food needed':a.gold<route.toll?'Ferry toll of '+route.toll+' gold needed':null;
- return {ok:!lacks,why:lacks,route};
+ const rations=army?armyRations(a.soldiers,route.days):0,need=route.food+rations;
+ const lacks=a.food<need?'Insufficient provisions: '+need+' food needed'+(rations?' ('+route.food+' for you, '+rations+' for your '+a.soldiers+' soldiers)':''):a.gold<route.toll?'Ferry toll of '+route.toll+' gold needed':null;
+ return {ok:!lacks,why:lacks,route:rations?{...route,food:need,personalFood:route.food,armyFood:rations}:route,army:army?{soldiers:a.soldiers,rations}:null};
 }
-export function personalTravel(w,id,destination,{mode}={}){
+export function personalTravel(w,id,destination,{mode,garrison}={}){
  const local=walkLocal(w,id,destination);if(local)return local;
- const plan=travelPlan(w,id,destination,{mode});
+ const plan=travelPlan(w,id,destination,{mode,garrison});
  if(!plan.ok)throw Error(plan.route?plan.why:'Travel unavailable: '+plan.why);
- const a=w.actors[id],e=w.exploration,route=plan.route;
+ const a=w.actors[id],e=w.exploration,route=plan.route,here=explorationMap(w,id).location;
+ if(plan.army&&w.encampments?.[id]){delete w.encampments[id];(w.armyMovements??=[]).push({day:w.day,actor:id,event:'camp broken',at:here,reason:'army accompanies its commander'});}
+ else if(garrison&&a.soldiers>0&&!w.encampments?.[id]){(w.encampments??={})[id]={region:a.regionId,place:here,since:w.day,soldiers:a.soldiers};(w.armyMovements??=[]).push({day:w.day,actor:id,event:'encamped',at:here,soldiers:a.soldiers,reason:'garrisoned before the commander set out'});}
+ if(plan.army)(w.armyMovements??=[]).push({day:w.day,actor:id,event:'army accompanies',from:here,to:destination,soldiers:a.soldiers});
  if(e.encounters[id])resolveEncounter(w,id,'continue');
  a.food-=route.food;if(route.toll)transferGold(w,'actor:'+id,'region:'+a.regionId,route.toll,'ferry toll');
  e.journeys[id]={destination,origin:a.regionId,due:w.day+route.days,departed:w.day,food:route.food,route:storedRoute(route)};

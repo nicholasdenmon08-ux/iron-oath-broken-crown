@@ -43,7 +43,8 @@ export function travelPreview(w, viewerId, to, mode) {
   const plan = travelPlan(w, viewerId, to, {mode});
   // both personal paces, so the player can choose: riding needs a horse or camel of your own
   const choices = ['foot', 'mounted'].map(m => { const p = m === plan.route?.mode ? plan : travelPlan(w, viewerId, to, {mode: m}); return {mode: m, ok: p.ok, why: p.why ?? null, days: p.route?.days ?? null, hours: p.route?.hours ?? null, food: p.route?.food ?? null}; });
-  return {mode: plan.route?.mode ?? (mode === 'mounted' ? 'mounted' : 'foot'), ok: plan.ok, why: plan.why ?? null, route: present(w, viewerId, plan.route), choices};
+  return {mode: plan.route?.mode ?? (mode === 'mounted' ? 'mounted' : 'foot'), ok: plan.ok, why: plan.why ?? null, route: present(w, viewerId, plan.route), choices, army: plan.army ?? null,
+    garrison: a.soldiers > 0 && !w.encampments?.[viewerId] ? (() => { const g = travelPlan(w, viewerId, to, {mode, garrison: true}); return {ok: g.ok, why: g.why ?? null}; })() : null};
 }
 
 // The viewer's own personal journey as one view model (lane #23), so every page says the same thing:
