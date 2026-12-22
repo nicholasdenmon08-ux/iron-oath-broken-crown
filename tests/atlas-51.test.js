@@ -47,13 +47,15 @@ test('select -> travel -> real arrival: destination ids agree (viewer.present, p
   assert.equal(sel.travel.reachable, true); assert.equal(rs.destination, dest.name);
   const j = personalTravel(w, a.id, dest.id);
   assert.equal(j.destination, dest.id);
-  assert.ok(liveActivity(w, a.id).items?.length >= 0);
+  const road = liveActivity(w, a.id);
+  assert.ok(road.items.some(i => i.own), 'on the road: the own journey is drawn'); assert.equal(road.people.find(p => p.own), undefined, 'and the own pin is not a settlement marker');
   const mid = settlementView(w, a.id, dest.id); assert.equal(mid.viewer.present, false, 'not there while on the road');
   w.day = j.due; explorationTick(w, 's'.repeat(32)); // the real arrival path, not deleting the journey
   assert.equal(w.exploration.journeys[a.id], undefined); assert.equal(w.exploration.locations[a.id], dest.id);
   const v = settlementView(w, a.id, dest.id);
   assert.equal(v.viewer.present, true); assert.equal(v.place.id, dest.id);
-  const me = liveActivity(w, a.id).people.find(p => p.own);
+  const arrived = liveActivity(w, a.id), me = arrived.people.find(p => p.own);
+  assert.equal(arrived.items.some(i => i.own), false, 'after arrival no own journey line remains (no stale route)');
   assert.equal(me.place, dest.id, 'the atlas marker is at the destination, not the origin or a stale place');
   const after = inspectPlace(w, a.id, dest.id); assert.equal(after.here, true);
   assert.equal(routeStatus(after).text, 'You are here');
