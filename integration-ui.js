@@ -565,7 +565,7 @@ export function stewardBriefing(s) {
   const localOther = (pol.lords ?? []).filter(l => l.regionId === r.id && l.allegianceStatus !== 'vassal' && l.id !== a.id);
   const activeCampaigns = (s?.campaigns ?? []).filter(c => ['active', 'besieging', 'organizing'].includes(c.status));
   const pendingCount = (pol.requests ?? []).filter(x => x.to === a.id && x.status === 'pending').length;
-  const foodNet = typeof r.foodSupply === 'number' && typeof r.foodDemand === 'number' ? r.foodSupply - r.foodDemand : null;
+  const foodNet = typeof s?.treasurySummary?.foodNetDaily === 'number' ? s.treasurySummary.foodNetDaily : (typeof r.foodSupply === 'number' && typeof r.foodDemand === 'number' ? r.foodSupply - r.foodDemand : null);
   const objectives = [];
   if (pendingCount > 0) objectives.push({text: `${pendingCount} diplomatic request${pendingCount === 1 ? '' : 's'} await your answer.`, page: 'Fealty'});
   if (localOther.length > 0 && (a.age ?? 0) >= 18) objectives.push({text: `${localOther.length} noble${localOther.length === 1 ? '' : 's'} in ${r.name ?? 'your realm'} have no confirmed oath to you — seek counsel or oaths.`, page: 'Fealty'});
