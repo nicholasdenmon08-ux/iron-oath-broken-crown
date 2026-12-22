@@ -42,13 +42,17 @@ async function run(label, root, flags) {
   try {
     note('join', await joinAsNewPlayer(h, 'Aldric Penhallow'));
     note('knight2d status', await api(`const r=await fetch('/knight/2d/status.json');return {status:r.status,body:r.ok?await r.json():null};`));
-    // stage a knight's kit and an army in the TEMPORARY world only (the same staging as lane 54 / battle-shots.mjs)
+    // stage a knight's kit in the TEMPORARY world only (the same staging as lane 54 / battle-shots.mjs); the army comes later
     await h.restart(w => {
       const id = Object.values(w.actors).find(a => a.name === 'Aldric Penhallow')?.id, a = w.actors[id];
-      a.age = Math.max(a.age ?? 0, 32); a.soldiers = 140; a.army = {sword: 40, archer: 30, heavyCavalry: 20, spear: 30, levy: 20}; a.leadership = 70;
+      a.age = Math.max(a.age ?? 0, 32);
       const item = (iid, type) => ({id: iid, type, durability: 100, quality: 60, rarity: 'common', history: [{owner: id, event: 'bought', day: 1}]});
       a.items = {...(a.items ?? {}), 'c-sword': item('c-sword', 'arming_sword'), 'c-helm': item('c-helm', 'great_helm'), 'c-mail': item('c-mail', 'mail_hauberk'), 'c-coat': item('c-coat', 'heraldic_surcoat'), 'c-shield': item('c-shield', 'heater_shield')};
       a.equipment = {main: 'c-sword', head: 'c-helm', torso: 'c-mail', cloak: 'c-coat', off: 'c-shield'};
+    });
+    const stageArmy = () => h.restart(w => {
+      const id = Object.values(w.actors).find(a => a.name === 'Aldric Penhallow')?.id, a = w.actors[id];
+      a.soldiers = 140; a.army = {sword: 40, archer: 30, heavyCavalry: 20, spear: 30, levy: 20}; a.leadership = 70;
       a.military = {experience: 30, victories: 4, defeats: 1, doctrine: 'balanced', heroicDeeds: 5, honors: ['Distinguished in the field'], deeds: []};
       const foe = Object.values(w.actors).filter(f => f.kind === 'npc' && /^npc-\d+-\d+$/.test(f.id) && f.alive && f.realm !== a.realm && f.age >= 18).sort((p, q) => p.id.localeCompare(q.id))[0];
       foe.regionId = a.regionId; foe.soldiers = 150; foe.army = {spear: 50, sword: 30, archer: 30, lightCavalry: 20, levy: 20};
@@ -56,10 +60,11 @@ async function run(label, root, flags) {
       (w.treaties ??= {})[[homeR.id, enemy.id].sort().join(':')] = 'war';
     });
     R.lib = await api(`const ex=await api('/exploration');return ex.places.find(p=>p.type==='library')?.id??null;`);
+    R.city = await api(`const s=await state(),ex=await api('/exploration');const c=ex.places.filter(p=>p.region===s.actor.regionId&&['city','fortress','village'].includes(p.type)).sort((a,b)=>(b.type==='city')-(a.type==='city')||a.id.localeCompare(b.id));return c[0]?.id??null;`);
     for (const dev of ['desktop', 'phone']) {
       await vp(dev); await home();
       // 1. atlas: pick a city in the home region, show the route card, travel, arrive, HUD/route refresh
-      const dest = await step(dev + ' atlas dest', () => api(`const s=await state(),ex=await api('/exploration');const c=ex.places.filter(p=>p.region===s.actor.regionId&&p.id!==ex.location&&['city','fortress','village'].includes(p.type)).sort((a,b)=>(b.type==='city')-(a.type==='city')||a.id.localeCompare(b.id));return c[0]?.id??null;`));
+      const dest = note(dev + ' atlas dest', R.city);
       await step(dev + ' atlas route card', () => x(`if(window.IronNav)window.IronNav.go('Map');await until(()=>globalThis.__ioAtlasMap,160);await sleep(4000);$q('#qaDismiss')?.remove();const inst=await A();inst.focusPlace(${JSON.stringify(dest)});await until(()=>$q('.ioKitSheet .ioInspect'));await sleep(2000);return {title:$q('.ioSheetCard h3')?.textContent,route:$q('.ioRouteStatus')?.innerText?.slice(0,120)??null};`));
       await snap('1-atlas-route', dev);
       await step(dev + ' travel', () => x(`$q('.ioSheetX')?.click();const r=await api('/personal-travel',{destination:${JSON.stringify(dest)}});window.dispatchEvent(new CustomEvent('io:travel-changed'));await sleep(2500);return (await api('/exploration')).journey?{to:(await api('/exploration')).journey.to??null}:r;`));
@@ -71,16 +76,6 @@ async function run(label, root, flags) {
       await step(dev + ' iso-town', () => x(`window.__qaHour=10;if(window.IronNav)window.IronNav.go('Daily life');await until(()=>active('town')||active('interior'),160);await sleep(4000);await refresh();
         $q('.ioTownStage')?.scrollIntoView();window.scrollBy(0,-90);await sleep(1200);return {people:$a('.ioTownList button').length,place:$q('.ioTownHead h3')?.textContent};`, 180000));
       await snap('4-iso-town', dev);
-      // 3. tactical commander card (knight look: mail hauberk + great helm)
-      await home();
-      await step(dev + ' tactical', () => x(`if(window.IronNav)window.IronNav.go('Military');await sleep(800);await until(()=>$a('button').find(b=>b.textContent==='Field battle…'));click('Field battle…');
-        await until(()=>$q('.tbRoot')||$a('.ioKitSheet .ioBtn.primary').find(b=>b.textContent==='Give battle'));
-        if(!$q('.tbRoot')){$a('.ioKitSheet .ioBtn.primary').find(b=>b.textContent==='Give battle').click();(await until(()=>$a('.ioKitSheet .ioBtn').find(b=>b.textContent==='Attack'))).click();}
-        await until(()=>globalThis.__ioBattleScene?.sys?.isActive());await sleep(2500);
-        const B=globalThis.__ioBattle,v=B.view,c=v.units.find(u=>u.side===v.side&&u.commander);if(c)B.select(c.id);await sleep(1200);
-        const s2=globalThis.__ioBattleScene,cam=s2.cameras.main;if(c){cam.setZoom(1.6);cam.centerOn(c.x*48+24,c.y*48+24);}await sleep(1200);$q('.tbCmd')?.scrollIntoView();await sleep(500);
-        const cv=$q('.tbPortrait');return {cmd:!!c,card:cv?{w:cv.width,h:cv.height}:null};`, 180000));
-      await snap('5-tactical', dev);
       // 4. wardrobe (Health & gear)
       await home();
       await step(dev + ' wardrobe', () => x(`if(window.IronNav)window.IronNav.go('Health & gear');await until(()=>$q('.ioWardrobeHost canvas, .ioWardrobe canvas'),120);await sleep(2500);$q('.ioWardrobeHost')?.scrollIntoView();await sleep(600);
@@ -91,14 +86,29 @@ async function run(label, root, flags) {
         await step(dev + ' to library', () => api(`await api('/personal-travel',{destination:${JSON.stringify(R.lib)}});return true;`)); note(dev + ' library advances', await arrive());
         await home();
         await step(dev + ' library town', () => x(`window.__qaHour=10;if(window.IronNav)window.IronNav.go('Daily life');await until(()=>active('town')||active('interior'),160);await sleep(3500);return {place:$q('.ioTownHead h3')?.textContent,kinds:[...new Set($a('.ioTownList button').map(b=>b.dataset.kind))]};`, 120000));
+        await step(dev + ' library step out', () => x(`const b=$a('.ioTownPanel button, .ioTownList button, .ioTownReturn button').find(b=>/^(Step back out|Leave|Return to)/.test(b.textContent));if(!b)return {noExit:true};const t=b.textContent;b.click();await until(()=>active('town'),160);await sleep(2500);return {clicked:t,place:$q('.ioTownHead h3')?.textContent};`, 120000));
         await step(dev + ' library forced failure', () => x(`globalThis.__ioPhaserGame.scene.getScene('interior').create=function(){throw new Error('forced')};const b=$a('.ioTownList button[data-kind=library]')[0];if(!b)return {missing:true};b.click();await sleep(400);
           const go=$a('.ioTownPanel button').find(x=>/^Go into/.test(x.textContent));if(!go)return {noGo:true};go.click();await sleep(8000);$q('.ioTownStage')?.scrollIntoView({block:'center'});await sleep(500);
           return {h:$q('.ioTownHead h3')?.textContent,persistent:$a('.ioTownReturn button').map(b=>b.textContent),card:$a('.ioTownBlank button').map(b=>b.textContent)};`, 120000));
         await snap('7-library-failure', dev);
         await step(dev + ' return to the streets', () => x(`const b=$q('.ioTownBlank .ioTownCardReturn')??$q('.ioTownReturn button');if(!b)return {noButton:true};const t=b.textContent;b.click();for(let i=0;i<60&&!active('town');i++)await sleep(200);await sleep(2000);
-          const v=await api('/settlement?place='+encodeURIComponent(${JSON.stringify(R.lib)}));return {clicked:t,town:active('town'),interior:active('interior'),venue:v.viewer?.venue??null,placeId:v.place?.id,venueEqualsPlace:(v.viewer?.venue??null)===v.place?.id,present:v.viewer?.present};`, 120000));
+          const e=await api('/exploration'),v=await api('/settlement?place='+encodeURIComponent(e.location));return {clicked:t,town:active('town'),interior:active('interior'),venue:v.viewer?.venue??null,placeId:v.place?.id,venueEqualsPlace:(v.viewer?.venue??null)===v.place?.id,present:v.viewer?.present};`, 120000));
         await snap('8-after-return', dev);
       }
+    }
+    await stageArmy(); note('army staged', true);
+    for (const dev of ['desktop', 'phone']) {
+      await vp(dev);
+      // 3. tactical commander card (knight look: mail hauberk + great helm)
+      await home(); await x(`$q('.tbRoot')?.remove?.();`).catch(() => {});
+      await step(dev + ' tactical', () => x(`if(window.IronNav)window.IronNav.go('Military');await sleep(800);await until(()=>$a('button').find(b=>b.textContent==='Field battle…'));click('Field battle…');
+        await until(()=>$q('.tbRoot')||$a('.ioKitSheet .ioBtn.primary').find(b=>b.textContent==='Give battle'));
+        if(!$q('.tbRoot')){$a('.ioKitSheet .ioBtn.primary').find(b=>b.textContent==='Give battle').click();(await until(()=>$a('.ioKitSheet .ioBtn').find(b=>b.textContent==='Attack'))).click();}
+        await until(()=>globalThis.__ioBattleScene?.sys?.isActive());await sleep(2500);
+        const B=globalThis.__ioBattle,v=B.view,c=v.units.find(u=>u.side===v.side&&u.commander);if(c)B.select(c.id);await sleep(1200);
+        const s2=globalThis.__ioBattleScene,cam=s2.cameras.main;if(c){cam.setZoom(1.6);cam.centerOn(c.x*48+24,c.y*48+24);}await sleep(1200);$q('.tbCmd')?.scrollIntoView();await sleep(500);
+        const cv=$q('.tbPortrait');return {cmd:!!c,card:cv?{w:cv.width,h:cv.height}:null};`, 180000));
+      await snap('5-tactical', dev);
     }
   } catch (e) { note('error', String(e.message ?? e)); }
   R.console = h.log.slice(0, 40); R.stderr = (await h.close()).slice(-800);
