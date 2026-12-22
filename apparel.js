@@ -9,6 +9,7 @@ import {transferGold} from './integration.js';
 export const SLOTS = ['head', 'torso', 'shoulders', 'arms', 'hands', 'legs', 'feet', 'cloak', 'main', 'off', 'accessory', 'mount'];
 export const SLOT_LABEL = {head: 'Head', torso: 'Body', shoulders: 'Shoulders', arms: 'Arms', hands: 'Hands', legs: 'Legs', feet: 'Feet', cloak: 'Cloak or surcoat', main: 'Main hand', off: 'Off hand', accessory: 'Accessory', mount: 'Mount'};
 // look: the renderer's part id and material; heraldic items carry the wearer's arms.
+// attack: added to the bearer's blows in personal combat only (tactical/party-combat.js); provisional balance.
 export const WARDROBE = {
   linen_coif: {slot: 'head', name: 'Linen coif', protection: 1, weight: .2, price: 4, look: {part: 'coif', mat: 'linen'}},
   kettle_hat: {slot: 'head', name: 'Kettle hat', protection: 4, weight: 2, price: 30, look: {part: 'kettle', mat: 'iron'}},
@@ -30,10 +31,10 @@ export const WARDROBE = {
   riding_boots: {slot: 'feet', name: 'Riding boots', protection: 1, weight: 1, price: 14, look: {part: 'boot', mat: 'leather'}},
   travel_cloak: {slot: 'cloak', name: 'Travelling cloak', protection: 1, weight: 1.5, price: 10, look: {part: 'cloak', mat: 'wool'}},
   heraldic_surcoat: {slot: 'cloak', name: 'Heraldic surcoat', protection: 0, weight: .7, price: 16, look: {part: 'surcoat', mat: 'linen'}, heraldic: true},
-  arming_sword: {slot: 'main', name: 'Arming sword', protection: 0, weight: 1.2, price: 40, hands: 1, look: {part: 'sword', mat: 'steel'}, weapon: 'sword'},
-  bearded_axe: {slot: 'main', name: 'Bearded axe', protection: 0, weight: 1.6, price: 28, hands: 1, look: {part: 'axe', mat: 'iron'}, weapon: 'axe'},
-  war_spear: {slot: 'main', name: 'War spear', protection: 0, weight: 2, price: 18, hands: 1, look: {part: 'spear', mat: 'ash'}, weapon: 'spear'},
-  pollaxe: {slot: 'main', name: 'Pollaxe', protection: 0, weight: 3, price: 70, hands: 2, look: {part: 'pollaxe', mat: 'steel'}, weapon: 'axe'},
+  arming_sword: {slot: 'main', name: 'Arming sword', protection: 0, attack: 5, weight: 1.2, price: 40, hands: 1, look: {part: 'sword', mat: 'steel'}, weapon: 'sword'},
+  bearded_axe: {slot: 'main', name: 'Bearded axe', protection: 0, attack: 6, weight: 1.6, price: 28, hands: 1, look: {part: 'axe', mat: 'iron'}, weapon: 'axe'},
+  war_spear: {slot: 'main', name: 'War spear', protection: 0, attack: 4, weight: 2, price: 18, hands: 1, look: {part: 'spear', mat: 'ash'}, weapon: 'spear'},
+  pollaxe: {slot: 'main', name: 'Pollaxe', protection: 0, attack: 9, weight: 3, price: 70, hands: 2, look: {part: 'pollaxe', mat: 'steel'}, weapon: 'axe'},
   round_shield: {slot: 'off', name: 'Round shield', protection: 3, weight: 4.5, price: 25, look: {part: 'round', mat: 'wood'}, heraldic: true, shield: true},
   heater_shield: {slot: 'off', name: 'Heater shield', protection: 4, weight: 3.5, price: 35, look: {part: 'heater', mat: 'wood'}, heraldic: true, shield: true},
   belt_pouch: {slot: 'accessory', name: 'Belt and pouch', protection: 0, weight: .3, price: 3, look: {part: 'belt', mat: 'leather'}},

@@ -1,11 +1,12 @@
 // Friendly bouts: the recovered party combat engine reached through a real road encounter.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {seedWorld} from '../world.js';
 import {initializeStrategy} from '../strategy.js';
 import {initializeGeography} from '../geography.js';
-import {explorationMap, resolveEncounter} from '../exploration.js';
+import {explorationMap, resolveEncounter, personalTravel, explorationTick} from '../exploration.js';
 import {personalCombat, boutView, BOUT_ACTIONS} from '../personal-combat.js';
 import {startServer} from './support/isolated-server.mjs';
 
@@ -15,6 +16,7 @@ function setup({companion = false} = {}) {
   const [a, foe, friend] = Object.values(w.actors).filter(x => x.alive && x.age >= 25 && x.kind === 'npc' && x.regionId === 'region-5');
   a.kind = 'player'; for (const x of [a, foe, friend]) x.health = 100;
   explorationMap(w, a.id);
+  for (const r of Object.values(w.regions)) r.weather = {...r.weather, season: 'summer', condition: 'clear', travel: 100};
   w.exploration.encounters[a.id] = {day: w.day, place: w.exploration.locations[a.id], contact: foe.id, name: foe.name, kind: 'roadside pilgrim'};
   if (companion) (w.battleCommand ??= {officers: {}}).officers = {[friend.id]: {officer: friend.id, lord: a.id, status: 'active'}};
   return {w, a, foe, friend};
@@ -62,11 +64,43 @@ test('minors, provisional ages, players, hidden heirs, captives and the badly hu
     minor: ({foe}) => { foe.age = 17; }, provisional: ({foe}) => { foe.provisionalAge = true; }, player: ({foe}) => { foe.accountId = 'x'; },
     hidden: ({w, foe}) => { w.protectedHeirs = {h: {heir: foe.id, parent: 'p', guardian: 'g', status: 'protected'}}; },
     captive: ({w, foe}) => { (w.warLedger ??= {}).captives = {[foe.id]: {}}; }, hurt: ({foe}) => { foe.health = 49; },
-    selfHurt: ({a}) => { a.health = 49; }, selfMinor: ({a}) => { a.age = 17; }, gone: ({foe}) => { foe.regionId = 'region-0'; }};
+    selfHurt: ({a}) => { a.health = 49; }, selfMinor: ({a}) => { a.age = 17; }, gone: ({foe}) => { foe.regionId = 'region-0'; },
+    unwilling: ({a, foe}) => { foe.relationships = {[a.id]: {trust: 10}}; foe.trust = {}; foe.travelContacts = {}; }};
   for (const [name, change] of Object.entries(cases)) {
     const s = setup(); change(s);
     assert.equal(boutView(s.w, s.a.id).available, false, name);
     assert.throws(() => personalCombat(s.w, s.a.id, {action: 'start'}, SECRET), undefined, name);
+  }
+});
+
+test('weapons and armour change the fight; a broken or carried weapon does not', () => {
+  const dealt = (type, armour, {durability = 100, worn = true} = {}) => {
+    const {w, a, foe} = setup();
+    a.items = type ? {i: {id: 'i', type, durability}} : {}; a.equipment = type && worn ? {main: 'i'} : {};
+    foe.items = {t: {id: 't', type: 'coat_of_plates', durability: 100}}; foe.equipment = armour ? {torso: 't'} : {};
+    personalCombat(w, a.id, {action: 'start'}, SECRET);
+    const e = w.personalBouts[a.id].encounter; e.fighters[1].stamina = 0; // the opponent cannot block: only the blow differs
+    return 100 - personalCombat(w, a.id, {action: 'attack'}, SECRET).fighters[1].hp;
+  };
+  const [bare, spear, sword, pollaxe] = [null, 'war_spear', 'arming_sword', 'pollaxe'].map(t => dealt(t));
+  assert.ok(bare < spear && spear <= sword && sword < pollaxe, [bare, spear, sword, pollaxe].join());
+  assert.ok(dealt('pollaxe', true) < pollaxe, 'armour softens the same blow');
+  assert.equal(dealt('pollaxe', false, {durability: 0}), bare); assert.equal(dealt('pollaxe', false, {worn: false}), bare);
+});
+
+test('wounds are temporary, equipment and soldiers are untouched, and the journey resumes', () => {
+  for (const action of ['attack', 'heavy', 'block', 'parry', 'dodge', 'recover', 'surrender']) {
+    const {w, a, foe} = setup(); a.food = 500; a.gold = 500; a.soldiers = 6; a.army = {levy: 6};
+    a.items = {i: {id: 'i', type: 'arming_sword', durability: 60}}; a.equipment = {main: 'i'};
+    const kept = () => JSON.stringify([a.items, a.equipment, a.army, a.soldiers, a.gold, a.food, a.skill, a.renown, a.insight, a.trust, foe.gold, foe.items, foe.trust, foe.relationships]), before = kept();
+    personalCombat(w, a.id, {action: 'start'}, SECRET); assert.equal(fight(w, a.id, action).status, 'resolved', action);
+    assert.equal(kept(), before, action);
+    for (const x of [a, foe]) { assert.ok(x.alive && x.health >= 88, action); assert.ok((x.injuries ?? []).every(i => i.severity <= 12)); }
+    resolveEncounter(w, a.id, 'continue');
+    const to = Object.values(w.geography.places).find(p => p.region === 'region-0' && p.type === 'city');
+    assert.equal(personalTravel(w, a.id, to.id).destination, to.id, action);
+    for (let i = 0; i < 40 && w.exploration.journeys[a.id]; i++) { w.day++; explorationTick(w, SECRET); }
+    assert.equal(w.exploration.locations[a.id], to.id); assert.equal(a.soldiers, 6);
   }
 });
 
@@ -86,12 +120,29 @@ test('the settlement page offers every action the server accepts', () => {
   for (const a of BOUT_ACTIONS) assert.match(ui, new RegExp(a + ": '"));
 });
 
-test('real server route: refused without an encounter, on a temporary world', async () => {
-  const srv = await startServer({RUN_CLOCK: 'no'});
+test('real server: the settlement page is offered the bout, plays it to the end and travels on', async () => {
+  let srv = await startServer({RUN_CLOCK: 'no'});
   try {
-    const token = await srv.join('Bout Tester', 'region-1');
-    const r = await srv.call('/personal-combat', {token, body: {action: 'start'}});
-    assert.notEqual(r.status, 200); assert.match(JSON.stringify(r.data), /Nobody has stopped you/);
-    assert.equal((await srv.call('/exploration', {token})).data.bout, null);
+    const token = await srv.join('Bout Tester', 'region-1'), file = join(srv.dir, 'world.json');
+    const none = await srv.call('/personal-combat', {token, body: {action: 'start'}});
+    assert.notEqual(none.status, 200); assert.match(JSON.stringify(none.data), /Nobody has stopped you/);
+    const at = (await srv.call('/exploration', {token})).data, place = at.town ?? at.places.find(p => ['city', 'village'].includes(p.type)).id;
+    await srv.stop({keep: true});
+    const w = JSON.parse(readFileSync(file, 'utf8')), a = Object.values(w.actors).find(x => x.name === 'Bout Tester');
+    const foe = Object.values(w.actors).find(x => x.alive && x.kind === 'npc' && !x.accountId && x.age >= 25 && !x.provisionalAge && x.regionId === a.regionId);
+    w.exploration = {...w.exploration, journeys: {}, locations: {...w.exploration?.locations, [a.id]: place}, encounters: {[a.id]: {day: w.day, place, contact: foe.id, name: foe.name, kind: 'roadside pilgrim'}}};
+    writeFileSync(file, JSON.stringify(w));
+    srv = await startServer({RUN_CLOCK: 'no'}, {dir: srv.dir});
+    const seen = async () => { const r = await srv.call('/settlement?place=' + encodeURIComponent(place), {token}); assert.equal(r.status, 200, place + JSON.stringify(r.data).slice(0, 200)); return r.data.exploration.bout; };
+    assert.equal((await seen()).available, true, 'the page receives the offer');
+    assert.equal((await srv.call('/personal-combat', {token, body: {action: 'start'}})).status, 200);
+    let bout = await seen(); assert.equal(bout.status, 'active'); assert.ok(!JSON.stringify(bout).includes('seed'));
+    for (let i = 0; i < 25 && bout.status === 'active'; i++) bout = (await srv.call('/personal-combat', {token, body: {action: 'attack'}})).data.result;
+    assert.equal(bout.status, 'resolved'); assert.equal((await seen()).result, bout.result);
+    assert.equal((await srv.call('/road-encounter', {token, body: {choice: 'continue'}})).status, 200);
+    const ex = (await srv.call('/exploration', {token})).data; assert.equal(ex.encounter, null); assert.equal(ex.bout, null);
+    const to = [...ex.places, ...ex.neighborPlaces].find(p => ['city', 'village'].includes(p.type) && p.id !== ex.location && p.id !== ex.town).id;
+    assert.equal((await srv.call('/personal-travel', {token, body: {destination: to}})).status, 200);
+    assert.equal((await srv.call('/exploration', {token})).data.journey.destination, to);
   } finally { await srv.stop(); }
 });

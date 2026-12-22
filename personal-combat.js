@@ -6,22 +6,24 @@ import {inTacticalBattle} from './tactical/encounter.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {isAutonomousNpc, isMinor} from './society-common.js';
 import {displayName} from './npc-identity.js';
-import {rememberMeeting} from './social-memory.js';
+import {socialTrust} from './social-memory.js';
 import {spendTurn} from './integration.js';
 import {draw} from './variation.js';
 
 export const BOUT_ACTIONS = Object.freeze(ACTIONS.filter(a => a !== 'retreat'));
-const MIN_HEALTH = 50;
+const MIN_HEALTH = 50, MIN_TRUST = 40; // an NPC who distrusts the player declines
 
 const meeting = (w, id) => w.exploration?.encounters?.[id] ?? null;
 const fit = (w, x) => !!x?.alive && !isMinor(w, x) && (x.health ?? 100) >= MIN_HEALTH && !w.travel?.[x.id] &&
   !w.exploration?.journeys?.[x.id] && !w.warLedger?.captives?.[x.id] && !inTacticalBattle(w, x.id);
 const fitNpc = (w, id, x) => isAutonomousNpc(x) && fit(w, x) && x.regionId === w.actors[id].regionId && !hiddenHeirs(w, id).has(x.id);
 
+const willing = (w, id, x) => fitNpc(w, id, x) && socialTrust(x, id) >= MIN_TRUST;
+
 // Sworn officers travelling in the same kingdom: the companions the game already recognises.
 const companionsOf = (w, id) => Object.values(w.battleCommand?.officers ?? {}).filter(o => o.lord === id && o.status === 'active')
-  .map(o => w.actors[o.officer]).filter(x => x && fitNpc(w, id, x) && x.id !== meeting(w, id)?.contact).sort((a, b) => a.id.localeCompare(b.id));
-const secondFor = (w, id, taken) => Object.values(w.actors).filter(x => fitNpc(w, id, x) && !taken.includes(x.id) &&
+  .map(o => w.actors[o.officer]).filter(x => x && willing(w, id, x) && x.id !== meeting(w, id)?.contact).sort((a, b) => a.id.localeCompare(b.id));
+const secondFor = (w, id, taken) => Object.values(w.actors).filter(x => willing(w, id, x) && !taken.includes(x.id) &&
   w.battleCommand?.officers?.[x.id]?.lord !== id).sort((a, b) => a.id.localeCompare(b.id))[0] ?? null;
 
 // A bout belongs to one meeting on one day. Moving on, listening or a new day ends it with nothing further owed.
@@ -36,6 +38,7 @@ function blockedBy(w, id) {
   if (current(w, id)) return 'You have already crossed blades with this traveller';
   if (!fit(w, a)) return (a?.health ?? 100) < MIN_HEALTH ? 'You are too badly hurt to spar' : 'You cannot spar now';
   if (!fitNpc(w, id, w.actors[m.contact])) return 'They are not able to spar';
+  if (!willing(w, id, w.actors[m.contact])) return 'They do not trust you enough to cross blades with you';
   return null;
 }
 
@@ -46,7 +49,7 @@ export function boutView(w, id) {
   const e = b.encounter;
   return {status: e.status, round: e.round, actions: e.status === 'active' ? BOUT_ACTIONS : [],
     result: e.status === 'active' ? null : e.winnerSide === null ? 'draw' : e.winnerSide === 0 ? 'won' : 'lost',
-    fighters: e.fighters.map(f => ({id: f.id, name: f.name, you: f.id === id, side: f.side, hp: f.hp, stamina: f.stamina, weapon: f.weapon, status: f.status})),
+    fighters: e.fighters.map(f => ({id: f.id, name: f.name, you: f.id === id, side: f.side, hp: f.hp, stamina: f.stamina, weapon: f.weapon, protection: f.protection, status: f.status})),
     events: e.log.at(-1)?.events ?? []};
 }
 
@@ -80,7 +83,6 @@ export function personalCombat(w, id, body, secret) {
         resolveCombatRound(w, e);
       }
     } finally { e.seed = ''; }
-    if (e.status === 'resolved') rememberMeeting(w, id, bout.contact, 'friendly bout');
   }
   return boutView(w, id);
 }

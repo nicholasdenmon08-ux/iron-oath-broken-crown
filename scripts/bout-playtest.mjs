@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+// Friendly bout playthrough in headless Chrome, desktop then phone, on an isolated server with a temporary world.
+// The meeting, a sworn officer and equipment are placed in that temporary world as fixtures; everything after that is
+// done with the page's own buttons: two against two, every action, the result, moving on, and setting out again.
+//   scripts/heavy.sh node scripts/bout-playtest.mjs --out DIR
+import {mkdirSync, writeFileSync} from 'node:fs';
+import {join, resolve} from 'node:path';
+import {startHarness, joinAsNewPlayer, sleep} from './lib/browser-harness.mjs';
+
+const at = process.argv.indexOf('--out'), out = resolve(at > 0 ? process.argv[at + 1] : 'bout-playtest');
+mkdirSync(out, {recursive: true});
+const report = {}, root = new URL('..', import.meta.url).pathname;
+let failed = false;
+await Promise.all([['desktop', 1280, 800], ['phone', 390, 844]].map(async ([name, width, height]) => {
+  const h = await startHarness({root, width, height}), r = report[name] = {steps: []};
+  try {
+    await joinAsNewPlayer(h, 'Bout Tester');
+    await h.restart(w => {
+      const a = Object.values(w.actors).find(x => x.name === 'Bout Tester'), g = w.geography.places;
+      const [foe, friend] = Object.values(w.actors).filter(x => x.alive && x.kind === 'npc' && !x.accountId && x.age >= 25 && !x.provisionalAge && x.regionId === a.regionId && !w.exploration?.journeys?.[x.id]);
+      const place = w.exploration?.locations?.[a.id] ?? Object.values(g).find(p => p.region === a.regionId && p.type === 'city').id;
+      w.exploration ??= {}; for (const k of ['journeys', 'locations', 'encounters']) w.exploration[k] ??= {};
+      w.exploration.locations[a.id] = place; delete w.exploration.journeys[a.id];
+      w.exploration.encounters[a.id] = {day: w.day, place, contact: foe.id, name: foe.name, kind: 'roadside pilgrim'};
+      w.battleCommand ??= {plans: {}, officers: {}, offers: {}};
+      w.battleCommand.officers[friend.id] = {lord: a.id, officer: friend.id, status: 'active', day: w.day};
+      a.items = {...a.items, bs: {id: 'bs', type: 'arming_sword', durability: 100, quality: 50, history: []}, bh: {id: 'bh', type: 'mail_hauberk', durability: 100, quality: 50, history: []}};
+      a.equipment = {...a.equipment, main: 'bs', torso: 'bh'}; a.food = 200;
+    });
+    await h.send('Page.navigate', {url: h.base + '/'}); await sleep(1500);
+    await h.run(`for(let i=0;i<120&&!window.IronNav?.go('Daily life');i++)await sleep(250);for(let i=0;i<80&&!$q('.ioTownEncounter');i++)await sleep(250);if(!$q('.ioTownEncounter'))throw Error('no encounter card');`);
+    const look = async step => {
+      const s = await h.run(`let b;for(let i=0;i<60&&!(b=$q('.ioTownEncounter button')?.closest('.ioTownEncounter'));i++)await sleep(250);b?.scrollIntoView({block:'start'});window.scrollBy(0,-70);await sleep(300);if(!b)return null;
+        const btn=$a('.ioTownEncounter button').map(x=>{const r=x.getBoundingClientRect();return {t:x.textContent,h:Math.round(r.height),l:Math.round(r.left),r:Math.round(r.right)}});
+        return {title:b.querySelector('h5')?.textContent??null,buttons:btn.map(x=>x.t),small:btn.filter(x=>x.h<40).map(x=>x.t+' '+x.h),offscreen:btn.filter(x=>x.l<0||x.r>innerWidth).map(x=>x.t),
+          bars:$a('.ioTownEncounter progress').length,overflow:document.documentElement.scrollWidth>innerWidth+1,text:b.innerText.slice(0,900)};`);
+      r.steps.push({step, ...s}); await h.shot(join(out, `${name}-${step}.png`)); return s;
+    };
+    // Click by label, then wait until the card has been redrawn from the server's answer.
+    const click = (label, last = false) => h.run(`const last=${last};const f=()=>$a('.ioTownEncounter button').find(x=>x.textContent.startsWith(${JSON.stringify(label)})&&!x.disabled);for(let i=0;i<80&&!f();i++)await sleep(250);
+      const b=f();if(!b)throw Error('no button: '+${JSON.stringify(label)}+' in '+$q('.ioTownEncounter')?.innerText);const was=$q('.ioTownEncounter')?.innerText;b.click();for(let i=0;i<160;i++){const now=$q('.ioTownEncounter');if(now?now.innerText!==was&&!now.querySelector('[aria-busy=true]'):last)break;await sleep(250);}await sleep(400);return true;`);
+    await look('1-offer');
+    await click('Spar two against two'); const start = await look('2-start');
+    for (const a of ['Strike', 'Heavy strike', 'Block', 'Parry', 'Dodge', 'Catch your breath']) {
+      const s = await h.run(`for(let i=0;i<60&&!$q('.ioTownEncounter button');i++)await sleep(250);return $a('.ioTownEncounter button').map(x=>x.textContent)`);
+      if (!s.some(t => t.startsWith(a))) break;
+      await click(a); r.used = [...(r.used ?? []), a];
+    }
+    await look('3-midway');
+    if (await h.run(`return $a('.ioTownEncounter button').some(x=>x.textContent==='Yield')`)) { await click('Yield'); r.used.push('Yield'); }
+    const end = await look('4-result');
+    await click('Part as friends', true); await sleep(1500);
+    r.gone = await h.run(`return !$q('.ioTownEncounter')`);
+    r.travel = await h.run(`const ex=await api('/exploration');const p=[...ex.places,...ex.neighborPlaces].find(p=>['city','village'].includes(p.type)&&p.id!==ex.location&&p.id!==ex.town);await api('/personal-travel',{destination:p.id});const e2=await api('/exploration');return {to:p.id,journey:e2.journey?.destination??null,location:e2.location,encounter:e2.encounter,bout:e2.bout};`);
+    r.pageErrors = h.log;
+    const all = r.steps;
+    r.ok = start.bars === 8 && /The bout is over/.test(end.title ?? '') && r.used.length === 7 && r.gone && (r.travel.journey === r.travel.to || r.travel.location === r.travel.to)
+      && all.every(s => !s.small.length && !s.offscreen.length && !s.overflow) && !h.log.some(l => l.startsWith('exception'));
+  } catch (e) { r.ok = false; r.error = String(e.message).slice(0, 600); r.pageErrors = h.log; await h.shot(join(out, `${name}-error.png`)).catch(() => {}); }
+  failed ||= !r.ok; await h.close();
+}));
+writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 1));
+for (const [k, r] of Object.entries(report)) console.log(k, JSON.stringify({ok: r.ok, error: r.error, used: r.used, gone: r.gone, travel: r.travel, pageErrors: r.pageErrors, steps: r.steps.map(s => ({step: s.step, title: s.title, small: s.small, offscreen: s.offscreen, overflow: s.overflow, bars: s.bars}))}));
+process.exit(failed ? 1 : 0);

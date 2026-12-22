@@ -294,7 +294,7 @@ async function createInstance(host, ctx) {
       };
       box.append(listen);
       if (ex.bout) boutControls(box, ex.bout, enc);
-      const moveOn = actionButton(box, 'Excuse yourself and move on', () => api('/road-encounter', {choice: 'continue'}));
+      const moveOn = actionButton(box, ex.bout?.status === 'resolved' ? 'Part as friends and continue your journey' : 'Excuse yourself and move on', () => api('/road-encounter', {choice: 'continue'}));
       head.append(box);
     } else if (talk) head.append(conversationCard());
     const hosp = view.hospitality;
@@ -497,15 +497,19 @@ async function createInstance(host, ctx) {
       for (const c of bout.companions) actionButton(box, 'Spar two against two, with ' + c.name, send({action: 'start', companion: c.id}));
       return;
     }
-    const list = el('ul', {className: 'ioBout'});
-    for (const f of bout.fighters) list.append(el('li', {textContent: (f.you ? 'You' : f.name) + (f.side === 0 ? '' : ' (opponent)') + ': health ' + f.hp + ', stamina ' + f.stamina + (f.status === 'fighting' ? '' : ', ' + f.status)}));
+    const list = el('div', {className: 'ioBout'}), STATE = {down: 'down', surrendered: 'yielded', retreated: 'withdrew'};
+    const bar = (label, value, colour) => { const p = el('progress', {max: 100, value}); p.style.cssText = 'flex:1;min-width:0;height:14px;accent-color:' + colour; p.setAttribute('aria-label', label); const row = el('div', {}, el('span', {textContent: label + ' ' + value}), p); row.style.cssText = 'display:flex;gap:8px;align-items:center'; row.firstChild.style.width = '6.5em'; return row; };
+    list.style.cssText = 'display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))';
+    for (const f of bout.fighters) list.append(el('div', {}, el('strong', {textContent: (f.you ? 'You' : f.name) + (f.you ? '' : f.side === 0 ? ' (with you)' : ' (opponent)') + (f.status === 'fighting' ? '' : ', ' + (STATE[f.status] ?? f.status))}),
+      el('div', {className: 'ioNote', textContent: f.weapon + ', armour ' + f.protection}), bar('Health', f.hp, '#a33b2e'), bar('Stamina', f.stamina, '#5c86a8')));
     box.append(el('h5', {textContent: bout.status === 'active' ? 'Friendly bout, round ' + (bout.round + 1) : 'The bout is over: ' + ({won: 'you won', lost: 'you lost', draw: 'neither side won'})[bout.result]}), list);
     const said = el('div', {role: 'status'}); for (const line of bout.events) said.append(el('p', {textContent: line})); box.append(said);
     const labels = {attack: 'Strike', heavy: 'Heavy strike', block: 'Block', parry: 'Parry', dodge: 'Dodge', recover: 'Catch your breath', surrender: 'Yield'};
     const foes = bout.fighters.filter(f => f.side === 1 && f.status === 'fighting');
+    const acts = el('div', {className: 'ioBoutActs'}); acts.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:8px 0'; box.append(acts);
     for (const a of bout.actions) {
-      if (['attack', 'heavy'].includes(a) && foes.length > 1) for (const f of foes) actionButton(box, labels[a] + ': ' + f.name, send({action: a, target: f.id}));
-      else actionButton(box, labels[a], send({action: a}));
+      if (['attack', 'heavy'].includes(a) && foes.length > 1) for (const f of foes) actionButton(acts, labels[a] + ': ' + f.name, send({action: a, target: f.id}));
+      else actionButton(acts, labels[a], send({action: a}));
     }
   }
   function actionButton(parent, label, run, {confirmText} = {}) {
