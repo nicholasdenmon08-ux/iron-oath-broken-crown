@@ -24,7 +24,8 @@ test('kill switch: every 2D knight route answers 404 (indistinguishable from no 
   const env = {IRON_OATH_APPROVED_KNIGHT_2D: '0', APPROVED_KNIGHT_2D_DIR: SPRITES};
   for (const url of ['/knight/2d/status.json', '/knight/2d/body.png', '/knight/2d/knight-sprites.json', '/knight/2d/sword.png']) { const r = res(); assert.equal(knight2dRoute({url, method: 'GET'}, r, {json, env}), true); assert.equal(r.code, 404, url); }
   assert.equal(knight2dRoute({url: '/state', method: 'GET'}, res(), {json, env: {}}), false);
-  assert.equal(knight2dRoute({url: '/gameplay-core/knight-core.js', method: 'GET'}, res(), {json, env: {}}), false, 'no 3D knight-core route in the RC');
+  assert.equal(knight2dRoute({url: '/gameplay-core/knight-core.js', method: 'GET'}, res(), {json, env}), false, 'killed: knight-core is not served');
+  const c = res(); assert.equal(knight2dRoute({url: '/gameplay-core/knight-core.js', method: 'GET'}, c, {json, env: {}}), true); assert.equal(c.code, 200);
   const p = res(); knight2dRoute({url: '/knight/2d/body.png', method: 'POST'}, p, {json, env: {}}); assert.equal(p.code, 405);
 });
 test('default ON but no sprite bytes (live today): status is 404, so clients keep the fallback and load nothing', () => {
@@ -64,7 +65,29 @@ test('never a knight on a civilian: only the guard/soldier role takes the knight
   assert.match(sc, /if \(knightPd\) env\.knightGuard = knightStrip;/);
 });
 test('minimal port: no 3D stack, Road View, hyper3d or slice code came with the 2D knight', () => {
-  for (const f of ['road-view.js', 'road-view-3d.js', 'road-view-ui.js', 'approved-knight.js', 'gameplay-core/knight-core.js', 'gameplay-core/terrain-look.js', 'gameplay-core/character-rig.js', 'dev/slice/hyper3d.json']) assert.equal(existsSync(new URL('../' + f, import.meta.url)), false, f);
-  const code = (read('approved-knight-2d.js') + read('gameplay-core/asset-records.js')).split('\n').filter(l => !l.trim().startsWith('//')).join('\n'); assert.doesNotMatch(code, /three|road-view|hyper3d|ROAD_VIEW_ASSETS|PROP_RECORDS|KNIGHT_RECORD\b/i);
+  for (const f of ['road-view.js', 'road-view-3d.js', 'road-view-ui.js', 'approved-knight.js', 'gameplay-core/terrain-look.js', 'gameplay-core/character-rig.js', 'dev/slice/hyper3d.json']) assert.equal(existsSync(new URL('../' + f, import.meta.url)), false, f);
+  const code = (read('approved-knight-2d.js') + read('gameplay-core/asset-records.js') + read('gameplay-core/knight-core.js') + read('knight-2d.js')).split('\n').filter(l => !l.trim().startsWith('//')).join('\n'); assert.doesNotMatch(code, /\bTHREE\b|from ['"][^'"]*(three|road-view|slice|hyper3d)|import\(['"][^'"]*(three|road-view|slice)|ROAD_VIEW_ASSETS|PROP_RECORDS|KNIGHT_RECORD\b/);
   assert.match(read('server.js'), /if\(knight2dRoute\(req,res,\{json\}\)\)return;/);
+});
+
+// knight-2d.js (ported for lane #54's figure-art.js) against a recording fake canvas
+import {DELMONT_ARMS, tabardPlan} from '../gameplay-core/knight-core.js';
+import {isKnightLook, paintArms2D, drawKnightSprite, armsKey} from '../knight-2d.js';
+const rec = () => { const log = [], h = {get: (_, k) => k === 'log' ? log : (...a) => { log.push([k, ...a.map(x => typeof x === 'object' ? '[o]' : x)]); }, set: (_, k, v) => { log.push(['=' + k, v]); return true; }}; return new Proxy({}, h); };
+const knight = {worn: {torso: {part: 'plates', mat: 'steel'}, head: {part: 'greathelm', mat: 'steel'}}, heraldry: DELMONT_ARMS, body: {}, identity: {}};
+const fakeKit = () => { const spec = {frame: [160, 280], cols: 6, rows: ['idle-front', 'idle-3q', 'idle-side', 'walk-front', 'walk-3q', 'walk-side'], footY: 266, walkFrames: 6}, sheets = {sword: {s: 1}}, cache = new Map();
+  for (const k of ['body', 'shield']) cache.set(k + '|' + armsKey(DELMONT_ARMS), {tinted: k}); return {spec, fw: 160, fh: 280, sheets, cache, boxes: {}}; };
+test('knight-2d: which looks are knights; Delmont arms and a refused cross', () => {
+  assert.equal(isKnightLook(knight), true); assert.equal(isKnightLook({worn: {torso: {part: 'hauberk', mat: 'mail'}, head: {part: 'kettle'}}}), true);
+  assert.equal(isKnightLook({worn: {torso: {part: 'hauberk', mat: 'mail'}}}), false); assert.equal(isKnightLook({worn: {torso: {part: 'tunic', mat: 'linen'}}}), false);
+  const p = tabardPlan(DELMONT_ARMS, 100, 200); assert.equal(p.fess.colour, '#23201d'); assert.equal(p.charge.kind, 'crescent');
+  const g = rec(); paintArms2D(g, DELMONT_ARMS, 100, 200); assert.ok(g.log.some(l => l[0] === '=fillStyle' && l[1] === '#e8e4d8'));
+  assert.equal(tabardPlan({house: 'x', colours: {field: '#fff', other: '#000'}, division: 'cross', charge: 'none'}, 100, 200).neutral, true);
+});
+test('knight-2d (rc-58): the test-only sword and shield sheets never draw on the player path, even when equipped', () => {
+  const kit = fakeKit(), both = {...knight, worn: {...knight.worn, main: {part: 'sword', mat: 'steel'}, off: {part: 'heater', mat: 'wood', heraldic: true}}};
+  const draws = (look, o) => { const c = rec(); const r = drawKnightSprite(c, kit, look, {anim: 'idle', x: 50, y: 100, ...o}); return {r, n: c.log.filter(l => l[0] === 'drawImage').length}; };
+  assert.deepEqual(draws(both).r, {row: 1, col: 0, shield: false, weapon: false}); assert.equal(draws(both).n, 1, 'body only');
+  assert.equal(draws(both, {equip: true}).n, 1, 'equip alone does not unlock test-only art');
+  assert.equal(draws(both, {allowTestOnlyProps: true}).n, 3, 'only an explicit test/dev opt-in draws them');
 });

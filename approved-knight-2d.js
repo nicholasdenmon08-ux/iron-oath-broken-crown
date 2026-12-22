@@ -8,6 +8,7 @@
 // matching its pinned record (gameplay-core/asset-records.js) is never served; the client then draws Gravity's
 // portrait/crest fallback (paperdoll.js), never a placeholder knight and never a stick figure. Heraldry is NOT in the sheets.
 //   GET /knight/2d/status.json | /knight/2d/knight-sprites.json | /knight/2d/<layer>.png
+//   GET /gameplay-core/knight-core.js (the arms painter imported by knight-2d.js; served only while the flag is on)
 // Serving sword.png/shield.png is NOT drawing them: paperdoll.js keeps the test-only props off (allowTestOnlyProps=false).
 import {existsSync, readFileSync} from 'node:fs';
 import {isAbsolute, resolve, sep} from 'node:path';
@@ -37,8 +38,10 @@ export const knight2dReady = (env = process.env, o) => !!knight2dAsset('knight-s
 // true when the request was answered
 export function knight2dRoute(req, res, {json, env = process.env}) {
   const path = (req.url ?? '').split('?')[0], status = path === '/knight/2d/status.json', m = /^\/knight\/2d\/([a-z-]+\.(?:png|json))$/.exec(path);
-  if (!m && !status) return false;
+  const core = path === '/gameplay-core/knight-core.js';
+  if (!m && !status && !(core && knight2dEnabled(env))) return false;
   if (req.method !== 'GET') { json(res, 405, {error: 'Method not allowed'}); return true; }
+  if (core) { res.writeHead(200, {'Content-Type': 'text/javascript; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache'}); res.end(readFileSync(new URL('./gameplay-core/knight-core.js', import.meta.url))); return true; }
   if (!knight2dEnabled(env)) { json(res, 404, {error: 'Not found'}); return true; } // killed: indistinguishable from no route
   // status says enabled only when every pinned file is servable, so a client never starts loading a kit that cannot load
   if (status) { if (!knight2dReady(env)) { json(res, 404, {error: 'Not found'}); return true; } json(res, 200, {enabled: true, ok: true}); return true; }
