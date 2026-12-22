@@ -16,5 +16,7 @@ Contact sheet (private local scratch): `scratch/eq-renders-cc0/cc0-equipment-con
 | `ornate_medieval_mace` | `mace_ref` | CC0 1.0 (Poly Haven) | `e79fb8f805fd` | `db9ff1d57e51` | `104 KB` | Fluted gothic steel mace; sharp studio readability |
 | `ornate_war_hammer` | `warhammer_ref` | CC0 1.0 (Poly Haven) | `041d46492319` | `96088632da76` | `102 KB` | Gilded hammer/beak head + iron langets |
 | `wooden_handle_saber` | `saber_ref` | CC0 1.0 (Poly Haven) | `33456f9b2984` | `69194adee4b3` | `94 KB` | Clean curved steel blade & wood grip |
+| `wooden_axe_02` | `bearded_axe_alt2` | CC0 1.0 (Poly Haven) | `local-candidates/` | *(see `report.json`)* | `90 KB` | `2,218` polys; clean curved ash haft & forged blade |
+| `wooden_axe_03` | `pollaxe_or_bearded_axe` | CC0 1.0 (Poly Haven) | `local-candidates/` | *(see `report.json`)* | `90 KB` | `3,886` polys; ornate pierced medieval blade & riveted collar (strong upgrade ref) |
 
 **Release manifest honesty:** `coordination/equipment-render-manifest.json` stays at **`2/30` approved** (`coat_of_plates`, `heraldic_surcoat`), `2` `test-only-off`, `18` `hold-dev-ref`, `8` `svg-temporary`. None of the 8 CC0 renders above are misrepresented as release-approved.
