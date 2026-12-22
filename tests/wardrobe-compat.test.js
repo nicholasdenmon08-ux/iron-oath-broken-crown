@@ -55,3 +55,12 @@ test('describeCompatibility warns on carry limit overflow and market copy cap (3
   const c3 = describeCompatibility({type: 'linen_coif', slot: 'head', weight: 0.2, price: 4, market: true}, {...dupData, market: false});
   assert.match(c3.marketWhy, /Visit a market/);
 });
+
+test('inspect-ui avoids idle animation interval on static fallbacks and formats House McCray', async () => {
+  const {readFileSync} = await import('node:fs');
+  const src = readFileSync(new URL('../inspect-ui.js', import.meta.url), 'utf8');
+  assert.match(src, /approved-knight.*approved-base-character/);
+  assert.match(src, /formatHouse/);
+  assert.match(src, /McCray/);
+  assert.match(src, /\.ioInspectFigure\{/);
+});

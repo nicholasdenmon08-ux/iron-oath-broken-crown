@@ -16,17 +16,29 @@ function crest(arms, size = 52) {
   return c;
 }
 // The commander drawn by the paper-doll renderer from their real appearance and worn equipment, gently idling.
+// Only animates on an interval when a multi-frame sprite sheet is active (avoids wasted redraws on crest/portrait).
+const formatHouse = hName => { const s = String(hName ?? '').trim(); return s.toLowerCase() === 'mcray' ? 'McCray' : s; };
 function figure(look) {
   const mounted = !!look.worn?.mount, c = h('canvas', {class: 'ioInspectFigure', width: 192, height: mounted ? 300 : 256, 'aria-label': 'How ' + (look.name ?? 'the commander') + ' looks'});
   c.style.width = '96px'; c.style.height = (mounted ? 150 : 128) + 'px';
-  (doll ??= import('/paperdoll.js?v=2')).then(m => { let t = 0; const ctx = c.getContext('2d');
-    const step = () => { if (!c.isConnected && t > 0) return clearInterval(timer); ctx.clearRect(0, 0, c.width, c.height); m.drawFigure(ctx, look, {anim: mounted ? 'mounted' : 'idle', t: (t++ % 8) / 8, x: 96, y: c.height - 24, scale: 2 * (mounted ? .72 : 1)}); };
-    const timer = setInterval(step, 160); step(); }).catch(() => {});
+  (doll ??= import('/paperdoll.js?v=2')).then(m => {
+    let t = 0, timer = null;
+    const ctx = c.getContext('2d');
+    const step = () => {
+      if (!c.isConnected && t > 0) return clearInterval(timer);
+      ctx.clearRect(0, 0, c.width, c.height);
+      const drawn = m.drawFigure(ctx, look, {anim: mounted ? 'mounted' : 'idle', t: (t++ % 8) / 8, x: 96, y: c.height - 24, scale: 2 * (mounted ? .72 : 1)});
+      if (timer && drawn?.kind !== 'approved-knight' && drawn?.kind !== 'approved-base-character') { clearInterval(timer); timer = null; }
+      return drawn;
+    };
+    const first = step();
+    if (first?.kind === 'approved-knight' || first?.kind === 'approved-base-character') timer = setInterval(step, 160);
+  }).catch(() => {});
   return c;
 }
 const section = (title, ...kids) => { const body = kids.flat().filter(Boolean); return body.length ? h('section', {class: 'ioInspectSec'}, h('h4', {text: title}), ...body) : null; };
 const facts = rows => { rows = rows.filter(r => r && r[1] != null && r[1] !== ''); return rows.length ? h('dl', {class: 'ioFacts'}, ...rows.flatMap(([k, v]) => [h('dt', {text: k}), h('dd', {text: String(v)})])) : null; };
-const who = p => p ? p.name + (p.self ? ' (you)' : '') + (p.house ? ' \u00b7 ' + p.house : '') : null;
+const who = p => p ? p.name + (p.self ? ' (you)' : '') + (p.house ? ' \u00b7 ' + formatHouse(p.house) : '') : null;
 const note = t => t ? h('p', {class: 'ioInspectNote', text: t}) : null;
 
 function placeBody(v) {
@@ -106,7 +118,7 @@ export async function inspectSheet({kind, id, api, actions = [], fallbackTitle =
     return box;
   }
   const title = kind === 'army' ? (v.own ? 'Your army' : v.commander?.name ?? fallbackTitle) : (v.place.building?.name ?? v.place.name);
-  const kicker = kind === 'army' ? (v.commander?.house ?? 'Army') + ' \u00b7 ' + v.location.regionName : typeName(v.place.building?.type ?? v.place.type) + ' \u00b7 ' + v.kingdom.name;
+  const kicker = kind === 'army' ? (formatHouse(v.commander?.house) || 'Army') + ' \u00b7 ' + v.location.regionName : typeName(v.place.building?.type ?? v.place.type) + ' \u00b7 ' + v.kingdom.name;
   const arms = kind === 'army' ? v.commander?.arms : (v.allegiance.lord ?? v.allegiance.ruler)?.arms;
   const head = box.root.querySelector('.ioSheetHead');
   head.querySelector('h3').textContent = title; head.querySelector('small').textContent = kicker;
@@ -135,6 +147,7 @@ const CSS = `.ioInspect{display:grid;gap:12px}.ioChips{display:flex;flex-wrap:wr
 .ioFacts{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}.ioFacts dt{color:#a8957a}.ioFacts dd{margin:0;color:#f1e6cf}
 .ioInspectList{margin:0;padding:0;list-style:none;display:grid;gap:4px}.ioInspectList b{color:#f1e6cf;font-weight:600}.ioInspectNote{margin:0;color:#a8957a;font-size:.92em}
 .ioCrest{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.ioInspectFigure{display:block;border-radius:8px;background:radial-gradient(ellipse at 50% 42%,rgba(196,154,74,.14),rgba(18,14,11,.85));border:1px solid rgba(157,126,69,.48);padding:4px;box-shadow:inset 0 0 16px rgba(0,0,0,.45)}
 .ioInspectArt{position:relative;margin:0;border-radius:8px;overflow:hidden;border:1px solid #8e7954;aspect-ratio:21/9;max-height:150px;background:#3a332b;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
 .ioInspectArtImg{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 60%}
 .ioInspectArt figcaption{position:absolute;inset:auto 0 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:22px 10px 7px;background:linear-gradient(transparent,rgba(18,15,12,.88));color:#f3e7cc;text-shadow:0 1px 2px #000}
