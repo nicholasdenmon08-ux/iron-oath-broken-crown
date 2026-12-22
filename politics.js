@@ -1,6 +1,9 @@
 import {transferGold} from './integration.js';
 import {patronage,pledge} from './patronage.js';
 import {confer} from './grants.js';
+import {hiddenHeirs} from './heir-privacy.js';
+import {isMinor,isPlayer} from './society-common.js';
+import {observedRegions} from './visibility.js';
 const clamp=n=>Math.max(0,Math.min(100,n));
 const adult=(w,id)=>{const a=w.actors[id];if(!a?.alive||a.age<18)throw Error('living adult required');return a};
 const log=(w,a,event,data={})=>(a.memories??=[]).push({day:w.day,event,...data});
@@ -22,4 +25,29 @@ for(const h of [...Object.values(p.holdings),...Object.values(p.titles)])if(h.ow
 for(const [k,b] of Object.entries(p.conditions)){const c=w.actors[b.other];if(b.deadline&&w.day>b.deadline){delete p.conditions[k];continue;}if(c?.alive&&(c[b.condition]??0)>=b.threshold){try{politicalAction(w,b.parent,{...b,condition:null});delete p.conditions[k];}catch{}}}
 for(const r of Object.values(p.requests)){if(r.status!=='pending')continue;if(w.day-r.day>14){r.status='expired';continue;}if(w.actors[r.to]?.kind==='npc'&&w.actors[r.to].alive){try{politicalAction(w,r.to,{action:'respond',request:r.id,choice:'accept'});}catch{try{politicalAction(w,r.to,{action:'respond',request:r.id,choice:'decline'});}catch{r.status='expired';}}}}
 for(const r of Object.values(w.familyGrants??{})){if(r.choice!=='withhold'||!r.ambitionResolved)continue;const c=w.actors[r.childId];if(!c?.alive||c.kind!=='npc'||w.day%7)continue;const region=w.regions[c.regionId];if(!region)continue;const pay=Math.min(region.treasury,5);region.treasury-=pay;c.gold+=pay;c.influence=(c.influence??0)+1;log(w,c,'Independent service earned',{gold:pay});const siblings=Object.values(w.actors).filter(s=>s.alive&&s.id!==c.id&&s.parentIds?.includes(r.parentId)&&w.familyGrants?.[`${r.parentId}:${s.id}`]?.choice==='grant');if(siblings.length){const key=`${r.parentId}:${c.id}`;p.factions[key]??={leader:c.id,rivals:siblings.map(s=>s.id),influence:0};p.factions[key].influence++;}}}
-export function politicalView(w,id){const p=politics(w),me=w.actors[id],fiefByLord={};for(const f of Object.values(w.fiefdoms??{}))for(const l of f.lords??[])fiefByLord[l]=f.name;const named=a=>/inhabitant \d+$/i.test(a.name??'')?0:1;const lords=Object.values(w.actors).filter(a=>a.alive&&a.age>=18&&a.rank>=2&&a.id!==id).sort((a,b)=>((b.regionId===me?.regionId?1:0)-(a.regionId===me?.regionId?1:0))||(named(b)-named(a))||((w.fealty?.[b.id]?.lord===id?1:0)-(w.fealty?.[a.id]?.lord===id?1:0))||((a.name??'').localeCompare(b.name??''))).slice(0,100).map(a=>{const f=w.fealty?.[a.id],swornTo=f?.lord??null;return {id:a.id,name:a.name,regionId:a.regionId,swornTo,loyalty:swornTo===id?f.loyalty:null,fiefdom:fiefByLord[a.id]??null};});return {oath:w.fealty?.[id],vassals:Object.entries(w.fealty??{}).filter(([,f])=>f.lord===id).map(([vid,f])=>({id:vid,name:w.actors[vid]?.name,regionId:w.actors[vid]?.regionId,fiefdom:fiefByLord[vid]??null,...f})),requests:Object.values(p.requests).filter(r=>r.from===id||r.to===id),holdings:Object.values(p.holdings).filter(h=>h.owner===id||h.grantor===id),titles:Object.values(p.titles).filter(h=>h.owner===id),conditions:Object.values(p.conditions).filter(b=>b.parent===id||b.other===id),factions:Object.values(p.factions).filter(f=>f.leader===id||f.rivals.includes(id)),lords};}
+// Authoritative viewer-scoped political view (deny-by-default; never leaks minors, provisional ages, concealed heirs,
+// other players' locations/allegiances, or third-party private oaths even within the same region).
+export function politicalView(w,id){
+  const p=politics(w),me=w.actors[id],seen=me?observedRegions(w,id):new Set(),hidden=hiddenHeirs(w,id),myOath=w.fealty?.[id]??null;
+  const fiefByLord={};for(const f of Object.values(w.fiefdoms??{}))for(const l of f.lords??[])fiefByLord[l]=f.name;
+  const named=a=>/inhabitant \d+$/i.test(a.name??'')?0:1;
+  const canSeeInList=a=>{
+    if(!a?.alive||a.id===id||isMinor(w,a)||hidden.has(a.id)||isPlayer(a)||(a.rank??0)<2)return false;
+    const f=w.fealty?.[a.id];
+    const directRelation=f?.lord===id||myOath?.lord===a.id||(myOath?.lord&&f?.lord===myOath.lord);
+    return seen.has(a.regionId)||directRelation;
+  };
+  const lords=Object.values(w.actors).filter(canSeeInList).sort((a,b)=>((b.regionId===me?.regionId?1:0)-(a.regionId===me?.regionId?1:0))||(named(b)-named(a))||((w.fealty?.[b.id]?.lord===id?1:0)-(w.fealty?.[a.id]?.lord===id?1:0))||((a.name??'').localeCompare(b.name??''))).slice(0,100).map(a=>{
+    const f=w.fealty?.[a.id],inSight=seen.has(a.regionId);
+    const isVassal=f?.lord===id,isLiege=myOath?.lord===a.id,isFellow=!!(myOath?.lord&&f?.lord===myOath.lord);
+    const swornTo=isVassal?id:isFellow?myOath.lord:null;
+    const allegianceStatus=isVassal?'vassal':isLiege?'liege':isFellow?'fellow-vassal':'unknown';
+    return {id:a.id,name:a.name,regionId:inSight?a.regionId:null,swornTo,loyalty:isVassal?f.loyalty:null,fiefdom:inSight?(fiefByLord[a.id]??null):null,allegianceStatus};
+  });
+  const vassals=Object.entries(w.fealty??{}).filter(([vid,f])=>f.lord===id&&!hidden.has(vid)).map(([vid,f])=>{
+    const v=w.actors[vid],inSight=!!v&&seen.has(v.regionId)&&!isPlayer(v);
+    return {id:vid,name:v?.name,regionId:inSight?v.regionId:null,fiefdom:inSight?(fiefByLord[vid]??null):null,...f};
+  });
+  const requests=Object.values(p.requests).filter(r=>(r.from===id||r.to===id)&&!hidden.has(r.from)&&!hidden.has(r.to));
+  return {oath:myOath,vassals,requests,holdings:Object.values(p.holdings).filter(h=>h.owner===id||h.grantor===id),titles:Object.values(p.titles).filter(h=>h.owner===id),conditions:Object.values(p.conditions).filter(b=>(b.parent===id||b.other===id)&&!hidden.has(b.other)&&!hidden.has(b.parent)),factions:Object.values(p.factions).filter(f=>f.leader===id||f.rivals.includes(id)),lords};
+}

@@ -87,12 +87,13 @@ test('Westmark vertical slice E2E on isolated world: briefing, property, travel,
     assert.equal(thomas.fiefdom, 'Bryn y Ddraig');
     assert.equal(thomas.swornTo, null);
     assert.equal(thomas.loyalty, null, 'unsworn lord loyalty is never leaked');
+    assert.equal(thomas.allegianceStatus, 'unknown');
 
     // Pure UI models match authoritative /state
     const brief = stewardBriefing(s0);
     assert.ok(brief.metrics.some(m => m.label === 'Regional Treasury'));
     assert.ok(brief.metrics.some(m => m.label === 'Workforce / Recruitable'));
-    assert.ok(brief.localUnsworn.some(l => l.id === 'npc-5-0'));
+    assert.ok(brief.localOther.some(l => l.id === 'npc-5-0'));
     assert.ok(brief.objectives.some(o => o.page === 'Fealty'));
     assert.ok(brief.objectives.some(o => o.page === 'Health & gear'));
 

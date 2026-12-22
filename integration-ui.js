@@ -497,17 +497,17 @@ export function propertyPreview(kind, s) {
     worksiteNote: WORKSITE_RECIPES[kind] ?? '',
   };
 }
-// Pure Steward's Briefing model computed strictly from authoritative /state fields (zero fabricated stats).
+// Pure Steward's Briefing model computed strictly from authoritative viewer-scoped /state fields (zero fabricated stats or hidden leakage).
 export function stewardBriefing(s) {
   const a = s?.actor ?? {}, r = s?.region ?? {}, cap = s?.life?.populationCapacity ?? null, pol = s?.politics ?? {};
   const vassals = (pol.vassals ?? []).map(v => ({id: v.id, name: v.name ?? v.id, loyalty: v.loyalty ?? null, fiefdom: v.fiefdom ?? null}));
-  const localUnsworn = (pol.lords ?? []).filter(l => l.regionId === r.id && !l.swornTo && l.id !== a.id);
+  const localOther = (pol.lords ?? []).filter(l => l.regionId === r.id && l.allegianceStatus !== 'vassal' && l.id !== a.id);
   const activeCampaigns = (s?.campaigns ?? []).filter(c => ['active', 'besieging', 'organizing'].includes(c.status));
   const pendingCount = (pol.requests ?? []).filter(x => x.to === a.id && x.status === 'pending').length;
   const foodNet = typeof r.foodSupply === 'number' && typeof r.foodDemand === 'number' ? r.foodSupply - r.foodDemand : null;
   const objectives = [];
   if (pendingCount > 0) objectives.push({text: `${pendingCount} diplomatic request${pendingCount === 1 ? '' : 's'} await your answer.`, page: 'Fealty'});
-  if (localUnsworn.length > 0 && (a.age ?? 0) >= 18) objectives.push({text: `${localUnsworn.length} noble${localUnsworn.length === 1 ? '' : 's'} in ${r.name ?? 'your realm'} ${localUnsworn.length === 1 ? 'is' : 'are'} unsworn — seek oaths or patronage.`, page: 'Fealty'});
+  if (localOther.length > 0 && (a.age ?? 0) >= 18) objectives.push({text: `${localOther.length} noble${localOther.length === 1 ? '' : 's'} in ${r.name ?? 'your realm'} have no confirmed oath to you — seek counsel or oaths.`, page: 'Fealty'});
   if ((a.age ?? 0) >= 18 && !(a.soldiers > 0)) objectives.push({text: 'Raise a levy to defend your estates and answer summons.', page: 'Military'});
   if ((a.age ?? 0) >= 18) objectives.push({text: 'Review arms, heraldry & equipment weight in your Wardrobe.', page: 'Health & gear'});
   if ((a.age ?? 0) >= 18 && !(s?.properties ?? []).length) objectives.push({text: 'Acquire land (farm, shop or estate) to establish weekly income & worksite output.', page: 'Campaigns'});
@@ -521,7 +521,13 @@ export function stewardBriefing(s) {
     typeof r.tax === 'number' ? {label: 'Tax Rate', value: `${r.tax}%`} : null,
     {label: 'Turns Left Today', value: `${turnsLeft(s)} / 3`},
   ].filter(Boolean);
-  return {metrics, vassals, localUnsworn, activeCampaigns, pendingCount, objectives};
+  return {metrics, vassals, localOther, activeCampaigns, pendingCount, objectives};
+}
+function lordAllegianceLabel(info, actorId) {
+  if (info.allegianceStatus === 'vassal' || info.swornTo === actorId) return `sworn to you · loyalty ${info.loyalty ?? '?'}`;
+  if (info.allegianceStatus === 'liege') return 'your liege';
+  if (info.allegianceStatus === 'fellow-vassal') return 'sworn to your liege';
+  return 'allegiance unknown';
 }
 function stewardBriefingCard(ctx, overview) {
   const {s, el, navigate} = ctx, b = stewardBriefing(s);
@@ -532,8 +538,8 @@ function stewardBriefingCard(ctx, overview) {
   if (b.vassals.length) {
     el('p', 'Sworn vassals: ' + b.vassals.map(v => `${v.name}${v.fiefdom ? ` (${v.fiefdom})` : ''}${v.loyalty != null ? ` \u00b7 loyalty ${v.loyalty}` : ''}`).join(' · '), box).className = 'ioNote';
   }
-  if (b.localUnsworn.length) {
-    el('p', `Unsworn nobles in ${s.region?.name ?? 'your region'}: ` + b.localUnsworn.slice(0, 6).map(l => `${l.name}${l.fiefdom ? ` (${l.fiefdom})` : ''}`).join(' · '), box).className = 'ioNote';
+  if (b.localOther.length) {
+    el('p', `Local nobles in ${s.region?.name ?? 'your region'} (allegiance unconfirmed): ` + b.localOther.slice(0, 6).map(l => `${l.name}${l.fiefdom ? ` (${l.fiefdom})` : ''}`).join(' · '), box).className = 'ioNote';
   }
   if (b.activeCampaigns.length) {
     el('p', 'Active realm movements: ' + b.activeCampaigns.map(c => `${PRETTY(c.type)} (${c.status})`).join(' · '), box).className = 'ioNote';
@@ -555,15 +561,16 @@ function fealtyLordLabels(ctx, section) {
     const parts = [info.name];
     if (info.fiefdom) parts.push(info.fiefdom);
     if (info.regionId) parts.push(info.regionId === s.region?.id ? 'here' : (regions.get(info.regionId) ?? info.regionId));
-    parts.push(info.swornTo === s.actor.id ? `sworn to you · loyalty ${info.loyalty ?? '?'}` : info.swornTo ? 'sworn' : 'unsworn');
+    else parts.push('location unknown');
+    parts.push(lordAllegianceLabel(info, s.actor.id));
     o.textContent = parts.join(' — ');
   }
-  const localUnsworn = (pol.lords ?? []).filter(l => l.regionId === s.region?.id && !l.swornTo);
-  if (localUnsworn.length || (pol.vassals ?? []).length) {
+  const localOther = (pol.lords ?? []).filter(l => l.regionId === s.region?.id && l.allegianceStatus !== 'vassal');
+  if (localOther.length || (pol.vassals ?? []).length) {
     const box = el('div', '', section); box.className = 'ioCard ioFealtyMap';
     const h = el('h3', `Allegiance in ${s.region?.name ?? 'your region'}`, box); h.className = 'ioHeading';
     if ((pol.vassals ?? []).length) el('p', 'Sworn to you: ' + pol.vassals.map(v => `${v.name}${v.fiefdom ? ` (${v.fiefdom})` : ''} · loyalty ${v.loyalty ?? '?'}`).join(' · '), box).className = 'ioNote';
-    if (localUnsworn.length) el('p', 'Unsworn local nobles: ' + localUnsworn.slice(0, 8).map(l => `${l.name}${l.fiefdom ? ` (${l.fiefdom})` : ''}`).join(' · '), box).className = 'ioNote';
+    if (localOther.length) el('p', 'Other local nobles (allegiance unconfirmed): ' + localOther.slice(0, 8).map(l => `${l.name}${l.fiefdom ? ` (${l.fiefdom})` : ''}${l.allegianceStatus === 'liege' ? ' · your liege' : l.allegianceStatus === 'fellow-vassal' ? ' · sworn to your liege' : ' · allegiance unknown'}`).join(' · '), box).className = 'ioNote';
     section.querySelector('.pageHero')?.after(box);
   }
 }
