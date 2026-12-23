@@ -116,7 +116,7 @@
  "counts": {
   "entries": 136,
   "siteGroups": 90,
-  "sites": 272
+  "sites": 273
  },
  "entries": [
   {
@@ -7441,6 +7441,12 @@
     {
      "kind": "named",
      "label": "cost",
+     "amount": "40",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "cost",
      "amount": "20",
      "count": 1
     }
@@ -8180,6 +8186,7 @@
   "lodging.js|named|module|price|5",
   "lordship.js|named|budgetWeek|cost|20",
   "lordship.js|named|budgetWeek|cost|24",
+  "lordship.js|named|budgetWeek|cost|40",
   "lordship.js|named|budgetWeek|cost|60",
   "npc-schedule.js|threshold|townSchedules||2",
   "npc-schedule.js|threshold|townSchedules||3",
