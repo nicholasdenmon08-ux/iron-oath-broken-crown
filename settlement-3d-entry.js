@@ -325,6 +325,27 @@ export async function mountSettlement3d(stage, {placeId, state, exploration, api
     const turnTo = (from, to, k) => { let d = (to - from) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return from + d * k; };
     let hyaw = 0, face = yaw, pace = 0;
 
+    // Other players here: a knight, their horse and a name over their head.
+    const {startLive} = await import('./live-peers.js?v=1');
+    const nameplate = text => {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 96; const g = c.getContext('2d'); g.font = '600 44px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const wide = Math.min(500, g.measureText(text).width + 40); g.fillStyle = 'rgba(18,14,11,.72)'; g.fillRect(256 - wide / 2, 10, wide, 76); g.fillStyle = '#f3e7cc'; g.fillText(text, 256, 50, 480);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), depthTest: false, transparent: true})); s.scale.set(3.2, 0.6, 1); s.renderOrder = 9; return s;
+    };
+    const joinPeer = async (id, name) => {
+      const plate = nameplate(name), man = await spawn('slice:g6-walk:g6_male_loadout', 1.0), steed = await spawn('slice:quaternius-horse:quaternius_horse', 0.65, true), parts = [plate, man?.mesh, steed?.mesh].filter(Boolean);
+      for (const o of parts) { o.visible = false; scene.add(o); }
+      return {
+        update(p) {
+          const show = p.zone === zone, [sx, sz, sy] = p.horse; plate.visible = show; plate.position.set(p.x, p.mounted ? 3.1 : 2.4, p.z);
+          if (man) { man.mesh.visible = show; man.mesh.position.set(p.x, p.mounted ? SADDLE : 0, p.z); man.mesh.rotation.y = p.yaw; man.gait(p.mounted ? 0 : p.pace); if (p.mounted && show) sit(man, p.yaw); }
+          if (steed) { steed.mesh.visible = zone === 'exterior'; steed.mesh.position.set(sx, 0, sz); steed.mesh.rotation.y = sy; steed.gait(p.mounted ? p.pace : 0); }
+        },
+        remove() { for (const o of parts) scene.remove(o); for (const m of [man?.mixer, steed?.mixer]) { m?.stopAllAction(); const i = mixers.indexOf(m); if (i >= 0) mixers.splice(i, 1); } plate.material.map.dispose(); plate.material.dispose(); },
+      };
+    };
+    let live = null;
+
     const keys = {forward: false, back: false, left: false, right: false};
     const hud = document.createElement('div');
     hud.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;z-index:18;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;pointer-events:none';
@@ -359,6 +380,7 @@ export async function mountSettlement3d(stage, {placeId, state, exploration, api
     acts.append(mBtn, doorBtn);
     hud.append(pad, acts);
     wrap.append(hud);
+    const liveNote = document.createElement('div'); liveNote.setAttribute('role', 'status'); liveNote.style.cssText = 'position:absolute;left:12px;top:64px;z-index:18;padding:4px 10px;border-radius:8px;background:rgba(18,14,11,.7);color:#f3e7cc;font:600 13px system-ui,sans-serif;pointer-events:none'; liveNote.hidden = true; wrap.append(liveNote);
     loading.remove();
 
     const km = {KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right'};
@@ -401,13 +423,21 @@ export async function mountSettlement3d(stage, {placeId, state, exploration, api
       camera.lookAt(px, 1.3, pz);
       for (const m of mixers) m.update(dt);
       if (mounted && knight) sit(knight, face);
+      live?.draw(); wrap.dataset.peers = JSON.stringify(live?.list() ?? []);
       wrap.dataset.gait = [knight?.playing(), horse?.playing()].join(' ');
       wrap.dataset.at = [zone, px.toFixed(1), pz.toFixed(1), mounted ? 'mounted' : 'foot'].join(' ');
       renderer.render(scene, camera);
     };
+    live = startLive({
+      send: body => api('/live/castle', body), join: joinPeer, onNote: text => { liveNote.textContent = text; liveNote.hidden = !text; },
+      me: () => ({scene: 'basic', zone, x: px, z: pz, yaw: face, mounted, horse: [hx, hz, hyaw]}),
+      onSlot: n => { if (zone === 'exterior' && !mounted && pace === 0) { px += n * 1.8; hx -= n * 3; } }, // two arrivals do not stand inside each other
+      onBack: b => { if (b.zone === zone) { px = b.x; pz = b.z; if (mounted) { hx = px; hz = pz; } } },
+    });
     tick();
 
     cleanup = () => {
+      live.stop();
       cancelAnimationFrame(raf);
       removeEventListener('keydown', onKd); removeEventListener('keyup', onKu); removeEventListener('resize', resize);
       renderer.dispose();

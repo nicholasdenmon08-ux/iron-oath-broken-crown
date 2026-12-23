@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync, writeFileSync} from 'node:fs';
+import {createLiveCastle, STALE_MS} from '../live-castle.js';
+import {startServer, OPERATOR} from './support/isolated-server.mjs';
+
+const at = (x, z, more = {}) => ({scene: 'basic', zone: 'exterior', x, z, yaw: 0, mounted: false, horse: [-3, 24, 0], ...more});
+const rig = () => { let t = 1000; const c = createLiveCastle({now: () => t}); return {c, wait: ms => { t += ms; }, go: (id, body, o = {}) => c.exchange({place: 'castle', id, name: id.toUpperCase(), body, still: () => true, ...o})}; };
+
+test('each player gets the other: name, place, facing, on foot or mounted', () => {
+  const {go, wait} = rig(); assert.deepEqual(go('a', at(0, 30)), {slot: 0, others: []}); const b = go('b', at(2, 30)); assert.equal(b.slot, 1); assert.equal(b.others[0].name, 'A');
+  wait(100); const seen = go('a', at(0.5, 30, {mounted: true, horse: [0.5, 30, 1]})).others[0]; assert.deepEqual([seen.id, seen.x, seen.z, seen.mounted], ['b', 2, 30, false]); assert.equal(go('b', at(2, 30)).others[0].mounted, true);
+});
+test('nobody can leap across the castle', () => { const {go, wait} = rig(); go('a', at(0, 30)); wait(100); const r = go('a', at(0, -10)); assert.equal(r.back.z, 30); for (let i = 1; i <= 10; i++) { wait(110); assert.equal(go('a', at(0, 30 - i * 0.95)).back, undefined, 'a galloping horse is allowed'); } });
+test('quiet, departed and hidden players are not shown', () => {
+  const {go, wait, c} = rig(); go('a', at(0, 30)); wait(STALE_MS + 1); assert.deepEqual(go('b', at(0, 30)).others, []); go('a', at(0, 30)); assert.deepEqual(go('b', at(0, 30), {still: () => false}).others, []);
+  go('a', at(0, 30)); assert.deepEqual(go('b', at(0, 30), {hidden: () => true}).others, []); assert.equal(c.size('castle'), 2); go('a', {leave: true}); assert.deepEqual(go('b', at(0, 30)).others, []);
+});
+test('players in different scenes of the same castle are not mixed: their coordinates mean different places', () => { const {go} = rig(); go('a', at(0, 30)); assert.deepEqual(go('b', at(0, 30, {scene: 'showcase'})).others, []); assert.equal(go('c', at(90, -90, {scene: 'showcase'})).others[0].name, 'B'); assert.throws(() => go('a', at(90, -90)), /Invalid position/); });
+test('nonsense is refused', () => { const {go} = rig(); for (const bad of [{}, at(NaN, 0), at(900, 0), at(0, 0, {zone: '__proto__'}), at(0, 0, {scene: 'constructor'}), at(0, 0, {scene: undefined}), at(0, 0, {mounted: 'yes'}), at(0, 0, {horse: [0, 0]}), at(0, 0, {zone: 'tavern', mounted: true}), at('1', 0)]) assert.throws(() => go('a', bad), /Invalid position/); });
+
+test('on a real server: two allowed players at the castle see each other move; others are refused; nothing is saved', {timeout: 180000}, async () => {
+  const CASTLE = 'region-5-p0-c0-f0-fort', env = {OPERATOR_SECRET: OPERATOR, ALPHA_INVITE_ONLY: 'yes', IRON_OATH_PREVIEW_3D: '1', PREVIEW_3D_ACTORS: 'delmont,mccray', PREVIEW_3D_ACCOUNTS: ''}; let s = await startServer(env);
+  const claim = async id => (await s.call('/join', {body: {alphaInvite: (await s.call('/operator/alpha/canonical-invite', {token: OPERATOR, body: {id}})).data.invite}})).data.token, send = (token, body) => s.call('/live/castle', {token, body});
+  try {
+    const n = await claim('delmont'), c = await claim('mccray'), k = await claim('korben-mccray'); await s.stop({keep: true});
+    const file = s.dir + '/world.json', w = JSON.parse(readFileSync(file, 'utf8')); w.exploration ??= {journeys: {}, locations: {}, encounters: {}}; for (const id of ['delmont', 'mccray', 'korben-mccray']) { w.actors[id].regionId = 'region-5'; w.exploration.locations[id] = CASTLE; } writeFileSync(file, JSON.stringify(w)); s = await startServer(env, {dir: s.dir});
+    assert.equal((await send(n, at(0, 30))).status, 200); const seen = (await send(c, at(2, 30))).data.others; assert.equal(seen.length, 1); assert.equal(seen[0].name, 'Lord Delmont');
+    await send(n, at(0, 28)); assert.equal((await send(c, at(2, 30))).data.others[0].z, 28); assert.equal((await send(k, at(0, 30))).status, 404); assert.notEqual((await send(undefined, at(0, 30))).status, 200); assert.equal((await send(n, {x: 1})).status, 400);
+    await Promise.all(Array.from({length: 120}, () => send(n, at(0, 28)))).then(r => assert.ok(r.every(x => x.status === 200), 'the ordinary request limit does not stop movement'));
+    assert.ok(!readFileSync(file, 'utf8').includes('"horse":['), 'positions are never written to the save');
+  } finally { await s.stop(); }
+});

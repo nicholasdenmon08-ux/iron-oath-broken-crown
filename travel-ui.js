@@ -47,5 +47,9 @@ export async function confirmTravel({to, name, mode, api, done}) {
       if (mode === 'army') await call('/march', {destination: to}); else await call('/personal-travel', {destination: to, mode: p.mode});
       box.close(); window.dispatchEvent(new CustomEvent('io:travel-changed')); await done?.();
     }}]);
+  if (p.ok && r && !r.local && mode !== 'army') { // players standing here can be asked along
+    const people = await call('/player-party').then(v => v.people, () => []);
+    if (people?.length) { const m = await import('./player-party-ui.js?v=1'); box.addActions?.(m.askButtons(people, {destination: to, name, api: call, box})); }
+  }
   if (r) requestAnimationFrame(() => showOnAtlas(r.geometry)); // after the sheet has its final height
 }

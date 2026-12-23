@@ -154,4 +154,4 @@ export async function linkedCharacters() {
 }
 export {switchTo};
 // Notifications settings card (notify-ui.js, docs/notifications.md).
-export async function openNotifications() { return (await import('./notify-ui.js?v=1')).openNotifications(); }
+export async function openNotifications() { return (await import('./notify-ui.js?v=2')).openNotifications(); }

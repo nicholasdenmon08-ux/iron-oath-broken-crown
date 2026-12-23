@@ -1082,7 +1082,7 @@ export async function mountAtlas(ctx) {
     return {label: a.label, note: a.note, confirm: a.confirm, primary: !!a.travel || !!a.primary, run: async () => {
       if (typeof a.run === 'function') return a.run();
       if (a.open) { ctxRef.open?.(a); return; }
-      if (a.travel) { const m = await import('/travel-ui.js?v=6'); return m.confirmTravel({...a.travel, api: ctxRef.api, done: async () => { if (!globalThis.ioTrackEnd) notify(a.label.replace('…', '') + ' — on the way.'); await ctxRef.refresh?.(); }}); }
+      if (a.travel) { const m = await import('/travel-ui.js?v=7'); return m.confirmTravel({...a.travel, api: ctxRef.api, done: async () => { if (!globalThis.ioTrackEnd) notify(a.label.replace('…', '') + ' — on the way.'); await ctxRef.refresh?.(); }}); }
       await ctxRef.act(a.path, a.body); if (!globalThis.ioTrackEnd) notify(a.label + ' — done.'); // #21: the host reports the server's result in place
     }};
   }

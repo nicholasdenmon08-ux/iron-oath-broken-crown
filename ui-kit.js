@@ -98,8 +98,9 @@ export function sheet({title, kicker, body, actions = [], onClose, crest = null,
   const api = {
     root, close, body: content,
     setBody(node) { content.replaceChildren(...[node].flat().filter(Boolean)); },
-    setActions(list) {
-      foot.replaceChildren(...list.map(a => {
+    setActions(list) { foot.replaceChildren(); api.addActions(list); },
+    addActions(list) {
+      foot.append(...list.map(a => {
         const b = h('button', {type: 'button', class: 'ioBtn' + (a.primary ? ' primary' : ''), disabled: a.disabled || null, title: a.why ?? null, text: a.label});
         b.onclick = async () => {
           if (a.close) return close();

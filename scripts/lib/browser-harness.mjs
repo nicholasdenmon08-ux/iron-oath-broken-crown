@@ -40,7 +40,9 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
   process.on('exit', reap); for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { reap(); process.exit(130); });
   let target;
   for (let i = 0; i < 80 && !target; i++) { try { target = (await (await fetch(`http://127.0.0.1:${cport}/json/list`)).json()).find(t => t.type === 'page'); } catch {} if (!target) await sleep(250); }
-  const ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  // One signed-in page. more() opens another player's page in the same browser, with its own sign-in and storage.
+  const connect = async url => {
+  const ws = new WebSocket(url); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let seq = 0; const pending = new Map(), log = [];
   const send = (method, params = {}) => new Promise((r, j) => { const id = ++seq; pending.set(id, {r, j}); ws.send(JSON.stringify({id, method, params})); });
   ws.onmessage = e => {
@@ -60,6 +62,15 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
   };
   const run = code => evaluate(`(async()=>{${PRELUDE}${code}})()`);
   const shot = async file => { const r = await send('Page.captureScreenshot', {format: 'png'}); writeFileSync(file, Buffer.from(r.data, 'base64')); return file; };
+  return {ws, send, evaluate, run, shot, log};
+  };
+  const {ws, send, evaluate, run, shot, log} = await connect(target.webSocketDebuggerUrl), others = [];
+  const more = async () => {
+    const v = await (await fetch(`http://127.0.0.1:${cport}/json/version`)).json(), b = new WebSocket(v.webSocketDebuggerUrl); await new Promise((r, j) => { b.onopen = r; b.onerror = j; }); others.push(b);
+    let n = 0; const ask = (method, params) => new Promise((r, j) => { const id = ++n; b.addEventListener('message', function f(e) { const m = JSON.parse(e.data); if (m.id !== id) return; b.removeEventListener('message', f); m.error ? j(Error(m.error.message)) : r(m.result); }); b.send(JSON.stringify({id, method, params})); });
+    const {browserContextId} = await ask('Target.createBrowserContext', {}), {targetId} = await ask('Target.createTarget', {url: 'about:blank', browserContextId, width, height});
+    const page = await connect(`ws://127.0.0.1:${cport}/devtools/page/${targetId}`); others.push(page.ws); return {...page, base, close: () => ask('Target.closeTarget', {targetId})};
+  };
   const advance = async days => (await fetch(base + '/operator/alpha/advance', {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + operator}, body: JSON.stringify({days})})).json();
   // Event listeners registered on an element (addEventListener and on* properties), via DevTools.
   const listeners = async selector => {
@@ -78,12 +89,12 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
     server = await startServer(); return out;
   };
   const close = async () => {
-    try { ws.close(); } catch {}
+    for (const x of [ws, ...others]) try { x.close(); } catch {}
     reap(); await sleep(300);
     rmSync(dir, {recursive: true, force: true}); rmSync(profile, {recursive: true, force: true});
     return serverErr;
   };
-  return {base, send, evaluate, run, shot, advance, listeners, close, log, restart, worldFile};
+  return {base, send, evaluate, run, shot, advance, listeners, close, log, restart, worldFile, more};
 }
 
 // Creates a fresh adult character through the real join form and dismisses the recovery-key sheet.

@@ -60,7 +60,7 @@ try {
   await audit('atlas controls', 'section.ioAtlasPage');
   // sheets
   for (const [surface, fn] of [['Notifications sheet', 'openNotifications'], ['Sign-in & security sheet', 'openSettings']]) {
-    await h.run(`window.IronNav.go('Overview');await sleep(800);const m=await import('/account-ui.js?v=2');m.${fn}();await sleep(2500);`);
+    await h.run(`window.IronNav.go('Overview');await sleep(800);const m=await import('/account-ui.js?v=3');m.${fn}();await sleep(2500);`);
     const r = await audit(surface, '.ioKitSheet .ioSheetCard');
     if (!r.roots) r.small.push('sheet did not open');
     await h.shot(OUT ? OUT.replace(/\.json$/, '') + '-' + fn + '.png' : '/dev/null').catch(() => {});
