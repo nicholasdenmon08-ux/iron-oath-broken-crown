@@ -49,7 +49,17 @@ let appearance = resolveCharacterAppearance({});
 let camMode = 'third', camYawOffset = 0, camPitch = 0.28, camZoomOffset = 0;
 let knightRigRef = null;
 let knightExtAttachments = null;
+let encounterDrawerOpen = false;
+const MOOD_PRESETS = [
+  {id: 'day', label: 'Day', hour: 12, zenith: 0x3b5878, horizon: 0x7d92a6},
+  {id: 'dusk', label: 'Dusk', hour: 18.5, zenith: 0x26354d, horizon: 0xc28a62},
+  {id: 'night', label: 'Night', hour: 23, zenith: 0x0d1524, horizon: 0x26344a},
+  {id: 'dawn', label: 'Dawn', hour: 6.5, zenith: 0x314a6a, horizon: 0xd9a77c},
+];
+let moodIdx = 0;
+let applyMoodFn = null;
 const keys = {forward: false, back: false, left: false, right: false, sprint: false};
+const prefersReducedMotion = () => matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
 
 function renderObjectives() {
   const ul = $('objList');
@@ -142,7 +152,7 @@ async function syncServer() {
   }
 }
 
-function closeDrawer() { $('drawer').hidden = true; st.activeNpcId = null; }
+function closeDrawer() { $('drawer').hidden = true; st.activeNpcId = null; encounterDrawerOpen = false; }
 
 function openMapDrawer() {
   const box = $('drawer');
@@ -390,6 +400,7 @@ function openTradeDrawer() {
 }
 
 function openRoadEncounterDrawer(enc) {
+  encounterDrawerOpen = true;
   const box = $('drawer');
   box.replaceChildren();
   const h = document.createElement('h3'); h.textContent = `Road Encounter: ${enc.name} (${enc.kind})`; box.append(h);
@@ -509,7 +520,8 @@ async function bootThree() {
   configureCinematicLighting(THREE, renderer, scene, {tier: DEVICE_TIER, zone: 'exterior'});
 
   const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.1, 200);
-  scene.add(new THREE.HemisphereLight(assembly.lighting.hemiSky, assembly.lighting.hemiGround, assembly.lighting.hemiIntensity));
+  const hemiLight = new THREE.HemisphereLight(assembly.lighting.hemiSky, assembly.lighting.hemiGround, assembly.lighting.hemiIntensity);
+  scene.add(hemiLight);
   const sun = new THREE.DirectionalLight(assembly.lighting.sunHex, assembly.lighting.sunIntensity);
   sun.position.set(...assembly.lighting.sunPos); sun.castShadow = DEVICE_TIER !== 'mobile';
   if (sun.shadow) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0005; }
@@ -517,10 +529,52 @@ async function bootThree() {
   const rim = new THREE.DirectionalLight(0x698db5, 0.55);
   rim.position.set(-24, 18, -18); scene.add(rim);
 
+  // Atmospheric gradient sky dome (replaces flat solid background with medieval zenith-to-horizon mist)
+  const skyUniforms = {
+    uZenith: {value: new THREE.Color(MOOD_PRESETS[0].zenith)},
+    uHorizon: {value: new THREE.Color(MOOD_PRESETS[0].horizon)},
+  };
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(165, 24, 14),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
+      vertexShader: 'varying vec3 vW; void main(){ vW = (modelMatrix * vec4(position,1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW,1.0); }',
+      fragmentShader: 'uniform vec3 uZenith, uHorizon; varying vec3 vW; void main(){ float h = clamp(normalize(vW).y * 1.45, 0.0, 1.0); gl_FragColor = vec4(mix(uHorizon, uZenith, pow(h, 0.65)), 1.0); }',
+    }),
+  );
+  scene.add(skyDome);
+
   exteriorGroup = new THREE.Group(); scene.add(exteriorGroup);
   tavernGroup = new THREE.Group(); tavernGroup.visible = false; scene.add(tavernGroup);
   hallGroup = new THREE.Group(); hallGroup.visible = false; scene.add(hallGroup);
   const groupForZone = z => (z === 'tavern' ? tavernGroup : z === 'great_hall' ? hallGroup : exteriorGroup);
+
+  // Warm iron gatehouse braziers (contrasting warm firelight against cool steel-blue dusk shadows)
+  const flickerLights = [];
+  const flameCones = [];
+  const brazierBowlGeo = new THREE.CylinderGeometry(0.36, 0.22, 0.42, 8);
+  const brazierStandGeo = new THREE.CylinderGeometry(0.08, 0.14, 1.15, 6);
+  const brazierIronMat = new THREE.MeshStandardMaterial({color: 0x262b33, metalness: 0.78, roughness: 0.42});
+  const flameGeo = new THREE.ConeGeometry(0.24, 0.68, 6);
+  const flameMat = new THREE.MeshBasicMaterial({color: 0xff9238});
+  for (const [bx, bz] of [[-3.3, 12.1], [3.3, 12.1]]) {
+    const stand = new THREE.Mesh(brazierStandGeo, brazierIronMat); stand.position.set(bx, 0.58, bz); exteriorGroup.add(stand);
+    const bowl = new THREE.Mesh(brazierBowlGeo, brazierIronMat); bowl.position.set(bx, 1.24, bz); exteriorGroup.add(bowl);
+    const flame = new THREE.Mesh(flameGeo, flameMat); flame.position.set(bx, 1.62, bz); exteriorGroup.add(flame); flameCones.push(flame);
+    const bl = new THREE.PointLight(0xe88230, 14, 24, 1.5); bl.position.set(bx, 2.0, bz); exteriorGroup.add(bl); flickerLights.push({light: bl, base: 14});
+  }
+
+  // Diegetic antique-gold ground waypoint rings at key interactive targets (subtle, zero clutter)
+  const ringMat = (col, op = 0.55) => new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false});
+  const addBeacon = (parent, x, z, r = 1.4, col = 0xcba964, op = 0.52) => {
+    const m = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.18, 28), ringMat(col, op));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.05, z); parent.add(m); return m;
+  };
+  const gateBeacon = addBeacon(exteriorGroup, 0, 10.2, 2.2, 0xcba964, 0.45);
+  addBeacon(exteriorGroup, ANCHORS.tavernDoor.x, ANCHORS.tavernDoor.z, 1.35, 0xe89c4a, 0.55);
+  addBeacon(exteriorGroup, ANCHORS.greatHallDoor.x, ANCHORS.greatHallDoor.z, 1.45, 0xcba964, 0.50);
+  addBeacon(exteriorGroup, ANCHORS.smithyDoor.x, ANCHORS.smithyDoor.z, 1.25, 0xb8683a, 0.45);
+  const encBeacon = addBeacon(exteriorGroup, ANCHORS.roadEncounter.x, ANCHORS.roadEncounter.z, 1.4, 0x6ea8c4, 0.65);
 
   // Procedural baked ground ambient-occlusion & forest canopy lightmap (zero extra network bytes; works on mobile)
   const bakeGroundAo = () => {
@@ -592,15 +646,41 @@ async function bootThree() {
   tavFloor.rotation.x = -Math.PI / 2; tavernGroup.add(tavFloor);
   const th = assembly.lighting.tavernHearth;
   const tavLight = new THREE.PointLight(th.color, th.intensity, th.distance);
-  tavLight.position.set(...th.pos); tavernGroup.add(tavLight);
+  tavLight.position.set(...th.pos); tavernGroup.add(tavLight); flickerLights.push({light: tavLight, base: th.intensity});
 
   const hallFloor = new THREE.Mesh(new THREE.PlaneGeometry(16, 15), new THREE.MeshStandardMaterial({color: 0x3b3d42, map: stoneMap ?? null, roughness: 0.86}));
   hallFloor.rotation.x = -Math.PI / 2; hallGroup.add(hallFloor);
   for (const tl of assembly.lighting.hallTorches) {
     const pt = new THREE.PointLight(tl.color, tl.intensity, tl.distance);
-    pt.position.set(...tl.pos); hallGroup.add(pt);
+    pt.position.set(...tl.pos); hallGroup.add(pt); flickerLights.push({light: pt, base: tl.intensity});
   }
   hallGroup.add(new THREE.HemisphereLight(0x7c95b0, 0x2a241e, 0.65));
+
+  // Client-only Time-of-Day / Lighting Mood preview (never mutates authoritative world clock)
+  applyMoodFn = idx => {
+    const preset = MOOD_PRESETS[idx % MOOD_PRESETS.length];
+    const nextAsm = assembleSettlementScene({
+      realmKey: appearance.kingdom?.toLowerCase() || 'westmark',
+      placeId: PLACE_ID, seed: 128, hour: preset.hour,
+      weather: liveTravelScene?.weather?.condition ?? 'clear',
+      tier: DEVICE_TIER, availableById: byId, context: SCENE_CONTEXT,
+    });
+    const L = nextAsm.lighting;
+    skyUniforms.uZenith.value.setHex(preset.zenith);
+    skyUniforms.uHorizon.value.setHex(preset.horizon);
+    scene.background.setHex(L.skyHex);
+    scene.fog.color.setHex(L.fogHex);
+    scene.fog.density = L.fogDensity;
+    hemiLight.color.setHex(L.hemiSky);
+    hemiLight.groundColor.setHex(L.hemiGround);
+    hemiLight.intensity = L.hemiIntensity;
+    sun.color.setHex(L.sunHex);
+    sun.intensity = L.sunIntensity;
+    sun.position.set(...L.sunPos);
+    const nightBoost = preset.id === 'night' ? 1.55 : preset.id === 'dusk' ? 1.25 : 0.8;
+    flickerLights.forEach((f, i) => { if (i < 2) f.base = 14 * nightBoost; });
+    if ($('moodBtn')) $('moodBtn').textContent = `Light: ${preset.label} (T)`;
+  };
 
   // Procedural House Delmont canon heraldic banner texture (argent, fess sable, crescent — zero crosses)
   const bakeDelmontBannerTexture = () => {
@@ -826,11 +906,15 @@ async function bootThree() {
       camera.position.set(st.player.x + fx * 0.25, eyeY, st.player.z + fz * 0.25);
       camera.lookAt(st.player.x + fx * 14, eyeY - 0.15, st.player.z + fz * 14);
     } else {
-      const comp = st.zone === 'tavern'
-        ? CAMERA_COMPOSITIONS.tavern_hearth
-        : (st.zone === 'exterior' && st.player.z > 22 && !st.milestones.enteredGate
-          ? CAMERA_COMPOSITIONS.approach_establishing
-          : CAMERA_COMPOSITIONS.third_person);
+      const comp = encounterDrawerOpen && st.roadEncounter
+        ? CAMERA_COMPOSITIONS.encounter_twoshot
+        : st.zone === 'tavern'
+          ? CAMERA_COMPOSITIONS.tavern_hearth
+          : (st.zone === 'exterior' && st.player.z < 17 && st.player.z > 9 && !st.milestones.enteredGate
+            ? CAMERA_COMPOSITIONS.gate_arrival
+            : (st.zone === 'exterior' && st.player.z > 22 && !st.milestones.enteredGate
+              ? CAMERA_COMPOSITIONS.approach_establishing
+              : CAMERA_COMPOSITIONS.third_person));
       const baseDist = st.zone === 'great_hall' ? 8.2 : (st.horse.mounted ? Math.max(comp.dist, 11.2) : comp.dist);
       const camDist = Math.max(4.2, baseDist + camZoomOffset);
       const effYaw = camYawOffset || (st.zone === 'exterior' && !dragging ? comp.yawOffset * 0.35 : 0);
@@ -840,6 +924,16 @@ async function bootThree() {
       camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), 0.14);
       camera.lookAt(st.player.x, 1.35, st.player.z);
     }
+
+    // Subtle organic firelight flicker (disabled under prefers-reduced-motion)
+    const nowT = performance.now();
+    if (!prefersReducedMotion()) {
+      const pulse = 1 + Math.sin(nowT * 0.008) * 0.10 + Math.cos(nowT * 0.019) * 0.05;
+      for (const fl of flickerLights) fl.light.intensity = fl.base * pulse;
+      for (let i = 0; i < flameCones.length; i++) flameCones[i].scale.y = 0.92 + Math.sin(nowT * 0.014 + i * 2) * 0.16;
+    }
+    gateBeacon.visible = !st.milestones.enteredGate;
+    encBeacon.visible = Boolean(st.roadEncounter) && st.zone === 'exterior';
 
     for (const m of mixers) m.update(dt);
     if (encounterRig) encounterRig.mesh.visible = Boolean(st.roadEncounter) && st.zone === 'exterior';
@@ -881,6 +975,7 @@ addEventListener('keydown', e => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.sprint = true;
   if (e.code === 'KeyE') triggerInteract();
   if (e.code === 'KeyV') { camMode = camMode === 'first' ? 'third' : 'first'; renderObjectives(); }
+  if (e.code === 'KeyT') { moodIdx = (moodIdx + 1) % MOOD_PRESETS.length; applyMoodFn?.(moodIdx); }
   if (e.code === 'KeyH') { $('drawer').hidden ? openHouseholdDrawer() : closeDrawer(); }
   if (e.code === 'KeyM') { const r = toggleMount(st); refreshAppearance(); toast(r.ok ? (r.mounted ? 'Mounted horse!' : 'Dismounted.') : r.reason); renderObjectives(); }
   if (e.code === 'KeyG') { $('drawer').hidden ? openWardrobeDrawer() : closeDrawer(); }
@@ -900,6 +995,8 @@ for (const btn of document.querySelectorAll('.dlPad button[data-dir]')) {
 }
 $('actBtn').onclick = triggerInteract;
 $('mountBtn').onclick = () => { const r = toggleMount(st); refreshAppearance(); toast(r.ok ? (r.mounted ? 'Mounted horse!' : 'Dismounted.') : r.reason); renderObjectives(); };
+if ($('runBtn')) $('runBtn').onclick = () => { keys.sprint = !keys.sprint; $('runBtn').setAttribute('aria-pressed', String(keys.sprint)); $('runBtn').textContent = keys.sprint ? 'Walk' : 'Run'; };
+if ($('moodBtn')) $('moodBtn').onclick = () => { moodIdx = (moodIdx + 1) % MOOD_PRESETS.length; applyMoodFn?.(moodIdx); };
 if ($('camBtn')) $('camBtn').onclick = () => { camMode = camMode === 'first' ? 'third' : 'first'; renderObjectives(); };
 if ($('houseBtn')) $('houseBtn').onclick = () => { $('drawer').hidden ? openHouseholdDrawer() : closeDrawer(); };
 $('gearBtn').onclick = () => { $('drawer').hidden ? openWardrobeDrawer() : closeDrawer(); };
