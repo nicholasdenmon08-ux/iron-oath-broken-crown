@@ -101,6 +101,7 @@ test('HTTP: showcase page, models list and assets are 404 unless the flag is on 
   const on = await startServer(env, {dir: off.dir});
   try {
     const get = (p, tk = token) => on.call('/preview/delmont-3d/' + p, {token: tk});
+    assert.equal((await get('config')).data.showcase, true, 'config says the showcase files are installed');
     assert.equal((await get('showcase.html')).status, 200);
     assert.equal((await get('delmont-showcase.js')).status, 200);
     const models = await get('showcase-models'); assert.equal(models.status, 200);

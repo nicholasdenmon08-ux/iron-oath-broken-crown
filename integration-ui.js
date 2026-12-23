@@ -847,10 +847,13 @@ async function sync3d(ctx, host, render) {
     const back = note => render(placeId, {note});
     // Castle Delmont opens Gravity's detailed showcase (manifest-verified, allowlisted assets through the same server gate).
     // If it cannot load (assets not staged, old browser), the basic walkable scene below is used instead.
-    if (at.place.type === 'fortress') {
+    const tk = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
+    const hasShowcase = at.place.type === 'fortress' && await fetch('/preview/delmont-3d/config', {headers: {Authorization: 'Bearer ' + tk}}).then(r => r.ok ? r.json() : null).then(c => !!c?.showcase).catch(() => false);
+    if (turn !== choice) return;
+    if (hasShowcase) {
       try {
         const sm = await import('./showcase-3d-entry.js?v=1'); if (turn !== choice) return;
-        const shown3d = await sm.mountShowcase3d(stage, {token: sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '', onClose: () => { active3d = null; back(null); }});
+        const shown3d = await sm.mountShowcase3d(stage, {token: tk, onClose: () => { active3d = null; back(null); }});
         if (turn !== choice) { shown3d.destroy(); return; }
         active3d = shown3d; return;
       } catch (e) { console.warn('showcase unavailable, using the basic scene:', e?.message); }

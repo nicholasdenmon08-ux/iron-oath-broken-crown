@@ -147,6 +147,8 @@ export function preview3dRoute(req, res, {env = process.env, accountId = null, a
     json(res, 200, {
       v: PREVIEW_3D_VERSION,
       enabled: true,
+      // the detailed Castle Delmont showcase is offered only when its verified files are installed under <asset dir>/showcase
+      showcase: !!env.PREVIEW_3D_ASSET_DIR && existsSync(env.PREVIEW_3D_ASSET_DIR + '/showcase'),
       mode: 'isolated-nonpersistent',
       provisional: true,
       banner: PREVIEW_3D_PROVISIONAL_BANNER,
