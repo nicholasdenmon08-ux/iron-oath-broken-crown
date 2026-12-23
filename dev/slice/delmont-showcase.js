@@ -14,11 +14,15 @@ import {adaptLivingScene, describeNpcActionAvailability} from './living-scene-ad
 import {resolveCharacterAppearance} from './character-appearance.js';
 
 const $ = id => document.getElementById(id);
-const BENCH_BASE = '/dev/slice/benchmark-asset/';
-const LOD_BASE = '/dev/slice/polyhaven-lod/';
-const PROP_BASE = '/dev/slice/delmont-prop/';
-const MODEL_LIST_URL = '/dev/slice/models';
-const PILOT10_URL = '/dev/slice/pilot10/model';
+// Two delivery modes: the triple-gated dev routes (default), or the authenticated, allowlisted, manifest-verified preview route when the
+// page is mounted by showcase-3d-entry.js (it sets __IRON_OATH_SHOWCASE_PREVIEW) or served under /preview/delmont-3d/.
+const PREVIEW = globalThis.__IRON_OATH_SHOWCASE_PREVIEW === true || location.pathname.startsWith('/preview/delmont-3d/');
+const PV = '/preview/delmont-3d/asset/';
+const BENCH_BASE = PREVIEW ? PV + 'bench/' : '/dev/slice/benchmark-asset/';
+const LOD_BASE = PREVIEW ? PV + 'lod/' : '/dev/slice/polyhaven-lod/';
+const PROP_BASE = PREVIEW ? PV + 'prop/' : '/dev/slice/delmont-prop/';
+const MODEL_LIST_URL = PREVIEW ? '/preview/delmont-3d/showcase-models' : '/dev/slice/models';
+const PILOT10_URL = PREVIEW ? PV + 'pilot10/castle-delmont-pilot10.glb' : '/dev/slice/pilot10/model';
 const token = localStorage.getItem('io.token') || localStorage.getItem('token') || localStorage.getItem('ironToken') || '';
 
 const MOODS = [
@@ -57,7 +61,21 @@ function roadSurfaceAt(x, z) {
 function terrainHeight(x, z) {
   // Lower terrain slightly under Castle Delmont footprint (z <= 0.6) so pilot10 courtyard cobbles & keep floors sit cleanly!
   if (z <= 0.6 && z >= -55 && Math.abs(x) <= 53) return -0.24;
-  if (z > 30.2 && z < 41.8) return -1.55;
+  const rb = riverBounds(x);
+  if (z > rb[0] - 3.2 && z < rb[1] + 3.2) {
+    // ROUND 154: irregular banks: a meandering channel (straight under the bridge) with a graded slope instead of a vertical trench wall
+    const inside = Math.min(z - rb[0], rb[1] - z), sl = Math.min(1, Math.max(0, (inside + 0.7) / 2.8)), s = sl * sl * (3 - 2 * sl);
+    return landHeight(x, z) * (1 - s) + -1.55 * s;
+  }
+  return landHeight(x, z);
+}
+function riverBounds(x) {
+  const calm = Math.min(1, Math.max(0, (Math.abs(x) - 5.0) / 9.0));
+  const a = calm * (2.1 * Math.sin(x * 0.11 + 0.7) + 1.2 * Math.sin(x * 0.27 + 2.1) + 0.6 * Math.sin(x * 0.63));
+  const b = calm * (1.8 * Math.sin(x * 0.09 + 2.4) + 1.1 * Math.sin(x * 0.31 + 0.3) + 0.5 * Math.sin(x * 0.71 + 1.0));
+  return [30.2 + a, 41.8 + b];
+}
+function landHeight(x, z) {
   const roadFade = Math.min(1, Math.max(0, Math.abs(x) - 4.8) / 9.0);
   const castleFlat = z < 9.5 ? Math.max(0, Math.min(1, (Math.abs(x) - 22) / 14)) : 1.0;
   const riverFade = Math.min(1, Math.max(0, Math.abs(z - 36) - 6.0) / 5.5);
@@ -104,7 +122,7 @@ const ZONE_NPCS = {
   armory: {
     id: 'fx-smith', name: 'Master Smith Edda Ironhand', post: 'smith',
     role: 'Castle Armory & Forge · Westmark Guildsmith (07:00–19:00)',
-    line: '“The coal-bed is hot and the rack holds tempered Westmark blades and painted kite shields. Bring dented plate here after the road.”',
+    line: '“Mind the heat, my lord. That coal-bed wants a steady bellows and a patient hand: steel taken too hot goes brittle, too cool and it will not take the edge. The racks behind me hold what the guild has finished this week. Bring dented plate here after the road.”',
   },
   stables: {
     id: 'fx-stablemaster', name: 'Stablemaster Bram Cooper', post: 'stablemaster',
@@ -283,6 +301,13 @@ function makeClothTextures() {
   const bv = document.createElement('canvas'); bv.width = 256; bv.height = 512;
   const b = bv.getContext('2d'); b.fillStyle = '#808080'; b.fillRect(0, 0, 256, 512);
   for (let y = 0; y < 512; y += 2) for (let x = ((y / 2) % 2) * 2; x < 256; x += 4) { b.fillStyle = '#9a9a9a'; b.fillRect(x, y, 2, 2); }
+  // ROUND 152: raised embroidery: the fess, crescent and border stitching are lifted in the bump map so the heraldry reads as thread, not paint
+  b.fillStyle = '#b4b4b4'; b.fillRect(0, 512 * 0.58, 256, 512 * 0.13);
+  b.fillStyle = '#d0d0d0'; b.beginPath(); b.arc(W * 0.25, H * 0.215 * 0.5, 36, 0, Math.PI * 2); b.fill();
+  b.fillStyle = '#808080'; b.beginPath(); b.arc(W * 0.25 + 14.4, H * 0.215 * 0.5 - 3.6, 30.2, 0, Math.PI * 2); b.fill();
+  b.strokeStyle = '#c4c4c4'; b.lineWidth = 1.5; b.setLineDash([5, 3]);
+  for (const bx of [8, 248]) { b.beginPath(); b.moveTo(bx, 0); b.lineTo(bx, 494); b.stroke(); }
+  b.setLineDash([]);
   const bump = new T3.CanvasTexture(bv); bump.wrapS = bump.wrapT = T3.RepeatWrapping;
   return {map, bump};
 }
@@ -319,8 +344,10 @@ function buildDrapedTabard(root, bones) {
   const pos = [], uv = [], sIdx = [], sW = [], idx = [], swayMeta = [];
   const NV = 30, NU = 14;
 
+  const panels = [];
   const addPanel = (ph, side) => {
     const iUp = boneIdx(side > 0 ? 'leg_upper_L' : 'leg_upper_R'), base = pos.length / 3;
+    panels.push({base, ph, side});
     for (let r = 0; r <= NV; r++) {
       const t = r / NV, y = yTop - t * (yTop - yHem), prof = sampleProfile(y), aboveBelt = y >= yBelt;
       const tt = clamp((yBelt - y) / Math.max(0.01, yBelt - yHem), 0, 1);
@@ -334,8 +361,9 @@ function buildDrapedTabard(root, bones) {
         const waistPinch = 1 - 0.055 * Math.exp(-(((y - yBelt) / 0.045) ** 2));
         const x = side * xabs * waistPinch;
         const edgeWrap = Math.pow(clamp(xabs / Math.max(0.12, Wy), 0, 1), 2.1) * (aboveBelt ? 0.052 : 0.038);
-        const pleatAmp = aboveBelt ? (0.003 + 0.005 * ut) : (0.009 + 0.024 * tt);
-        const pleat = pleatAmp * (0.6 * Math.sin(xabs * 62 * side + ph * 0.8) + 0.4 * Math.cos(xabs * 29 - y * 5.0));
+        const pleatAmp = aboveBelt ? (0.004 + 0.006 * ut) : (0.012 + 0.036 * tt);
+        const drape = aboveBelt ? 0 : 0.016 * Math.pow(tt, 1.3) * Math.sin(xabs * 24 + ph * 1.3 + y * 3.0);
+        const pleat = pleatAmp * (0.55 * Math.sin(xabs * 62 * side + ph * 0.8) + 0.45 * Math.cos(xabs * 29 - y * 5.0)) + drape;
         const baseArmorZ = ph > 0 ? prof.zf : prof.zb;
         const skirtOut = aboveBelt ? 0.013 : (0.015 + 0.028 * Math.pow(tt, 1.05));
         const z = baseArmorZ + ph * (skirtOut + pleat - edgeWrap);
@@ -383,7 +411,7 @@ function buildDrapedTabard(root, bones) {
   geo.setIndex(idx); geo.computeVertexNormals();
   const tex = makeClothTextures();
   const mat = new T3.MeshPhysicalMaterial({
-    map: tex.map, bumpMap: tex.bump, bumpScale: 1.2, roughness: 0.95, metalness: 0.0,
+    map: tex.map, bumpMap: tex.bump, bumpScale: 1.7, roughness: 0.95, metalness: 0.0,
     sheen: 0.45, sheenRoughness: 0.88, sheenColor: new T3.Color(0xd8cdb2), side: T3.DoubleSide,
   });
   const cloth = new T3.SkinnedMesh(geo, mat);
@@ -391,6 +419,61 @@ function buildDrapedTabard(root, bones) {
   cloth.userData.sway = {basePos, swayMeta};
   cloth.position.copy(body.position); cloth.quaternion.copy(body.quaternion); cloth.scale.copy(body.scale);
   body.parent.add(cloth); cloth.updateMatrixWorld(true); cloth.bind(body.skeleton, body.bindMatrix);
+
+  // ROUND 152: real garment thickness. (1) an inner lining shell 6.5 mm under the outer wool (reversed winding, darker linen),
+  // (2) a rolled sable binding along the hems, the split-hem edges and the outer side seams. Both are skinned with the same weights
+  // and sway with the cloth (updateClothSway applies each source vertex's displacement to them).
+  const nrm = geo.attributes.normal, liningPos = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length / 3; i++) for (let k = 0; k < 3; k++) liningPos[i * 3 + k] = pos[i * 3 + k] - nrm.array[i * 3 + k] * 0.0065;
+  const lgeo = new T3.BufferGeometry();
+  lgeo.setAttribute('position', new T3.Float32BufferAttribute(Float32Array.from(liningPos), 3));
+  lgeo.setAttribute('uv', new T3.Float32BufferAttribute(uv, 2));
+  lgeo.setAttribute('skinIndex', new T3.Uint16BufferAttribute(sIdx, 4)); lgeo.setAttribute('skinWeight', new T3.Float32BufferAttribute(sW, 4));
+  const rev = []; for (let i = 0; i < idx.length; i += 3) rev.push(idx[i], idx[i + 2], idx[i + 1]);
+  lgeo.setIndex(rev); lgeo.computeVertexNormals();
+  const lining = new T3.SkinnedMesh(lgeo, new T3.MeshStandardMaterial({color: 0x8d836c, roughness: 0.97, metalness: 0, side: T3.DoubleSide}));
+  lining.name = 'tabard_lining'; lining.receiveShadow = true; lining.frustumCulled = false;
+  lining.position.copy(body.position); lining.quaternion.copy(body.quaternion); lining.scale.copy(body.scale);
+  body.parent.add(lining); lining.updateMatrixWorld(true); lining.bind(body.skeleton, body.bindMatrix);
+
+  const tPos = [], tIdx = [], tSi = [], tSw = [], tSrc = [], RING = 6, TR = 0.0075;
+  const tubeAlong = (line, ph) => {
+    const base = tPos.length / 3;
+    for (let i = 0; i < line.length; i++) {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], c = line[i];
+      const tan = new T3.Vector3(pos[b * 3] - pos[a * 3], pos[b * 3 + 1] - pos[a * 3 + 1], pos[b * 3 + 2] - pos[a * 3 + 2]).normalize();
+      const sv = new T3.Vector3().crossVectors(tan, new T3.Vector3(0, 0, ph || 1)).normalize(), nv = new T3.Vector3().crossVectors(sv, tan).normalize();
+      for (let k = 0; k < RING; k++) {
+        const th = (k / RING) * Math.PI * 2, cx = Math.cos(th) * TR, cy = Math.sin(th) * TR;
+        tPos.push(pos[c * 3] + sv.x * cx + nv.x * cy, pos[c * 3 + 1] + sv.y * cx + nv.y * cy, pos[c * 3 + 2] + sv.z * cx + nv.z * cy);
+        tSi.push(sIdx[c * 4], sIdx[c * 4 + 1], sIdx[c * 4 + 2], sIdx[c * 4 + 3]); tSw.push(sW[c * 4], sW[c * 4 + 1], sW[c * 4 + 2], sW[c * 4 + 3]); tSrc.push(c);
+      }
+    }
+    for (let i = 0; i < line.length - 1; i++) for (let k = 0; k < RING; k++) {
+      const a = base + i * RING + k, b = base + i * RING + (k + 1) % RING, d = a + RING, e = b + RING;
+      tIdx.push(a, d, b, b, d, e);
+    }
+  };
+  const rHip = Math.max(0, Math.floor(((yTop - yHip) / (yTop - yHem)) * NV));
+  for (const pn of panels) {
+    const at = (r, c) => pn.base + r * (NU + 1) + c, hem = [], slit = [], side = [];
+    for (let c = 0; c <= NU; c++) hem.push(at(NV, c));
+    for (let r = rHip; r <= NV; r++) { slit.push(at(r, 0)); }
+    for (let r = 0; r <= NV; r++) side.push(at(r, NU));
+    tubeAlong(hem, pn.ph); tubeAlong(slit, pn.ph); tubeAlong(side, pn.ph);
+  }
+  const tgeo = new T3.BufferGeometry();
+  tgeo.setAttribute('position', new T3.Float32BufferAttribute(tPos, 3));
+  tgeo.setAttribute('skinIndex', new T3.Uint16BufferAttribute(tSi, 4)); tgeo.setAttribute('skinWeight', new T3.Float32BufferAttribute(tSw, 4));
+  tgeo.setIndex(tIdx); tgeo.computeVertexNormals();
+  const binding = new T3.SkinnedMesh(tgeo, new T3.MeshStandardMaterial({color: 0x1d1c20, roughness: 0.86, metalness: 0.02}));
+  binding.name = 'tabard_binding'; binding.castShadow = true; binding.frustumCulled = false;
+  binding.position.copy(body.position); binding.quaternion.copy(body.quaternion); binding.scale.copy(body.scale);
+  body.parent.add(binding); binding.updateMatrixWorld(true); binding.bind(body.skeleton, body.bindMatrix);
+  cloth.userData.extras = [
+    {mesh: lining, basePos: Float32Array.from(liningPos), src: null},
+    {mesh: binding, basePos: Float32Array.from(tPos), src: Uint32Array.from(tSrc)},
+  ];
 
   // Leather belt cleared completely outside center cloth pleats (+0.048m)
   const profBelt = sampleProfile(yBelt);
@@ -420,20 +503,32 @@ function buildDrapedTabard(root, bones) {
     const bk = new T3.Mesh(new T3.BoxGeometry(0.050, 0.054, 0.018), new T3.MeshStandardMaterial({color: 0xc29b48, metalness: 0.78, roughness: 0.36}));
     mountOnBone(root, bones.torso.bone, bk, new T3.Vector3(0, yBelt, rzFront + 0.006), new T3.Quaternion(), 1);
   }
-  return {cloth, belt, yTop, yBelt, yHem};
+  return {cloth, belt, lining, binding, yTop, yBelt, yHem};
 }
 
 function updateClothSway(cloth, t, motionAmp = 0.004) {
   if (!cloth?.userData?.sway) return;
   const {basePos, swayMeta} = cloth.userData.sway;
   const attr = cloth.geometry.attributes.position, arr = attr.array;
-  for (let i = 0, n = swayMeta.length / 3; i < n; i++) {
-    const tt = swayMeta[i * 3]; if (tt <= 0.02) continue;
-    const ph = swayMeta[i * 3 + 1], x = swayMeta[i * 3 + 2], w = tt * tt * motionAmp;
-    arr[i * 3 + 2] = basePos[i * 3 + 2] + Math.sin(t * 3.4 + x * 14.0 + ph) * w;
-    arr[i * 3] = basePos[i * 3] + Math.cos(t * 2.6 + tt * 4.0) * (w * 0.45);
+  const n = swayMeta.length / 3, dzA = (cloth.userData.dz ??= new Float32Array(n)), dxA = (cloth.userData.dx ??= new Float32Array(n));
+  for (let i = 0; i < n; i++) {
+    const tt = swayMeta[i * 3]; let dz = 0, dx = 0;
+    if (tt > 0.02) {
+      const ph = swayMeta[i * 3 + 1], x = swayMeta[i * 3 + 2], w = tt * tt * motionAmp;
+      dz = Math.sin(t * 3.4 + x * 14.0 + ph) * w; dx = Math.cos(t * 2.6 + tt * 4.0) * (w * 0.45);
+    }
+    dzA[i] = dz; dxA[i] = dx;
+    arr[i * 3 + 2] = basePos[i * 3 + 2] + dz; arr[i * 3] = basePos[i * 3] + dx;
   }
   attr.needsUpdate = true;
+  for (const ex of cloth.userData.extras ?? []) {
+    const ea = ex.mesh.geometry.attributes.position, earr = ea.array, cnt = earr.length / 3;
+    for (let j = 0; j < cnt; j++) {
+      const si = ex.src ? ex.src[j] : j;
+      earr[j * 3] = ex.basePos[j * 3] + dxA[si]; earr[j * 3 + 2] = ex.basePos[j * 3 + 2] + dzA[si];
+    }
+    ea.needsUpdate = true;
+  }
 }
 
 function mountOnBone(root, bone, obj, posRoot, quatRoot, scale = 1) {
@@ -467,6 +562,8 @@ async function boot() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = MOODS[0].exp;
 
+  renderer.localClippingEnabled = true;
+  const RIVER_CLIP = [new THREE.Plane(new THREE.Vector3(1, 0, 0), -119.5), new THREE.Plane(new THREE.Vector3(-1, 0, 0), -119.5), new THREE.Plane(new THREE.Vector3(0, 0, -1), 26.05), new THREE.Plane(new THREE.Vector3(0, 0, 1), -45.95)];
   const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
   const gpuRenderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
 
@@ -504,7 +601,13 @@ async function boot() {
   const loadSliceModel = id => { const rec = modelById.get(id); return rec ? loadUrl(rec.url) : Promise.resolve(null); };
   const loadTex = async (file, rx = 1, ry = 1, srgb = false) => {
     try {
-      const t = await texLoader.loadAsync(PROP_BASE + file);
+      let t;
+      if (PREVIEW) {   // <img> loads cannot carry the Bearer header the gated route needs: fetch the bytes with it and hand three an ImageBitmap
+        const r = await fetch(PROP_BASE + file, token ? {headers: {Authorization: 'Bearer ' + token}} : {});
+        if (!r.ok) throw Error('texture HTTP ' + r.status);
+        const bmp = await createImageBitmap(await r.blob(), {imageOrientation: 'flipY'});
+        t = new THREE.Texture(bmp); t.flipY = false; t.needsUpdate = true;
+      } else t = await texLoader.loadAsync(PROP_BASE + file);
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       return t;
@@ -565,6 +668,11 @@ async function boot() {
     loadTex('castle_wall_slates_arm_1k.jpg', 3, 2),
   ]);
 
+  // ROUND 154: CC0 Quaternius Fantasy Props MegaKit pieces (converted by tools/blender/build_round154_smithy_props.py, 1k JPEG textures)
+  const SM = {};
+  await Promise.all(['anvil', 'weaponstand', 'sword_bronze', 'axe_bronze', 'shield_wooden', 'workbench', 'bucket_metal', 'barrel', 'torch_metal', 'pickaxe_bronze', 'chest_wood', 'crate_wooden']
+    .map(async n => { SM[n] = await loadUrl(PROP_BASE + 'mk_' + n + '.glb'); }));
+
   // --- MATERIALS ---
   const meadowMat = new THREE.MeshStandardMaterial({
     color: dirtDiff ? 0x5c6a4e : 0x2d3a2c, map: dirtDiff, normalMap: dirtNor, normalScale: new THREE.Vector2(1.1, 1.1),
@@ -606,10 +714,25 @@ async function boot() {
     geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, meadowMat); m.position.set(0, 0, centerZ); m.receiveShadow = true; extGroup.add(m);
   };
-  makeBank(-14.8, 90);
-  makeBank(86.8, 90);
-  const riverBed = new THREE.Mesh(new THREE.PlaneGeometry(240, 16), new THREE.MeshStandardMaterial({color: 0x131d25, roughness: 0.96}));
-  riverBed.rotation.x = -Math.PI / 2; riverBed.position.set(0, -1.58, 36); extGroup.add(riverBed);
+  makeBank(-16.9, 86);   // z -59.9 .. 26.1
+  makeBank(89.0, 86);    // z 46.0 .. 132
+  // ROUND 154: high-resolution river strip (z 26..46): sculpted channel + banks, bed and bank share one mesh; wet mud / gravel tinted per vertex
+  const RIVER_WL = -0.32;
+  const riverStrip = (() => {
+    const W = 240, D = 20, sx = 240, sz = 80, geo = new THREE.PlaneGeometry(W, D, sx, sz);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color(), grass = new THREE.Color(0xffffff), mud = new THREE.Color(0x6a5a44), gravel = new THREE.Color(0x77736a), bed = new THREE.Color(0x4d5047);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i) + 36, h = terrainHeight(x, z); pos.setY(i, h);
+      const wet = Math.min(1, Math.max(0, (RIVER_WL + 0.55 - h) / 0.75)), shore = Math.min(1, Math.max(0, 1 - Math.abs(h - RIVER_WL) / 0.5));
+      const noise = 0.5 + 0.5 * Math.sin(x * 1.7 + z * 2.3) * Math.sin(x * 0.6 - z * 1.1);
+      c.copy(grass).lerp(mud, shore * 0.85).lerp(wet > 0.6 ? bed : gravel, wet * (0.55 + 0.35 * noise));
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+    const mat = meadowMat.clone(); mat.vertexColors = true; mat.color.setHex(0x8a9a72);
+    const m = new THREE.Mesh(geo, mat); m.position.set(0, 0, 36); m.receiveShadow = true; extGroup.add(m); return m;
+  })();
 
   for (const [z, len] of [[15.5, 29], [64.5, 44]]) {
     const hwy = new THREE.Mesh(new THREE.PlaneGeometry(7.2, len), highwayMat);
@@ -647,17 +770,57 @@ async function boot() {
     lane.receiveShadow = true; extGroup.add(lane);
   })();
 
-  // Animated GLSL river & drifting mist
-  const waterUniforms = {uTime: {value: 0}, uDeep: {value: new THREE.Color(0x0f2236)}, uSky: {value: new THREE.Color(MOODS[0].horizon)}};
-  const river = new THREE.Mesh(
-    new THREE.PlaneGeometry(220, 12.6, 48, 8),
-    new THREE.ShaderMaterial({
-      uniforms: waterUniforms, transparent: true,
-      vertexShader: 'uniform float uTime; varying vec2 vUv; void main(){ vUv=uv; vec3 p=position; p.z += sin(p.x*0.35+uTime*1.8)*0.07 + cos(p.y*0.6+uTime*1.2)*0.04; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0); }',
-      fragmentShader: 'uniform float uTime; uniform vec3 uDeep, uSky; varying vec2 vUv; void main(){ float r = 0.5+0.5*sin(vUv.x*46.0+uTime*2.4+sin(vUv.y*12.0)*2.0); vec3 col = mix(uDeep, uSky*0.9, 0.25 + 0.36*pow(r,3.0)); gl_FragColor = vec4(col, 0.90); }',
-    }),
-  );
-  river.rotation.x = -Math.PI / 2; river.position.set(0, -0.32, 36); extGroup.add(river);
+  // Animated GLSL river: depth-coloured (shallows tint toward the banks, deep water steel-blue), flowing along +x, ripple normals, Fresnel sky
+  // reflection, shoreline foam, and stretched lantern reflections from the bridge lamps (uLamp). Edges follow the sculpted terrain via aDepth.
+  const waterUniforms = {uTime: {value: 0}, uDeep: {value: new THREE.Color(0x0f2236)}, uSky: {value: new THREE.Color(MOODS[0].horizon)}, uNight: {value: 1}, uSunDir: {value: new THREE.Vector3(-0.5, 0.7, -0.5).normalize()}, uSunCol: {value: new THREE.Color(0x99bde6)},
+    uLamp: {value: [new THREE.Vector3(-3.75, 1.4, 29), new THREE.Vector3(3.75, 1.4, 29), new THREE.Vector3(-3.75, 1.4, 43), new THREE.Vector3(3.75, 1.4, 43)]}, uLampI: {value: 1}};
+  const river = (() => {
+    const geo = new THREE.PlaneGeometry(220, 20, 220, 40); geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, dep = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i) + 36; dep[i] = RIVER_WL - terrainHeight(x, z); pos.setY(i, 0); }
+    geo.setAttribute('aDepth', new THREE.BufferAttribute(dep, 1));
+    const mat = new THREE.ShaderMaterial({
+      uniforms: waterUniforms, transparent: true, depthWrite: false,
+      vertexShader: 'uniform float uTime; attribute float aDepth; varying float vDepth; varying vec3 vW; void main(){ vDepth=aDepth; vec3 p=position; p.y += (sin(p.x*0.35+uTime*1.6)*0.025 + cos(p.z*0.6+uTime*1.1)*0.015) * smoothstep(0.1,0.6,aDepth); vec4 w=modelMatrix*vec4(p,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+      fragmentShader: 'uniform float uTime, uNight, uLampI; uniform vec3 uDeep, uSky, uSunDir, uSunCol; uniform vec3 uLamp[4]; varying float vDepth; varying vec3 vW;' +
+        'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}' +
+        'float rip(vec2 p){ return n(p*1.7+vec2(uTime*1.1,0.))*0.55 + n(p*4.1-vec2(uTime*1.9,uTime*0.4))*0.3 + n(p*9.0+vec2(uTime*2.6,-uTime*0.7))*0.15; }' +
+        'void main(){ float d=clamp(vDepth,0.,1.6); float a=smoothstep(0.0,0.10,vDepth); if(a<=0.001) discard;' +
+        ' vec2 q=vW.xz; float e=0.05; float r0=rip(q), rx=rip(q+vec2(e,0.))-r0, rz=rip(q+vec2(0.,e))-r0; vec3 N=normalize(vec3(-rx*11.,1.,-rz*11.));' +
+        ' vec3 V=normalize(cameraPosition-vW); float fr=pow(1.-max(dot(N,V),0.),3.); ' +
+        ' vec3 shallow=mix(vec3(.17,.17,.10),vec3(.05,.17,.20),smoothstep(0.,.45,d)); vec3 col=mix(shallow,uDeep*.8,smoothstep(.25,1.25,d));' +
+        ' col=mix(col,uSky*.9,fr*.55+.06*r0); { vec3 Rs=reflect(-V,N); col+=uSunCol*pow(max(dot(Rs,uSunDir),0.),140.)*1.1 + uSunCol*pow(max(dot(Rs,uSunDir),0.),14.)*.07; }' +
+        ' float foam=(1.-smoothstep(0.,.22,vDepth))*(0.45+0.55*n(q*7.+vec2(uTime*.8,0.))); col+=vec3(.55,.6,.62)*foam*.55;' +
+        ' float pf=0.; for(int i=0;i<4;i++){ vec2 c=vec2((i<2?-4.25:4.25),(mod(float(i),2.)<1.?31.2:40.8)); vec2 dd=(vW.xz-c)*vec2(1.,1.5); pf+=smoothstep(1.2,0.,length(dd))*.7 + smoothstep(3.,0.,dd.x)*step(0.,dd.x)*smoothstep(.9,0.,abs(dd.y))*(.4+.4*n(vW.xz*5.-vec2(uTime*2.,0.))); }' +
+        ' col+=vec3(.7,.74,.76)*clamp(pf,0.,1.)*.5;' +
+        ' vec3 R=reflect(-V,N); float sp=0.; for(int i=0;i<4;i++){ vec3 L=normalize(uLamp[i]-vW); float s1=max(dot(R,L),0.); sp+=pow(s1,70.)*.9+pow(s1,10.)*.12; }' +
+        ' col+=vec3(1.,.62,.28)*sp*uLampI*uNight;' +
+        ' gl_FragColor=vec4(col,a*mix(.82,.95,smoothstep(.2,1.,d))); }',
+    });
+    const m = new THREE.Mesh(geo, mat); m.position.set(0, RIVER_WL, 36); m.renderOrder = 2; extGroup.add(m); return m;
+  })();
+  // reeds and bank rocks: instanced along the actual shoreline (where terrain crosses the water level)
+  (() => {
+    const reedGeo = new THREE.ConeGeometry(0.022, 1.0, 3); reedGeo.translate(0, 0.5, 0);
+    const reedMat = new THREE.MeshStandardMaterial({color: 0x6d7a45, roughness: 0.9, side: THREE.DoubleSide});
+    const N = 1100, reeds = new THREE.InstancedMesh(reedGeo, reedMat, N), d = new THREE.Object3D(), col = new THREE.Color();
+    let n = 0; const rockPts = [];
+    for (let i = 0; i < 4000 && n < N; i++) {
+      const x = -105 + ((i * 0.6180339) % 1) * 210, zr = 24.5 + ((i * 0.7548776 + 0.21) % 1) * 23;
+      const hgt = terrainHeight(x, zr); if (Math.abs(x) < 4.2 && zr > 28 && zr < 44) continue;
+      if (hgt > RIVER_WL - 0.12 && hgt < RIVER_WL + 0.38) {
+        const base = hgt;
+        for (let k = 0; k < 3 && n < N; k++, n++) {
+          d.position.set(x + (k - 1) * 0.07, base - 0.05, zr + ((k * 37) % 5) * 0.03); d.rotation.set((((i + k) % 7) - 3) * 0.04, (i * 1.3 + k) % 6.28, (((i * 3 + k) % 7) - 3) * 0.05);
+          d.scale.set(1, 0.45 + ((i * 29 + k * 11) % 10) * 0.05, 1); d.updateMatrix(); reeds.setMatrixAt(n, d.matrix);
+          col.setHSL(0.20 + ((i + k) % 5) * 0.012, 0.35, 0.28 + ((i * 7 + k) % 6) * 0.02); reeds.setColorAt(n, col);
+        }
+        if (i % 9 === 0) rockPts.push({x, y: base - 0.03, z: zr});
+      }
+    }
+    reeds.count = n; reeds.instanceMatrix.needsUpdate = true; if (reeds.instanceColor) reeds.instanceColor.needsUpdate = true; extGroup.add(reeds);
+    globalThis.__riverRockPts = rockPts;
+  })();
 
   const mistCv = document.createElement('canvas'); mistCv.width = 256; mistCv.height = 128;
   const mctx = mistCv.getContext('2d'), mg = mctx.createRadialGradient(128, 64, 10, 128, 64, 124);
@@ -673,6 +836,7 @@ async function boot() {
   // --- GENERIC GLTF INSTANCER (Phase 8 draw-call batching for vegetation, lanterns, chairs, tables, settings!) ---
   const instanceGltfTo = (parent, gltf, placements, {targetHeight = null, scaleMul = 1, castShadow = false, useTerrain = false} = {}) => {
     if (!gltf || !placements.length) return;
+    if (useTerrain) { placements = placements.filter(p => terrainHeight(p.x, p.z) > -0.25); if (!placements.length) return; }   // ROUND 154: nothing planted in the river bed
     const src = gltf.scene; src.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(src);
     const sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
@@ -693,7 +857,11 @@ async function boot() {
     });
   };
 
+  // river-edge boulders (positions come from the shoreline scan in the river block)
+  if (boulderFar) instanceGltfTo(extGroup, boulderFar, (globalThis.__riverRockPts ?? []).map((p, i) => ({x: p.x, y: p.y, z: p.z, ry: i * 1.7, s: 0.55 + (i % 5) * 0.18})), {targetHeight: 0.6, castShadow: false});
+
   const flickerLights = [];
+  let smithyFx = null;
   const addBrazier = (parent, x, y, z, intensity = 28) => {
     const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.24, 0.45, 8), brazierMat);
     bowl.position.set(x, y + 0.9, z); parent.add(bowl);
@@ -769,6 +937,7 @@ async function boot() {
       // Hide pilot10's flat exterior grass/approach apron south of the gatehouse so our sculpted terrain, river & cobblestone highway show cleanly!
       const mb = new THREE.Box3().setFromObject(o);
       if (mb.max.z > 4.5 && mb.max.y < 0.35) { o.visible = false; return; }
+      if (o.name === 'ground_outer' || o.name === 'approach_road') { o.material = o.material.clone(); o.material.clippingPlanes = RIVER_CLIP; o.material.clipIntersection = true; }   // ROUND 154: pilot10's ground sheet covered the river trench; cut the river corridor out of it
       o.castShadow = true; o.receiveShadow = true;
       const mn = o.material?.name ?? '';
       if (mn === 'stone') o.material = weatheredStoneMat;
@@ -1114,6 +1283,7 @@ async function boot() {
       // Hide pilot10's flat exterior grass/approach apron south of the gatehouse so our sculpted terrain, river & cobblestone highway show cleanly!
       const mb = new THREE.Box3().setFromObject(o);
       if (mb.max.z > 4.5 && mb.max.y < 0.35) { o.visible = false; return; }
+      if (o.name === 'ground_outer' || o.name === 'approach_road') { o.material = o.material.clone(); o.material.clippingPlanes = RIVER_CLIP; o.material.clipIntersection = true; }   // ROUND 154: pilot10's ground sheet covered the river trench; cut the river corridor out of it
       o.castShadow = true; o.receiveShadow = true;
       if (/StoneWall|StoneTrim/i.test(o.name)) o.material = hallStoneMat;
       if (/SlateFloor/i.test(o.name) && o.material) { const fm = o.material.clone(); fm.roughness = 0.86; fm.metalness = 0.02; o.material = fm; }
@@ -1183,18 +1353,178 @@ async function boot() {
     walls.material.side = THREE.BackSide; walls.position.y = 3.1; armoryGroup.add(walls);
     for (const bz of [-4, 0, 4]) { const beam = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.32, 0.34), oakMat); beam.position.set(0, 5.8, bz); armoryGroup.add(beam); }
     // Stone masonry forge hearth + rectangular chimney breast (no modern red drums or black pyramids!)
-    const forgeBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.05, 1.8), weatheredStoneMat); forgeBase.position.set(-4.6, 0.52, 3.8); armoryGroup.add(forgeBase);
-    const forgeChimney = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.4, 1.5), weatheredStoneMat); forgeChimney.position.set(-4.8, 3.9, 3.8); armoryGroup.add(forgeChimney);
+    const warmStone = (m) => { m.emissive = new THREE.Color(0x3a1d0a); m.emissiveIntensity = 0.9; return m; };
+    const forgeBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.05, 1.8), warmStone(hallStoneMat.clone())); forgeBase.position.set(-4.6, 0.52, 3.8); armoryGroup.add(forgeBase);
+    const forgeChimney = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.4, 1.5), warmStone(hallStoneMat.clone())); forgeChimney.position.set(-4.8, 3.9, 3.8); armoryGroup.add(forgeChimney);
     const forgeMantel = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.28, 1.9), oakMat); forgeMantel.position.set(-4.6, 2.25, 3.8); armoryGroup.add(forgeMantel);
-    addBrazier(armoryGroup, -4.5, 0.25, 3.8, 52);
     const ambLight = new THREE.PointLight(0x9bc5f2, 24, 20, 1.4); ambLight.position.set(2, 4.8, -2); armoryGroup.add(ambLight);
     instanceGltfTo(armoryGroup, chandelierGltf, [{x: 0.5, y: 4.3, z: 0}], {targetHeight: 1.3});
     instanceGltfTo(armoryGroup, table1Gltf, [{x: 0, y: 0, z: 3.5}, {x: 4.2, y: 0, z: 0.5, ry: Math.PI * 0.5}], {targetHeight: 0.80});
     instanceGltfTo(armoryGroup, wineBarrelGltf, [{x: -5.2, y: 0, z: 1.4}, {x: 4.8, y: 0, z: 4.6}], {targetHeight: 0.98});
     if (shieldGltf) instanceGltfTo(armoryGroup, shieldGltf, [{x: 1.8, y: 1.3, z: 6.7, ry: Math.PI}, {x: 3.0, y: 1.3, z: 6.7, ry: Math.PI}, {x: 4.2, y: 1.3, z: 6.7, ry: Math.PI}], {targetHeight: 0.88});
     // Master Smith Edda Ironhand (upright idle!) & Garrison Quartermaster
-    spawnG6(armoryGroup, g6FemaleB, -2.5, 0, 3.1, {ry: 0.25, height: 1.68});
+    const smithObj = spawnG6(armoryGroup, g6FemaleB, -2.45, 0, 3.0, {ry: 0.0, height: 1.68});
+    if (smithObj) {   // spawnG6 only grounds the model; centre the pelvis on the intended spot so she stands square at the anvil
+      smithObj.updateMatrixWorld(true);
+      const pv = smithObj.getObjectByName('pelvis')?.getWorldPosition(new THREE.Vector3());
+      if (pv) { smithObj.position.x += -2.45 - pv.x; smithObj.position.z += 3.05 - pv.z; smithObj.updateMatrixWorld(true); }
+    }
     spawnG6(armoryGroup, g6SoldierM, 2.4, 0, 2.4, {ry: -0.5, height: 1.78, hideWeapon: false});
+
+    // ---- ROUND 154: LIVING SMITHY. fire box, coals, flames, embers, smoke, forge light, hammering smith, anvil, stock on racks ----
+    const U = {uTime: {value: 0}};
+    const NOISE = 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}';
+    // stone fire box around the hearth top (back + cheeks) so the fire sits inside masonry, not in mid-air
+    const fbMat = warmStone(hallStoneMat.clone()); fbMat.color.setHex(0xb0aaa4);
+    for (const [w, h, d, x, y, z] of [[2.5, 1.25, 0.22, -4.6, 1.65, 4.62], [0.24, 1.25, 1.75, -5.82, 1.65, 3.76], [0.24, 1.25, 1.75, -3.38, 1.65, 3.76]]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fbMat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; armoryGroup.add(m);
+    }
+    const FX = {x: -4.6, y: 1.07, z: 3.72};
+    const coalMat = new THREE.ShaderMaterial({uniforms: U, side: THREE.DoubleSide, vertexShader: 'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: 'uniform float uTime; varying vec2 vUv;' + NOISE + ' void main(){ float c=n(vUv*9.+uTime*.15)*.6+n(vUv*21.-uTime*.3)*.4; float pulse=.75+.25*sin(uTime*2.3+c*6.); float heat=smoothstep(.25,.85,c)*pulse; vec3 col=mix(vec3(.07,.015,.01),vec3(1.,.27,.04),heat); col=mix(col,vec3(1.,.78,.28),smoothstep(.78,1.,heat)); float edge=smoothstep(0.,.2,min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y))); gl_FragColor=vec4(col*(.35+edge*.9),1.); }'});
+    const coals = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.2), coalMat); coals.rotation.x = -Math.PI / 2; coals.position.set(FX.x, FX.y, FX.z); armoryGroup.add(coals);
+    // charcoal lumps with an ember glow, instanced
+    const lumpGeo = new THREE.IcosahedronGeometry(0.075, 0), lumpMat = new THREE.MeshStandardMaterial({color: 0x1b1412, emissive: 0xff4a10, emissiveIntensity: 0.85, roughness: 0.9});
+    const lumps = new THREE.InstancedMesh(lumpGeo, lumpMat, 46), ld = new THREE.Object3D();
+    for (let i = 0; i < 46; i++) {
+      const a = (i * 2.399) % (Math.PI * 2), r = 0.15 + ((i * 37) % 100) / 100 * 0.88;
+      ld.position.set(FX.x + Math.cos(a) * r, FX.y + 0.03 + ((i * 13) % 5) * 0.012, FX.z + Math.sin(a) * r * 0.58);
+      ld.rotation.set(i, i * 1.7, i * 0.6); ld.scale.set(1 + (i % 3) * 0.3, 0.7 + (i % 4) * 0.15, 1 + (i % 2) * 0.4); ld.updateMatrix(); lumps.setMatrixAt(i, ld.matrix);
+    }
+    armoryGroup.add(lumps);
+    // flames: crossed additive planes with a scrolling-noise flame shader
+    const flameMats = [];
+    for (let i = 0; i < 5; i++) {
+      const fm = new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: {uTime: U.uTime, uSeed: {value: i * 3.7}},
+        vertexShader: 'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: 'uniform float uTime,uSeed; varying vec2 vUv;' + NOISE + ' void main(){ float y=vUv.y, x=abs(vUv.x-.5)*2.; float t=n(vec2(vUv.x*3.+uSeed,y*4.-uTime*2.4))*.6+n(vec2(vUv.x*8.-uSeed,y*10.-uTime*3.8))*.4; float f=clamp(1.-y*1.05-x*.95+(t-.45)*1.1,0.,1.); vec3 col=mix(vec3(1.,.16,.02),vec3(1.,.82,.32),f*f); gl_FragColor=vec4(col,f*1.15); }'});
+      flameMats.push(fm);
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.62 + (i % 2) * 0.2, 0.78 + (i % 3) * 0.12), fm);
+      pl.position.set(FX.x + ((i % 3) - 1) * 0.42, FX.y + 0.42, FX.z + ((i % 2) - 0.5) * 0.36); pl.rotation.y = i * 0.62; armoryGroup.add(pl);
+    }
+    // particles: embers (additive) + smoke (soft grey), custom point shader
+    const mkParticles = (count, color, additive, soft) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3));
+      geo.setAttribute('aSize', new THREE.Float32BufferAttribute(new Float32Array(count), 1));
+      geo.setAttribute('aAlpha', new THREE.Float32BufferAttribute(new Float32Array(count), 1));
+      const mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+        uniforms: {uColor: {value: new THREE.Color(color)}, uSoft: {value: soft}, uScale: {value: 450}},
+        vertexShader: 'attribute float aSize, aAlpha; uniform float uScale; varying float vA; void main(){ vA=aAlpha; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=aSize*uScale/max(0.2,-mv.z); gl_Position=projectionMatrix*mv; }',
+        fragmentShader: 'uniform vec3 uColor; uniform float uSoft; varying float vA; void main(){ float d=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(uColor,smoothstep(1.,uSoft,d)*vA); }'});
+      const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; armoryGroup.add(pts);
+      return {geo, mat, count, life: new Float32Array(count).fill(-1), vel: new Float32Array(count * 3), max: new Float32Array(count).fill(1)};
+    };
+    const reduced = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const embers = mkParticles(reduced ? 40 : 110, 0xff8a2a, true, 0.2), smoke = mkParticles(reduced ? 14 : 34, 0x8e8a86, false, 0.0), sparks = mkParticles(60, 0xffd27a, true, 0.1);
+    const spawnEmber = (ps, i, o) => {
+      const P = ps.geo.attributes.position.array; P[i * 3] = o.x; P[i * 3 + 1] = o.y; P[i * 3 + 2] = o.z;
+      ps.vel[i * 3] = o.vx; ps.vel[i * 3 + 1] = o.vy; ps.vel[i * 3 + 2] = o.vz; ps.life[i] = 0; ps.max[i] = o.life;
+    };
+    const stepParticles = (ps, dt, gravity, drag, sizeFn, alphaFn, emit) => {
+      const P = ps.geo.attributes.position.array, S = ps.geo.attributes.aSize.array, A = ps.geo.attributes.aAlpha.array;
+      for (let i = 0; i < ps.count; i++) {
+        if (ps.life[i] < 0 || ps.life[i] > ps.max[i]) { if (emit(i)) { ps.life[i] = 0; } else { A[i] = 0; S[i] = 0; continue; } }
+        ps.life[i] += dt; const k = ps.life[i] / ps.max[i];
+        ps.vel[i * 3 + 1] += gravity * dt; const dr = Math.max(0, 1 - drag * dt);
+        ps.vel[i * 3] *= dr; ps.vel[i * 3 + 2] *= dr;
+        P[i * 3] += ps.vel[i * 3] * dt; P[i * 3 + 1] += ps.vel[i * 3 + 1] * dt; P[i * 3 + 2] += ps.vel[i * 3 + 2] * dt;
+        S[i] = sizeFn(k); A[i] = alphaFn(k);
+      }
+      ps.geo.attributes.position.needsUpdate = ps.geo.attributes.aSize.needsUpdate = ps.geo.attributes.aAlpha.needsUpdate = true;
+    };
+    // forge light (warm, strongly flickering) + heat haze glow card behind the fire
+    const forgeLight = new THREE.PointLight(0xff7a24, 70, 15, 1.5); forgeLight.position.set(FX.x + 0.2, FX.y + 0.9, FX.z - 0.5); armoryGroup.add(forgeLight);
+
+    // anvil, quench bucket, workbench, chest, crates, torches: CC0 MegaKit props, life size
+    if (SM.anvil) instanceGltfTo(armoryGroup, SM.anvil, [{x: -2.45, y: 0.22, z: 3.95, ry: Math.PI / 2}], {castShadow: true});
+    if (SM.anvil) { /* the kit anvil is 0.56 m tall; stand it on a stump so the working height is ~0.9 m */ const st = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.22, 12), oakMat); st.position.set(-2.45, 0.11, 3.95); st.castShadow = true; armoryGroup.add(st); }
+    if (SM.bucket_metal) instanceGltfTo(armoryGroup, SM.bucket_metal, [{x: -3.55, y: 0, z: 2.55}], {castShadow: true});
+    if (SM.workbench) instanceGltfTo(armoryGroup, SM.workbench, [{x: -0.4, y: 0, z: 6.25, ry: Math.PI}], {castShadow: true});
+    if (SM.chest_wood) instanceGltfTo(armoryGroup, SM.chest_wood, [{x: 5.4, y: 0, z: -1.2, ry: -Math.PI / 2}], {castShadow: true});
+    if (SM.crate_wooden) instanceGltfTo(armoryGroup, SM.crate_wooden, [{x: 5.6, y: 0, z: -3.2, ry: 0.3}, {x: -5.5, y: 0, z: -3.6, ry: -0.2}], {scaleMul: 0.8, castShadow: true});
+    if (SM.weaponstand) instanceGltfTo(armoryGroup, SM.weaponstand, [{x: 3.0, y: 0, z: 5.9, ry: Math.PI}, {x: 5.0, y: 0, z: 5.9, ry: Math.PI}], {castShadow: true});
+    if (SM.torch_metal) instanceGltfTo(armoryGroup, SM.torch_metal, [{x: -6.3, y: 2.1, z: -2.0, ry: Math.PI / 2}, {x: 6.3, y: 2.1, z: -2.0, ry: -Math.PI / 2}]);
+
+    // glowing work-piece on the anvil
+    const blank = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.022, 0.06), new THREE.MeshStandardMaterial({color: 0x2a1a12, emissive: 0xff5a14, emissiveIntensity: 1.8, roughness: 0.6}));
+    blank.position.set(-2.45, 0.86, 3.95); armoryGroup.add(blank);
+
+    // hammer on the smith's right hand (steel head, oak haft)
+    const hammer = new THREE.Group();
+    const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.40, 8), oakMat); haft.position.y = 0.12; hammer.add(haft);
+    const hhead = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.09, 0.09), new THREE.MeshStandardMaterial({color: 0x8d9096, metalness: 0.75, roughness: 0.4})); hhead.position.y = 0.33; hammer.add(hhead);
+    const handR = smithObj?.getObjectByName('wep_pos_R') ?? smithObj?.getObjectByName('palm_R');
+    if (handR) { hammer.rotation.set(0, 0, 0); handR.add(hammer); }
+    const bone = n => smithObj?.getObjectByName(n);
+    const sm = {uR: bone('arm_upper_R'), lR: bone('arm_lower_R'), uL: bone('arm_upper_L'), lL: bone('arm_lower_L'), torso: bone('torso')};
+    const dq = new THREE.Quaternion(), de = new THREE.Euler();
+    const add = (b, x, y, z) => { if (!b) return; de.set(x, y, z, 'XYZ'); dq.setFromEuler(de); b.quaternion.multiply(dq); };
+    let lastStrike = -1, strikeFlag = false;
+    const CYCLE = 1.25;
+
+    // stock on the walls and racks: real catalogue names and prices when signed in (authoritative /wardrobe catalogue), otherwise labelled fixture
+    const stockDefs = [
+      {type: 'arming_sword', gltf: SM.sword_bronze, at: [{x: -1.2, y: 1.15, z: 6.86}, {x: -0.8, y: 1.15, z: 6.86}, {x: -0.4, y: 1.15, z: 6.86}, {x: 0.0, y: 1.15, z: 6.86}], opts: {}},
+      {type: 'bearded_axe', gltf: SM.axe_bronze, at: [{x: -0.8, y: 2.2, z: 6.86}, {x: 0.2, y: 2.2, z: 6.86}], opts: {}},
+      {type: 'round_shield', gltf: SM.shield_wooden, at: [{x: -6.38, y: 1.5, z: 0.6, ry: Math.PI / 2}, {x: -6.38, y: 1.5, z: 1.5, ry: Math.PI / 2}], opts: {}},
+      {type: 'heater_shield', gltf: shieldGltf, at: [{x: 1.8, y: 1.3, z: 6.7, ry: Math.PI}, {x: 3.0, y: 1.3, z: 6.7, ry: Math.PI}, {x: 4.2, y: 1.3, z: 6.7, ry: Math.PI}], opts: {targetHeight: 0.88}, existing: true},
+    ];
+    for (const d of stockDefs) if (d.gltf && !d.existing) instanceGltfTo(armoryGroup, d.gltf, d.at, {castShadow: true, ...d.opts});
+    const stockPanel = document.createElement('div'); stockPanel.id = 'smithyStock'; stockPanel.className = 'sbPanel';
+    stockPanel.style.cssText = 'position:fixed;left:12px;bottom:64px;z-index:9;max-width:270px;padding:8px 10px;border:1px solid #6d5a2c;border-radius:8px;background:rgba(14,16,22,.82);color:#e8dfc8;font:12px/1.35 system-ui,sans-serif;display:none';
+    document.body.append(stockPanel);
+    const renderStock = () => {
+      const cat = new Map((authState.wardrobe?.catalogue ?? []).map(c => [c.type, c]));
+      const rows = stockDefs.map(d => { const c = cat.get(d.type); const n = d.at.length; return `<div>${c?.name ?? d.type.replaceAll('_', ' ')} ×${n} · ${c ? c.price + ' gold' : 'price: sign in'}</div>`; }).join('');
+      stockPanel.innerHTML = `<b>On display (${authState.wardrobe?.catalogue ? 'live catalogue prices' : 'fixture: sign in for catalogue prices'})</b>${rows}<div style="opacity:.7;margin-top:3px">Buying uses the existing wardrobe and market; the display never grants items.</div>`;
+    };
+
+    // audio: fire roar + hammer clank, only after a user gesture, off outside the smithy
+    let ac = null, roar = null;
+    const ensureAudio = () => {
+      if (ac) return; try { ac = new (globalThis.AudioContext || globalThis.webkitAudioContext)(); } catch { return; }
+      const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), ch = buf.getChannelData(0); let last = 0;
+      for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; ch[i] = last * 3.2; }
+      const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; roar = ac.createGain(); roar.gain.value = 0;
+      src.connect(lp); lp.connect(roar); roar.connect(ac.destination); src.start();
+    };
+    addEventListener('pointerdown', ensureAudio, {once: true}); addEventListener('keydown', ensureAudio, {once: true});
+    const clank = () => { if (!ac || ac.state !== 'running') return; const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(1180, ac.currentTime); o.frequency.exponentialRampToValueAtTime(640, ac.currentTime + 0.18);
+      g.gain.setValueAtTime(0.09, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0008, ac.currentTime + 0.3); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.32); };
+
+    smithyFx = {
+      renderStock,
+      update(dt, t, active) {
+        stockPanel.style.display = active ? 'block' : 'none';
+        if (stockPanel.dataset.wd !== String(!!authState.wardrobe)) { stockPanel.dataset.wd = String(!!authState.wardrobe); renderStock(); }
+        if (roar) roar.gain.value += ((active ? 0.07 + 0.02 * Math.sin(t * 3.1) : 0) - roar.gain.value) * Math.min(1, dt * 3);
+        if (!active) return;
+        if (ac && ac.state === 'suspended') ac.resume?.();
+        U.uTime.value = t;
+        const px = renderer.domElement.height * 0.5; embers.mat.uniforms.uScale.value = smoke.mat.uniforms.uScale.value = sparks.mat.uniforms.uScale.value = px;
+        const fl = 0.78 + 0.22 * Math.sin(t * 9.3) + 0.12 * Math.sin(t * 23.1 + 1.7) + 0.06 * Math.sin(t * 41.0);
+        forgeLight.intensity = 70 * fl; forgeLight.color.setHSL(0.058 + 0.012 * Math.sin(t * 5.2), 1, 0.5);
+        lumpMat.emissiveIntensity = 0.7 + 0.35 * Math.sin(t * 2.3) + 0.15 * Math.sin(t * 7.7);
+        stepParticles(embers, dt, 0.35, 0.3, k => 0.045 * (1 - k * 0.5), k => (1 - k) * 0.95,
+          i => { if (Math.random() > dt * 22) return false; spawnEmber(embers, i, {x: FX.x + (Math.random() - 0.5) * 1.5, y: FX.y + 0.12, z: FX.z + (Math.random() - 0.5) * 0.8, vx: (Math.random() - 0.5) * 0.25, vy: 0.45 + Math.random() * 0.7, vz: (Math.random() - 0.5) * 0.25, life: 1.4 + Math.random() * 2.0}); return true; });
+        stepParticles(smoke, dt, 0.05, 0.4, k => 0.55 + k * 1.5, k => Math.sin(Math.min(1, k) * Math.PI) * 0.22,
+          i => { if (Math.random() > dt * 7) return false; spawnEmber(smoke, i, {x: FX.x + (Math.random() - 0.5) * 0.8, y: FX.y + 1.3, z: FX.z + 0.55, vx: (Math.random() - 0.5) * 0.06, vy: 0.55 + Math.random() * 0.3, vz: 0.05, life: 3.4 + Math.random() * 1.5}); return true; });
+        stepParticles(sparks, dt, -5.5, 0.6, k => 0.03 * (1 - k * 0.6), k => (1 - k),
+          i => { if (!strikeFlag) return false; spawnEmber(sparks, i, {x: -2.45, y: 0.9, z: 3.95, vx: (Math.random() - 0.5) * 2.4, vy: 0.8 + Math.random() * 1.7, vz: (Math.random() - 0.5) * 2.4, life: 0.35 + Math.random() * 0.4}); return true; });
+        strikeFlag = false;
+        // hammering: raise, hold, strike; additive on top of the idle clip (applied after the mixer ran)
+        const ph = (t % CYCLE) / CYCLE, rise = ph < 0.55 ? Math.sin((ph / 0.55) * Math.PI / 2) : (ph < 0.62 ? 1 : 0), fall = ph >= 0.55 && ph < 0.66 ? (ph - 0.55) / 0.11 : (ph >= 0.66 ? 1 : 0);
+        const up = ph < 0.55 ? rise : (ph < 0.62 ? 1 - (ph - 0.55) / 0.07 : 0);
+        add(sm.uR, -0.35 - 1.25 * up, 0, 0); add(sm.lR, -0.55 - 0.85 * up, 0, 0);
+        add(sm.torso, 0.10 + 0.14 * (1 - up) * fall, 0, 0);
+        add(sm.uL, -0.55, 0, 0.1); add(sm.lL, -0.75, 0, 0);
+        if (ph >= 0.62 && lastStrike !== Math.floor(t / CYCLE)) { lastStrike = Math.floor(t / CYCLE); strikeFlag = true; clank(); blank.material.emissiveIntensity = 2.8; }
+        blank.material.emissiveIntensity += (1.8 - blank.material.emissiveIntensity) * Math.min(1, dt * 4);
+      },
+    };
+    renderStock();
   })();
 
   // --- PHASE 3C: PLAYABLE COURTYARD STABLES & GARRISON TAPROOM ---
@@ -1231,7 +1561,7 @@ async function boot() {
   // --- LIGHTING MOOD ---
   const applyMood = idx => {
     const m = MOODS[idx % MOODS.length]; moodIdx = idx % MOODS.length;
-    skyUniforms.uZenith.value.setHex(m.zenith); skyUniforms.uHorizon.value.setHex(m.horizon); waterUniforms.uSky.value.setHex(m.horizon);
+    skyUniforms.uZenith.value.setHex(m.zenith); skyUniforms.uHorizon.value.setHex(m.horizon); waterUniforms.uSky.value.setHex(m.horizon); waterUniforms.uNight.value = Math.min(1, m.fireMult / 1.2); waterUniforms.uSunDir.value.set(...m.sunPos).normalize(); waterUniforms.uSunCol.value.setHex(m.sun);
     scene.background.setHex(m.fog); scene.fog.color.setHex(m.fog); scene.fog.density = m.fogDensity;
     hemi.color.setHex(m.hemiSky); hemi.groundColor.setHex(m.hemiGround); hemi.intensity = m.hemiInt;
     sun.color.setHex(m.sun); sun.intensity = m.sunInt; sun.position.set(...m.sunPos);
@@ -1427,7 +1757,7 @@ async function boot() {
     setPreset, setMood: i => applyMood(i), setMounted: v => { mounted = !!v; mountBlend = 1; mountAnim = null; syncMount(); }, openInteraction,
     toggleMount, press: (k, on) => { keys[k] = !!on; if (on) activeCam = 'free'; },
     setManual: v => { manualStep = !!v; }, setCamRig: f => { camRig = f; }, stepSim: (dt = 1 / 30) => { simT += dt; tick(dt, simT); },
-    bridgeDeck: () => bridgeDeck, gaitState: () => ({mode: horseGait.mode, amp: +horseGait.amp.toFixed(2), phase: +horseGait.phase.toFixed(2), mounted, mountBlend: +mountBlend.toFixed(2), anim: !!mountAnim, yaw: +horse.yaw.toFixed(2), x: +horse.x.toFixed(2), z: +horse.z.toFixed(2)}),
+    scene, terrainHeight, riverBounds, riverMesh: () => river, bridgeDeck: () => bridgeDeck, gaitState: () => ({mode: horseGait.mode, amp: +horseGait.amp.toFixed(2), phase: +horseGait.phase.toFixed(2), mounted, mountBlend: +mountBlend.toFixed(2), anim: !!mountAnim, yaw: +horse.yaw.toFixed(2), x: +horse.x.toFixed(2), z: +horse.z.toFixed(2)}),
     getStats: () => ({
       activeCam, activeZone, mounted, mood: MOODS[moodIdx].id, signedIn: authState.signedIn,
       roadSurface: roadSurfaceAt(player.x, player.z),
@@ -1505,6 +1835,7 @@ async function boot() {
       }
     }
     for (const m of mixers) m.update(dt);
+    smithyFx?.update(dt, t, activeZone === 'armory');
     if (playerTabard?.cloth) {
       const moving = activeZone === 'exterior' && (keys.w || keys.s || keys.a || keys.d || forceWalk);
       updateClothSway(playerTabard.cloth, t, moving ? (mounted ? 0.013 : 0.010) : 0.0025);

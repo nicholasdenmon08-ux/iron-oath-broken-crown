@@ -10,7 +10,7 @@
 //    checked with exact sha256 + verifyModelFile + path-escape refusal, with private no-store headers.
 // 5. Explicitly labeled PROVISIONAL & isolated-nonpersistent by default: preserves live Atlas fallback
 //    and authoritative server rules with zero teleportation and zero duplicate rewards.
-import {readFileSync, existsSync} from 'node:fs';
+import {readFileSync, existsSync, statSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {isAbsolute, resolve, sep} from 'node:path';
 import {validateSliceModel, sliceModelPath} from './slice-dev.js';
@@ -82,8 +82,37 @@ const PREVIEW_FILES = Object.freeze({
   '/preview/delmont-3d/living-scene-adapter.js': ['dev/slice/living-scene-adapter.js', 'text/javascript; charset=utf-8'],
   '/preview/delmont-3d/asset-integration.js': ['dev/slice/asset-integration.js', 'text/javascript; charset=utf-8'],
   '/preview/delmont-3d/scene-assembler.js': ['dev/slice/scene-assembler.js', 'text/javascript; charset=utf-8'],
+  '/preview/delmont-3d/showcase.html': ['dev/slice/delmont-showcase.html', 'text/html; charset=utf-8'],
+  '/preview/delmont-3d/delmont-showcase.js': ['dev/slice/delmont-showcase.js', 'text/javascript; charset=utf-8'],
 });
 
+// ROUND 155: the Castle Delmont showcase (knight, horse, castle, smithy, river). Every file it needs is listed with its sha256 in
+// dev/slice/release-assets.json and lives on the private volume under <PREVIEW_3D_ASSET_DIR>/showcase/<group>/<file>. Nothing is served
+// that is not in the manifest, and a file whose size or hash differs from the manifest is refused (404), never served.
+const RELEASE_URL = new URL('./dev/slice/release-assets.json', import.meta.url);
+const releaseCache = new Map();
+// PREVIEW_3D_RELEASE_MANIFEST (absolute path) lets an alternate volume or a test supply its own manifest; the default is the committed one.
+export function releaseManifest(env = {}) {
+  const alt = env?.PREVIEW_3D_RELEASE_MANIFEST, key = alt && isAbsolute(alt) ? alt : 'default';
+  if (!releaseCache.has(key)) {
+    const file = key === 'default' ? RELEASE_URL : key;
+    releaseCache.set(key, existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {files: {}, g6: []});
+  }
+  return releaseCache.get(key);
+}
+const hashOk = new Map();   // path -> "mtimeMs:size" already verified against the manifest hash
+export function showcaseAsset(env, key, {manifest = releaseManifest(env)} = {}) {
+  const entry = Object.hasOwn(manifest.files ?? {}, key) ? manifest.files[key] : null;
+  const root = env?.PREVIEW_3D_ASSET_DIR ?? '';
+  if (!entry || !root || !isAbsolute(root)) return null;
+  const base = resolve(root, 'showcase'), p = resolve(base, key);
+  if (!p.startsWith(base + sep) || !existsSync(p)) return null;
+  const st = statSync(p); if (st.size !== entry.bytes) return null;
+  const bytes = readFileSync(p), stamp = st.mtimeMs + ':' + st.size;
+  if (hashOk.get(p) !== stamp) { if (sha(bytes) !== entry.sha256) return null; hashOk.set(p, stamp); }
+  return {bytes, entry};
+}
+const ASSET_TYPES = {'.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png'};
 const MANIFEST_URL = new URL('./dev/slice/models.json', import.meta.url);
 let cached = null;
 function loadLibrary(env) {
@@ -127,6 +156,20 @@ export function preview3dRoute(req, res, {env = process.env, accountId = null, a
       expectedModels: PREVIEW_MODEL_IDS.length,
       refused: lib.refused,
     });
+    return true;
+  }
+  if (path === '/preview/delmont-3d/showcase-models') {
+    const mf = releaseManifest(env);
+    json(res, 200, {v: PREVIEW_3D_VERSION, provisional: true, models: (mf.g6 ?? []).filter(g => Object.hasOwn(mf.files, g.key)).map(g => ({id: g.id, url: '/preview/delmont-3d/asset/' + g.key}))});
+    return true;
+  }
+  if (path.startsWith('/preview/delmont-3d/asset/')) {
+    let key = ''; try { key = decodeURIComponent(path.slice('/preview/delmont-3d/asset/'.length)); } catch { /* malformed */ }
+    const hit = key && !key.includes('..') ? showcaseAsset(env, key) : null;
+    if (!hit) { json(res, 404, {error: 'Not found'}); return true; }
+    const ext = key.slice(key.lastIndexOf('.'));
+    res.writeHead(200, {...head, 'Cache-Control': 'private, max-age=600', 'ETag': '"' + hit.entry.sha256 + '"', 'Content-Type': ASSET_TYPES[ext] ?? 'application/octet-stream', 'Content-Length': hit.bytes.length});
+    res.end(hit.bytes);
     return true;
   }
   if (path === '/preview/delmont-3d/models') {

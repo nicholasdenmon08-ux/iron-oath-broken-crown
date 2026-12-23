@@ -845,6 +845,16 @@ async function sync3d(ctx, host, render) {
     const decision = entry.resolveSettlementEntry({state: ctx.s, placeId, webglSupported: entry.detectWebGL()}); if (decision.mode !== '3d') return render(placeId, {note: decision.label});
     const turn = ++choice, stage = host.querySelector('.ioTownMount'); b.remove(); host.querySelector('.io3dNote')?.remove();
     const back = note => render(placeId, {note});
+    // Castle Delmont opens Gravity's detailed showcase (manifest-verified, allowlisted assets through the same server gate).
+    // If it cannot load (assets not staged, old browser), the basic walkable scene below is used instead.
+    if (at.place.type === 'fortress') {
+      try {
+        const sm = await import('./showcase-3d-entry.js?v=1'); if (turn !== choice) return;
+        const shown3d = await sm.mountShowcase3d(stage, {token: sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '', onClose: () => { active3d = null; back(null); }});
+        if (turn !== choice) { shown3d.destroy(); return; }
+        active3d = shown3d; return;
+      } catch (e) { console.warn('showcase unavailable, using the basic scene:', e?.message); }
+    }
     const made = await entry.mountSettlement3d(stage, {
       placeId, state: ctx.s, exploration: await ctx.rawApi('/exploration').catch(() => null), api: ctx.rawApi, token: sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '',
       onOpenMap: (snap, closeMap) => {

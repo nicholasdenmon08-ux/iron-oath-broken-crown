@@ -1,0 +1,351 @@
+{
+ "version": 1,
+ "generated": "2026-12-23",
+ "note": "Assets are not in the repository. They live on a private volume and are served only by the authenticated, allowlisted /preview/delmont-3d/asset route, which verifies each file against these hashes.",
+ "g6": [
+  {
+   "id": "slice:g6-walk:g6_male_villager_a",
+   "key": "g6/g6_male_villager_a.glb"
+  },
+  {
+   "id": "slice:g6-walk:g6_male_villager_b",
+   "key": "g6/g6_male_villager_b.glb"
+  },
+  {
+   "id": "slice:g6-walk:g6_female_villager_a",
+   "key": "g6/g6_female_villager_a.glb"
+  },
+  {
+   "id": "slice:g6-walk:g6_female_villager_b",
+   "key": "g6/g6_female_villager_b.glb"
+  },
+  {
+   "id": "slice:g6-walk:g6_male_guard_heavy",
+   "key": "g6/g6_male_guard_heavy.glb"
+  },
+  {
+   "id": "slice:g6-walk:g6_male_soldier_medium",
+   "key": "g6/g6_male_soldier_medium.glb"
+  }
+ ],
+ "files": {
+  "bench/boulder_01_lod1.glb": {
+   "bytes": 3156824,
+   "sha256": "3f1647bd0b2536df32e4fdf050ee44cf357da2dfd7bca4c75aecb07a1846214b",
+   "licence": "CC0-1.0 (Poly Haven), decimated by Gravity",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/delmont_gatehouse.glb": {
+   "bytes": 1707220,
+   "sha256": "5946388843aaf2ddb0c8b2f87a9a93e994ab6fc0f7aef6b3b81db2c9c7062c39",
+   "licence": "Gravity-built Blender asset, no third-party geometry",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/delmont_gothic_hall.glb": {
+   "bytes": 923216,
+   "sha256": "697db223e737bbb8ea12107bb1b93c8b40eb98f1080def87daf733df19f0ad69",
+   "licence": "Gravity-built Blender asset, no third-party geometry",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/delmont_horse_realistic.glb": {
+   "bytes": 812392,
+   "sha256": "a7a70483f73c57f6ebc7c650339fe58933b38c904fedce884522734527ad38af",
+   "licence": "Gravity Blender derivative of a Hyper3D output; account terms per Nicholas confirmation, not independently verified",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/delmont_knight_realistic.glb": {
+   "bytes": 3077820,
+   "sha256": "0030834f172f4ae51e3f3052bf0d7e2992ff70105c8dbdbdd3ca324db1578ff9",
+   "licence": "Gravity Blender derivative of a Hyper3D output; account terms per Nicholas confirmation, not independently verified",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/delmont_royal_bridge.glb": {
+   "bytes": 710324,
+   "sha256": "b78af9f6df314a0314adb70a3ff131d66b774c4ebb8ba2b254b2aad4d082da52",
+   "licence": "Gravity-built Blender asset, no third-party geometry",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/fir_sapling_lod1.glb": {
+   "bytes": 4240868,
+   "sha256": "c6d4c8280eeeb8605d66ad115d32f41dabf8e982a4060b031ef49a15f13ff423",
+   "licence": "CC0-1.0 (Poly Haven), decimated by Gravity",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/lantern_iron_lod.glb": {
+   "bytes": 1798856,
+   "sha256": "032030d9c7e066c196f6f431bbb37ba31a0e16267c31ef8a17638bd633137c7a",
+   "licence": "Gravity-built Blender asset, no third-party geometry",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/ph_candleholder_lod.glb": {
+   "bytes": 8944244,
+   "sha256": "4344dfbae5f7ceaf3fa1ef48b33d02c05e3fd72c5f0cb859f7c9cabc565c8f03",
+   "licence": "CC0-1.0 (Poly Haven), decimated by Gravity",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/ph_castle_door_lod.glb": {
+   "bytes": 3053648,
+   "sha256": "8f386d368d3a2b859b518f5f40ed324aa334db229848053a66adce2c46d13f99",
+   "licence": "CC0-1.0 (Poly Haven), decimated by Gravity",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/ph_fern_lod.glb": {
+   "bytes": 1683652,
+   "sha256": "ea58eb54f7d4ac2494a37aba33c4573b355eb91f5289251640e9ddeae9dfbb96",
+   "licence": "CC0-1.0 (Poly Haven), decimated by Gravity",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/ph_goblets_lod.glb": {
+   "bytes": 4590200,
+   "sha256": "657c7f2552a1489f43b41ce420a6847f7601b1d681a2da5470c22f4ff18093a0",
+   "licence": "CC0-1.0 (Poly Haven), decimated by Gravity",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/ph_metal_jug_lod.glb": {
+   "bytes": 1945172,
+   "sha256": "8a89ba19dc1ef1e699fe1303e90a64fc78e0e29006c739226f24a8688aabfb2f",
+   "licence": "CC0-1.0 (Poly Haven), decimated by Gravity",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/ph_wooden_bowl_lod.glb": {
+   "bytes": 2631960,
+   "sha256": "76c6dc340156f11f1d6fb50f93b0ab9b18fb5fa4981122b167ffda247948a396",
+   "licence": "CC0-1.0 (Poly Haven), decimated by Gravity",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "bench/shrub_01_lod1.glb": {
+   "bytes": 2760024,
+   "sha256": "88fd36697af7aa82e151d9c1226461aa5ca476eac88bddb66637070bc243e387",
+   "licence": "CC0-1.0 (Poly Haven), decimated by Gravity",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "g6/g6_female_villager_a.glb": {
+   "bytes": 1049560,
+   "sha256": "a3bb78b09e1ad006920a118d6b833e4755f27c7cfbd45363480abb08417e8b53",
+   "licence": "CC0-1.0 (System G6 / Qoma; walk clips: Quaternius Universal Animation Library)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "g6/g6_female_villager_b.glb": {
+   "bytes": 1063948,
+   "sha256": "3cbde58ea5116f31495469d5c485d49f05b53a69cd6a808edd6d3ce7fc7a0e2d",
+   "licence": "CC0-1.0 (System G6 / Qoma; walk clips: Quaternius Universal Animation Library)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "g6/g6_male_guard_heavy.glb": {
+   "bytes": 1231260,
+   "sha256": "f4a6d649b6643976dc2530f55fd0f9f28f3e1bd2e9510d5d4f57db5526d128b0",
+   "licence": "CC0-1.0 (System G6 / Qoma; walk clips: Quaternius Universal Animation Library)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "g6/g6_male_soldier_medium.glb": {
+   "bytes": 1224240,
+   "sha256": "095138103b1b3827b8e760de1b9c29b6f4e5aa6a35db45dec58f96d9faf7aa0f",
+   "licence": "CC0-1.0 (System G6 / Qoma; walk clips: Quaternius Universal Animation Library)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "g6/g6_male_villager_a.glb": {
+   "bytes": 1175508,
+   "sha256": "eef30f52a35fb2c0ba27b950b5414d807aaa45bd5d7a3573a74f121893acff20",
+   "licence": "CC0-1.0 (System G6 / Qoma; walk clips: Quaternius Universal Animation Library)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "g6/g6_male_villager_b.glb": {
+   "bytes": 1184848,
+   "sha256": "f54f7836417ab7987a668b830394cf0d6e6417b91a7124bd6f72aafa1b3a90cc",
+   "licence": "CC0-1.0 (System G6 / Qoma; walk clips: Quaternius Universal Animation Library)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "lod/dead_tree_trunk_02_lod_phone.glb": {
+   "bytes": 3471832,
+   "sha256": "67de78ff912be6d79022eeb61f840df238a12a2b7ec186dd2213e45295186fa6",
+   "licence": "CC0-1.0 (Poly Haven), decimated",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "lod/fir_sapling_lod_phone.glb": {
+   "bytes": 5501512,
+   "sha256": "70b95fad0fdbde19827ddcfae7811f58401341534ea1372311ff58c9309835e4",
+   "licence": "CC0-1.0 (Poly Haven), decimated",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "lod/pine_roots_lod_phone.glb": {
+   "bytes": 6632548,
+   "sha256": "2469f1215a1ed78df5efd3efc2f50acbc2c26fcb58618f9f5a37c3abb78aa60f",
+   "licence": "CC0-1.0 (Poly Haven), decimated",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "lod/rock_moss_set_01_lod_phone.glb": {
+   "bytes": 1259652,
+   "sha256": "3348324cd4b5df7574169cc3df57920c25923022e3f8c3a968ebcc4b687feb2d",
+   "licence": "CC0-1.0 (Poly Haven), decimated",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "lod/shrub_01_lod_phone.glb": {
+   "bytes": 3261332,
+   "sha256": "cb33b11e6dd2ab6bf01172449cf79f093d7c1b1c7df6e78a2ecf244ee5712ab4",
+   "licence": "CC0-1.0 (Poly Haven), decimated",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "pilot10/castle-delmont-pilot10.glb": {
+   "bytes": 966376,
+   "sha256": "e36b155382d6c6a15b93dbd6861318e47bdbd11b115a648d51ef2a34eb96efb4",
+   "licence": "Merlin pilot-10 deliverable (provenance held by Merlin)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/castle_wall_slates_arm_1k.jpg": {
+   "bytes": 298965,
+   "sha256": "b43fb950dc5396c5dc1b747191bb5e044c9d59ba6e9a8376cd0973faf367a01e",
+   "licence": "CC0-1.0 (Poly Haven)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/castle_wall_slates_diff_1k.jpg": {
+   "bytes": 625282,
+   "sha256": "1c42fe616560553caf8f61f298750e6a2cee06bf2a4af9156a930057d02da003",
+   "licence": "CC0-1.0 (Poly Haven)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/castle_wall_slates_nor_gl_1k.jpg": {
+   "bytes": 1072473,
+   "sha256": "9be1475eb6dde811e8cea0f950f2700ed75bc23c7b3fd66b6d7731c639b7faba",
+   "licence": "CC0-1.0 (Poly Haven)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/cobblestone_floor_08_diff_1k.jpg": {
+   "bytes": 585727,
+   "sha256": "ec131f7a99a1e7f9df25d4725609c55a6dad1df487630685e9a66ecbf41ec33a",
+   "licence": "CC0-1.0 (Poly Haven)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/cobblestone_floor_08_nor_gl_1k.jpg": {
+   "bytes": 1002410,
+   "sha256": "26bfff70b266a4e86983814c7e56a9b48daf93cd34dcdc16a5db13e4fabcfbb6",
+   "licence": "CC0-1.0 (Poly Haven)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/dirt_floor_arm_1k.jpg": {
+   "bytes": 652716,
+   "sha256": "2ebe4b443a6679aab1efea2247da1d16b79dfc488d50f31f4763bb7b8d5d7d7e",
+   "licence": "CC0-1.0 (Poly Haven)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/dirt_floor_diff_1k.jpg": {
+   "bytes": 903417,
+   "sha256": "6c2e7f1c5eab8239fec561f255c607d0e3a86046925ba3a8b9340805efc1ab62",
+   "licence": "CC0-1.0 (Poly Haven)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/dirt_floor_nor_gl_1k.jpg": {
+   "bytes": 1167485,
+   "sha256": "9481dc2cee97b240ca10dc1cd60fec834a85e455aaa7d2a584396ea10210c2c0",
+   "licence": "CC0-1.0 (Poly Haven)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/kite_shield_lod1400.glb": {
+   "bytes": 126420,
+   "sha256": "bd6c22bfc361e5e3be2cd6ba6145b43a6d4042fe2c014a5c8e1da9049f7531bc",
+   "licence": "Gravity-built Blender asset, no third-party geometry",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/mk_anvil.glb": {
+   "bytes": 258544,
+   "sha256": "d169372fa4e550c6c8848c7796fba2b527fc875006a0c4dc22b9416975917878",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard], licence file License_Standard.txt)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/mk_axe_bronze.glb": {
+   "bytes": 407200,
+   "sha256": "568d87d7bb623c7cebf3742972c6de9be141817249823d130b57d227f0f60c0a",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard], licence file License_Standard.txt)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/mk_barrel.glb": {
+   "bytes": 602384,
+   "sha256": "90bfd9060085d3bdaf7271c5abf3a3aedb363264dacc46b7c8f1d6c19e6922a0",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard], licence file License_Standard.txt)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/mk_bucket_metal.glb": {
+   "bytes": 252952,
+   "sha256": "edbeebbe5bdf5e7cfe6170240bf1ab3dc620416f2d8b16a388756dd6c9d40a7a",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard], licence file License_Standard.txt)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/mk_chest_wood.glb": {
+   "bytes": 738912,
+   "sha256": "c4792fb64d7f55e5c440f64dc43bc42717cd8d6d1316f77b79f0128d0f50b3f6",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard], licence file License_Standard.txt)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/mk_crate_wooden.glb": {
+   "bytes": 611808,
+   "sha256": "a2b1e9073d5b2084d790c23a0c3b06df321284e86e96c9abadad6518e97ed830",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard], licence file License_Standard.txt)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/mk_pickaxe_bronze.glb": {
+   "bytes": 406516,
+   "sha256": "7d1b461249f1be92ab038079910d369abd1a3a9f2633bdb7571fd0f7a97d5e18",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard], licence file License_Standard.txt)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/mk_shield_wooden.glb": {
+   "bytes": 981716,
+   "sha256": "4d8330467c283cc62d5e8998ca31b833074dfa2073b5684a61570a9c3c7978b3",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard], licence file License_Standard.txt)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/mk_sword_bronze.glb": {
+   "bytes": 448776,
+   "sha256": "441f2fc0aa914963e8366a6582356ad6b4b2dcea0265e35206a3bbee14825680",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard], licence file License_Standard.txt)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/mk_torch_metal.glb": {
+   "bytes": 273352,
+   "sha256": "13c807ca8163a92e48589d19890836d2a5424299c39abefe4ff2bc517d0f267d",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard], licence file License_Standard.txt)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/mk_weaponstand.glb": {
+   "bytes": 616472,
+   "sha256": "321c83d0a34f26a3f9a2b51d8cbd189d78b15d218568d02efdcc4369c7348ecc",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard], licence file License_Standard.txt)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/mk_workbench.glb": {
+   "bytes": 609348,
+   "sha256": "2fb9d222a00056d9781b964badbd2192d99c67584c4d531d47d4fc96de084b00",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard], licence file License_Standard.txt)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/ph_WoodenChair_01_1k.glb": {
+   "bytes": 1079588,
+   "sha256": "3329debda233e2ce89c057f593c1a9efd4bec66a4dac337f6de41145b75c3907",
+   "licence": "CC0-1.0 (Poly Haven)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/ph_WoodenTable_01_1k.glb": {
+   "bytes": 553800,
+   "sha256": "4954af03ffe22cd651c01aa10f9a3aea38a49fcc2da37aea54f5da41bec280e4",
+   "licence": "CC0-1.0 (Poly Haven)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/ph_lantern_chandelier_01_1k.glb": {
+   "bytes": 1535340,
+   "sha256": "cba64f69b77e17b8a2c067f6c2e62ce957a926465a0ad27d464201fb676ac818",
+   "licence": "CC0-1.0 (Poly Haven)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/ph_painted_wooden_bench_1k.glb": {
+   "bytes": 2218680,
+   "sha256": "862a1cd19082fe355d216722caa798b59c9acb4bd538333d853ccaa1dc788860",
+   "licence": "CC0-1.0 (Poly Haven)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  },
+  "prop/ph_wine_barrel_01_1k.glb": {
+   "bytes": 952664,
+   "sha256": "e58c309c2f98e3dc26633514438f02f9603b986caa4df78f434caba107d22d9f",
+   "licence": "CC0-1.0 (Poly Haven)",
+   "approval": "Nicholas confirmation of artistic and third-party approval relayed by Rowan, mailbox #14 comment 8008452611 (2026-12-23); recorded here against this exact manifest, not re-verified per file by Gravity"
+  }
+ }
+}
