@@ -527,6 +527,14 @@ function worksiteControls(ctx, section) {
     if (pv.open) {
       const q = prop.production;
       c.note(row, `Mode: ${q.craft ? PRETTY(q.craft) : 'Provisions'} · Output so far: ${q.output ?? 0} · Wage: 2g/week.`);
+      const crew = prop.crew, send = b => () => api('/property', {property: prop.id, ...b});
+      if (crew) {
+        c.note(row, `Foreman ${crew.foreman.name}, ${crew.yield}% of ordinary yield. Hands: ${crew.hands.length} of ${crew.most}${crew.hands.length ? ' (' + crew.hands.map(h => h.name).join(', ') + ')' : ''}, ${crew.wage}g each a week. Repair ${crew.repair} of 100.`);
+        if (crew.last) c.note(row, crew.last.why ? `Last week nothing was made: ${crew.last.why}.` : `Last week: ${crew.last.output} made for ${crew.last.wages}g in wages.`);
+        if (crew.hands.length < crew.most && crew.candidates.length) { const who = c.select(row, crew.candidates.map(x => [x.id, x.name])); c.button(row, 'Hire a hand', () => api('/property', {action: 'hire', property: prop.id, worker: who.value})); }
+        for (const h of crew.hands) c.button(row, `Let ${h.name} go`, send({action: 'release', worker: h.id}));
+        if (crew.repair < 100) c.button(row, `Repair (${crew.repairWood} timber)`, send({action: 'repair'}));
+      }
       c.button(row, 'Close worksite', () => api('/property', {action: 'close', property: prop.id}));
     } else {
       const optSel = c.select(row, pv.options.map(o => [o.craft ?? '', `${o.label} [stock: ${o.stockAvailable}]`]));

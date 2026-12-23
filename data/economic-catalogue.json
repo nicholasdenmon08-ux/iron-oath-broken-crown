@@ -116,7 +116,7 @@
  "counts": {
   "entries": 136,
   "siteGroups": 91,
-  "sites": 274
+  "sites": 272
  },
  "entries": [
   {
@@ -6235,7 +6235,7 @@
      "kind": "named",
      "label": "wage",
      "amount": "2",
-     "count": 2
+     "count": 3
     }
    ]
   },
@@ -7562,6 +7562,19 @@
    ]
   },
   {
+   "id": "site:property-production.js|module",
+   "category": "table",
+   "description": "Worksite crews: 2 gold a week a hand, owner to worker; a repair buys 5 timber at the market price; provisional",
+   "literals": [
+    {
+     "kind": "named",
+     "label": "wage",
+     "amount": "2",
+     "count": 1
+    }
+   ]
+  },
+  {
    "id": "site:property-production.js|propertyProductionAction",
    "category": "fee",
    "description": "Opening a worksite craft: 15 gold to the region",
@@ -7579,28 +7592,6 @@
     {
      "kind": "threshold",
      "amount": "15",
-     "count": 1
-    }
-   ]
-  },
-  {
-   "id": "site:property-production.js|propertyProductionTick",
-   "category": "wage",
-   "description": "Worksite operation: 2 gold a day owner → worker",
-   "literals": [
-    {
-     "kind": "debit",
-     "amount": "2",
-     "count": 1
-    },
-    {
-     "kind": "credit",
-     "amount": "2",
-     "count": 1
-    },
-    {
-     "kind": "threshold",
-     "amount": "2",
      "count": 1
     }
    ]
@@ -8215,11 +8206,9 @@
   "possessions.js|threshold|craftItemAction||5",
   "professions.js|threshold|careerTick||20",
   "property-production.js|credit|propertyProductionAction||15",
-  "property-production.js|credit|propertyProductionTick||2",
   "property-production.js|debit|propertyProductionAction||15",
-  "property-production.js|debit|propertyProductionTick||2",
+  "property-production.js|named|module|wage|2",
   "property-production.js|threshold|propertyProductionAction||15",
-  "property-production.js|threshold|propertyProductionTick||2",
   "relationships.js|threshold|gift||1",
   "religion.js|threshold|religionTick||25",
   "rowan.js|threshold|rowanTick||10",

@@ -65,6 +65,7 @@ function pool(w, region) {
   for (const f of Object.values(w.fiefdoms ?? {})) for (const x of f.lords ?? []) add(x);
   for (const x of [...Object.keys(w.battleCommand?.officers ?? {}), ...Object.keys(w.retinue?.away ?? {}), ...Object.keys(w.travel ?? {}), ...Object.keys(w.exploration?.journeys ?? {}), ...Object.keys(w.pledges ?? {}), ...Object.keys(w.intelligence?.agents ?? {})]) add(x);
   for (const m of Object.values(w.missions ?? {})) if (m.status === 'active') add(m.assignment?.actorId);
+  for (const p of Object.values(w.estates?.records ?? {})) if (p.production) { add(p.production.worker); for (const x of p.production.hands ?? []) add(x); }
   for (const c of Object.values(w.castles ?? {})) { for (const role of ROLES) add(c.posts[role]?.id); for (const g of c.guards ?? []) add(g.id); }
   return Object.values(w.actors).filter(a => a.alive && a.regionId === region && isAutonomousNpc(a) && !isMinor(w, a) && a.age < 65 && (a.rank ?? 0) < 3 && !(a.soldiers > 0) && (a.health ?? 100) >= 50 && !a.retired && !isCaptive(w, a.id) && !busy.has(a.id));
 }
