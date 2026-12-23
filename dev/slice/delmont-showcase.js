@@ -968,6 +968,15 @@ async function boot() {
     knightRoot.scale.multiplyScalar(1.86 / Math.max(0.1, kb.getSize(new THREE.Vector3()).y));
     tuneKnightMaterials(knightRoot);
     knightBones = captureRigPose(knightRoot);
+    // ROUND 152: the Hyper3D knight's legs are ~25% short against its torso (thigh .31 m + shin .33 m vs pelvis-to-head .76 m), which
+    // buried the knees under the caparison when mounted. Lengthen both legs uniformly on the thigh bone (no shear on a bent knee) and
+    // counter-scale the foot so the sabatons keep their size.
+    const LEG_STRETCH = 1.14;
+    for (const side of ['L', 'R']) {
+      knightBones['leg_upper_' + side]?.bone.scale.setScalar(LEG_STRETCH);
+      knightBones['foot_' + side]?.bone.scale.setScalar(1 / LEG_STRETCH);
+    }
+    knightRoot.updateMatrixWorld(true);
     playerTabard = buildDrapedTabard(knightRoot, knightBones);
     cleanKnightTemplate = cloneSkeleton(knightGltf.scene);
     playerGear = attachWeapons(knightRoot, knightBones);
@@ -1001,6 +1010,7 @@ async function boot() {
         if (o.material) {
           const mat = o.material.clone();
           if (/caparison|trim/i.test(o.name + ' ' + mat.name)) { mat.roughness = 0.90; mat.metalness = 0.02; }
+          if (/^Tack_Caparison/.test(o.name)) o.scale.x *= 0.93; // ROUND 152: hug the barrel so the rider's knees clear the cloth
           else if (/coat/i.test(mat.name)) { mat.roughness = 0.62; mat.metalness = 0.02; }
           else if (/leather/i.test(mat.name)) { mat.roughness = 0.48; mat.metalness = 0.04; }
           else if (/steel/i.test(mat.name)) { mat.roughness = 0.34; mat.metalness = 0.82; }
@@ -1255,6 +1265,8 @@ async function boot() {
         horse.x = -2.4; horse.z = 21.0; horse.yaw = Math.PI;
       }
       if (name === 'mounted' || name.startsWith('mounted-')) { mounted = true; syncMount(); }
+      // ROUND 152: a dismounted knight used to stand inside the horse (player.x tracks horse.x while mounted); step clear to its left.
+      if (/^knight-/.test(name) && (mounted || Math.abs(player.x - horse.x) < 1.5)) { mounted = false; player.x = horse.x + 2.4; player.z = horse.z; player.yaw = Math.PI; }
       if (name === 'knight-side' || name === 'knight-walk') { mounted = false; syncMount(); }
       if (name === 'knight-walk') forceWalk = true;
       if (name === 'knight-side')    { camera.position.set(player.x + 2.8, 1.25, player.z - 0.4); camera.lookAt(player.x, 1.0, player.z); $('zoneLabel').textContent = 'Knight Side Profile (Conformed Surcoat, Scabbard & Sword)'; }

@@ -7,7 +7,6 @@
 export const SITE_NOTES = {
   'advancement.js|advancementAction:guild': ['fee', 'Guild membership: 5 gold to the guild treasury'],
   'advancement.js|advancementTick': ['threshold', 'NPC career choices: joining a guild (15), entering service (10), buying a home (240)'],
-  'tavern-midnight.js|buildOffer': ['fee', 'Late-night tavern offers: 5 gold for an exploration briefing, 8 gold for an intrigue lead'],
   'alpha-life.js|lifeTick': ['price', 'Alpha daily life: household provisions 5 food for 5 gold to the region; family legacy 10 gold to a child; goal thresholds 50/300/350/100/1000'],
   'ambition.js|pursue': ['threshold', 'NPC life aims: buy a farm (120) or home (60) above their reserve; office aim pays the 5-gold guild fee above 15'],
   'apparel.js|module': ['table', 'Wardrobe price list (see entries "item:wardrobe:*"); paid to the region market'],
@@ -27,6 +26,7 @@ export const SITE_NOTES = {
   'hierarchy.js|hierarchyAction': ['relief', 'Seat relief: 10 gold to the region, unrest −3'],
   'higher-sacred.js|higherAction:relief': ['relief', 'Order relief: 10 gold from the order to the region'],
   'higher-sacred.js|higherAction:relic': ['price', 'Moonstone seal relic: 30 gold to the region'],
+  'tavern-midnight.js|buildOffer': ['fee', 'Midnight tavern leads: exploration briefing 5 gold, intrigue informants 8 gold; paid to the region treasury'],
   'hospitality.js|hospitalityTick': ['threshold', 'NPCs host gatherings with 100 gold and 60 food'],
   'hospitality.js|module': ['table', 'Gathering costs (gold, food, trust): see "service:hospitality:*"'],
   'lordship.js|budgetWeek': ['price', 'Household budget: castle repairs at 5 gold and 1 timber a point, the region treasury to the working people\'s purse; the ruler sets 0-60 gold a week a line; provisional'],

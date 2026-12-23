@@ -7895,7 +7895,7 @@
   {
    "id": "site:tavern-midnight.js|buildOffer",
    "category": "fee",
-   "description": "Late-night tavern offers: 5 gold for an exploration briefing, 8 gold for an intrigue lead",
+   "description": "Midnight tavern leads: exploration briefing 5 gold, intrigue informants 8 gold; paid to the region treasury",
    "literals": [
     {
      "kind": "named",
