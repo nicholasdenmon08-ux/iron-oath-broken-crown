@@ -742,6 +742,77 @@
       },
       "test": "full suite in four parts: 1216 pass, 8 fail, 1 skip; 2 failures (uncatalogued lodging prices) then fixed and passing, 6 need maplibre/three/phaser packages absent here; bout-playtest --road --size 5 passes on desktop and phone",
       "scope": "Integration pass: unset trust reads as neutral 50 without changing rule thresholds; an officer with no recorded place is at their household, not beside their lord"
+    },
+    {
+      "files": [
+        "castles.js",
+        "lodging.js",
+        "settlement-view.js",
+        "settlement-client.js",
+        "travel-scene.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite in five parallel parts on a copy identical to the committed code: 1254 pass, 0 fail, 1 skip; kingdom-playtest passes twice on desktop and phone",
+      "scope": "Living castles: households of existing NPCs, appointment, succession, wages, stores and paid lodging by the castellan; household and settlement size in travelScene().here"
+    },
+    {
+      "files": [
+        "demography.js",
+        "population.js",
+        "campaigns.js",
+        "maritime.js",
+        "great-houses.js",
+        "layers.js",
+        "visibility.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite in five parallel parts on a copy identical to the committed code: 1254 pass, 0 fail, 1 skip; demographic-sim 1/10/50/100 years without population mismatch",
+      "scope": "Births, deaths, marriage, ageing, migration, settlement populations and civilian/military accounting"
+    },
+    {
+      "files": [
+        "public-works.js",
+        "economy.js",
+        "livelihood.js",
+        "integration.js",
+        "alpha-integrity.js",
+        "world.js",
+        "server.js",
+        "settlement-client.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite in five parallel parts on a copy identical to the committed code: 1254 pass, 0 fail, 1 skip; kingdom-playtest passes twice on desktop and phone; one full-world year with 600 NPCs keeps gold at 234920",
+      "scope": "Workforce-driven harvest, timber, markets, homes and roads; common purse; people-and-work card for rulers and stewards"
+    },
+    {
+      "files": [
+        "companion-bonds.js",
+        "retinue.js",
+        "settlement-client.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite in five parallel parts on a copy identical to the committed code: 1254 pass, 0 fail, 1 skip. The bond and ransom controls were not exercised in the browser",
+      "scope": "Bounded loyalty and trust effects of missions, broken promises, neglect, mentoring and ransom"
     }
   ],
   "remaining": [
