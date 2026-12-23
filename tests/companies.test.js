@@ -5,7 +5,7 @@ import {seedWorld, recruit} from '../world.js';
 import {declareWar} from '../strategy.js';
 import {engage, tacticalAction, tacticalOverview} from '../tactical/encounter.js';
 import {aiDeployment, aiOrders, createBattle, deploy, resolveTurn, tacticalView} from '../tactical/engine.js';
-import {companyOf, companyFought, companiesView} from '../companies.js';
+import {companyOf, companyFought, companiesView, rejoin} from '../companies.js';
 const secret = 'companies-secret-123456', fight = (o = {}) => ({battle: 'b1', title: 'Battle of Ford', placeName: 'Ford', initial: 40, survivors: 40, result: 'victory', ...o});
 
 test('a company is named by its first victory, grows with battles, and recruits dilute it', () => {
@@ -24,4 +24,12 @@ test('a real battle is remembered by the men who fought it, and never counts mor
   const w = seedWorld(), a = w.actors['npc-0-0'], b = w.actors['npc-1-0']; b.regionId = a.regionId; a.age = b.age = 30; a.gold = b.gold = 4000; recruit(w, a.id, 'sword', 60); recruit(w, b.id, 'spear', 30); declareWar(w, 'region-0', 'region-1');
   const rec = engage(w, a.id, b.id, secret); tacticalAction(w, a.id, {action: 'deploy', placements: aiDeployment(rec.state, 0)}, secret); let n = 0; while (!rec.settled && n++ < 40) tacticalAction(w, a.id, {action: 'orders', orders: aiOrders(rec.state, 0), turn: rec.state.turn}, secret);
   assert.ok(rec.settled); for (const x of [a, b]) for (const [k, c] of Object.entries(x.companies ?? {})) { assert.equal(c.honours.length, 1); assert.ok(c.men <= x.army[k]); } const v = tacticalOverview(w, a.id).companies.standing[0]; assert.equal(v.honours[0].title, rec.result.title); assert.equal(v.men, a.soldiers); assert.ok(!JSON.stringify(v).includes('undefined'));
+});
+
+test('veterans ransomed or released rejoin their company as veterans; recruits and destroyed companies are unaffected', () => {
+  const a = {army: {spear: 40}, soldiers: 40};
+  companyFought({day: 3}, a, 'spear', fight({survivors: 40})); const steady = companyOf(a, 'spear').cohesion;
+  a.army.spear = 25; a.soldiers = 25; a.companies.spear.men = 25; // fifteen were taken
+  rejoin(a, {spear: 15, archer: 5});
+  assert.equal(a.soldiers, 45); assert.equal(a.companies.spear.men, 40); assert.equal(companyOf(a, 'spear').cohesion, steady); assert.equal(a.companies.archer, undefined);
 });

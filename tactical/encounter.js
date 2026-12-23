@@ -6,7 +6,7 @@
 // chronicle. Battles never move the world clock: one is fought inside the current day (it costs one of the
 // day's activity turns at the server route), and a battle left unfinished is settled by standing orders when
 // the natural day turns.
-import {companyOf, companyFought, companiesView} from '../companies.js';
+import {companyOf, companyFought, companiesView, rejoin} from '../companies.js';
 import {createBattle, deploy, aiDeployment, resolveTurn, aiOrders, tacticalView, report, setStanding, standingOrders, normalStanding, MAX_TURNS} from './engine.js';
 import {commandMoraleBonus} from '../knowledge-influence.js';
 import {appendItemEvent, recordBattleEquipment, notable, itemFame, addLegend, itemEpithet, combatRecord} from './heirlooms.js';
@@ -440,7 +440,7 @@ export function settle(w, rec, secret) {
 // Captors may free the soldiers they hold; the men walk home to their own lord.
 export function releasePrisoners(w, id, prisonerKey) {
   const l = warLedger(w), p = l.prisoners?.[prisonerKey]; need(p && p.captor === id, 'No such prisoners in your keeping');
-  const owner = w.actors[p.from]; if (owner?.alive) restore(owner, p.units);
+  const owner = w.actors[p.from]; if (owner?.alive) rejoin(owner, p.units);
   delete l.prisoners[prisonerKey]; return {released: sum(p.units), to: p.from};
 }
 const sum = x => Object.values(x ?? {}).reduce((n, v) => n + v, 0);
@@ -450,7 +450,7 @@ const sum = x => Object.values(x ?? {}).reduce((n, v) => n + v, 0);
 export function tacticalTick(w, secret = 'tactical-tick') {
   const t = w.tactical; if (!t) return;
   for (const rec of Object.values(t.battles)) if (!rec.settled && rec.day < w.day) autoResolve(w, rec, secret);
-  for (const [k, p] of Object.entries(w.warLedger?.prisoners ?? {})) if (!w.actors[p.captor]?.alive) { const o = w.actors[p.from]; if (o?.alive) restore(o, p.units); delete w.warLedger.prisoners[k]; }
+  for (const [k, p] of Object.entries(w.warLedger?.prisoners ?? {})) if (!w.actors[p.captor]?.alive) { const o = w.actors[p.from]; if (o?.alive) rejoin(o, p.units); delete w.warLedger.prisoners[k]; }
   // Keep the store small: settled battles older than a season are reduced to their result.
   for (const [id, rec] of Object.entries(t.battles)) if (rec.settled && rec.day < w.day - 90) delete t.battles[id];
 }

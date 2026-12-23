@@ -1,10 +1,10 @@
 // Ransom and exchange of rank-and-file prisoners of war (warLedger.prisoners, written by tactical battles).
 // Ransom moves real gold from the soldiers' lord (their purse, or the treasury of a kingdom they rule) to the
 // captor through integration.js transferGold, which refuses overdrafts and keeps the ledger. Exchange swaps
-// two prisoner groups held by the two lords. Soldiers go back to their own lord with restore(): nobody is
+// two prisoner groups held by the two lords. Soldiers go back to their own lord with rejoin(): nobody is
 // created or lost. An NPC captor answers at once by a plain rule; a player captor must accept.
 import {warLedger} from '../warplus.js';
-import {restore} from '../army.js';
+import {rejoin} from '../companies.js';
 import {transferGold} from '../integration.js';
 
 const need = (ok, msg) => { if (!ok) throw Error(msg); };
@@ -18,14 +18,14 @@ const adult = a => a?.alive && a.age >= 18 && !a.provisionalAge;
 function payRansom(w, key, payerSource) {
   const l = warLedger(w), p = l.prisoners[key], owner = w.actors[p.from], price = p.offer.price;
   transferGold(w, payerSource, 'actor:' + p.captor, price, 'ransom of ' + count(p.units) + ' prisoners');
-  restore(owner, p.units); delete l.prisoners[key];
+  rejoin(owner, p.units); delete l.prisoners[key];
   (l.ransoms ??= []).push({day: w.day, key, captor: p.captor, from: p.from, soldiers: count(p.units), price});
   if (l.ransoms.length > 200) l.ransoms.splice(0, l.ransoms.length - 200);
   return {ransomed: count(p.units), price};
 }
 function swap(w, mineKey, theirsKey) {
   const l = warLedger(w), a = l.prisoners[mineKey], b = l.prisoners[theirsKey];
-  restore(w.actors[a.from], a.units); restore(w.actors[b.from], b.units);
+  rejoin(w.actors[a.from], a.units); rejoin(w.actors[b.from], b.units);
   delete l.prisoners[mineKey]; delete l.prisoners[theirsKey];
   (l.exchanges ??= []).push({day: w.day, keys: [mineKey, theirsKey], soldiers: [count(a.units), count(b.units)]});
   return {exchanged: [count(a.units), count(b.units)]};

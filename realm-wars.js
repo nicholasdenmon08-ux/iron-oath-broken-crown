@@ -12,7 +12,8 @@
 import {declareWar, march, marchPlan} from './strategy.js';
 import {transferGold} from './integration.js';
 import {recordDisplacement} from './succession.js';
-import {restore, normalizeArmy, detach} from './army.js';
+import {normalizeArmy, detach} from './army.js';
+import {rejoin} from './companies.js';
 import {recruit} from './world.js';
 import {demographics, releaseMobilized} from './demography.js';
 import {pledge} from './patronage.js';
@@ -202,8 +203,8 @@ function settle(w, war, by, t) {
 }
 function freePrisoners(w, war) {
   const l = w.warLedger; if (!l) return; const realms = [w.regions[war.attacker].realm, w.regions[war.defender].realm], cross = (x, y) => realms.includes(w.actors[x]?.realm) && realms.includes(w.actors[y]?.realm) && w.actors[x].realm !== w.actors[y].realm;
-  for (const [id, c] of Object.entries(l.captives ?? {})) if (!c.political && cross(id, c.captor) && w.actors[id].alive) { restore(w.actors[id], c.units ?? {}); delete l.captives[id]; }
-  for (const [k, p] of Object.entries(l.prisoners ?? {})) if (cross(p.from, p.captor) && w.actors[p.from]?.alive) { restore(w.actors[p.from], p.units); delete l.prisoners[k]; }
+  for (const [id, c] of Object.entries(l.captives ?? {})) if (!c.political && cross(id, c.captor) && w.actors[id].alive) { rejoin(w.actors[id], c.units ?? {}); delete l.captives[id]; }
+  for (const [k, p] of Object.entries(l.prisoners ?? {})) if (cross(p.from, p.captor) && w.actors[p.from]?.alive) { rejoin(w.actors[p.from], p.units); delete l.prisoners[k]; }
 }
 function debtsWeek(w) {
   const s = wars(w);
