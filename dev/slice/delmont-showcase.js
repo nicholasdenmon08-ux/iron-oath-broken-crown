@@ -104,7 +104,7 @@ const ZONE_NPCS = {
   armory: {
     id: 'fx-smith', name: 'Master Smith Edda Ironhand', post: 'smith',
     role: 'Castle Armory & Forge · Westmark Guildsmith (07:00–19:00)',
-    line: '“The coal-bed is hot and the rack holds tempered Westmark blades and painted kite shields. Bring dented plate here after the road.”',
+    line: '“Mind the heat, my lord. That coal-bed wants a steady bellows and a patient hand: steel taken too hot goes brittle, too cool and it will not take the edge. The racks behind me hold what the guild has finished this week. Bring dented plate here after the road.”',
   },
   stables: {
     id: 'fx-stablemaster', name: 'Stablemaster Bram Cooper', post: 'stablemaster',
@@ -642,6 +642,11 @@ async function boot() {
     loadTex('castle_wall_slates_arm_1k.jpg', 3, 2),
   ]);
 
+  // ROUND 154: CC0 Quaternius Fantasy Props MegaKit pieces (converted by tools/blender/build_round154_smithy_props.py, 1k JPEG textures)
+  const SM = {};
+  await Promise.all(['anvil', 'weaponstand', 'sword_bronze', 'axe_bronze', 'shield_wooden', 'workbench', 'bucket_metal', 'barrel', 'torch_metal', 'pickaxe_bronze', 'chest_wood', 'crate_wooden']
+    .map(async n => { SM[n] = await loadUrl(PROP_BASE + 'mk_' + n + '.glb'); }));
+
   // --- MATERIALS ---
   const meadowMat = new THREE.MeshStandardMaterial({
     color: dirtDiff ? 0x5c6a4e : 0x2d3a2c, map: dirtDiff, normalMap: dirtNor, normalScale: new THREE.Vector2(1.1, 1.1),
@@ -771,6 +776,7 @@ async function boot() {
   };
 
   const flickerLights = [];
+  let smithyFx = null;
   const addBrazier = (parent, x, y, z, intensity = 28) => {
     const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.24, 0.45, 8), brazierMat);
     bowl.position.set(x, y + 0.9, z); parent.add(bowl);
@@ -1260,18 +1266,178 @@ async function boot() {
     walls.material.side = THREE.BackSide; walls.position.y = 3.1; armoryGroup.add(walls);
     for (const bz of [-4, 0, 4]) { const beam = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.32, 0.34), oakMat); beam.position.set(0, 5.8, bz); armoryGroup.add(beam); }
     // Stone masonry forge hearth + rectangular chimney breast (no modern red drums or black pyramids!)
-    const forgeBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.05, 1.8), weatheredStoneMat); forgeBase.position.set(-4.6, 0.52, 3.8); armoryGroup.add(forgeBase);
-    const forgeChimney = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.4, 1.5), weatheredStoneMat); forgeChimney.position.set(-4.8, 3.9, 3.8); armoryGroup.add(forgeChimney);
+    const warmStone = (m) => { m.emissive = new THREE.Color(0x3a1d0a); m.emissiveIntensity = 0.9; return m; };
+    const forgeBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.05, 1.8), warmStone(hallStoneMat.clone())); forgeBase.position.set(-4.6, 0.52, 3.8); armoryGroup.add(forgeBase);
+    const forgeChimney = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.4, 1.5), warmStone(hallStoneMat.clone())); forgeChimney.position.set(-4.8, 3.9, 3.8); armoryGroup.add(forgeChimney);
     const forgeMantel = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.28, 1.9), oakMat); forgeMantel.position.set(-4.6, 2.25, 3.8); armoryGroup.add(forgeMantel);
-    addBrazier(armoryGroup, -4.5, 0.25, 3.8, 52);
     const ambLight = new THREE.PointLight(0x9bc5f2, 24, 20, 1.4); ambLight.position.set(2, 4.8, -2); armoryGroup.add(ambLight);
     instanceGltfTo(armoryGroup, chandelierGltf, [{x: 0.5, y: 4.3, z: 0}], {targetHeight: 1.3});
     instanceGltfTo(armoryGroup, table1Gltf, [{x: 0, y: 0, z: 3.5}, {x: 4.2, y: 0, z: 0.5, ry: Math.PI * 0.5}], {targetHeight: 0.80});
     instanceGltfTo(armoryGroup, wineBarrelGltf, [{x: -5.2, y: 0, z: 1.4}, {x: 4.8, y: 0, z: 4.6}], {targetHeight: 0.98});
     if (shieldGltf) instanceGltfTo(armoryGroup, shieldGltf, [{x: 1.8, y: 1.3, z: 6.7, ry: Math.PI}, {x: 3.0, y: 1.3, z: 6.7, ry: Math.PI}, {x: 4.2, y: 1.3, z: 6.7, ry: Math.PI}], {targetHeight: 0.88});
     // Master Smith Edda Ironhand (upright idle!) & Garrison Quartermaster
-    spawnG6(armoryGroup, g6FemaleB, -2.5, 0, 3.1, {ry: 0.25, height: 1.68});
+    const smithObj = spawnG6(armoryGroup, g6FemaleB, -2.45, 0, 3.0, {ry: 0.0, height: 1.68});
+    if (smithObj) {   // spawnG6 only grounds the model; centre the pelvis on the intended spot so she stands square at the anvil
+      smithObj.updateMatrixWorld(true);
+      const pv = smithObj.getObjectByName('pelvis')?.getWorldPosition(new THREE.Vector3());
+      if (pv) { smithObj.position.x += -2.45 - pv.x; smithObj.position.z += 3.05 - pv.z; smithObj.updateMatrixWorld(true); }
+    }
     spawnG6(armoryGroup, g6SoldierM, 2.4, 0, 2.4, {ry: -0.5, height: 1.78, hideWeapon: false});
+
+    // ---- ROUND 154: LIVING SMITHY. fire box, coals, flames, embers, smoke, forge light, hammering smith, anvil, stock on racks ----
+    const U = {uTime: {value: 0}};
+    const NOISE = 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}';
+    // stone fire box around the hearth top (back + cheeks) so the fire sits inside masonry, not in mid-air
+    const fbMat = warmStone(hallStoneMat.clone()); fbMat.color.setHex(0xb0aaa4);
+    for (const [w, h, d, x, y, z] of [[2.5, 1.25, 0.22, -4.6, 1.65, 4.62], [0.24, 1.25, 1.75, -5.82, 1.65, 3.76], [0.24, 1.25, 1.75, -3.38, 1.65, 3.76]]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fbMat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; armoryGroup.add(m);
+    }
+    const FX = {x: -4.6, y: 1.07, z: 3.72};
+    const coalMat = new THREE.ShaderMaterial({uniforms: U, side: THREE.DoubleSide, vertexShader: 'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: 'uniform float uTime; varying vec2 vUv;' + NOISE + ' void main(){ float c=n(vUv*9.+uTime*.15)*.6+n(vUv*21.-uTime*.3)*.4; float pulse=.75+.25*sin(uTime*2.3+c*6.); float heat=smoothstep(.25,.85,c)*pulse; vec3 col=mix(vec3(.07,.015,.01),vec3(1.,.27,.04),heat); col=mix(col,vec3(1.,.78,.28),smoothstep(.78,1.,heat)); float edge=smoothstep(0.,.2,min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y))); gl_FragColor=vec4(col*(.35+edge*.9),1.); }'});
+    const coals = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.2), coalMat); coals.rotation.x = -Math.PI / 2; coals.position.set(FX.x, FX.y, FX.z); armoryGroup.add(coals);
+    // charcoal lumps with an ember glow, instanced
+    const lumpGeo = new THREE.IcosahedronGeometry(0.075, 0), lumpMat = new THREE.MeshStandardMaterial({color: 0x1b1412, emissive: 0xff4a10, emissiveIntensity: 0.85, roughness: 0.9});
+    const lumps = new THREE.InstancedMesh(lumpGeo, lumpMat, 46), ld = new THREE.Object3D();
+    for (let i = 0; i < 46; i++) {
+      const a = (i * 2.399) % (Math.PI * 2), r = 0.15 + ((i * 37) % 100) / 100 * 0.88;
+      ld.position.set(FX.x + Math.cos(a) * r, FX.y + 0.03 + ((i * 13) % 5) * 0.012, FX.z + Math.sin(a) * r * 0.58);
+      ld.rotation.set(i, i * 1.7, i * 0.6); ld.scale.set(1 + (i % 3) * 0.3, 0.7 + (i % 4) * 0.15, 1 + (i % 2) * 0.4); ld.updateMatrix(); lumps.setMatrixAt(i, ld.matrix);
+    }
+    armoryGroup.add(lumps);
+    // flames: crossed additive planes with a scrolling-noise flame shader
+    const flameMats = [];
+    for (let i = 0; i < 5; i++) {
+      const fm = new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: {uTime: U.uTime, uSeed: {value: i * 3.7}},
+        vertexShader: 'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: 'uniform float uTime,uSeed; varying vec2 vUv;' + NOISE + ' void main(){ float y=vUv.y, x=abs(vUv.x-.5)*2.; float t=n(vec2(vUv.x*3.+uSeed,y*4.-uTime*2.4))*.6+n(vec2(vUv.x*8.-uSeed,y*10.-uTime*3.8))*.4; float f=clamp(1.-y*1.05-x*.95+(t-.45)*1.1,0.,1.); vec3 col=mix(vec3(1.,.16,.02),vec3(1.,.82,.32),f*f); gl_FragColor=vec4(col,f*1.15); }'});
+      flameMats.push(fm);
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.62 + (i % 2) * 0.2, 0.78 + (i % 3) * 0.12), fm);
+      pl.position.set(FX.x + ((i % 3) - 1) * 0.42, FX.y + 0.42, FX.z + ((i % 2) - 0.5) * 0.36); pl.rotation.y = i * 0.62; armoryGroup.add(pl);
+    }
+    // particles: embers (additive) + smoke (soft grey), custom point shader
+    const mkParticles = (count, color, additive, soft) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3));
+      geo.setAttribute('aSize', new THREE.Float32BufferAttribute(new Float32Array(count), 1));
+      geo.setAttribute('aAlpha', new THREE.Float32BufferAttribute(new Float32Array(count), 1));
+      const mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+        uniforms: {uColor: {value: new THREE.Color(color)}, uSoft: {value: soft}, uScale: {value: 450}},
+        vertexShader: 'attribute float aSize, aAlpha; uniform float uScale; varying float vA; void main(){ vA=aAlpha; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=aSize*uScale/max(0.2,-mv.z); gl_Position=projectionMatrix*mv; }',
+        fragmentShader: 'uniform vec3 uColor; uniform float uSoft; varying float vA; void main(){ float d=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(uColor,smoothstep(1.,uSoft,d)*vA); }'});
+      const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; armoryGroup.add(pts);
+      return {geo, mat, count, life: new Float32Array(count).fill(-1), vel: new Float32Array(count * 3), max: new Float32Array(count).fill(1)};
+    };
+    const reduced = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const embers = mkParticles(reduced ? 40 : 110, 0xff8a2a, true, 0.2), smoke = mkParticles(reduced ? 14 : 34, 0x8e8a86, false, 0.0), sparks = mkParticles(60, 0xffd27a, true, 0.1);
+    const spawnEmber = (ps, i, o) => {
+      const P = ps.geo.attributes.position.array; P[i * 3] = o.x; P[i * 3 + 1] = o.y; P[i * 3 + 2] = o.z;
+      ps.vel[i * 3] = o.vx; ps.vel[i * 3 + 1] = o.vy; ps.vel[i * 3 + 2] = o.vz; ps.life[i] = 0; ps.max[i] = o.life;
+    };
+    const stepParticles = (ps, dt, gravity, drag, sizeFn, alphaFn, emit) => {
+      const P = ps.geo.attributes.position.array, S = ps.geo.attributes.aSize.array, A = ps.geo.attributes.aAlpha.array;
+      for (let i = 0; i < ps.count; i++) {
+        if (ps.life[i] < 0 || ps.life[i] > ps.max[i]) { if (emit(i)) { ps.life[i] = 0; } else { A[i] = 0; S[i] = 0; continue; } }
+        ps.life[i] += dt; const k = ps.life[i] / ps.max[i];
+        ps.vel[i * 3 + 1] += gravity * dt; const dr = Math.max(0, 1 - drag * dt);
+        ps.vel[i * 3] *= dr; ps.vel[i * 3 + 2] *= dr;
+        P[i * 3] += ps.vel[i * 3] * dt; P[i * 3 + 1] += ps.vel[i * 3 + 1] * dt; P[i * 3 + 2] += ps.vel[i * 3 + 2] * dt;
+        S[i] = sizeFn(k); A[i] = alphaFn(k);
+      }
+      ps.geo.attributes.position.needsUpdate = ps.geo.attributes.aSize.needsUpdate = ps.geo.attributes.aAlpha.needsUpdate = true;
+    };
+    // forge light (warm, strongly flickering) + heat haze glow card behind the fire
+    const forgeLight = new THREE.PointLight(0xff7a24, 70, 15, 1.5); forgeLight.position.set(FX.x + 0.2, FX.y + 0.9, FX.z - 0.5); armoryGroup.add(forgeLight);
+
+    // anvil, quench bucket, workbench, chest, crates, torches: CC0 MegaKit props, life size
+    if (SM.anvil) instanceGltfTo(armoryGroup, SM.anvil, [{x: -2.45, y: 0.22, z: 3.95, ry: Math.PI / 2}], {castShadow: true});
+    if (SM.anvil) { /* the kit anvil is 0.56 m tall; stand it on a stump so the working height is ~0.9 m */ const st = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.22, 12), oakMat); st.position.set(-2.45, 0.11, 3.95); st.castShadow = true; armoryGroup.add(st); }
+    if (SM.bucket_metal) instanceGltfTo(armoryGroup, SM.bucket_metal, [{x: -3.55, y: 0, z: 2.55}], {castShadow: true});
+    if (SM.workbench) instanceGltfTo(armoryGroup, SM.workbench, [{x: -0.4, y: 0, z: 6.25, ry: Math.PI}], {castShadow: true});
+    if (SM.chest_wood) instanceGltfTo(armoryGroup, SM.chest_wood, [{x: 5.4, y: 0, z: -1.2, ry: -Math.PI / 2}], {castShadow: true});
+    if (SM.crate_wooden) instanceGltfTo(armoryGroup, SM.crate_wooden, [{x: 5.6, y: 0, z: -3.2, ry: 0.3}, {x: -5.5, y: 0, z: -3.6, ry: -0.2}], {scaleMul: 0.8, castShadow: true});
+    if (SM.weaponstand) instanceGltfTo(armoryGroup, SM.weaponstand, [{x: 3.0, y: 0, z: 5.9, ry: Math.PI}, {x: 5.0, y: 0, z: 5.9, ry: Math.PI}], {castShadow: true});
+    if (SM.torch_metal) instanceGltfTo(armoryGroup, SM.torch_metal, [{x: -6.3, y: 2.1, z: -2.0, ry: Math.PI / 2}, {x: 6.3, y: 2.1, z: -2.0, ry: -Math.PI / 2}]);
+
+    // glowing work-piece on the anvil
+    const blank = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.022, 0.06), new THREE.MeshStandardMaterial({color: 0x2a1a12, emissive: 0xff5a14, emissiveIntensity: 1.8, roughness: 0.6}));
+    blank.position.set(-2.45, 0.86, 3.95); armoryGroup.add(blank);
+
+    // hammer on the smith's right hand (steel head, oak haft)
+    const hammer = new THREE.Group();
+    const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.40, 8), oakMat); haft.position.y = 0.12; hammer.add(haft);
+    const hhead = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.09, 0.09), new THREE.MeshStandardMaterial({color: 0x8d9096, metalness: 0.75, roughness: 0.4})); hhead.position.y = 0.33; hammer.add(hhead);
+    const handR = smithObj?.getObjectByName('wep_pos_R') ?? smithObj?.getObjectByName('palm_R');
+    if (handR) { hammer.rotation.set(0, 0, 0); handR.add(hammer); }
+    const bone = n => smithObj?.getObjectByName(n);
+    const sm = {uR: bone('arm_upper_R'), lR: bone('arm_lower_R'), uL: bone('arm_upper_L'), lL: bone('arm_lower_L'), torso: bone('torso')};
+    const dq = new THREE.Quaternion(), de = new THREE.Euler();
+    const add = (b, x, y, z) => { if (!b) return; de.set(x, y, z, 'XYZ'); dq.setFromEuler(de); b.quaternion.multiply(dq); };
+    let lastStrike = -1, strikeFlag = false;
+    const CYCLE = 1.25;
+
+    // stock on the walls and racks: real catalogue names and prices when signed in (authoritative /wardrobe catalogue), otherwise labelled fixture
+    const stockDefs = [
+      {type: 'arming_sword', gltf: SM.sword_bronze, at: [{x: -1.2, y: 1.15, z: 6.86}, {x: -0.8, y: 1.15, z: 6.86}, {x: -0.4, y: 1.15, z: 6.86}, {x: 0.0, y: 1.15, z: 6.86}], opts: {}},
+      {type: 'bearded_axe', gltf: SM.axe_bronze, at: [{x: -0.8, y: 2.2, z: 6.86}, {x: 0.2, y: 2.2, z: 6.86}], opts: {}},
+      {type: 'round_shield', gltf: SM.shield_wooden, at: [{x: -6.38, y: 1.5, z: 0.6, ry: Math.PI / 2}, {x: -6.38, y: 1.5, z: 1.5, ry: Math.PI / 2}], opts: {}},
+      {type: 'heater_shield', gltf: shieldGltf, at: [{x: 1.8, y: 1.3, z: 6.7, ry: Math.PI}, {x: 3.0, y: 1.3, z: 6.7, ry: Math.PI}, {x: 4.2, y: 1.3, z: 6.7, ry: Math.PI}], opts: {targetHeight: 0.88}, existing: true},
+    ];
+    for (const d of stockDefs) if (d.gltf && !d.existing) instanceGltfTo(armoryGroup, d.gltf, d.at, {castShadow: true, ...d.opts});
+    const stockPanel = document.createElement('div'); stockPanel.id = 'smithyStock'; stockPanel.className = 'sbPanel';
+    stockPanel.style.cssText = 'position:fixed;left:12px;bottom:64px;z-index:9;max-width:270px;padding:8px 10px;border:1px solid #6d5a2c;border-radius:8px;background:rgba(14,16,22,.82);color:#e8dfc8;font:12px/1.35 system-ui,sans-serif;display:none';
+    document.body.append(stockPanel);
+    const renderStock = () => {
+      const cat = new Map((authState.wardrobe?.catalogue ?? []).map(c => [c.type, c]));
+      const rows = stockDefs.map(d => { const c = cat.get(d.type); const n = d.at.length; return `<div>${c?.name ?? d.type.replaceAll('_', ' ')} ×${n} · ${c ? c.price + ' gold' : 'price: sign in'}</div>`; }).join('');
+      stockPanel.innerHTML = `<b>On display (${authState.wardrobe?.catalogue ? 'live catalogue prices' : 'fixture: sign in for catalogue prices'})</b>${rows}<div style="opacity:.7;margin-top:3px">Buying uses the existing wardrobe and market; the display never grants items.</div>`;
+    };
+
+    // audio: fire roar + hammer clank, only after a user gesture, off outside the smithy
+    let ac = null, roar = null;
+    const ensureAudio = () => {
+      if (ac) return; try { ac = new (globalThis.AudioContext || globalThis.webkitAudioContext)(); } catch { return; }
+      const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), ch = buf.getChannelData(0); let last = 0;
+      for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; ch[i] = last * 3.2; }
+      const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; roar = ac.createGain(); roar.gain.value = 0;
+      src.connect(lp); lp.connect(roar); roar.connect(ac.destination); src.start();
+    };
+    addEventListener('pointerdown', ensureAudio, {once: true}); addEventListener('keydown', ensureAudio, {once: true});
+    const clank = () => { if (!ac || ac.state !== 'running') return; const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(1180, ac.currentTime); o.frequency.exponentialRampToValueAtTime(640, ac.currentTime + 0.18);
+      g.gain.setValueAtTime(0.09, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0008, ac.currentTime + 0.3); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.32); };
+
+    smithyFx = {
+      renderStock,
+      update(dt, t, active) {
+        stockPanel.style.display = active ? 'block' : 'none';
+        if (stockPanel.dataset.wd !== String(!!authState.wardrobe)) { stockPanel.dataset.wd = String(!!authState.wardrobe); renderStock(); }
+        if (roar) roar.gain.value += ((active ? 0.07 + 0.02 * Math.sin(t * 3.1) : 0) - roar.gain.value) * Math.min(1, dt * 3);
+        if (!active) return;
+        if (ac && ac.state === 'suspended') ac.resume?.();
+        U.uTime.value = t;
+        const px = renderer.domElement.height * 0.5; embers.mat.uniforms.uScale.value = smoke.mat.uniforms.uScale.value = sparks.mat.uniforms.uScale.value = px;
+        const fl = 0.78 + 0.22 * Math.sin(t * 9.3) + 0.12 * Math.sin(t * 23.1 + 1.7) + 0.06 * Math.sin(t * 41.0);
+        forgeLight.intensity = 70 * fl; forgeLight.color.setHSL(0.058 + 0.012 * Math.sin(t * 5.2), 1, 0.5);
+        lumpMat.emissiveIntensity = 0.7 + 0.35 * Math.sin(t * 2.3) + 0.15 * Math.sin(t * 7.7);
+        stepParticles(embers, dt, 0.35, 0.3, k => 0.045 * (1 - k * 0.5), k => (1 - k) * 0.95,
+          i => { if (Math.random() > dt * 22) return false; spawnEmber(embers, i, {x: FX.x + (Math.random() - 0.5) * 1.5, y: FX.y + 0.12, z: FX.z + (Math.random() - 0.5) * 0.8, vx: (Math.random() - 0.5) * 0.25, vy: 0.45 + Math.random() * 0.7, vz: (Math.random() - 0.5) * 0.25, life: 1.4 + Math.random() * 2.0}); return true; });
+        stepParticles(smoke, dt, 0.05, 0.4, k => 0.55 + k * 1.5, k => Math.sin(Math.min(1, k) * Math.PI) * 0.22,
+          i => { if (Math.random() > dt * 7) return false; spawnEmber(smoke, i, {x: FX.x + (Math.random() - 0.5) * 0.8, y: FX.y + 1.3, z: FX.z + 0.55, vx: (Math.random() - 0.5) * 0.06, vy: 0.55 + Math.random() * 0.3, vz: 0.05, life: 3.4 + Math.random() * 1.5}); return true; });
+        stepParticles(sparks, dt, -5.5, 0.6, k => 0.03 * (1 - k * 0.6), k => (1 - k),
+          i => { if (!strikeFlag) return false; spawnEmber(sparks, i, {x: -2.45, y: 0.9, z: 3.95, vx: (Math.random() - 0.5) * 2.4, vy: 0.8 + Math.random() * 1.7, vz: (Math.random() - 0.5) * 2.4, life: 0.35 + Math.random() * 0.4}); return true; });
+        strikeFlag = false;
+        // hammering: raise, hold, strike; additive on top of the idle clip (applied after the mixer ran)
+        const ph = (t % CYCLE) / CYCLE, rise = ph < 0.55 ? Math.sin((ph / 0.55) * Math.PI / 2) : (ph < 0.62 ? 1 : 0), fall = ph >= 0.55 && ph < 0.66 ? (ph - 0.55) / 0.11 : (ph >= 0.66 ? 1 : 0);
+        const up = ph < 0.55 ? rise : (ph < 0.62 ? 1 - (ph - 0.55) / 0.07 : 0);
+        add(sm.uR, -0.35 - 1.25 * up, 0, 0); add(sm.lR, -0.55 - 0.85 * up, 0, 0);
+        add(sm.torso, 0.10 + 0.14 * (1 - up) * fall, 0, 0);
+        add(sm.uL, -0.55, 0, 0.1); add(sm.lL, -0.75, 0, 0);
+        if (ph >= 0.62 && lastStrike !== Math.floor(t / CYCLE)) { lastStrike = Math.floor(t / CYCLE); strikeFlag = true; clank(); blank.material.emissiveIntensity = 2.8; }
+        blank.material.emissiveIntensity += (1.8 - blank.material.emissiveIntensity) * Math.min(1, dt * 4);
+      },
+    };
+    renderStock();
   })();
 
   // --- PHASE 3C: PLAYABLE COURTYARD STABLES & GARRISON TAPROOM ---
@@ -1582,6 +1748,7 @@ async function boot() {
       }
     }
     for (const m of mixers) m.update(dt);
+    smithyFx?.update(dt, t, activeZone === 'armory');
     if (playerTabard?.cloth) {
       const moving = activeZone === 'exterior' && (keys.w || keys.s || keys.a || keys.d || forceWalk);
       updateClothSway(playerTabard.cloth, t, moving ? (mounted ? 0.013 : 0.010) : 0.0025);
