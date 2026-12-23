@@ -108,6 +108,9 @@ function enlist(w, place, a, by) {
   const c = w.castles[place]; (c.guards ??= []).push({id: a.id, since: w.day, arrives: w.day + daysTo(w, a, place), by, wage: GUARD.wage, loyalty: 50});
   note(c, w.day, 'enlisted', {role: 'guard', person: a.id, by}); touch(w);
 }
+// For work done in the ruler's name (royal-council.js): who could serve here, and enlisting one of them.
+export const guardRecruits = (w, place) => recruits(w, places(w)[place]);
+export function enlistGuard(w, place, id, by) { const p = places(w)[place], a = pool(w, p.region).find(x => x.id === id); need(a && (w.castles[place].guards?.length ?? 0) < GUARD.most, 'That person is not free to serve here'); enlist(w, place, a, by); }
 function discharge(w, place, id, why) { const c = w.castles[place]; c.guards = c.guards.filter(g => g.id !== id); note(c, w.day, why, {role: 'guard', person: id}); touch(w); }
 const custom = (w, p) => !lordlyPlayer(w, p) && !isPlayer(w.actors[authorityOf(w, p.id)]);
 // Households run by custom take on one guard each at a time, while the treasury is comfortable and people can be spared.
