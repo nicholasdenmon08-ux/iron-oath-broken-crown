@@ -137,7 +137,7 @@ export function castleAction(w, id, b = {}) {
   const p = places(w)[b.place]; need(p?.type === 'fortress', 'Choose a castle'); const name = x => displayName(w, w.actors[x]);
   if (b.action === 'speak') {
     const post = w.castles?.[p.id]?.posts[b.role]; need(typeof b.role === 'string' && Object.hasOwn(POSTS, b.role) && atWork(w, p.id, post), 'Nobody in that post is here now'); need(presentAt(w, id, p.id), 'Go to ' + p.name + ' to speak with the household');
-    return {speaker: {id: post.id, name: name(post.id), role: titleOf(w, p.id, b.role)}, lines: account(w, p, b.role)};
+    return {message: name(post.id) + ' speaks with you.', speaker: {id: post.id, name: name(post.id), role: titleOf(w, p.id, b.role)}, lines: account(w, p, b.role)};
   }
   need(mayManage(w, id, p.id), 'Only the lord of this land, or their castellan or regent, orders its household');
   need(w.actors[id].regionId === p.region && !w.travel?.[id], 'Be in the kingdom to give orders to this household'); need(typeof b.role === 'string' && Object.hasOwn(POSTS, b.role), 'Choose a post');

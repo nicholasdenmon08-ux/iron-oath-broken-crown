@@ -15,6 +15,8 @@
 import {partyView} from './travel-party.js';
 import {awayView} from './retinue.js';
 import {stayView} from './lodging.js';
+import {castleView} from './castles.js';
+import {placeView} from './population.js';
 import {liveActivity, travelPath, subPath, hashString} from './atlas-live.js';
 import {elevation, terrainAt} from './atlas-terrain.js';
 import {reliefHeight} from './atlas-dem.js';
@@ -64,6 +66,13 @@ export function groundSamples(x, y, radius = SCENE_RADIUS, step = GROUND_STEP) {
   return {origin: [round(x0), round(y0)], step, cols: n, rows: n, elevation: elev, relief, terrain: terrainAt(x, y)};
 }
 
+// Where the viewer stands when not travelling: the settlement's size and trend, and at a castle its household (names,
+// posts, who is really there, visible equipment). The same facts the settlement page shows, without orders or wages.
+function hereView(w, id) {
+  const place = w.exploration?.locations?.[id], p = w.geography?.places?.[place]; if (!p) return null;
+  const c = castleView(w, id, place); return {place, name: p.name, type: p.type, ...(placeView(w, place) ?? {}), household: c?.household.map(({role, title, id: who, name, figure, present, kin}) => ({role, title, id: who, name, figure, present, kin})) ?? null, accountableTo: c?.accountableTo ?? null};
+}
+
 // The scene for the viewer's own journey at `now`. Not travelling -> {travelling: false} and nothing else.
 export function travelScene(w, viewerId, {now = Date.now(), clockRunning = false, radius = SCENE_RADIUS} = {}) {
   const viewer = w.actors?.[viewerId];
@@ -72,7 +81,7 @@ export function travelScene(w, viewerId, {now = Date.now(), clockRunning = false
   const mine = ownIds(viewerId);
   const own = live.items.find(i => i.own && mine.has(i.id) && Number.isFinite(i.progress) && (i.kind !== 'army' || i.marching));
   const base = {v: SCENE_VERSION, day: live.day, serverNow: live.serverNow, clock: live.clock};
-  if (!own) return {...base, travelling: false, journey: null, detached: awayView(w, viewerId), lodging: stayView(w, viewerId), nearby: {items: [], people: []}};
+  if (!own) return {...base, travelling: false, journey: null, detached: awayView(w, viewerId), lodging: stayView(w, viewerId), here: hereView(w, viewerId), nearby: {items: [], people: []}};
   const trip = w.travel?.[viewerId] ?? w.exploration?.journeys?.[viewerId];
   const path = trip && travelPath(w, trip, viewer.regionId);
   const L = path ? pathLength(path) : 0, reach = L > 0 ? radius * 1.5 / L : 0;

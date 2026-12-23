@@ -6,6 +6,7 @@ import {initializeStrategy} from '../strategy.js';
 import {explorationMap, explorationTick} from '../exploration.js';
 import {castleTick, castleAction, castleView, authorityOf, postOf, ROLES} from '../castles.js';
 import {lodgingAction, lodgingOptions, lodgingTick} from '../lodging.js';
+import {travelScene} from '../travel-scene.js';
 import {residenceOf, presentAt, settlementView} from '../settlement-view.js';
 import {dutyBlock} from '../travel-party.js';
 import {financialSnapshot} from '../alpha-integrity.js';
@@ -65,4 +66,8 @@ test('wages come from the kingdom, unpaid servants leave, and the household surv
 test('the town view shows the household at work', () => {
   const {w, id, place, c} = setup(), v = settlementView(w, id, place, {hour: 10}), s = v.people.find(p => p.id === c.posts.steward.id), g = v.people.find(p => p.id === c.posts.captain.id);
   assert.match(s.duty.role, /^Castellan of/); assert.equal(s.schedule.at, 'keep'); assert.equal(g.schedule.at, 'barracks'); assert.equal(v.place.owner, null);
+});
+test('the scene interface describes the castle a visitor stands in, without wages or loyalty', () => {
+  const {w, id, place, c} = setup(), h = travelScene(w, id, {now: 1_900_000_000_000}).here; assert.equal(h.place, place); assert.equal(h.type, 'fortress'); assert.ok(h.population > 0); assert.equal(h.accountableTo.id, authorityOf(w, place));
+  assert.equal(h.household.find(p => p.role === 'steward').id, c.posts.steward.id); assert.ok(h.household.every(p => p.name && p.figure && !('wage' in p) && !('loyalty' in p)));
 });
