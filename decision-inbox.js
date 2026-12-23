@@ -112,6 +112,10 @@ export const SOURCES = [
   ['rebellion', 'Rebellions and loyalists', (w, id) => vals(w.rebellions?.coalitions)
     .filter(c => c.status === 'active' && c.members?.[id] === 'rebel' && c.offer?.status === 'pending' && w.day <= c.offer.due && !c.offer.votes?.[id])
     .map(c => ({key: c.id, kind: 'settlement-offer', title: 'Settlement offered: ' + c.offer.gold + ' gold', who: c.lord, dueDay: c.offer.due, target: {id: c.id}}))],
+  // lordship.js answer: a subject's petition to the ruler, while w.day <= q.due.
+  ['petition', 'Household and works', (w, id) => vals(w.lordship?.petitions)
+    .filter(q => q.to === id && q.status === 'pending' && w.day <= q.due && w.regions?.[q.region]?.owner === id)
+    .map(q => ({key: q.id, kind: 'petition:' + q.kind, title: 'A subject brings a petition', who: q.from, dueDay: q.due, target: {petition: q.id}}))],
   // realm-wars.js answerPeace: terms offered to the ruler who speaks for the other side, while w.day <= offer.due.
   ['realm-war', 'War and peace', (w, id) => vals(w.realmWars?.records)
     .filter(x => x.status === 'active' && x.offer && w.day <= x.offer.due && x.rulers[x.offer.by === 'attacker' ? 'defender' : 'attacker'] === id)

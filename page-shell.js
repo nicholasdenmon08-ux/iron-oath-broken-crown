@@ -29,7 +29,7 @@ export const SECTION_SCENE = Object.freeze({
   'Health & gear': FORGE, Training: FORGE, Professions: FORGE, 'Guilds & contracts': FORGE, 'Family settlements and workshops': FORGE,
   Military: CAMP, Campaigns: CAMP, Service: CAMP,
   Court: COUNCIL, 'Succession and councils': COUNCIL, Governance: COUNCIL, Realm: COUNCIL, 'Faith & council': COUNCIL, Fealty: COUNCIL,
-  'Feudal obligations': COUNCIL, 'War and peace': COUNCIL, 'Rebellions and loyalists': COUNCIL, 'Intelligence and household': COUNCIL, 'House ambitions': COUNCIL,
+  'Feudal obligations': COUNCIL, 'War and peace': COUNCIL, 'Household and works': COUNCIL, 'Rebellions and loyalists': COUNCIL, 'Intelligence and household': COUNCIL, 'House ambitions': COUNCIL,
   'Feasts and hospitality': TAVERN, 'People of the realm': TAVERN, 'Dynastic marriage': TAVERN,
   Conservation: {landscape: 'forest'},
 });

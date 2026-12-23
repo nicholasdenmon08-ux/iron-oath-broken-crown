@@ -42,6 +42,7 @@ const TABLE = [
   ['Realm', 'domain', 'Government & council', 'Realm', 'kingdom crown sovereign'],
   ['Court', 'domain', 'Government & council', 'Court & offices', 'appoint officer office'],
   ['Succession and councils', 'domain', 'Government & council', 'Succession & councils', 'claim heir throne'],
+  ['Household and works', 'domain', 'Government & council', 'Household & works', 'budget petition road bridge walls patrol steward'],
   ['War and peace', 'domain', 'Government & council', 'War & peace', 'declare treaty terms occupation truce reparations vassals'],
   ['Rebellions and loyalists', 'domain', 'Government & council', 'Rebellions & loyalists', 'revolt unrest'],
   ['Fealty', 'domain', 'Diplomacy', 'Fealty', 'lord vassal swear oath'],
