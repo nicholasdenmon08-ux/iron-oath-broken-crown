@@ -1137,7 +1137,7 @@
     "saves made before trust-store.js: scores already built up from 0 in a.trust carry no starting point, so those pairs still read low until a later change on the shared scale; not migrated because old values cannot be told apart safely",
     "economy: after three years treasuries hold 2254-4854 and institutions 6979; not yet measured over ten years on this code"
   ],
-  "current": "Round 145: warfare architecture complete (causes, occupation, peace, tactical woodland, companies); lordship and rulers' agreements in place. Safe checkpoint to switch to Sonnet at medium effort. Not deployed, not pushed.",
+  "current": "Sprint 141 / Round 145, 2026-12-23: warfare, lordship, agreements, companies and the adventurer living (work, hired companion, travel, lodging) in place. Verified at 19d7ba6: npm tests 1321, 1320 pass, 0 fail, 1 skip; realm-journey.mjs (extended to the adventurer) 17/17 desktop and phone. Not yet covered: a road encounter in the browser journey (road encounters off pending decision), personal histories, marriages and factions in treaties, enlisted castle guards, a ten-year simulation on current code. Model Sonnet 5.6. Not deployed, not pushed.",
   "overnight": {
     "started": "2026-12-20T04:50Z",
     "mandate": "Age of Living Kingdoms overnight mandate (9 priorities)",
