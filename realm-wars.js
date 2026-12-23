@@ -125,6 +125,7 @@ export function takeRegion(w, r, captainId) {
 export function holdingForce(w, r) {
   const mine = id => id === r.owner || w.fealty?.[id]?.lord === r.owner;
   return Object.values(w.actors).reduce((n, a) => n + (a.alive && a.soldiers > 0 && a.regionId === r.id && !w.travel?.[a.id] && mine(a.id) ? a.soldiers : 0), 0) +
+    Object.entries(w.castles ?? {}).reduce((n, [p, c]) => n + (w.geography?.places?.[p]?.region === r.id && mine([w.geography.places[p].owner, w.geography.places[p].governor].find(x => w.actors[x]?.alive) ?? r.owner) ? (c.guards ?? []).filter(g => g.arrives <= w.day && w.actors[g.id]?.alive).length : 0), 0) +
     Object.entries(w.warLedger?.garrisons ?? {}).reduce((n, [p, g]) => n + (w.geography?.places?.[p]?.region === r.id && mine(g.owner) ? Object.values(g.units).reduce((x, y) => x + y, 0) : 0), 0);
 }
 // What a sworn field army in the besieged kingdom is worth to its walls each day (layers.js siegeTick).

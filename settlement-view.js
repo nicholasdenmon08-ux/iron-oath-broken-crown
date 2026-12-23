@@ -77,7 +77,7 @@ export function seatIndex(w) {
     if (p.commander) better(p.commander, p, 10 + SEAT_RANK[p.type]); // a command is a post, a lordship a home
   }
   // a castle's household lives at the castle (castles.js), from the day they arrive to take up the post
-  for (const [place, c] of Object.entries(w.castles ?? {})) if (g.places[place]) for (const q of Object.values(c.posts)) if (q.arrives <= w.day) better(q.id, g.places[place], 5);
+  for (const [place, c] of Object.entries(w.castles ?? {})) if (g.places[place]) for (const q of [...Object.values(c.posts), ...c.guards ?? []]) if (q.arrives <= w.day) better(q.id, g.places[place], 5);
   seats.set(g, {day: w.day, rev: w.castleRev, map});
   return map;
 }
@@ -147,6 +147,8 @@ export function dutyOf(w, a) {
   const castle = seatPlace?.type === 'fortress' && w.castles?.[seat], role = castle && Object.keys(castle.posts).find(r => castle.posts[r].id === a.id);
   if (role) { const [title, at_, activity, calling] = CASTLE_DUTY[role], B = townBuildings(w, seatPlace), lord = [seatPlace.owner, seatPlace.governor, w.regions[a.regionId]?.owner].find(x => w.actors[x]?.alive) ?? null;
     return {town: seat, at: B[at_] ? at_ : hall(seat), lord, lordName: w.actors[lord]?.name ?? null, role: (role === 'steward' && !(seatPlace.owner || seatPlace.governor) ? 'Castellan' : title) + ' of ' + seatPlace.name, activity, calling, phases: WORK_PHASES}; }
+  if (castle && castle.guards?.some(g => g.id === a.id)) { const B = townBuildings(w, seatPlace), lord = [seatPlace.owner, seatPlace.governor, w.regions[a.regionId]?.owner].find(x => w.actors[x]?.alive) ?? null;
+    return {town: seat, at: B.barracks ? 'barracks' : hall(seat), lord, lordName: w.actors[lord]?.name ?? null, role: 'Guard of ' + seatPlace.name, activity: 'standing watch with the castle guard', calling: 'soldier', phases: WORK_PHASES}; }
   // an office of state, at the seat of the lord who granted it (spymasters keep their cover: they are 'councillors')
   for (const x of Object.values(w.governance?.appointments ?? {})) if (x?.advisor === a.id && x.status === 'active') {
     const d = at(x.ruler, (kind) => ({role: (OFFICE_TITLE[x.office] ?? 'Officer') + ' of ' + (w.regions[x.region]?.name ?? 'the realm'), activity: x.office === 'steward' ? 'keeping the accounts and the household in the ' + kind : 'at council in the ' + kind, calling: 'household', phases: WORK_PHASES}));

@@ -9,7 +9,7 @@ import {hiddenHeirs} from './heir-privacy.js';
 import {isAutonomousNpc, isMinor, isCaptive, adjustTrust} from './society-common.js';
 import {socialTrust} from './trust-store.js';
 import {displayName, figureHint} from './npc-identity.js';
-import {treasuryReserve} from './public-finance.js';
+import {treasuryReserve, treasuryGoal} from './public-finance.js';
 
 // Provisional balance for Nicholas and Sid. wage: gold a week.
 export const POSTS = Object.freeze({
@@ -20,6 +20,10 @@ export const POSTS = Object.freeze({
 });
 export const ROLES = Object.keys(POSTS);
 export const STORES_FULL = 40, VACANCY_DAYS = 14, STAFF_SHARE = 1 / 4, LEAVES_AT = 10;
+// Enlisted guards: rank and file under the captain, in c.guards. A castle holds at most `most`; a household run by custom (no
+// player lord) keeps up to `custom` when its kingdom can afford them and has people to spare. A player enlists their own.
+// Every `patrol` guards on duty in a kingdom thin its bandits by one a week, down to `quiet`; guards also help hold the land in war.
+export const GUARD = Object.freeze({title: 'Guard', wage: 2, most: 8, custom: 4, share: 1 / 10, patrol: 6, mostPatrol: 2, quiet: 10, trades: ['soldier', 'swordsman'], ambitions: ['military_glory', 'security'], skill: 'leadership'});
 const need = (ok, why) => { if (!ok) throw Error(why); };
 const places = w => w.geography?.places ?? {};
 const castlesOf = (w, region) => Object.values(places(w)).filter(p => p.type === 'fortress' && p.region === region);
@@ -37,6 +41,8 @@ const lordlyPlayer = (w, p) => isPlayer(w.actors[p.owner]) && w.actors[p.owner].
 export function residentLord(w, place) { const p = places(w)[place]; return [p?.owner, p?.governor].find(x => w.actors[x]?.alive && presentAt(w, x, place)) ?? null; }
 export const titleOf = (w, place, role) => role === 'steward' && !residentLord(w, place) ? 'Castellan' : POSTS[role].title;
 export function postOf(w, id) { for (const [place, c] of Object.entries(w.castles ?? {})) for (const role of ROLES) if (c.posts[role]?.id === id) return {place, role, ...c.posts[role]}; return null; }
+export const guardsOf = (w, place) => (w.castles?.[place]?.guards ?? []).filter(g => w.actors[g.id]?.alive);
+export function guardAt(w, id) { for (const [place, c] of Object.entries(w.castles ?? {})) if (c.guards?.some(g => g.id === id)) return place; return null; }
 const atWork = (w, place, post) => !!post && post.arrives <= w.day && presentAt(w, post.id, place);
 export const stewardOf = (w, place) => { const s = w.castles?.[place]?.posts.steward; return s && w.actors[s.id]?.alive ? s.id : null; };
 // The steward who can receive guests now, for lodging.js.
@@ -59,22 +65,23 @@ function pool(w, region) {
   for (const f of Object.values(w.fiefdoms ?? {})) for (const x of f.lords ?? []) add(x);
   for (const x of [...Object.keys(w.battleCommand?.officers ?? {}), ...Object.keys(w.retinue?.away ?? {}), ...Object.keys(w.travel ?? {}), ...Object.keys(w.exploration?.journeys ?? {}), ...Object.keys(w.pledges ?? {}), ...Object.keys(w.intelligence?.agents ?? {})]) add(x);
   for (const m of Object.values(w.missions ?? {})) if (m.status === 'active') add(m.assignment?.actorId);
-  for (const c of Object.values(w.castles ?? {})) for (const role of ROLES) add(c.posts[role]?.id);
+  for (const c of Object.values(w.castles ?? {})) { for (const role of ROLES) add(c.posts[role]?.id); for (const g of c.guards ?? []) add(g.id); }
   return Object.values(w.actors).filter(a => a.alive && a.regionId === region && isAutonomousNpc(a) && !isMinor(w, a) && a.age < 65 && (a.rank ?? 0) < 3 && !(a.soldiers > 0) && (a.health ?? 100) >= 50 && !a.retired && !isCaptive(w, a.id) && !busy.has(a.id));
 }
 export function suitability(a, role) {
-  const P = POSTS[role], trade = Math.max(0, ...P.trades.map(t => a.professions?.[t]?.active ? 30 + Math.min(20, (a.professions[t].xp ?? 0) / 10) : 0));
+  const P = role === 'guard' ? GUARD : POSTS[role], trade = Math.max(0, ...P.trades.map(t => a.professions?.[t]?.active ? 30 + Math.min(20, (a.professions[t].xp ?? 0) / 10) : 0));
   return trade + (P.ambitions.includes(a.ambition) ? 15 : 0) + ((a[P.skill] ?? 50) - 50) / 2 + Math.min(10, (a.age - 18) / 3);
 }
 const kinOf = (w, a) => new Set([a?.spouse, ...(a?.parentIds ?? []), ...Object.values(w.actors).filter(x => x.alive && x.parentIds?.includes(a?.id)).map(x => x.id)].filter(Boolean));
 const best = (list, role, extra = () => 0) => list.map(a => [suitability(a, role) + extra(a), a]).sort((x, y) => y[0] - x[0] || (x[1].id < y[1].id ? -1 : 1))[0]?.[1] ?? null;
 function daysTo(w, a, place) { const from = w.exploration?.locations?.[a.id] ?? residenceOf(w, a); return !from || from === place ? 0 : planRoute(w, from, place, {mode: 'foot'})?.days ?? 1; }
 function seat(w, place, role, a, by, founding = false) {
-  const c = w.castles[place], old = postOf(w, a.id);
+  const c = w.castles[place], old = postOf(w, a.id), barracks = guardAt(w, a.id);
+  if (barracks) w.castles[barracks].guards = w.castles[barracks].guards.filter(g => g.id !== a.id); // a guard raised to a post
   if (old) { delete w.castles[old.place].posts[old.role]; w.castles[old.place].vacant[old.role] = w.day; }
-  const arrives = founding || old?.place === place ? w.day : w.day + daysTo(w, a, place);
+  const arrives = founding || old?.place === place || barracks === place ? w.day : w.day + daysTo(w, a, place);
   c.posts[role] = {id: a.id, since: w.day, arrives, by, wage: POSTS[role].wage, loyalty: 50}; delete c.vacant[role];
-  note(c, w.day, old?.place === place ? 'promoted' : founding ? 'in post' : 'appointed', {role, person: a.id, by}); touch(w);
+  note(c, w.day, old?.place === place || barracks === place ? 'promoted' : founding ? 'in post' : 'appointed', {role, person: a.id, by}); touch(w);
 }
 function leave(w, place, role, why) { const c = w.castles[place], id = c.posts[role].id; delete c.posts[role]; c.vacant[role] = w.day; note(c, w.day, why, {role, person: id}); touch(w); return id; }
 
@@ -97,24 +104,54 @@ function found(w, region) {
 }
 function supply(w, p, c, days) { const r = w.regions[p.region], n = Math.min(STORES_FULL - c.stores, Math.max(0, Math.floor((r.foodSupply ?? 0) - days * (r.foodDemand ?? 0)))); if (n > 0) { r.foodSupply -= n; c.stores += n; } }
 
+function enlist(w, place, a, by) {
+  const c = w.castles[place]; (c.guards ??= []).push({id: a.id, since: w.day, arrives: w.day + daysTo(w, a, place), by, wage: GUARD.wage, loyalty: 50});
+  note(c, w.day, 'enlisted', {role: 'guard', person: a.id, by}); touch(w);
+}
+function discharge(w, place, id, why) { const c = w.castles[place]; c.guards = c.guards.filter(g => g.id !== id); note(c, w.day, why, {role: 'guard', person: id}); touch(w); }
+const custom = (w, p) => !lordlyPlayer(w, p) && !isPlayer(w.actors[authorityOf(w, p.id)]);
+// Households run by custom take on one guard each at a time, while the treasury is comfortable and people can be spared.
+function muster(w, region) {
+  const r = w.regions[region]; if (r.treasury < treasuryGoal(r) / 2 || w.sieges?.[region]) return;
+  const mine = Object.entries(w.castles).filter(([p]) => places(w)[p]?.region === region).sort(([x], [y]) => x < y ? -1 : 1), free = new Set(pool(w, region).filter(a => !w.exploration?.locations?.[a.id]));
+  let room = Math.floor(free.size * GUARD.share);
+  for (const [place, c] of mine) {
+    const p = places(w)[place]; if (room < 1 || !custom(w, p) || (c.guards?.length ?? 0) >= GUARD.custom) continue;
+    const a = best([...free], 'guard'); if (!a) break; enlist(w, place, a, authorityOf(w, place)); free.delete(a); room--;
+  }
+}
+// What the guards of a kingdom do for it each week: those on duty, outside besieged land, patrol the roads.
+function patrols(w) {
+  for (const r of Object.values(w.regions)) {
+    if (w.sieges?.[r.id] || !(r.banditStrength > GUARD.quiet)) continue;
+    const n = Object.entries(w.castles).reduce((s, [place, c]) => s + (places(w)[place]?.region === r.id ? (c.guards ?? []).filter(g => atWork(w, place, g)).length : 0), 0);
+    r.banditStrength = Math.max(GUARD.quiet, r.banditStrength - Math.min(GUARD.mostPatrol, Math.floor(n / GUARD.patrol)));
+  }
+}
+
 // A vacancy is filled from within first: seniority, fitness, and the family of whoever held the post before.
 function succeed(w, place, role) {
   const c = w.castles[place], last = [...c.history].reverse().find(h => h.role === role && h.person)?.person, family = last ? kinOf(w, w.actors[last]) : new Set();
   const inside = role === 'steward' ? ROLES.slice(1).map(r => c.posts[r]).filter(p => p && p.arrives <= w.day).map(p => w.actors[p.id]).filter(a => a?.alive) : [];
   const years = a => { const p = postOf(w, a.id); return p ? 20 + Math.min(20, (w.day - p.since) / 90) + (p.loyalty - 50) / 5 : 0; };
-  const pick = best([...inside, ...pool(w, places(w)[place].region)], role, a => years(a) + (family.has(a.id) ? 15 : 0)); if (!pick) return null;
+  const ranks = role === 'captain' ? guardsOf(w, place).filter(g => g.arrives <= w.day).map(g => w.actors[g.id]) : []; // the guard raises its own captain
+  const pick = best([...inside, ...ranks, ...pool(w, places(w)[place].region)], role, a => years(a) + (ranks.includes(a) ? 20 : 0) + (family.has(a.id) ? 15 : 0)); if (!pick) return null;
   for (const a of inside) if (a !== pick && ['influence', 'military_glory'].includes(a.ambition)) { const p = postOf(w, a.id); w.castles[p.place].posts[p.role].loyalty = clamp(p.loyalty - 5); } // passed over
   seat(w, place, role, pick, authorityOf(w, place)); return pick.id;
 }
 
 export function castleTick(w) {
   if (!w.geography || w.castleDay === w.day) return; w.castleDay = w.day; w.castles ??= {};
-  if (w.day % 28 === 0 || w.castleFounded === undefined) { for (const r of Object.values(w.regions)) found(w, r.id); w.castleFounded ??= w.day; }
+  if (w.day % 28 === 0 || w.castleFounded === undefined) { for (const r of Object.values(w.regions)) { found(w, r.id); muster(w, r.id); } w.castleFounded ??= w.day; }
+  if (w.day % 7 === 0) patrols(w);
   for (const [place, c] of Object.entries(w.castles)) {
     const p = places(w)[place], r = w.regions[p?.region]; if (!r) continue;
     for (const role of ROLES) { const q = c.posts[role], a = q && w.actors[q.id];
       if (q && (!a?.alive || a.regionId !== p.region || isPlayer(a))) leave(w, place, role, a?.alive ? 'left the kingdom' : 'died in service');
       else if (q && q.arrives === w.day && w.exploration?.locations?.[q.id] && !w.exploration.journeys?.[q.id]) delete w.exploration.locations[q.id]; } // home is now the castle
+    for (const g of [...c.guards ?? []]) { const a = w.actors[g.id];
+      if (!a?.alive || a.regionId !== p.region || isPlayer(a)) discharge(w, place, g.id, a?.alive ? 'left the kingdom' : 'died in service');
+      else if (g.arrives === w.day && w.exploration?.locations?.[g.id] && !w.exploration.journeys?.[g.id]) delete w.exploration.locations[g.id]; }
     for (const role of ROLES) if (!c.posts[role] && (c.vacant[role] !== undefined) && w.day - c.vacant[role] >= (isPlayer(w.actors[authorityOf(w, place)]) ? VACANCY_DAYS : 3) && !lordlyPlayer(w, p)) succeed(w, place, role);
     if (w.day % 7) continue;
     const owner = p.owner && w.actors[p.owner]?.alive ? 'actor:' + p.owner : 'region:' + r.id;
@@ -122,6 +159,11 @@ export function castleTick(w) {
       const funds = owner.startsWith('actor:') ? w.actors[p.owner].gold : r.treasury - Math.floor(treasuryReserve(r) / 2), paid = funds >= q.wage && owner !== 'actor:' + q.id;
       if (paid) transferGold(w, owner, 'actor:' + q.id, q.wage, 'castle household wages');
       q.loyalty = clamp(q.loyalty + (paid ? 1 : -4)); if (q.loyalty <= LEAVES_AT) leave(w, place, role, 'left unpaid'); }
+    for (const g of [...c.guards ?? []]) { if (g.arrives > w.day) continue;
+      const funds = owner.startsWith('actor:') ? w.actors[p.owner].gold : r.treasury - Math.floor(treasuryReserve(r) / 2), paid = funds >= g.wage && owner !== 'actor:' + g.id;
+      if (paid) transferGold(w, owner, 'actor:' + g.id, g.wage, 'castle guard wages');
+      g.loyalty = clamp(g.loyalty + (paid ? 1 : -4)); if (g.loyalty <= LEAVES_AT) discharge(w, place, g.id, 'left unpaid'); }
+    c.stores = Math.max(0, c.stores - Math.ceil((c.guards?.length ?? 0) / 4));
     c.stores = Math.max(0, c.stores - 1); if (c.posts.steward) supply(w, p, c, 7);
     if (w.sieges?.[r.id]) c.condition = clamp(c.condition - 5);
     if (w.day % 28 === 0) { c.condition = clamp(c.condition - 1); if (c.posts.steward && c.condition < 100 && (r.market?.wood ?? 0) >= 100) { r.market.wood -= 2; c.condition = clamp(c.condition + 3); } }
@@ -140,10 +182,19 @@ export function castleAction(w, id, b = {}) {
     return {message: name(post.id) + ' speaks with you.', speaker: {id: post.id, name: name(post.id), role: titleOf(w, p.id, b.role)}, lines: account(w, p, b.role)};
   }
   need(mayManage(w, id, p.id), 'Only the lord of this land, or their castellan or regent, orders its household');
-  need(w.actors[id].regionId === p.region && !w.travel?.[id], 'Be in the kingdom to give orders to this household'); need(typeof b.role === 'string' && Object.hasOwn(POSTS, b.role), 'Choose a post');
+  need(w.actors[id].regionId === p.region && !w.travel?.[id], 'Be in the kingdom to give orders to this household');
+  if (b.action === 'enlist') {
+    need((w.castles?.[p.id]?.guards?.length ?? 0) < GUARD.most, p.name + ' has quarters for no more than ' + GUARD.most + ' guards');
+    const a = typeof b.person === 'string' ? pool(w, p.region).find(x => x.id === b.person) : null; need(a, 'That person is not free to serve here');
+    if (socialTrust(a, id) < 40) return {declined: true, message: name(a.id) + ' declines: they do not trust you enough to serve under you.'};
+    (w.castles ??= {})[p.id] ??= {posts: {}, vacant: {}, stores: 0, condition: 70, history: []}; enlist(w, p.id, a, id);
+    const g = w.castles[p.id].guards.at(-1); return {message: name(a.id) + ' enlists in the guard of ' + p.name + (g.arrives > w.day ? ' and arrives about day ' + g.arrives : '') + '. ' + g.wage + ' gold a week, paid by ' + (p.owner && w.actors[p.owner]?.alive ? name(p.owner) : 'the treasury of ' + w.regions[p.region].name) + '.'};
+  }
+  if (b.action === 'discharge') { need(w.castles?.[p.id]?.guards?.some(g => g.id === b.person), 'No such guard serves here'); discharge(w, p.id, b.person, 'discharged'); adjustTrust(w, b.person, id, -5); return {message: name(b.person) + ' leaves the guard.'}; }
+  need(typeof b.role === 'string' && Object.hasOwn(POSTS, b.role), 'Choose a post');
   if (b.action === 'dismiss') { need(w.castles?.[p.id]?.posts[b.role], 'That post is empty'); const x = leave(w, p.id, b.role, 'dismissed'); adjustTrust(w, x, id, -10); return {message: name(x) + ' leaves the post of ' + POSTS[b.role].title.toLowerCase() + '. Unless you choose someone, the household ' + (lordlyPlayer(w, p) ? 'waits for your choice.' : 'fills it by custom after ' + VACANCY_DAYS + ' days.')}; }
   need(b.action === 'appoint', 'Unknown order'); const x = b.person, a = w.actors[x], c = w.castles?.[p.id], own = c && ROLES.some(r => c.posts[r]?.id === x);
-  need(typeof x === 'string' && a && (own || pool(w, p.region).includes(a)), 'That person is not free to serve here'); need(c?.posts[b.role]?.id !== x, 'They already hold that post'); need(!c?.posts[b.role], 'Dismiss ' + (c?.posts[b.role] ? name(c.posts[b.role].id) : '') + ' first');
+  need(typeof x === 'string' && a && (own || guardAt(w, x) === p.id || pool(w, p.region).includes(a)), 'That person is not free to serve here'); need(c?.posts[b.role]?.id !== x, 'They already hold that post'); need(!c?.posts[b.role], 'Dismiss ' + (c?.posts[b.role] ? name(c.posts[b.role].id) : '') + ' first');
   if (socialTrust(a, id) < 40) return {declined: true, message: name(x) + ' declines: they do not trust you enough to serve in your household.'};
   (w.castles ??= {})[p.id] ??= {posts: {}, vacant: {}, stores: 0, condition: 70, history: []}; seat(w, p.id, b.role, a, id);
   const q = w.castles[p.id].posts[b.role]; return {message: name(x) + (own ? ' is promoted to ' : ' accepts the post of ') + POSTS[b.role].title.toLowerCase() + ' at ' + p.name + (q.arrives > w.day ? ' and arrives about day ' + q.arrives : '') + '. ' + q.wage + ' gold a week, paid by ' + (p.owner && w.actors[p.owner]?.alive ? name(p.owner) : 'the treasury of ' + w.regions[p.region].name) + '.'};
@@ -165,8 +216,10 @@ export function castleView(w, id, place) {
   const manage = mayManage(w, id, place), here = presentAt(w, id, place), hidden = hiddenHeirs(w, id), lord = authorityOf(w, place), who = x => ({id: x, name: displayName(w, w.actors[x])}), see = x => x && !hidden.has(x);
   const household = c ? ROLES.filter(r => c.posts[r] && w.actors[c.posts[r].id]?.alive && see(c.posts[r].id)).map(r => { const q = c.posts[r], a = w.actors[q.id], family = kinOf(w, a);
     return {role: r, title: titleOf(w, place, r), ...who(q.id), figure: figureHint(a), since: q.since, arrives: q.arrives > w.day ? q.arrives : null, present: atWork(w, place, q), kin: ROLES.map(k => c.posts[k]?.id).filter(k => k && family.has(k)).map(who), ...(manage ? {wage: q.wage, loyalty: q.loyalty, ambition: a.ambition ?? null} : {})}; }) : [];
-  return {place, name: p.name, staffed: !!c, accountableTo: see(lord) ? who(lord) : null, residentLord: see(residentLord(w, place)) ? who(residentLord(w, place)) : null, commander: w.actors[p.commander]?.alive && see(p.commander) ? who(p.commander) : null, household, canSpeak: here, canManage: manage,
+  const guards = guardsOf(w, place).filter(g => see(g.id)).map(g => ({...who(g.id), figure: figureHint(w.actors[g.id]), since: g.since, arrives: g.arrives > w.day ? g.arrives : null, present: atWork(w, place, g), ...(manage ? {wage: g.wage, loyalty: g.loyalty} : {})}));
+  return {place, name: p.name, guards, guardMost: GUARD.most, staffed: !!c, accountableTo: see(lord) ? who(lord) : null, residentLord: see(residentLord(w, place)) ? who(residentLord(w, place)) : null, commander: w.actors[p.commander]?.alive && see(p.commander) ? who(p.commander) : null, household, canSpeak: here, canManage: manage,
     ...(c && (here || manage) ? {condition: c.condition, stores: c.stores, storesFull: STORES_FULL, guests: guestBlock(w, place)} : {}),
-    ...(manage ? {vacant: ROLES.filter(r => !c?.posts[r]).map(r => ({role: r, title: POSTS[r].title, wage: POSTS[r].wage, candidates: candidates(w, p, r)})), history: (c?.history ?? []).slice(-8).reverse().map(h => ({day: h.day, event: h.event, title: POSTS[h.role]?.title ?? null, name: w.actors[h.person] ? displayName(w, w.actors[h.person]) : null}))} : {})};
+    ...(manage ? {recruits: guards.length < GUARD.most ? recruits(w, p) : [], guardWage: GUARD.wage, vacant: ROLES.filter(r => !c?.posts[r]).map(r => ({role: r, title: POSTS[r].title, wage: POSTS[r].wage, candidates: candidates(w, p, r)})), history: (c?.history ?? []).slice(-8).reverse().map(h => ({day: h.day, event: h.event, title: h.role === 'guard' ? GUARD.title : POSTS[h.role]?.title ?? null, name: w.actors[h.person] ? displayName(w, w.actors[h.person]) : null}))} : {})};
 }
-const candidates = (w, p, role) => [...ROLES.map(r => w.castles?.[p.id]?.posts[r]?.id).filter(Boolean).map(x => w.actors[x]), ...pool(w, p.region)].map(a => [suitability(a, role), a]).sort((x, y) => y[0] - x[0] || (x[1].id < y[1].id ? -1 : 1)).slice(0, 8).map(([, a]) => ({id: a.id, name: displayName(w, a), promotion: !!postOf(w, a.id)}));
+const recruits = (w, p) => pool(w, p.region).map(a => [suitability(a, 'guard'), a]).sort((x, y) => y[0] - x[0] || (x[1].id < y[1].id ? -1 : 1)).slice(0, 8).map(([, a]) => ({id: a.id, name: displayName(w, a)}));
+const candidates = (w, p, role) => [...ROLES.map(r => w.castles?.[p.id]?.posts[r]?.id).filter(Boolean).map(x => w.actors[x]), ...guardsOf(w, p.id).map(g => w.actors[g.id]), ...pool(w, p.region)].map(a => [suitability(a, role), a]).sort((x, y) => y[0] - x[0] || (x[1].id < y[1].id ? -1 : 1)).slice(0, 8).map(([, a]) => ({id: a.id, name: displayName(w, a), promotion: !!postOf(w, a.id) || guardAt(w, a.id) === p.id}));

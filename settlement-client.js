@@ -520,6 +520,10 @@ async function createInstance(host, ctx) {
       if (!v.candidates.length) { row.append(el('p', {className: 'ioNote', textContent: 'Nobody in the kingdom is free to serve.'})); continue; }
       const w = el('label', {textContent: 'Choose: '}), s = el('select'); s.style.cssText = 'min-height:44px;max-width:100%'; for (const c of v.candidates) s.append(el('option', {value: c.id, textContent: c.name + (c.promotion ? ' (promotion)' : '')})); w.append(s); row.append(w);
       actionButton(row, 'Appoint ' + v.title.toLowerCase(), () => api('/castle', {place: C.place, action: 'appoint', role: v.role, person: s.value})); }
+    const guards = C.guards ?? []; line('Guard: ' + guards.length + ' of ' + C.guardMost + (guards.length ? ' (' + guards.map(g => g.name + (g.arrives ? ', on the way' : '')).join('; ') + ')' : '') + '. Guards patrol the roads and help hold the land.', 'ioGuard');
+    if (C.canManage) for (const g of guards) actionButton(box, 'Discharge ' + g.name, send({action: 'discharge', person: g.id}));
+    if (C.canManage && C.recruits?.length) { const row = el('div', {className: 'ioTripOffer'}); box.append(row); const l = el('label', {textContent: 'Recruit (' + C.guardWage + ' gold a week): '}), s = el('select'); s.style.cssText = 'min-height:44px;max-width:100%'; for (const c of C.recruits) s.append(el('option', {value: c.id, textContent: c.name})); l.append(s); row.append(l);
+      actionButton(row, 'Enlist guard', () => api('/castle', {place: C.place, action: 'enlist', person: s.value})); }
     for (const b of box.querySelectorAll('button')) b.style.minHeight = '44px';
     if (C.history?.length) { const ul = el('ul'); for (const h of C.history) ul.append(el('li', {textContent: 'Day ' + h.day + ': ' + (h.name ?? 'Someone') + ', ' + (h.title ?? '').toLowerCase() + ', ' + h.event + '.'})); box.append(ul); }
     return box;
