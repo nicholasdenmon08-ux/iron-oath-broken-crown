@@ -17,9 +17,12 @@ import {missionOf} from './engine.js';
 import {isMinor, isCaptive, isAutonomousNpc} from './society-common.js';
 import {controllingAccount} from './absence.js';
 import {displayName} from './npc-identity.js';
+import {socialTrust} from './trust-store.js';
+import {adjustTrust} from './society-common.js';
+import {tell} from './realm-wars.js';
 
 // Provisional balance for Nicholas and Sid.
-export const ROYAL = Object.freeze({base: 2, roadsPerExtra: 25, budget: 5000, remoteDays: 3, envoyDays: 7, stalled: 8, kept: 40, patrolWeek: 24, grainWeek: 60, quiet: 10});
+export const ROYAL = Object.freeze({base: 2, roadsPerExtra: 25, budget: 5000, remoteDays: 3, envoyDays: 7, stalled: 8, kept: 40, patrolWeek: 24, grainWeek: 60, quiet: 10, disloyal: 35, skim: .15, suspect: 12, audit: 10});
 export const KINDS = Object.freeze({
   patrol: {title: 'Road patrols', offices: ['marshal', 'captain'], skill: 'leadership'},
   provision: {title: 'Grain for the granary', offices: ['steward', 'castellan', 'regent'], skill: 'stewardship'},
@@ -95,14 +98,30 @@ function spend(w, o, cost, what) { // false when the step cannot be paid for: ov
   const r = w.regions[o.region];
   if (o.spent + cost > o.budget) { if (o.status !== 'escalated') { o.status = 'escalated'; o.why = 'the budget is spent'; notice(w, o.ruler, KINDS[o.kind].title + ' in ' + r.name + ' has spent its budget. Approve more or cancel it.'); } return false; }
   if (spare(r) < cost) { hold(w, o, 'the treasury cannot pay'); return false; }
-  if (what) { demographics(r).purse ??= 0; transferGold(w, 'region:' + r.id, 'commons:' + r.id, cost, what); }
+  if (what) {
+    demographics(r).purse ??= 0; const taken = crooked(w, o) ? Math.floor(cost * ROYAL.skim) : 0;
+    if (cost > taken) transferGold(w, 'region:' + r.id, 'commons:' + r.id, cost - taken, what);
+    if (taken) { transferGold(w, 'region:' + r.id, 'actor:' + o.official, taken, what); o.skimmed = (o.skimmed ?? 0) + taken; if (o.skimmed >= ROYAL.suspect && !o.suspected) { o.suspected = true; notice(w, o.ruler, 'The accounts for ' + KINDS[o.kind].title.toLowerCase() + ' in ' + r.name + ' do not add up.'); } }
+  }
   o.spent += cost; return true;
+}
+// An official who does not trust their ruler and wants wealth or rank helps themselves. Never a player, never Sir Rowan.
+export function crooked(w, o) { const a = w.actors[o.official]; return !!a && isAutonomousNpc(a) && a.id !== 'rowan' && ['wealth', 'influence'].includes(a.ambition) && socialTrust(a, o.ruler) < ROYAL.disloyal; }
+// The ruler has the books read. What the official still holds comes back and they lose the work; an honest one takes it ill.
+export function audit(w, id, operation) {
+  const o = typeof operation === 'string' && Object.hasOwn(state(w).operations, operation) ? state(w).operations[operation] : null; need(o && w.regions[o.region].owner === id && o.ruler === id && able(w, id), 'That is not an operation of yours'); need(!o.audited, 'Those books have been read');
+  const r = w.regions[o.region], a = w.actors[o.official]; need(spare(r) >= ROYAL.audit, 'The treasury cannot pay for an audit'); demographics(r).purse ??= 0; transferGold(w, 'region:' + r.id, 'commons:' + r.id, ROYAL.audit, 'an audit of accounts'); o.audited = w.day;
+  if (!o.skimmed) { adjustTrust(w, o.official, id, -5); o.log.push({day: w.day, event: 'audit', found: 0}); return {found: 0, message: 'The books are in order. ' + displayName(w, a) + ' takes the inquiry ill.'}; }
+  const back = a?.alive ? Math.min(o.skimmed, Math.floor(a.gold ?? 0)) : 0; if (back > 0) transferGold(w, 'actor:' + a.id, 'region:' + r.id, back, 'restitution');
+  adjustTrust(w, o.official, id, -15); o.log.push({day: w.day, event: 'audit', found: o.skimmed, recovered: back}); tell(w, 'embezzlement-exposed', o.official, {region: r.id, gold: o.skimmed});
+  if (LIVE.includes(o.status)) finish(w, o, 'cancelled', 'the official was caught taking from the money');
+  return {found: o.skimmed, recovered: back, message: displayName(w, a) + ' took ' + o.skimmed + ' gold. ' + back + ' is returned to the treasury.'};
 }
 const skill = (w, o) => w.actors[o.official]?.[KINDS[o.kind].skill] ?? 50;
 function step(w, o) {
   const r = w.regions[o.region], ok = () => { o.status = 'active'; o.stalled = 0; o.steps++; delete o.why; };
   if (o.kind === 'patrol') { // an able officer clears more road for the same pay
-    if (!spend(w, o, ROYAL.patrolWeek, 'road patrols')) return; const s = skill(w, o); r.banditStrength = Math.max(ROYAL.quiet, (r.banditStrength ?? 0) - (2 + (s >= 70 ? 1 : 0) - (s < 35 ? 1 : 0))); ok();
+    if (!spend(w, o, ROYAL.patrolWeek, 'road patrols')) return; const s = skill(w, o); r.banditStrength = Math.max(ROYAL.quiet, (r.banditStrength ?? 0) - (2 + (s >= 70 ? 1 : 0) - (s < 35 ? 1 : 0) - (crooked(w, o) ? 1 : 0))); ok(); // money taken is road left unguarded
   } else if (o.kind === 'provision') { // and an able steward buys more each week
     const most = Math.min(Math.round(ROYAL.grainWeek * Math.max(30, Math.min(90, skill(w, o))) / 50), spare(r), Math.max(0, o.budget - o.spent)), n = most > 0 ? affordableLot(r, 'food', Math.min(r.market?.food ?? 0, 1e4), most) : 0, cost = n ? marketQuote(r, 'food', n) : 0;
     if (!n) return o.budget - o.spent <= 0 || (r.market?.food ?? 0) > 0 && o.budget - o.spent < marketQuote(r, 'food', 1) ? void spend(w, o, o.budget - o.spent + 1) : hold(w, o, spare(r) > 0 ? 'there is no food to buy' : 'the treasury cannot pay');
@@ -159,15 +178,16 @@ export function royalCouncilAction(w, id, b = {}) {
   if (b.action === 'order') { const o = order(w, id, b); return {message: displayName(w, w.actors[o.official]) + ' takes the work in hand' + (o.starts > w.day ? '; the order arrives about day ' + o.starts : '') + '.', operation: o.id}; }
   if (b.action === 'approve') { approve(w, id, b.operation, b.budget); return {message: 'The new budget is approved.'}; }
   if (b.action === 'priority') { need([1, 2, 3].includes(b.priority), 'Priority is 1, 2 or 3'); mine(w, id, b.operation).priority = b.priority; return {message: 'The order of business is set.'}; }
+  if (b.action === 'audit') return {message: audit(w, id, b.operation).message};
   need(b.action === 'cancel', 'Unknown order'); cancel(w, id, b.operation); return {message: 'The work is called off. What was paid is spent.'};
 }
 // For the page and for rendering (Gravity). Only the viewer's own domains: nobody reads another court's orders.
 export function royalCouncilView(w, id) {
   const domains = Object.values(w.regions).filter(r => r.owner === id || w.governance?.appointments?.[r.id + ':regent']?.advisor === id && w.governance.appointments[r.id + ':regent'].status === 'active');
   const name = x => w.actors[x] ? displayName(w, w.actors[x]) : 'Nobody';
-  return {kinds: KINDS, patrolWeek: ROYAL.patrolWeek, most: ROYAL.budget, domains: domains.map(r => { const ops = Object.values(w.royalCouncil?.operations ?? {}).filter(o => o.region === r.id && o.ruler === r.owner), used = ops.filter(o => LIVE.includes(o.status)).length;
+  return {kinds: KINDS, auditFee: ROYAL.audit, patrolWeek: ROYAL.patrolWeek, most: ROYAL.budget, domains: domains.map(r => { const ops = Object.values(w.royalCouncil?.operations ?? {}).filter(o => o.region === r.id && o.ruler === r.owner), used = ops.filter(o => LIVE.includes(o.status)).length;
     return {region: r.id, name: r.name, used, capacity: capacity(w, r.id), spare: spare(r),
       officials: officialsOf(w, r.id).filter(x => x.id !== id).map(x => ({id: x.id, name: name(x.id), office: x.office, busy: operationOf(w, x.id)?.id ?? null})),
       castles: Object.keys(w.castles ?? {}).filter(p => places(w)[p]?.region === r.id && authorityOf(w, p) === r.owner).slice(0, 12).map(p => ({id: p, name: places(w)[p].name, guards: guardsOf(w, p).length, most: GUARD.most})),
-      operations: ops.slice(-12).map(o => ({id: o.id, kind: o.kind, title: KINDS[o.kind].title, official: name(o.official), status: o.status, why: o.why ?? null, priority: o.priority, budget: o.budget, spent: o.spent, steps: o.steps, weeks: o.weeks ?? null, starts: o.starts > w.day ? o.starts : null}))}; })};
+      operations: ops.slice(-12).map(o => ({id: o.id, kind: o.kind, title: KINDS[o.kind].title, official: name(o.official), status: o.status, why: o.why ?? null, priority: o.priority, budget: o.budget, spent: o.spent, steps: o.steps, weeks: o.weeks ?? null, starts: o.starts > w.day ? o.starts : null, suspected: !!o.suspected && !o.audited, audited: !!o.audited, loss: o.audited ? o.skimmed ?? 0 : null}))}; })};
 }

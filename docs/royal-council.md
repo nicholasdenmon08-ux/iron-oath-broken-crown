@@ -44,6 +44,13 @@ Rules for `royal-council.js`. Figures are provisional balance for Nicholas and S
 
 Every refusal is an error with a sentence that can be shown to the player.
 
+## Loyalty and theft
+
+A non-player official who trusts the ruler less than 35 and wants wealth or influence takes 15% of each payment, and patrols
+clear less. After 12 gold the ruler is told the accounts do not add up (`suspected`), not how much. `POST /council
+{action:'audit', operation}` costs 10 gold: what the official still holds returns, they lose the task and it is recorded. An
+audit of an honest official lowers their trust.
+
 ## Rules that protect players
 
 - Orders already given continue while the ruler is away, never beyond their budget.

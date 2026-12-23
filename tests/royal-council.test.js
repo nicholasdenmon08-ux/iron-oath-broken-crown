@@ -72,3 +72,13 @@ test('crowns run their own kingdoms the same way, and the world stays whole', ()
   const w = structuredClone(base); w.regions['region-2'].banditStrength = 80; const total = gold(w); for (let i = 0; i < 30; i++) tick(w, SECRET);
   assert.ok(Object.values(w.royalCouncil.operations).some(o => o.ruler === 'crown-2' && o.kind === 'patrol')); assert.equal(gold(w), total); assert.deepEqual(auditWorld(w).issues, []);
 });
+
+test('a disloyal official takes from the money, is suspected, and an audit recovers it; an honest one is offended', () => {
+  const t = ruler(), {w, r, id, who} = t, official = who('patrol'), a = w.actors[official]; a.ambition = 'wealth'; a.trust = {[id]: 10}; assert.ok(C.crooked(w, {official, ruler: id}));
+  const o = C.order(w, id, {kind: 'patrol', region: r.id, official, budget: 500, weeks: 0}), total = gold(w), had = a.gold;
+  for (let i = 0; i < 5; i++) week(w);
+  assert.equal(o.skimmed, 15); assert.equal(a.gold, had + 15); assert.ok(w.notices.some(n => n.actor === id && /do not add up/.test(n.text))); assert.equal(C.royalCouncilView(w, id).domains[0].operations[0].loss, null, 'the sum is unknown until the books are read');
+  const treasury = r.treasury, found = C.audit(w, id, o.id); assert.equal(found.found, 15); assert.equal(r.treasury, treasury - C.ROYAL.audit + 15); assert.equal(o.status, 'cancelled'); assert.equal(gold(w), total); assert.throws(() => C.audit(w, id, o.id), /have been read/);
+  const honest = who('provision', [official]); w.actors[honest].trust = {[id]: 70}; r.foodSupply = 100000; const p = C.order(w, id, {kind: 'provision', region: r.id, official: honest, budget: 300}); week(w);
+  assert.equal(C.audit(w, id, p.id).found, 0); assert.equal(p.status, 'active'); assert.ok(w.actors[honest].trust[id] < 70);
+});
