@@ -51,14 +51,27 @@ export const PROPERTY_PRICES = {home: 60, farm: 120, shop: 180, estate: 400};
 
 // Contextual actions for a settlement, derived only from data the client already has (/state).
 // Each action names the existing server route and payload it calls.
+// What a settlement offers depends on where you are, by the server's own record (state.whereabouts). {note} lines are read, not pressed.
+const SETTLEMENTS = ['city', 'fiefdom', 'fortress', 'village', 'religious'];
+export const enterLabel = type => type === 'fortress' ? 'Explore Castle' : 'Enter settlement';
+function standing(place, s, neighbors, here) {
+  const at = s.whereabouts, look = {label: 'What is known of ' + place.name, open: 'settlement', place: place.id};
+  if (at?.state === 'here' && at.place?.id === place.id) return [{label: enterLabel(place.type), open: 'settlement', place: place.id, explore: true, primary: true}];
+  if (at?.state === 'road') return [{note: 'You are on the road to ' + (at.to?.name ?? 'another place') + (at.days ? ', ' + at.days + (at.days === 1 ? ' day' : ' days') + ' to go' : ', arriving today') + '. You can enter a settlement once you arrive.'}, look];
+  if (at?.state === 'march') return [{note: 'You are marching to ' + (at.to?.name ?? 'another kingdom') + '. You can enter a settlement once you arrive or make camp there.'}, look];
+  if (at?.state === 'captive') return [{note: 'You are held captive and cannot travel.'}, look];
+  const where = at?.place?.name ?? at?.region?.name;
+  return [{note: 'You are not here.' + (where ? ' You are in ' + where + '.' : '') + (place.region === here || neighbors.has(place.region) ? '' : ' The road there runs through other kingdoms: travel to a neighbouring one first.')}, look];
+}
 export function settlementActions(place, s) {
   const actions = [];
   if (!s?.actor || !place) return actions;
   const here = s.actor.regionId ?? s.region?.id;
   const adult = (s.actor.age ?? 0) >= 18;
   const neighbors = new Set((s.destinations ?? []).map(d => d.id));
-  if (['city', 'fiefdom', 'fortress', 'village', 'religious'].includes(place.type)) actions.push({label: 'View ' + place.name + ' (walk its streets when you are there)', open: 'settlement', place: place.id});
-  if (place.type !== 'kingdom' && place.region === here) actions.push({label: 'Travel here…', path: '/personal-travel', body: {destination: place.id}, travel: {to: place.id, name: place.name}});
+  const at = s.whereabouts, settled = !at || at.state === 'here';
+  if (SETTLEMENTS.includes(place.type)) actions.push(...standing(place, s, neighbors, here));
+  if (place.type !== 'kingdom' && settled && at?.place?.id !== place.id && (place.region === here || (SETTLEMENTS.includes(place.type) && at && neighbors.has(place.region)))) actions.push({label: 'Travel here…', path: '/personal-travel', body: {destination: place.id}, travel: {to: place.id, name: place.name}});
   if (place.region !== here && neighbors.has(place.region)) {
     if (adult && s.actor.soldiers > 0 && !s.travel) actions.push({label: 'March army to ' + (place.regionName ?? 'this realm') + '…', path: '/march', body: {destination: place.region}, travel: {to: place.region, name: place.regionName ?? 'this realm', mode: 'army'}});
     actions.push({label: 'Send caravan (10 food)', path: '/route', body: {to: place.region, good: 'food', quantity: 10}});
@@ -1066,7 +1079,7 @@ export async function mountAtlas(ctx) {
 
   // Inspection panels (ui-kit sheets; a bottom sheet on phones) replace the small map popups.
   function sheetAction(a) {
-    return {label: a.label, confirm: a.confirm, primary: !!a.travel, run: async () => {
+    return {label: a.label, note: a.note, confirm: a.confirm, primary: !!a.travel || !!a.primary, run: async () => {
       if (typeof a.run === 'function') return a.run();
       if (a.open) { ctxRef.open?.(a); return; }
       if (a.travel) { const m = await import('/travel-ui.js?v=6'); return m.confirmTravel({...a.travel, api: ctxRef.api, done: async () => { if (!globalThis.ioTrackEnd) notify(a.label.replace('…', '') + ' — on the way.'); await ctxRef.refresh?.(); }}); }
@@ -1074,14 +1087,14 @@ export async function mountAtlas(ctx) {
     }};
   }
   async function openInspector(kind, id, title, actions) {
-    const m = await import('/inspect-ui.js?v=10');
+    const m = await import('/inspect-ui.js?v=11');
     return m.inspectSheet({kind, id, statusOf: kind === 'place' ? v => { const at = (live?.people ?? []).filter(p => p.place === v.place.id && !p.own); return {route: routeStatus(v), here: hereLine({people: at.length ? at : (v.figures ?? [])}), hereLabel: at.length ? 'Here now' : 'Known here'}; } : null, api: ctxRef.api, fallbackTitle: title, actions: actions.map(sheetAction), onDone: async () => { await ctxRef.refresh?.(); }});
   }
   async function openPopup(lngLat, title, lines, actions, kicker = '') {
     const kit = await import('/ui-kit.js');
-    const body = kit.h('div', {class: 'ioInspect'}, ...lines.filter(Boolean).map(t => kit.h('p', {text: t})), !actions.length && lines.length < 2 ? kit.h('p', {class: 'ioInspectNote', text: 'No actions available here right now.'}) : null);
+    const body = kit.h('div', {class: 'ioInspect'}, ...lines.filter(Boolean).map(t => kit.h('p', {text: t})), ...actions.filter(a => a.note).map(a => kit.h('p', {class: 'ioInspectNote', text: a.note})), !actions.length && lines.length < 2 ? kit.h('p', {class: 'ioInspectNote', text: 'No actions available here right now.'}) : null);
     let box = null;
-    const list = [...actions.map(sheetAction).map(a => ({label: a.label, primary: a.primary, run: async () => {
+    const list = [...actions.filter(a => !a.note).map(sheetAction).map(a => ({label: a.label, primary: a.primary, run: async () => {
       if (!a.confirm) { await a.run(); box.close(); return; }
       box.setBody(kit.consequence({notes: [a.confirm]})); // themed confirmation instead of confirm()
       box.setActions([{label: 'Back', run: () => { box.setBody(body); box.setActions(list); }}, {label: a.label, primary: true, run: async () => { await a.run(); box.close(); }}]);

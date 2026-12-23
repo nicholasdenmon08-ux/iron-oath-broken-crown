@@ -98,13 +98,15 @@ function loadLibrary(env) {
 
 // Authenticated route handler for /preview/delmont-3d/*. MUST be invoked ONLY after session auth
 // resolves {accountId, actorId}. Returns true when it handled the request.
-export function preview3dRoute(req, res, {env = process.env, accountId = null, actorId = null, json}) {
+// standing: is this character at the castle now? An allowed player who is elsewhere is told so and gets no scene.
+export function preview3dRoute(req, res, {env = process.env, accountId = null, actorId = null, standing = () => true, json}) {
   const path = req.url.split('?')[0];
   if (!path.startsWith('/preview/delmont-3d/')) return false;
   if (req.method !== 'GET' || !preview3dAllowed(env, {accountId, actorId})) {
     json(res, 404, {error: 'Not found'});
     return true;
   }
+  if (!standing()) { json(res, 409, {error: 'You are not at Castle Delmont. Travel there to explore it.'}); return true; }
   const head = {
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'private, no-store',

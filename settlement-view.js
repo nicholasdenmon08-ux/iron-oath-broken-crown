@@ -113,6 +113,18 @@ export function presentAt(w, actorId, townId) {
   const at = settlementOf(w, e.locations?.[actorId]);
   return at ? at.id === townId : residenceOf(w, a) === townId;
 }
+// Where this character is, in one value every settlement label and entry check uses. here: in this settlement (or on open ground
+// in a kingdom, with no settlement); road and march: nowhere until they arrive.
+export function whereabouts(w, id) {
+  const a = w.actors[id], e = w.exploration ?? {}, g = w.geography?.places ?? {}; if (!a?.alive) return {state: 'gone'};
+  if (w.warLedger?.captives?.[id]) return {state: 'captive'};
+  const t = w.travel?.[id], j = e.journeys?.[id];
+  if (t) return {state: 'march', to: {id: t.destination ?? null, name: w.regions[t.destination]?.name ?? null}};
+  if (j) return {state: 'road', to: {id: j.destination, name: g[j.destination]?.name ?? null}, days: Math.max(0, (j.due ?? w.day) - w.day)};
+  const at = settlementOf(w, e.locations?.[id]), town = at && at.region === a.regionId && HOME_WEIGHT[at.type] ? at : null;
+  return {state: 'here', place: town ? {id: town.id, name: town.name, type: town.type} : null, region: {id: a.regionId, name: w.regions[a.regionId]?.name ?? null}};
+}
+export const standsIn = (w, id, placeIds) => { const at = whereabouts(w, id); return at.state === 'here' && !!at.place && placeIds.includes(at.place.id); };
 export const townOf = (w, placeId) => settlementOf(w, placeId)?.id ?? null;
 
 // Where a traveller can eat and sleep: the town's tavern, a monastery's guest house, or directions to the
@@ -251,7 +263,7 @@ export function settlementView(w, viewerId, placeId, {hour} = {}) {
     region: {id: region.id, name: region.name, ruler: ownerName(region.owner), season: region.season ?? null, weather: typeof region.weather === 'string' ? region.weather : region.weather?.condition ?? region.weather?.kind ?? null /* weather.js stores an object, civilizationTick a string: read both */,
       prosperity: prosperity(region), unrest: region.unrest ?? 0, population: region.population ?? null, war, market: viewer.regionId === region.region || viewer.regionId === region.id ? region.market ?? null : null},
     establishments, hospitality: hosp, tavern: tavernOut,
-    viewer: {present, marching: !!w.travel?.[viewerId], sameRegion: viewer.regionId === place.region, location: here?.id ?? null, venue: e.locations?.[viewerId] ?? null, gold: viewer.gold, food: viewer.food, soldiers: viewer.soldiers ?? 0},
+    viewer: {present, marching: !!w.travel?.[viewerId], whereabouts: whereabouts(w, viewerId), sameRegion: viewer.regionId === place.region, location: here?.id ?? null, venue: e.locations?.[viewerId] ?? null, gold: viewer.gold, food: viewer.food, soldiers: viewer.soldiers ?? 0},
     life: {hour: life.hour, phase: life.phase, label: life.label, holyDay: life.holyDay},
     people: shownPeople, residents: people.filter(p => p.resident).length, presentCount: people.filter(p => p.present).length,
   };
@@ -314,7 +326,7 @@ function remoteView(w, viewerId, place) {
     region: {id: region.id, name: region.name, ruler: w.actors[region.owner]?.name ?? null, season: region.season ?? null, weather: null, prosperity: null, unrest: null, population: null, war: null, market: null, culture: region.culture ?? region.name},
     establishments: publicKnowledge(w, viewerId, place).landmarks, public: publicKnowledge(w, viewerId, place), lastVisit: last, travel: travelEstimate(w, viewerId, place),
     remoteActions: [owns ? {label: 'Manage your holdings here', page: 'Estates'} : null, viewer.regionId !== place.region && (region.owner === viewerId || viewer.rank >= 3) ? {label: 'Diplomacy with ' + region.name, page: 'Realm'} : null, {label: 'Trade routes to ' + region.name, page: 'Market'}].filter(Boolean),
-    viewer: {present: false, marching: !!w.travel?.[viewerId], sameRegion: viewer.regionId === place.region, location: null, venue: null, gold: viewer.gold, food: viewer.food, soldiers: viewer.soldiers ?? 0},
+    viewer: {present: false, marching: !!w.travel?.[viewerId], whereabouts: whereabouts(w, viewerId), sameRegion: viewer.regionId === place.region, location: null, venue: null, gold: viewer.gold, food: viewer.food, soldiers: viewer.soldiers ?? 0},
     people: [], residents: null, presentCount: 0,
   };
 }

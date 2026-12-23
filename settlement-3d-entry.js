@@ -75,6 +75,7 @@ export function buildTransitionContext({state, exploration, wardrobe, placeId} =
 // Classify any loading/WebGL/network/auth failure into a clean recovery message for automatic 2D fallback.
 export function classifyTransitionError(err) {
   const msg = String(err?.message ?? err ?? 'Unknown error');
+  if (/\b409\b/.test(msg)) return {code: 'not-present', fallback: '2d', message: 'You are not at the castle now, so it cannot be explored.'};
   if (/404|401|403|not found/i.test(msg)) {
     return {code: 'unauthorized-or-disabled', fallback: '2d', message: '3D preview is not enabled for this session; showing standard settlement view.'};
   }
@@ -234,7 +235,7 @@ export async function mountSettlement3d(stage, {placeId, state, exploration, api
 
     const modRes = await fetch('/preview/delmont-3d/models', {headers: authHeaders});
     if (!modRes.ok) throw Error('HTTP ' + modRes.status);
-    const manifest = await modRes.json();
+    const manifest = await modRes.json(); if (!alive) return {destroy};
     const byId = new Map((manifest.models ?? []).map(m => [m.id, m]));
 
     const [THREE, {GLTFLoader}, {clone: cloneSkeleton}, settlement] = await Promise.all([
@@ -382,6 +383,7 @@ export async function mountSettlement3d(stage, {placeId, state, exploration, api
       camera.position.lerp(new THREE.Vector3(px, zone === 'tavern' ? 4.8 : 5.4, pz + (zone === 'tavern' ? 7.5 : mounted ? 11.5 : 8.5)), 0.12);
       camera.lookAt(px, 1.3, pz);
       for (const m of mixers) m.update(dt);
+      wrap.dataset.at = [zone, px.toFixed(1), pz.toFixed(1), mounted ? 'mounted' : 'foot'].join(' ');
       renderer.render(scene, camera);
     };
     tick();

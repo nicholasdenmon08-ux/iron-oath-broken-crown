@@ -817,29 +817,77 @@ const SETTLEMENT_KEY = 'io.settlementPlace';
 const TOWN_TYPES = ['city', 'fiefdom', 'fortress', 'village', 'religious'];
 let townModule = null, dir = null; // the realm's settlement directory is public and static: fetched once
 let browseOnce = null; // a place opened from the atlas is shown once; Current settlement otherwise follows where you are
-export function openSettlement(ctx, placeId) {
+export function openSettlement(ctx, placeId, explore = false) {
+  exploreOnce = explore;
   browseOnce = placeId; // never persisted: a remote place must not replace your real location in later visits
   ctx.navigate('Daily life');
   const section = sectionOf(ctx.main, 'Daily life'); if (section) mountTown(ctx, section, true);
 }
+// The last place chosen wins. While a module is still downloading, overlapping imports can finish in any order.
+let choice = 0;
+let exploreOnce = false; // 'Explore Castle' on the atlas goes straight in
 const CATEGORY_ORDER = [['city', 'Cities'], ['fortress', 'Castles'], ['fiefdom', 'Manor estates'], ['village', 'Villages'], ['religious', 'Monasteries']];
-function mountTown(ctx, section, force = false) {
+// The walkable castle: offered only to a player the server allows (state.preview3d) who stands there now (state.whereabouts), and closed
+// when they are no longer there. The server checks both again before it sends anything.
+let active3d = null, shown = null;
+function leave3d() { const a = active3d; active3d = null; document.getElementById('io3dReturnPill')?.remove(); a?.destroy?.(); }
+async function sync3d(ctx, host, render) {
+  if (!ctx.s?.preview3d) return;
+  const mine = choice, entry = await import('./settlement-3d-entry.js?v=2'); if (mine !== choice) return;
+  const at = ctx.s.whereabouts, there = at?.state === 'here' && !!at.place && entry.isSupported3dSettlement(at.place.id);
+  if (active3d) { if (!there || at.place.id !== shown) await render(shown, {note: 'You have left the castle, so the walk has ended.'}); return; }
+  host.querySelector('.io3dEnter')?.remove();
+  const now = exploreOnce; exploreOnce = false;
+  if (!there || at.place.id !== shown) return;
+  const b = Object.assign(document.createElement('button'), {type: 'button', className: 'io3dEnter', textContent: at.place.type === 'fortress' ? 'Explore Castle' : 'Enter settlement'}); b.style.cssText = 'min-height:48px;padding:12px 20px;margin:8px 0;font-weight:700';
+  const placeId = at.place.id;
+  b.onclick = async () => {
+    const decision = entry.resolveSettlementEntry({state: ctx.s, placeId, webglSupported: entry.detectWebGL()}); if (decision.mode !== '3d') return render(placeId, {note: decision.label});
+    const turn = ++choice, stage = host.querySelector('.ioTownMount'); b.remove(); host.querySelector('.io3dNote')?.remove();
+    const back = note => render(placeId, {note});
+    const made = await entry.mountSettlement3d(stage, {
+      placeId, state: ctx.s, exploration: await ctx.rawApi('/exploration').catch(() => null), api: ctx.rawApi, token: sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '',
+      onOpenMap: (snap, closeMap) => {
+        document.getElementById('io3dReturnPill')?.remove();
+        const pill = Object.assign(document.createElement('button'), {id: 'io3dReturnPill', type: 'button', textContent: 'Close map \u00b7 back to the castle'});
+        pill.style.cssText = 'position:fixed;right:16px;bottom:76px;z-index:999;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid #e6c47a;background:#7d5b28;color:#fff;font:600 13.5px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.45);cursor:pointer';
+        pill.onclick = () => { pill.remove(); ctx.navigate('Daily life'); closeMap(); };
+        document.body.append(pill); ctx.navigate('Strategic atlas');
+      },
+      onLeaveTown: () => { active3d = null; back(null); ctx.navigate('Strategic atlas'); ctx.refresh?.(); },
+      onFallback2d: reason => { active3d = null; back(reason); },
+      onChanged: () => ctx.refresh?.(),
+    });
+    if (turn !== choice) { made?.destroy?.(); return; }
+    if (!made?.fallback) active3d = made;
+  };
+  (host.querySelector('.ioTownMount') ?? host.lastElementChild).before(b);
+  if (now) b.click();
+}
+let townCtx = null; // the newest state, for when the page is shown again
+const standingKey = s => { const at = s?.whereabouts; return at ? [at.state, at.place?.id ?? at.region?.id ?? at.to?.id].join(':') : ''; };
+function mountTown(ctx, section, force = false, note = null) {
   if (!section) return;
-  if (section.querySelector('.ioTownHost') && !force) { if (!section.hidden) townModule?.refreshSettlement(); return; } // the world moved on: re-read it
+  townCtx = ctx;
+  const known = section.querySelector('.ioTownHost');
+  if (known && !section.hidden && known.dataset.where !== standingKey(ctx.s)) { // you set out, arrived or were taken: choose the place again and rebuild its 'you are here' labels
+    known.dataset.where = standingKey(ctx.s); known.querySelector('.ioTownBrowse')?.remove(); known.querySelector('.ioTownReturn')?.remove();
+    if (active3d) note = 'You have left the castle, so the walk has ended.';
+    force = true;
+  }
+  if (section.querySelector('.ioTownHost') && !force) { const h = section.querySelector('.ioTownHost'); if (!section.hidden) { townModule?.refreshSettlement(); if (h.ioRender) sync3d(ctx, h, h.ioRender); } return; } // the world moved on: re-read it
   let host = section.querySelector('.ioTownHost');
   if (!host) {
-    host = document.createElement('div'); host.className = 'ioCard ioTownHost';
+    host = document.createElement('div'); host.className = 'ioCard ioTownHost'; host.dataset.where = standingKey(ctx.s);
     const h = document.createElement('h3'); h.textContent = 'Settlements of the realm'; host.append(h);
     (section.querySelector('.pageHero') ?? section.firstElementChild)?.after(host);
     // Keep the scene in step with the world: when the page is shown again, and every 30 s while it is visible.
-    new MutationObserver(() => { if (!section.hidden) townModule?.refreshSettlement(); }).observe(section, {attributes: true, attributeFilter: ['hidden']});
+    new MutationObserver(() => { if (!section.hidden) mountTown(townCtx, section); }).observe(section, {attributes: true, attributeFilter: ['hidden']});
     const tick = setInterval(() => { if (!host.isConnected) clearInterval(tick); else if (!section.hidden && !document.hidden) townModule?.refreshSettlement(); }, 30000);
   }
-  let active3d = null, force2d = false, lastExploration = null;
   const start = async () => {
     try {
       const ex = await ctx.rawApi('/exploration');
-      lastExploration = ex;
       const towns = (ex.places ?? []).filter(p => TOWN_TYPES.includes(p.type));
       // #21/#23: on the road the reference point is the nearest place on the road (journeyView.near), not where you set out
       const nearId = ex.journey ? ex.journeyView?.near?.id : null;
@@ -887,68 +935,20 @@ function mountTown(ctx, section, force = false) {
       }
       bar.sync(target);
       returnControl(target);
-      await render(target);
+      await render(target, {note});
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
-  // The last place chosen wins. While a module is still downloading, overlapping imports can finish in any order.
-  let choice = 0;
-  const render = async (placeId, {prefer2d = false} = {}) => {
+  const render = async (placeId, {note = null} = {}) => {
     const mine = ++choice;
-    active3d?.destroy?.()
-; active3d = null;
+    leave3d(); shown = placeId;
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     host.querySelector('.io3dNote')?.remove();
-    const mount2d = async note => {
-      if (note) host.querySelector('h3')?.after(Object.assign(document.createElement('p'), {className: 'ioNote io3dNote', textContent: note}));
-      townModule ??= await import('./settlement-client.js?v=72'); if (mine !== choice) return;
-      await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
-    };
-    // SETTLEMENT-3D-ENTRY-78: "Walk around town" automatically enters 3D mode for Nicholas-only supported
-    // Delmont locations; unsupported locations or errors retain explicit existing 2D fallback (zero dead buttons).
-    if (ctx.s?.preview3d && !prefer2d && !force2d) {
-      try {
-        const entryMod = await import('./settlement-3d-entry.js?v=1'); if (mine !== choice) return;
-        const decision = entryMod.resolveSettlementEntry({state: ctx.s, placeId, force2d: prefer2d || force2d, webglSupported: entryMod.detectWebGL()});
-        if (decision.mode === '3d') {
-          const tok = localStorage.getItem('io.token') || localStorage.getItem('token') || localStorage.getItem('ironToken') || '';
-          active3d = await entryMod.mountSettlement3d(stage, {
-            placeId, state: ctx.s, exploration: lastExploration, api: ctx.rawApi, token: tok,
-            onOpenMap: (snap, closeMap) => {
-              document.getElementById('io3dReturnPill')?.remove();
-              const pill = Object.assign(document.createElement('button'), {
-                id: 'io3dReturnPill', type: 'button',
-                textContent: 'Close Map \u00b7 Return to Castle Delmont (' + snap.zone + ')',
-              });
-              pill.style.cssText = 'position:fixed;right:16px;bottom:76px;z-index:999;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid #e6c47a;background:#7d5b28;color:#fff;font:600 13.5px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.45);cursor:pointer';
-              pill.onclick = () => { pill.remove(); ctx.navigate('Daily life'); closeMap(); };
-              document.body.append(pill);
-              ctx.navigate('Strategic atlas');
-            },
-            onLeaveTown: () => {
-              document.getElementById('io3dReturnPill')?.remove();
-              active3d = null;
-              ctx.navigate('Strategic atlas');
-              ctx.refresh?.();
-            },
-            onFallback2d: reason => {
-              document.getElementById('io3dReturnPill')?.remove();
-              active3d = null; force2d = true; mount2d(reason);
-            },
-            onChanged: () => ctx.refresh?.(),
-          });
-          return;
-        }
-        if (decision.reason === 'unsupported-location' && decision.label) {
-          await mount2d(decision.label);
-          return;
-        }
-      } catch (e) {
-        await mount2d('3D settlement unavailable (' + e.message + '); showing 2D settlement view.');
-        return;
-      }
-    }
-    await mount2d(null);
+    if (note) host.querySelector('h3')?.after(Object.assign(document.createElement('p'), {className: 'ioNote io3dNote', role: 'status', textContent: note}));
+    townModule ??= await import('./settlement-client.js?v=73'); if (mine !== choice) return;
+    await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
+    if (mine === choice) await sync3d(ctx, host, render);
   };
+  host.ioRender = render;
   if (!section.hidden || force) start();
   else { const mo = new MutationObserver(() => { if (!section.isConnected) mo.disconnect(); else if (!section.hidden) { mo.disconnect(); start(); } }); mo.observe(section, {attributes: true, attributeFilter: ['hidden']}); }
 }
@@ -982,8 +982,8 @@ function mountDefaultAtlas(ctx, section) {
   const status = document.createElement('p'); status.className = 'ioNote'; status.textContent = 'Loading the world atlas…'; holder.append(status);
   const start = async () => {
     try {
-      atlasModule ??= await import('/atlas-client.js?v=0.40.79');
-      await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, refresh: ctx.refresh, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place); else if (a.open === 'page' && a.page) ctx.navigate(a.page); else if (a.open === 'military') { window.dispatchEvent(new CustomEvent('io:military-encounter', {detail: {opponent: a.opponent ?? null, region: a.region ?? null, from: 'atlas'}})); ctx.navigate('Military'); } }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
+      atlasModule ??= await import('/atlas-client.js?v=0.40.80');
+      await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, refresh: ctx.refresh, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place, !!a.explore); else if (a.open === 'page' && a.page) ctx.navigate(a.page); else if (a.open === 'military') { window.dispatchEvent(new CustomEvent('io:military-encounter', {detail: {opponent: a.opponent ?? null, region: a.region ?? null, from: 'atlas'}})); ctx.navigate('Military'); } }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
       status.remove();
     } catch (e) {
       status.textContent = 'The terrain atlas could not load (' + e.message + '). Showing the classic map.';

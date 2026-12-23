@@ -133,10 +133,11 @@ export async function inspectSheet({kind, id, api, actions = [], fallbackTitle =
   if (arms) head.prepend(h('div', {class: 'ioSheetCrest'}, crest(arms)));
   const body = kind === 'army' ? armyBody(v) : placeBody(v);
   if (kind === 'place') { body.unshift(placeArt(v)); body.unshift(statusStrip(v, statusOf)); }
+  body.unshift(...actions.filter(a => a.note).map(a => h('p', {class: 'ioInspectNote', role: 'status', text: a.note})));
   box.setBody(h('div', {class: 'ioInspect'}, ...body.filter(Boolean)));
   const run = async (path, b) => { const r = await api(path, b); return r; };
   const finish = async label => { box.close(); await onDone?.(label); };
-  const all = [...(kind === 'army' && v.own ? movementActions(v, run) : []), ...actions];
+  const all = [...(kind === 'army' && v.own ? movementActions(v, run) : []), ...actions.filter(a => !a.note)];
   const wrap = a => ({label: a.label, primary: a.primary, run: async () => {
     if (a.confirm) { // themed confirmation instead of the browser's confirm()
       box.setBody(h('div', {class: 'ioInspect'}, consequence({notes: [a.confirm]})));

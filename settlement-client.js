@@ -28,7 +28,9 @@ const loadBaked = kingdom => !BAKED_KINGDOMS.includes(kingdom) ? Promise.resolve
 // Re-read the authoritative view (after travel, a new day, an encounter). Coalesces bursts of refreshes and
 // defers any within 4 s of the last load until that window has passed (never drops it), to stay well inside
 // the API rate limit.
-export function refreshSettlement() {
+// now: the player has moved, so what is on screen is wrong: read again at once instead of waiting out the pause between refreshes.
+export function refreshSettlement(now = false) {
+  if (now && instance) return instance.reload().catch(e => console.warn('settlement refresh', e));
   if (!instance || refreshing) return refreshing;
   const wait = 4000 - (performance.now() - instance.loadedAt);
   if (wait > 0) { const inst = instance; return refreshing = new Promise(r => setTimeout(r, wait)).then(() => { refreshing = null; return instance === inst ? refreshSettlement() : null; }); }
@@ -39,7 +41,7 @@ export function refreshSettlement() {
 let mountSeq = 0;
 export async function mountSettlement(host, ctx) {
   const seq = ++mountSeq;
-  if (instance && instance.placeId === ctx.placeId) { instance.attach(host, ctx); await refreshSettlement(); return instance; }
+  if (instance && instance.placeId === ctx.placeId) { instance.attach(host, ctx); await refreshSettlement(true); return instance; }
   instance?.destroy(); instance = null;
   for (const stale of host.querySelectorAll('.ioTown')) stale.remove();
   const made = await createInstance(host, {...ctx, isCurrent: () => seq === mountSeq});
@@ -245,6 +247,7 @@ async function createInstance(host, ctx) {
   const leaveBuilding = () => { returnTo = inside?.id ?? null; inside = null; insideView = null; selected = null; lastSig = null; return load(); };
 
   // --- DOM: header, accessible list, selection panel, equipment ---------------------------------
+  const whereLine = () => { const at = view.viewer.whereabouts, name = at?.state === 'here' ? at.place?.name ?? at.region?.name : null; return 'You are not here. ' + (name ? 'You are in ' + name + '. ' : ''); };
   function renderHead() {
     const r = view.region, v = view.viewer;
     head.replaceChildren(el('h3', {textContent: view.place.name + (venue ? ' \u00b7 ' + venue.name : insideView ? ' \u00b7 ' + insideView.building.name : '')})); if (!insideView) cinematicHeader(head, view, venue); // inside, the backdrop is the scene itself: keep it above the fold
@@ -271,7 +274,7 @@ async function createInstance(host, ctx) {
       actionButton(head, 'Halt the march and make camp', async () => { await api('/army', {action: 'cancel'}); try { await api('/army', {action: 'encamp'}); } catch (e) { flash('The march is halted. The army could not make camp here: ' + e.message, true); } });
     } else if (!v.present) {
       const t = view.travel, days = n => n + (n === 1 ? ' day' : ' days');
-      head.append(el('p', {className: 'ioTownAway', textContent: remote ? 'You see what is publicly known of ' + view.place.name + ' and what you saw yourself. Travel here to meet its people and use its buildings.' : 'Travel here to meet people and use its buildings.'}));
+      head.append(el('p', {className: 'ioTownAway', textContent: whereLine() + (remote ? 'You see what is publicly known of ' + view.place.name + ' and what you saw yourself. Travel here to meet its people and use its buildings.' : 'Travel here to meet people and use its buildings.')}));
       // #21: the walkable scene is for where you stand; from afar it is a look, on request
       const peek = el('button', {type: 'button', className: 'ioTownPeekBtn', textContent: root.classList.contains('ioTownPeek') ? 'Hide the view of ' + view.place.name : 'Look at ' + view.place.name + ' from afar'});
       peek.setAttribute('aria-expanded', String(root.classList.contains('ioTownPeek')));
