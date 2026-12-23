@@ -80,9 +80,19 @@ async function openInteraction(npcNameOverride) {
   dlg.classList.add('open');
 }
 
+let T3 = null; // THREE namespace, set once in boot()
+
 function captureRigPose(root) {
   const bones = {};
-  root.traverse(o => { if (o.isBone && !bones[o.name]) bones[o.name] = {bone: o, rest: o.quaternion.clone()}; });
+  root.updateMatrixWorld(true);
+  const rq = new T3.Quaternion(); root.getWorldQuaternion(rq);
+  const rqInv = rq.clone().invert();
+  root.traverse(o => {
+    if (o.isBone && !bones[o.name]) {
+      const wq = new T3.Quaternion(); o.getWorldQuaternion(wq);
+      bones[o.name] = {bone: o, rest: o.quaternion.clone(), restRootQ: rqInv.clone().multiply(wq)};
+    }
+  });
   return bones;
 }
 
@@ -100,12 +110,8 @@ function applyKnightPose(THREE, bones, mode) {
     setBone('arm_lower_L', -0.18, 0.0,  0.0);
     setBone('arm_lower_R', -0.22, 0.0,  0.0);
   } else if (mode === 'mounted') {
-    // Deeper seated stride so boots hang down beside the stirrups & caparison
-    setBone('leg_upper_L', -0.44, 0.0,  0.58);
-    setBone('leg_upper_R', -0.44, 0.0, -0.58);
-    setBone('leg_lower_L',  0.56, 0.0,  0.0);
-    setBone('leg_lower_R',  0.56, 0.0,  0.0);
-    setBone('torso',        0.05, 0.0,  0.0);
+    // Legs are solved by two-bone IK into the horse's stirrup anchors (see mountedLegIK); upper body only here
+    setBone('torso',        0.04, 0.0,  0.0);
     setBone('arm_upper_L', -0.42, 0.0,  0.16);
     setBone('arm_upper_R', -0.42, 0.0, -0.16);
     setBone('arm_lower_L', -0.78, 0.0,  0.0);
@@ -139,16 +145,325 @@ function tuneKnightMaterials(obj) {
         mat.roughness = 0.92;
         if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 0.25;
       } else {
-        // Satin-brushed antique Gothic plate steel — zero plastic chrome!
-        mat.metalness = 0.56;
-        mat.roughness = 0.44;
-        if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 0.72;
+        // Satin-tempered Gothic plate steel — crisp bevel highlights, reduced mirror glare!
+        mat.metalness = 0.52;
+        mat.roughness = 0.48;
+        if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 0.62;
       }
       mat.needsUpdate = true;
       return mat;
     });
     m.material = Array.isArray(m.material) ? tuned : tuned[0];
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Two-bone leg IK (hip -> knee -> ankle) so the rider's boots rest in the stirrups with knees bent outward
+// ---------------------------------------------------------------------------------------------
+function aimBone(bone, childBone, targetPos) {
+  const bp = new T3.Vector3(), cp = new T3.Vector3();
+  bone.getWorldPosition(bp); childBone.getWorldPosition(cp);
+  const cur = cp.sub(bp).normalize(), des = targetPos.clone().sub(bp).normalize();
+  const dq = new T3.Quaternion().setFromUnitVectors(cur, des);
+  const bq = new T3.Quaternion(); bone.getWorldQuaternion(bq);
+  const pq = new T3.Quaternion(); bone.parent.getWorldQuaternion(pq);
+  bone.quaternion.copy(pq.invert().multiply(dq.multiply(bq)));
+  bone.updateMatrixWorld(true);
+}
+
+function solveLegIK(hip, knee, foot, target, pole) {
+  const A = new T3.Vector3(), B = new T3.Vector3(), C = new T3.Vector3();
+  hip.getWorldPosition(A); knee.getWorldPosition(B); foot.getWorldPosition(C);
+  const l1 = A.distanceTo(B), l2 = B.distanceTo(C);
+  const AT = target.clone().sub(A);
+  const dir = AT.clone().normalize();
+  const d = Math.max(Math.abs(l1 - l2) + 1e-3, Math.min(AT.length(), l1 + l2 - 1e-3));
+  const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  const pv = pole.clone().sub(A);
+  const perp = pv.sub(dir.clone().multiplyScalar(pv.dot(dir))).normalize();
+  const kneeT = A.clone().addScaledVector(dir, a).addScaledVector(perp, h);
+  const ankleT = A.clone().addScaledVector(dir, d);
+  aimBone(hip, knee, kneeT);
+  aimBone(knee, foot, ankleT);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Procedural woven-wool heraldic textures (argent field, fess sable, gold crescent, gold embroidery, oxblood hem binding)
+// ---------------------------------------------------------------------------------------------
+function makeClothTextures() {
+  const W = 512, H = 1024;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#e3dccb'; c.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 2) { c.fillStyle = `rgba(96,80,52,${0.035 + ((y * 37) % 7) * 0.006})`; c.fillRect(0, y, W, 1); }
+  for (let x = 0; x < W; x += 2) { c.fillStyle = `rgba(255,250,236,${0.03 + ((x * 29) % 5) * 0.008})`; c.fillRect(x, 0, 1, H); }
+  for (let i = 0; i < 38; i++) { // soft age / road-dust stains, deterministic
+    const gx = ((i * 97) % W), gy = ((i * 211) % H), r = 30 + (i * 13) % 60;
+    const g = c.createRadialGradient(gx, gy, 2, gx, gy, r);
+    g.addColorStop(0, 'rgba(110,92,62,0.07)'); g.addColorStop(1, 'rgba(110,92,62,0)');
+    c.fillStyle = g; c.fillRect(gx - r, gy - r, r * 2, r * 2);
+  }
+  // fess sable (horizontal band) across belly/skirt
+  c.fillStyle = '#1b1c20'; c.fillRect(0, H * 0.58, W, H * 0.13);
+  for (let y = H * 0.58; y < H * 0.71; y += 3) { c.fillStyle = 'rgba(255,255,255,0.025)'; c.fillRect(0, y, W, 1); }
+  // gold embroidered stitching either side of the fess
+  c.strokeStyle = '#c7a14d'; c.lineWidth = 3; c.setLineDash([9, 5]);
+  for (const fy of [H * 0.58 - 8, H * 0.71 + 8]) { c.beginPath(); c.moveTo(0, fy); c.lineTo(W, fy); c.stroke(); }
+  // gold crescent over the chest (argent disc cut away) with embroidered outline
+  const cx = W * 0.5, cy = H * 0.215, r = 72;
+  c.setLineDash([]); c.fillStyle = '#c7a14d'; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#e3dccb'; c.beginPath(); c.arc(cx + r * 0.40, cy - r * 0.10, r * 0.84, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#8f7030'; c.lineWidth = 2; c.setLineDash([5, 4]); c.beginPath(); c.arc(cx, cy, r + 9, 0, Math.PI * 2); c.stroke();
+  // gold border stitching down both edges and an oxblood hem binding
+  c.strokeStyle = '#c7a14d'; c.lineWidth = 3; c.setLineDash([9, 5]);
+  for (const bx of [16, W - 16]) { c.beginPath(); c.moveTo(bx, 0); c.lineTo(bx, H * 0.965); c.stroke(); }
+  c.setLineDash([]); c.fillStyle = '#6d2226'; c.fillRect(0, H * 0.965, W, H * 0.035);
+  c.strokeStyle = '#c7a14d'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, H * 0.962); c.lineTo(W, H * 0.962); c.stroke();
+  const map = new T3.CanvasTexture(cv); map.colorSpace = T3.SRGBColorSpace; map.anisotropy = 4;
+  // woven bump
+  const bv = document.createElement('canvas'); bv.width = 256; bv.height = 512;
+  const b = bv.getContext('2d'); b.fillStyle = '#808080'; b.fillRect(0, 0, 256, 512);
+  for (let y = 0; y < 512; y += 2) for (let x = ((y / 2) % 2) * 2; x < 256; x += 4) { b.fillStyle = '#9a9a9a'; b.fillRect(x, y, 2, 2); }
+  for (let y = 0; y < 512; y += 4) { b.fillStyle = 'rgba(40,40,40,0.35)'; b.fillRect(0, y, 256, 1); }
+  const bump = new T3.CanvasTexture(bv); bump.wrapS = bump.wrapT = T3.RepeatWrapping;
+  return {map, bump};
+}
+
+// ---------------------------------------------------------------------------------------------
+// Body-conformed, draped, split-hem skinned heraldic surcoat (hugs armor torso, wraps shoulders,
+// splits into 4 leg-weighted panels below the belt so mounted/seated thighs never clip!)
+// ---------------------------------------------------------------------------------------------
+function buildDrapedTabard(root, bones) {
+  const body = (() => { let b = null; root.traverse(o => { if (o.isSkinnedMesh && o.name === 'knight_body') b = o; }); return b; })();
+  if (!body) return null;
+  root.updateMatrixWorld(true);
+  root.traverse(o => { if (o.isSkinnedMesh && o.name === 'tabard') o.visible = false; });
+  const bodyInv = body.matrixWorld.clone().invert();
+  const P = n => bones[n].bone.getWorldPosition(new T3.Vector3()).applyMatrix4(bodyInv);
+  const yTop = P('shoulder_L').y + 0.055, yBelt = P('torso').y + 0.035, yHip = P('pelvis').y - 0.01, yHem = P('leg_lower_L').y + 0.085;
+
+  // Sample actual knight_body front/back armor depth profile along Y so cloth hugs breastplate & waist (zero floating board!)
+  const bPos = body.geometry.attributes.position;
+  const NBINS = 32;
+  const zFrontBins = new Float32Array(NBINS).fill(0.12);
+  const zBackBins = new Float32Array(NBINS).fill(-0.12);
+  const xHalfBins = new Float32Array(NBINS).fill(0.16);
+  for (let i = 0; i < bPos.count; i++) {
+    const vx = bPos.getX(i), vy = bPos.getY(i), vz = bPos.getZ(i);
+    if (vy < yHem - 0.05 || vy > yTop + 0.04 || Math.abs(vx) > 0.21) continue;
+    const bi = Math.max(0, Math.min(NBINS - 1, Math.floor(((vy - yHem) / Math.max(0.01, yTop - yHem)) * NBINS)));
+    if (Math.abs(vx) < 0.175) {
+      if (vz > zFrontBins[bi]) zFrontBins[bi] = vz;
+      if (vz < zBackBins[bi]) zBackBins[bi] = vz;
+    }
+    if (Math.abs(vz) < 0.14 && Math.abs(vx) > xHalfBins[bi]) xHalfBins[bi] = Math.min(0.20, Math.abs(vx));
+  }
+  // Smooth bins vertically (3-tap box blur x 3) for organic cloth drape over plate flutes
+  const smoothArr = arr => {
+    for (let pass = 0; pass < 3; pass++) {
+      const cp = Float32Array.from(arr);
+      for (let i = 1; i < NBINS - 1; i++) arr[i] = cp[i - 1] * 0.25 + cp[i] * 0.5 + cp[i + 1] * 0.25;
+    }
+  };
+  smoothArr(zFrontBins); smoothArr(zBackBins); smoothArr(xHalfBins);
+
+  const sampleProfile = y => {
+    const f = Math.max(0, Math.min(NBINS - 1.001, ((y - yHem) / Math.max(0.01, yTop - yHem)) * (NBINS - 1)));
+    const i0 = Math.floor(f), t = f - i0;
+    return {
+      zf: zFrontBins[i0] * (1 - t) + zFrontBins[i0 + 1] * t,
+      zb: zBackBins[i0] * (1 - t) + zBackBins[i0 + 1] * t,
+      xh: xHalfBins[i0] * (1 - t) + xHalfBins[i0 + 1] * t,
+    };
+  };
+
+  const boneIdx = n => body.skeleton.bones.findIndex(b => b.name === n);
+  const iTorso = boneIdx('torso'), iPelvis = boneIdx('pelvis');
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const smooth = t => t * t * (3 - 2 * t);
+  const pos = [], uv = [], sIdx = [], sW = [], idx = [], swayMeta = [];
+  const NV = 30, NU = 14;
+
+  const addPanel = (ph, side) => {
+    const iUp = boneIdx(side > 0 ? 'leg_upper_L' : 'leg_upper_R');
+    const base = pos.length / 3;
+    for (let r = 0; r <= NV; r++) {
+      const t = r / NV;
+      const y = yTop - t * (yTop - yHem);
+      const prof = sampleProfile(y);
+      const aboveBelt = y >= yBelt;
+      const tt = clamp((yBelt - y) / Math.max(0.01, yBelt - yHem), 0, 1); // 0 at belt -> 1 at knee hem
+      const ut = clamp((yTop - y) / Math.max(0.01, yTop - yBelt), 0, 1);  // 0 at shoulder -> 1 at belt
+      // Tailored tabard silhouette: narrower at armholes so arms/pauldrons move cleanly, cinched at belt, flared A-line skirt
+      const armholeScoop = Math.sin(clamp(ut * 1.15, 0, 1) * Math.PI) * 0.026;
+      const Wy = aboveBelt
+        ? (0.172 - armholeScoop + 0.012 * ut)
+        : (0.184 + 0.072 * Math.pow(tt, 0.85));
+      // Riding slit opens smoothly below hip so front/back panels part cleanly around saddle pommel & cantle!
+      const slitT = clamp((yHip - y) / Math.max(0.01, yHip - yHem), 0, 1);
+      const gap = slitT <= 0 ? 0 : 0.048 * Math.pow(slitT, 1.15);
+
+      for (let c = 0; c <= NU; c++) {
+        const s = c / NU;
+        const xabs = gap + s * (Wy - gap);
+        const waistPinch = 1 - 0.055 * Math.exp(-(((y - yBelt) / 0.045) ** 2));
+        const x = side * xabs * waistPinch;
+        // Wrap edges gently around torso curvature toward flanks so side profile closes cleanly against the cuirass!
+        const edgeWrap = Math.pow(clamp(xabs / Math.max(0.12, Wy), 0, 1), 2.1) * (aboveBelt ? 0.052 : 0.038);
+        const pleatAmp = aboveBelt ? (0.003 + 0.005 * ut) : (0.009 + 0.024 * tt);
+        const pleat = pleatAmp * (0.6 * Math.sin(xabs * 62 * side + ph * 0.8) + 0.4 * Math.cos(xabs * 29 - y * 5.0));
+        const baseArmorZ = ph > 0 ? prof.zf : prof.zb;
+        // Skirt flares gently forward over thighs (+Z) and back behind cantle (-Z) to clear armor & saddle cleanly
+        const skirtOut = aboveBelt ? 0.013 : (0.015 + 0.028 * Math.pow(tt, 1.05));
+        const z = baseArmorZ + ph * (skirtOut + pleat - edgeWrap);
+        let yy = y;
+        // Rounded medieval collar scoop at neck
+        if (t < 0.14 && xabs < 0.088) {
+          yy -= 0.052 * (1 - (xabs / 0.088) ** 2) * (1 - t / 0.14);
+        }
+        pos.push(x, yy, z);
+        uv.push(0.5 + 0.48 * (side * xabs) / Math.max(0.14, Wy), 1 - t);
+        swayMeta.push(tt, ph, side * xabs);
+
+        // Skin weights: torso above belt; rapid handoff to leg_upper_L/R below hip so mounted/seated thighs carry the front skirt ON TOP of legs!
+        let wT = 0, wP = 0, wU = 0;
+        if (aboveBelt) {
+          const k = smooth(clamp((ut - 0.65) / 0.35, 0, 1));
+          wP = 0.38 * k; wT = 1 - wP;
+        } else if (ph > 0) {
+          // Front skirt follows thigh bend strongly (86% leg_upper) so it drapes over bent knees on horseback & chairs!
+          const lg = smooth(clamp(tt / 0.28, 0, 1));
+          wU = 0.88 * lg;
+          wP = (1 - wU) * 0.78;
+          wT = 1 - wU - wP;
+        } else {
+          // Rear skirt stays mostly with pelvis/hips + moderate thigh follow so it drapes behind cantle/chair seat
+          const lg = smooth(clamp(tt / 0.45, 0, 1));
+          wU = 0.42 * lg;
+          wP = 0.58 + 0.16 * (1 - lg);
+          wT = Math.max(0, 1 - wU - wP);
+        }
+        sIdx.push(iTorso, iPelvis, iUp, 0);
+        sW.push(wT, wP, wU, 0);
+      }
+    }
+    for (let r = 0; r < NV; r++) for (let c = 0; c < NU; c++) {
+      const a = base + r * (NU + 1) + c, b = a + 1, d = a + (NU + 1), e = d + 1;
+      if ((ph > 0) === (side > 0)) idx.push(a, d, b, b, d, e); else idx.push(a, b, d, b, e, d);
+    }
+  };
+  for (const ph of [1, -1]) for (const side of [1, -1]) addPanel(ph, side);
+
+  // Over-shoulder tailored cloth straps bridging front & back panels across left & right shoulders (closes top gap!)
+  const profTop = sampleProfile(yTop);
+  for (const side of [1, -1]) {
+    const base = pos.length / 3;
+    const NS = 8, NW = 5;
+    for (let r = 0; r <= NS; r++) {
+      const u = r / NS; // 0 front -> 1 back
+      const z = profTop.zf * (1 - u) + profTop.zb * u;
+      const archY = yTop + Math.sin(u * Math.PI) * 0.024;
+      for (let c = 0; c <= NW; c++) {
+        const xabs = 0.086 + (c / NW) * 0.082;
+        pos.push(side * xabs, archY, z);
+        uv.push(0.5 + 0.45 * side * (xabs / 0.172), 0.98 - u * 0.04);
+        swayMeta.push(0, 1, side * xabs);
+        sIdx.push(iTorso, iPelvis, 0, 0);
+        sW.push(1, 0, 0, 0);
+      }
+    }
+    for (let r = 0; r < NS; r++) for (let c = 0; c < NW; c++) {
+      const a = base + r * (NW + 1) + c, b = a + 1, d = a + (NW + 1), e = d + 1;
+      idx.push(a, b, d, b, e, d);
+    }
+  }
+
+  const geo = new T3.BufferGeometry();
+  const basePos = Float32Array.from(pos);
+  geo.setAttribute('position', new T3.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new T3.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('skinIndex', new T3.Uint16BufferAttribute(sIdx, 4));
+  geo.setAttribute('skinWeight', new T3.Float32BufferAttribute(sW, 4));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  const tex = makeClothTextures();
+  const mat = new T3.MeshPhysicalMaterial({
+    map: tex.map, bumpMap: tex.bump, bumpScale: 1.2,
+    roughness: 0.95, metalness: 0.0, sheen: 0.45, sheenRoughness: 0.88,
+    sheenColor: new T3.Color(0xd8cdb2), side: T3.DoubleSide,
+  });
+  const cloth = new T3.SkinnedMesh(geo, mat);
+  cloth.name = 'tabard_draped'; cloth.castShadow = true; cloth.receiveShadow = true; cloth.frustumCulled = false;
+  cloth.userData.sway = {basePos, swayMeta};
+  cloth.position.copy(body.position); cloth.quaternion.copy(body.quaternion); cloth.scale.copy(body.scale);
+  body.parent.add(cloth);
+  cloth.updateMatrixWorld(true);
+  cloth.bind(body.skeleton, body.bindMatrix);
+
+  // Fitted leather waist belt + forged antique-gold buckle sitting cleanly OUTSIDE all cloth pleats!
+  const profBelt = sampleProfile(yBelt);
+  const rzFront = profBelt.zf + 0.032, rzBack = Math.abs(profBelt.zb) + 0.030, rxBelt = 0.204;
+  const N = 40, bp = [], bidx = [], bsi = [], bsw = [];
+  for (let i = 0; i <= N; i++) {
+    const th = (i / N) * Math.PI * 2;
+    const sinT = Math.sin(th), rz = sinT >= 0 ? rzFront : rzBack;
+    for (const [dy, dr] of [[0.022, 0], [-0.022, 0], [0.022, -0.013], [-0.022, -0.013]]) {
+      bp.push(Math.cos(th) * (rxBelt + dr), yBelt + dy, sinT * (rz + dr));
+      bsi.push(iTorso, iPelvis, 0, 0); bsw.push(0.55, 0.45, 0, 0);
+    }
+  }
+  for (let i = 0; i < N; i++) {
+    const a = i * 4, b = a + 4;
+    bidx.push(a, b, a + 1, a + 1, b, b + 1, a + 2, a + 3, b + 2, b + 2, a + 3, b + 3, a, a + 2, b, b, a + 2, b + 2, a + 1, b + 1, a + 3, b + 1, b + 3, a + 3);
+  }
+  const bgeo = new T3.BufferGeometry();
+  bgeo.setAttribute('position', new T3.Float32BufferAttribute(bp, 3));
+  bgeo.setAttribute('skinIndex', new T3.Uint16BufferAttribute(bsi, 4));
+  bgeo.setAttribute('skinWeight', new T3.Float32BufferAttribute(bsw, 4));
+  bgeo.setIndex(bidx); bgeo.computeVertexNormals();
+  const belt = new T3.SkinnedMesh(bgeo, new T3.MeshStandardMaterial({color: 0x382012, roughness: 0.62, metalness: 0.04, side: T3.DoubleSide}));
+  belt.name = 'belt_leather'; belt.castShadow = true; belt.frustumCulled = false;
+  belt.position.copy(body.position); belt.quaternion.copy(body.quaternion); belt.scale.copy(body.scale);
+  body.parent.add(belt); belt.updateMatrixWorld(true); belt.bind(body.skeleton, body.bindMatrix);
+
+  // Brass/gold belt buckle at center front waist
+  if (bones?.torso?.bone) {
+    const bk = new T3.Mesh(
+      new T3.BoxGeometry(0.048, 0.052, 0.016),
+      new T3.MeshStandardMaterial({color: 0xc29b48, metalness: 0.78, roughness: 0.36}),
+    );
+    mountOnBone(root, bones.torso.bone, bk, new T3.Vector3(0, yBelt, rzFront + 0.006), new T3.Quaternion(), 1);
+  }
+  return {cloth, belt, yTop, yBelt, yHem};
+}
+
+function updateClothSway(cloth, t, motionAmp = 0.004) {
+  if (!cloth?.userData?.sway) return;
+  const {basePos, swayMeta} = cloth.userData.sway;
+  const attr = cloth.geometry.attributes.position;
+  const arr = attr.array;
+  for (let i = 0, n = swayMeta.length / 3; i < n; i++) {
+    const tt = swayMeta[i * 3];
+    if (tt <= 0.02) continue;
+    const ph = swayMeta[i * 3 + 1], x = swayMeta[i * 3 + 2];
+    const w = tt * tt * motionAmp;
+    arr[i * 3 + 2] = basePos[i * 3 + 2] + Math.sin(t * 3.4 + x * 14.0 + ph) * w;
+    arr[i * 3] = basePos[i * 3] + Math.cos(t * 2.6 + tt * 4.0) * (w * 0.45);
+  }
+  attr.needsUpdate = true;
+}
+
+// Mount a child object on a bone so that, in the knight's rest pose, it sits at the given root-frame transform
+function mountOnBone(root, bone, obj, posRoot, quatRoot, scale = 1) {
+  root.updateMatrixWorld(true);
+  const rootInv = root.matrixWorld.clone().invert();
+  const boneInRoot = rootInv.multiply(bone.matrixWorld.clone());
+  const desired = new T3.Matrix4().compose(posRoot, quatRoot, new T3.Vector3(scale, scale, scale));
+  boneInRoot.invert().multiply(desired).decompose(obj.position, obj.quaternion, obj.scale);
+  bone.add(obj);
+}
+function restRootPos(root, bone) {
+  root.updateMatrixWorld(true);
+  return new T3.Vector3().setFromMatrixPosition(root.matrixWorld.clone().invert().multiply(bone.matrixWorld.clone()));
 }
 
 async function boot() {
@@ -158,6 +473,7 @@ async function boot() {
     import('/vendor/three/addons/loaders/GLTFLoader.js'),
     import('/vendor/three/addons/utils/SkeletonUtils.js'),
   ]);
+  T3 = THREE;
 
   const renderer = new THREE.WebGLRenderer({canvas: $('view'), antialias: true, powerPreference: 'high-performance'});
   renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
@@ -284,10 +600,10 @@ async function boot() {
   const riverBed = new THREE.Mesh(new THREE.PlaneGeometry(220, 16), new THREE.MeshStandardMaterial({color: 0x131d25, roughness: 0.96}));
   riverBed.rotation.x = -Math.PI / 2; riverBed.position.set(0, -1.58, 36); extGroup.add(riverBed);
 
-  // Royal stone-paved highway w/ real normal-mapped cobblestones
+  // Royal stone-paved highway w/ real normal-mapped cobblestones (matte dry stone — no wet mirror glare!)
   const highwayMat = new THREE.MeshStandardMaterial({
-    color: cobbleDiff ? 0xc2bcb2 : 0x62666c, map: cobbleDiff, normalMap: cobbleNor, normalScale: new THREE.Vector2(1.3, 1.3),
-    roughnessMap: cobbleArm, roughness: 0.84, metalness: 0.02,
+    color: cobbleDiff ? 0xbab4aa : 0x62666c, map: cobbleDiff, normalMap: cobbleNor, normalScale: new THREE.Vector2(0.95, 0.95),
+    roughness: 0.93, metalness: 0.0,
   });
   for (const [z, len] of [[12.2, 34], [64.5, 44]]) {
     const hwy = new THREE.Mesh(new THREE.PlaneGeometry(7.2, len), highwayMat);
@@ -551,45 +867,138 @@ async function boot() {
     {x:  8.8, z: 19.2, s: 1.0, ry: 2.1}, {x: 12.6, z: 16.8, s: 1.1, ry: 0.5}, {x: -8.5, z: 44.2, s: 1.05, ry: 4.8},
   ], {targetHeight: 0.68, castShadow: false});
 
-  // Helper to attach sleek forged-steel longsword & real Poly Haven CC0 kite shield onto knight bones (exact metres!)
+  // Gear sockets:
+  // 1. Hand sword in palm_R (low downward-forward carry on foot; automatically sheathed at hip when mounted so hands hold reins!)
+  // 2. Left-hip leather scabbard + sheathed hilt on pelvis (always worn; hilt visible when mounted!)
+  // 3. Kite shield on arm_lower_L (upright flank guard on foot; slung upright along left upper arm/flank when mounted — never horizontal!)
   const attachWeapons = (root, bones) => {
     root.updateMatrixWorld(true);
+    const Pv = n => restRootPos(root, bones[n].bone);
+    const steel = new THREE.MeshStandardMaterial({color: 0xa9b1bb, metalness: 0.74, roughness: 0.38});
+    const iron = new THREE.MeshStandardMaterial({color: 0x3a3e45, metalness: 0.68, roughness: 0.48});
+    const grip = new THREE.MeshStandardMaterial({color: 0x3d2314, metalness: 0.02, roughness: 0.88});
+    const scabbardLeather = new THREE.MeshStandardMaterial({color: 0x2b170d, metalness: 0.03, roughness: 0.78});
+    const pom = new THREE.MeshStandardMaterial({color: 0xbf9a50, metalness: 0.76, roughness: 0.40});
+
+    const buildHilt = () => {
+      const g = new THREE.Group();
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.024, 0.21), iron);
+      guard.position.y = 0.095; g.add(guard);
+      for (const gz of [-0.105, 0.105]) { const cap = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), pom); cap.position.set(0, 0.095, gz); g.add(cap); }
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0185, 0.16, 10), grip);
+      handle.position.y = 0.0; g.add(handle);
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.027, 10, 8), pom);
+      pommel.position.y = -0.098; g.add(pommel);
+      return g;
+    };
+
+    let handSword = null, sheathedHilt = null, shieldHolder = null, shieldMount = null;
     if (bones?.palm_R?.bone) {
-      const ws = bones.palm_R.bone.getWorldScale(new THREE.Vector3()).y || 1.0;
-      const s = 1 / ws;
       const sw = new THREE.Group();
-      const steel = new THREE.MeshStandardMaterial({color: 0xaab2bc, metalness: 0.86, roughness: 0.28});
-      const iron = new THREE.MeshStandardMaterial({color: 0x35393f, metalness: 0.78, roughness: 0.42});
-      const grip = new THREE.MeshStandardMaterial({color: 0x3d2314, metalness: 0.04, roughness: 0.84});
-      const pom = new THREE.MeshStandardMaterial({color: 0xc29e52, metalness: 0.82, roughness: 0.34});
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.042 * s, 0.82 * s, 0.012 * s), steel);
-      blade.position.y = 0.50 * s; sw.add(blade);
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.026 * s, 0.12 * s, 4), steel);
-      tip.position.y = 0.97 * s; tip.rotation.y = Math.PI * 0.25; tip.scale.z = 0.45; sw.add(tip);
-      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.20 * s, 0.024 * s, 0.028 * s), iron);
-      guard.position.y = 0.09 * s; sw.add(guard);
-      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016 * s, 0.018 * s, 0.18 * s, 8), grip);
-      handle.position.y = -0.01 * s; sw.add(handle);
-      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.028 * s, 8, 6), pom);
-      pommel.position.y = -0.11 * s; sw.add(pommel);
-      sw.rotation.set(Math.PI * 0.46, 0.0, -0.15);
-      sw.position.set(0.0, 0.02 * s, 0.02 * s);
-      bones.palm_R.bone.add(sw);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.82, 0.046), steel);
+      blade.position.y = 0.505; sw.add(blade);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.12, 4), steel);
+      tip.position.y = 0.96; tip.rotation.y = Math.PI * 0.25; tip.scale.set(0.26, 1, 0.9); sw.add(tip);
+      const fuller = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.58, 0.009), iron);
+      fuller.position.set(0, 0.45, 0); sw.add(fuller);
+      sw.add(buildHilt());
+      sw.traverse(m => { if (m.isMesh) m.castShadow = true; });
+      const p = Pv('palm_R'), el = Pv('arm_lower_R');
+      const gripCentre = p.clone().addScaledVector(p.clone().sub(el).normalize(), 0.045);
+      const dir = new THREE.Vector3(-0.06, -0.58, 0.81).normalize(); // low poised carry forward-downward
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      mountOnBone(root, bones.palm_R.bone, sw, gripCentre, q, 1);
+      handSword = sw;
     }
+
+    // Belted leather scabbard on left hip (pelvis)
+    if (bones?.pelvis?.bone) {
+      const sc = new THREE.Group();
+      const bodySc = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.84, 0.056), scabbardLeather);
+      bodySc.position.y = -0.34; sc.add(bodySc);
+      const locket = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.05, 0.062), iron);
+      locket.position.y = 0.06; sc.add(locket);
+      const chape = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.10, 4), pom);
+      chape.position.y = -0.80; chape.rotation.z = Math.PI; chape.rotation.y = Math.PI * 0.25; chape.scale.set(0.45, 1, 0.95); sc.add(chape);
+      sheathedHilt = buildHilt();
+      sheathedHilt.rotation.x = Math.PI; // hilt rises above scabbard throat (+Y)
+      sheathedHilt.position.y = 0.18;
+      sheathedHilt.visible = false;
+      sc.add(sheathedHilt);
+      sc.traverse(m => { if (m.isMesh) m.castShadow = true; });
+      const pv = Pv('pelvis');
+      // Left hip (+X in knight rest root frame), angled backward-downward cleanly outside left thigh & saddle skirt!
+      const hipPos = new THREE.Vector3(pv.x + 0.235, pv.y + 0.06, pv.z + 0.04);
+      const scDir = new THREE.Vector3(-0.18, 0.72, 0.67).normalize(); // +Y points forward-upward toward hilt throat
+      const sq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), scDir);
+      mountOnBone(root, bones.pelvis.bone, sc, hipPos, sq, 1);
+    }
+
     if (shieldGltf && bones?.arm_lower_L?.bone) {
-      const ws = bones.arm_lower_L.bone.getWorldScale(new THREE.Vector3()).y || 1.0;
       const sh = shieldGltf.scene.clone(true);
       const b = new THREE.Box3().setFromObject(sh);
-      const h = Math.max(0.05, b.getSize(new THREE.Vector3()).y);
-      sh.scale.setScalar(0.76 / (h * ws));
-      sh.rotation.set(0.0, Math.PI * 0.5, 0.0);
-      sh.position.set(0.04 / ws, 0.02 / ws, 0.02 / ws);
-      bones.arm_lower_L.bone.add(sh);
+      const h = Math.max(0.05, b.getSize(new THREE.Vector3()).y), c0 = b.getCenter(new THREE.Vector3());
+      const holder = new THREE.Group();
+      sh.position.sub(c0);
+      // Reduce glossy trim glare on shield
+      sh.traverse(m => {
+        if (m.isMesh) {
+          m.castShadow = true;
+          if (m.material) { const mt = m.material.clone(); mt.roughness = Math.max(0.55, mt.roughness ?? 0.65); m.material = mt; }
+        }
+      });
+      holder.add(sh);
+      const el = Pv('arm_lower_L'), pl = Pv('palm_L');
+      const mid = el.clone().add(pl).multiplyScalar(0.5);
+      const sc = 0.84 / h;
+      const centre = new THREE.Vector3(mid.x + 0.075, mid.y + 0.02, mid.z + 0.07);
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.82);
+      mountOnBone(root, bones.arm_lower_L.bone, holder, centre, q, sc);
+      shieldHolder = holder;
+      shieldMount = {
+        footParent: bones.arm_lower_L.bone,
+        footPos: holder.position.clone(),
+        footQuat: holder.quaternion.clone(),
+        footScale: holder.scale.clone(),
+        torsoBone: bones.torso?.bone ?? bones.pelvis?.bone,
+        scale: sc,
+      };
     }
+
+    return {
+      setMountedGear(isMounted) {
+        if (handSword) handSword.visible = !isMounted;
+        if (sheathedHilt) sheathedHilt.visible = !!isMounted;
+        if (shieldHolder && shieldMount) {
+          if (isMounted && shieldMount.torsoBone) {
+            // Sling shield upright on enarme strap along left shoulder/flank so it stays vertical & clear of horse neck!
+            const tb = shieldMount.torsoBone;
+            if (shieldHolder.parent !== tb) tb.add(shieldHolder);
+            const tp = Pv('torso');
+            const mPos = new THREE.Vector3(tp.x + 0.27, tp.y + 0.16, tp.z + 0.03);
+            const mQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.10, 1.08, 0.14, 'YXZ'));
+            root.updateMatrixWorld(true);
+            // Compute local transform relative to torso REST matrix
+            const restSave = tb.quaternion.clone();
+            tb.quaternion.copy(bones.torso.rest); tb.updateMatrixWorld(true);
+            const rootInv = root.matrixWorld.clone().invert();
+            const boneInRoot = rootInv.multiply(tb.matrixWorld.clone());
+            const desired = new THREE.Matrix4().compose(mPos, mQuat, new THREE.Vector3(shieldMount.scale, shieldMount.scale, shieldMount.scale));
+            boneInRoot.invert().multiply(desired).decompose(shieldHolder.position, shieldHolder.quaternion, shieldHolder.scale);
+            tb.quaternion.copy(restSave); tb.updateMatrixWorld(true);
+          } else {
+            if (shieldHolder.parent !== shieldMount.footParent) shieldMount.footParent.add(shieldHolder);
+            shieldHolder.position.copy(shieldMount.footPos);
+            shieldHolder.quaternion.copy(shieldMount.footQuat);
+            shieldHolder.scale.copy(shieldMount.footScale);
+          }
+        }
+      },
+    };
   };
 
-  // Keep clean un-weaponed template clone for Great Hall NPCs BEFORE attaching player weapons!
-  const cleanKnightTemplate = knightGltf ? cloneSkeleton(knightGltf.scene) : null;
+  // Template for hall NPCs is cloned AFTER the draped tabard exists (assigned below) and BEFORE player weapons are mounted
+  let cleanKnightTemplate = null;
 
   const computeFootGroundOffset = (root, bones, bootSole = 0.08) => {
     root.updateMatrixWorld(true);
@@ -603,31 +1012,46 @@ async function boot() {
     return -new THREE.Box3().setFromObject(root).min.y;
   };
 
-  // --- DELMONT KNIGHT (matte wool tabard, brushed plate, real sword + kite shield, relaxed pose!) ---
+  // --- DELMONT KNIGHT (matte wool draped surcoat, brushed plate, real sword + kite shield, relaxed pose!) ---
   const mixers = [];
-  let knightRoot = null, knightMixer = null, knightAction = null, knightBones = null, knightGroundY = 0;
+  let knightRoot = null, knightMixer = null, walkAction = null, knightBones = null, knightGroundY = 0;
+  let playerTabard = null, playerGear = null;
   if (knightGltf) {
     knightRoot = knightGltf.scene;
     const kb = new THREE.Box3().setFromObject(knightRoot);
     knightRoot.scale.multiplyScalar(1.86 / Math.max(0.1, kb.getSize(new THREE.Vector3()).y));
     tuneKnightMaterials(knightRoot);
     knightBones = captureRigPose(knightRoot);
-    attachWeapons(knightRoot, knightBones);
+    playerTabard = buildDrapedTabard(knightRoot, knightBones);
+    cleanKnightTemplate = cloneSkeleton(knightGltf.scene);
+    playerGear = attachWeapons(knightRoot, knightBones);
     applyKnightPose(THREE, knightBones, 'relaxed');
     knightGroundY = computeFootGroundOffset(knightRoot, knightBones, 0.08);
     knightRoot.position.set(player.x, knightGroundY, player.z);
     knightRoot.rotation.y = player.yaw;
     if (knightGltf.animations?.length) {
       knightMixer = new THREE.AnimationMixer(knightRoot);
-      knightAction = knightMixer.clipAction(knightGltf.animations[0]);
-      knightAction.play();
+      const walkClip = knightGltf.animations.find(a => /walk/i.test(a.name)) ?? knightGltf.animations[knightGltf.animations.length - 1];
+      walkAction = knightMixer.clipAction(walkClip);
       mixers.push(knightMixer);
     }
     extGroup.add(knightRoot);
   }
+  let walking = false, forceWalk = false, horseBob = 0, horseRoll = 0;
+  const setWalking = (on, speedMul = 1) => {
+    if (!knightMixer || !walkAction) return;
+    if (on) {
+      if (!walking) { walkAction.reset().play(); walking = true; }
+      walkAction.timeScale = speedMul;
+    } else if (walking) {
+      knightMixer.stopAllAction(); walking = false;
+      applyKnightPose(THREE, knightBones, 'relaxed');
+    }
+  };
 
   // --- REALISTIC WARHORSE (curved leather flaps, draped caparison, curved reins, SaddleSeat) ---
   let horseRoot = null, horseGroundY = 0, saddleAnchor = null;
+  const stirrupAnchors = [];
   if (horseGltf) {
     horseRoot = horseGltf.scene;
     horseRoot.traverse(o => {
@@ -643,6 +1067,7 @@ async function boot() {
         }
       }
       if (o.name === 'SaddleSeat') saddleAnchor = o;
+      if (/^StirrupAnchor_/.test(o.name)) stirrupAnchors.push(o);
     });
     const hb0 = new THREE.Box3().setFromObject(horseRoot);
     horseRoot.scale.multiplyScalar(1.96 / Math.max(0.1, hb0.getSize(new THREE.Vector3()).y));
@@ -676,6 +1101,11 @@ async function boot() {
       if (!o.isMesh) return;
       o.castShadow = true; o.receiveShadow = true;
       if (/StoneWall|StoneTrim/i.test(o.name)) o.material = hallStoneMat;
+      if (/SlateFloor/i.test(o.name) && o.material) {
+        const fm = o.material.clone();
+        fm.roughness = 0.86; fm.metalness = 0.02;
+        o.material = fm;
+      }
     });
     hallGroup.add(hall);
     hall.updateMatrixWorld(true);
@@ -783,34 +1213,65 @@ async function boot() {
   };
   applyMood(0);
 
+  // Mounted: pelvis seated on the saddle, both boots IK'd into the stirrup irons, knees bent outward over the barrel
+  const mountedLegIK = () => {
+    const root = knightRoot, b = knightBones;
+    root.updateMatrixWorld(true);
+    const rq = new THREE.Quaternion(); root.getWorldQuaternion(rq);
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(rq), left = new THREE.Vector3(1, 0, 0).applyQuaternion(rq);
+    const seat = new THREE.Vector3(); (saddleAnchor ?? horseRoot).getWorldPosition(seat);
+    for (const [side, sgn] of [['L', 1], ['R', -1]]) {
+      const hip = b['leg_upper_' + side].bone, knee = b['leg_lower_' + side].bone, foot = b['foot_' + side].bone;
+      let anchor = null, best = -1e9;
+      for (const a of stirrupAnchors) { const p = new THREE.Vector3(); a.getWorldPosition(p); const s = p.clone().sub(seat).dot(left) * sgn; if (s > best) { best = s; anchor = p; } }
+      const hp = new THREE.Vector3(); hip.getWorldPosition(hp);
+      const target = (anchor ?? hp.clone().addScaledVector(left, sgn * 0.4).add(new THREE.Vector3(0, -0.5, 0)))
+        .clone().add(new THREE.Vector3(0, 0.085, 0)).addScaledVector(fwd, -0.045);
+      const pole = hp.clone().addScaledVector(left, sgn * 1.0).addScaledVector(fwd, 0.55).add(new THREE.Vector3(0, 0.12, 0));
+      solveLegIK(hip, knee, foot, target, pole);
+      // boot: toe pitched down a touch, ball of the foot on the tread
+      const entry = b['foot_' + side];
+      if (entry.restRootQ) {
+        const desired = rq.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.32)).multiply(entry.restRootQ);
+        const pq = new THREE.Quaternion(); foot.parent.getWorldQuaternion(pq);
+        foot.quaternion.copy(pq.invert().multiply(desired)); foot.updateMatrixWorld(true);
+      }
+    }
+  };
+
   function syncMount() {
     $('mountBtn').textContent = mounted ? 'Dismount (M)' : 'Mount (M)';
     if (!knightRoot || !horseRoot) return;
-    horseRoot.position.set(horse.x, horseGroundY + terrainHeight(horse.x, horse.z) + 0.02, horse.z);
-    horseRoot.rotation.y = horse.yaw; horseRoot.updateMatrixWorld(true);
+    horseRoot.position.set(horse.x, horseGroundY + terrainHeight(horse.x, horse.z) + 0.02 + (mounted ? horseBob : 0), horse.z);
+    horseRoot.rotation.set(0, horse.yaw, mounted ? horseRoll : 0); horseRoot.updateMatrixWorld(true);
     if (mounted) {
       player.x = horse.x; player.z = horse.z; player.yaw = horse.yaw;
-      if (knightAction) knightAction.paused = true;
+      setWalking(false);
+      knightMixer?.stopAllAction();
+      playerGear?.setMountedGear(true);
       applyKnightPose(THREE, knightBones, 'mounted');
       const seatPos = new THREE.Vector3();
       if (saddleAnchor) saddleAnchor.getWorldPosition(seatPos); else seatPos.set(horse.x, horseGroundY + 1.46, horse.z);
-      knightRoot.position.copy(seatPos); knightRoot.rotation.y = horse.yaw; knightRoot.updateMatrixWorld(true);
+      knightRoot.rotation.set(0, horse.yaw, horseRoll);
+      knightRoot.position.copy(seatPos); knightRoot.updateMatrixWorld(true);
       if (knightBones?.pelvis?.bone) {
         const pw = new THREE.Vector3(); knightBones.pelvis.bone.getWorldPosition(pw);
         knightRoot.position.x += seatPos.x - pw.x;
-        knightRoot.position.y += (seatPos.y + 0.03) - pw.y;
+        knightRoot.position.y += (seatPos.y + 0.075) - pw.y; // buttocks rest on the saddle seat
         knightRoot.position.z += seatPos.z - pw.z;
       }
+      mountedLegIK();
     } else {
-      if (knightAction) knightAction.paused = true; // Keep relaxed hero stance without idle arm-tuck override!
-      applyKnightPose(THREE, knightBones, 'relaxed');
+      playerGear?.setMountedGear(false);
+      if (!walking) applyKnightPose(THREE, knightBones, 'relaxed');
       knightRoot.position.set(player.x, knightGroundY + terrainHeight(player.x, player.z) + 0.03, player.z);
-      knightRoot.rotation.y = player.yaw;
+      knightRoot.rotation.set(0, player.yaw, 0);
     }
   }
 
   const setPreset = name => {
     activeCam = name; $('npcDialog')?.classList.remove('open');
+    forceWalk = false;
     for (const b of document.querySelectorAll('#viewBtns button')) b.classList.toggle('active', b.dataset.cam === name);
     if (name === 'great-hall') {
       activeZone = 'hall'; extGroup.visible = false; hallGroup.visible = true;
@@ -818,7 +1279,14 @@ async function boot() {
       $('zoneLabel').textContent = 'Gothic Great Hall (Poly Haven furnishings & named NPCs)';
     } else {
       activeZone = 'exterior'; extGroup.visible = true; hallGroup.visible = false;
-      if (name === 'mounted') { mounted = true; syncMount(); }
+      if (name === 'mounted' || name.startsWith('mounted-')) { mounted = true; syncMount(); }
+      if (name === 'knight-side' || name === 'knight-walk') { mounted = false; syncMount(); }
+      if (name === 'knight-walk') { forceWalk = true; }
+      if (name === 'knight-side')    { camera.position.set(player.x + 2.8, 1.25, player.z - 0.4); camera.lookAt(player.x, 1.0, player.z); $('zoneLabel').textContent = 'Knight Side Profile (Draped Surcoat, Sword & Shield)'; }
+      if (name === 'knight-walk')    { camera.position.set(player.x + 2.9, 1.25, player.z - 0.4); camera.lookAt(player.x, 1.0, player.z); $('zoneLabel').textContent = 'Knight Walking (Cloth Follows the Stride)'; }
+      if (name === 'mounted-left')   { camera.position.set(player.x + 3.35, 1.62, player.z - 0.1); camera.lookAt(player.x, 1.34, player.z); $('zoneLabel').textContent = 'Mounted Side View (near leg, stirrup & caparison)'; }
+      if (name === 'mounted-right')  { camera.position.set(player.x - 3.35, 1.62, player.z - 0.1); camera.lookAt(player.x, 1.34, player.z); $('zoneLabel').textContent = 'Mounted Side View (far leg, stirrup & caparison)'; }
+      if (name === 'mounted-front')  { camera.position.set(player.x - 0.55, 1.72, player.z - 3.75); camera.lookAt(player.x, 1.36, player.z); $('zoneLabel').textContent = 'Mounted Front View (both legs outside the horse)'; }
       if (name === 'knight-front')   { mounted = false; syncMount(); camera.position.set(player.x, 1.38, player.z - 3.6); camera.lookAt(player.x, 1.08, player.z); $('zoneLabel').textContent = 'Knight Front (Matte Cloth, Brushed Steel, Sword & Shield)'; }
       if (name === 'knight-rear')    { mounted = false; syncMount(); camera.position.set(player.x, 1.48, player.z + 3.8); camera.lookAt(player.x, 1.08, player.z); $('zoneLabel').textContent = 'Knight Rear (Heraldry & Plate)'; }
       if (name === 'knight-closeup') { mounted = false; syncMount(); camera.position.set(player.x + 0.45, 1.56, player.z - 1.95); camera.lookAt(player.x, 1.26, player.z); $('zoneLabel').textContent = 'Knight Close-Up (Plate vs Cloth Roughness)'; }
@@ -865,6 +1333,8 @@ async function boot() {
 
   let fpsLast = 0;
   globalThis.__showcaseDebug = {
+    THREE, knightRoot, horseRoot, knightBones, camera,
+    forceWalk: v => { forceWalk = !!v; }, setHorseBob: (b, r) => { horseBob = b; horseRoll = r; syncMount(); },
     setPreset, setMood: i => applyMood(i), setMounted: v => { mounted = !!v; syncMount(); }, openInteraction,
     getStats: () => ({
       activeCam, activeZone, mounted, mood: MOODS[moodIdx].id, signedIn: authState.signedIn,
@@ -891,13 +1361,13 @@ async function boot() {
     for (let i = 0; i < mistPlanes.length; i++) mistPlanes[i].mp.position.x = mistPlanes[i].baseX + Math.sin(t * 0.16 + i * 1.4) * 2.4;
     if (activeZone === 'exterior') {
       const ix = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), iz = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
-      if (ix || iz) {
-        if (!mounted && knightAction) knightAction.paused = false;
-        const sp = mounted ? (keys.shift ? 11 : 7.5) : (keys.shift ? 6.5 : 3.8), len = Math.hypot(ix, iz);
-        player.x += (ix / len) * sp * dt; player.z += (iz / len) * sp * dt; player.yaw = Math.atan2(ix, iz);
-        if (mounted) { horse.x = player.x; horse.z = player.z; horse.yaw = player.yaw; }
+      if (ix || iz || forceWalk) {
+        const sp = mounted ? (keys.shift ? 11 : 7.5) : (keys.shift ? 6.5 : 3.8), len = Math.hypot(ix, iz) || 1;
+        if (ix || iz) { player.x += (ix / len) * sp * dt; player.z += (iz / len) * sp * dt; player.yaw = Math.atan2(ix, iz); }
+        if (mounted) { horse.x = player.x; horse.z = player.z; horse.yaw = player.yaw; const g = keys.shift ? 13 : 9; horseBob = Math.sin(t * g) * 0.022; horseRoll = Math.sin(t * g * 0.5) * 0.012; }
+        else setWalking(true, keys.shift ? 1.7 : 1.0);
         syncMount();
-      }
+      } else if (!mounted) { setWalking(false); }
       if (activeCam === 'free') {
         const d = (mounted ? 9.5 : 6.2) + zoomDelta;
         camera.position.lerp(new THREE.Vector3(player.x + Math.sin(yawOffset) * d, 1.8 + Math.sin(pitch) * d, player.z + Math.cos(yawOffset) * d), 0.12);
@@ -905,6 +1375,10 @@ async function boot() {
       }
     }
     for (const m of mixers) m.update(dt);
+    if (playerTabard?.cloth) {
+      const moving = activeZone === 'exterior' && (keys.w || keys.s || keys.a || keys.d || forceWalk);
+      updateClothSway(playerTabard.cloth, t, moving ? (mounted ? 0.013 : 0.010) : 0.0025);
+    }
     renderer.render(scene, camera);
     frames++;
     if (performance.now() - lastPerf > 1000) {

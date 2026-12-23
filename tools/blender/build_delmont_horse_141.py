@@ -327,13 +327,25 @@ def build_curved_skirt(sx):
 
 for sx in (-1, 1):
     build_curved_skirt(sx)
-    strap_x = mid_x + sx * (barrel_hw + 0.036)
-    add_beveled_box(f"Tack_StirrupStrap_{sx}", (strap_x, saddle_y + fwd_sign * 0.03, seat_z - 0.39), (0.016, 0.032, 0.44), rot=(0, sx * 0.05, 0), mat=dark_leather)
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.068, minor_radius=0.012, location=(strap_x + sx * 0.008, saddle_y + fwd_sign * 0.03, seat_z - 0.62), rotation=(0, math.pi * 0.5, 0))
+    # Stirrup leathers hang from the saddle bar, angled outward so each iron clears the barrel & caparison and the rider's
+    # legs can straddle OUTSIDE the horse (rider legs are shorter, so leathers are shortened too).
+    top_x = mid_x + sx * (barrel_hw - 0.01)
+    iron_x = mid_x + sx * (barrel_hw + 0.105)
+    iron_z = seat_z - 0.47
+    strap_top_z = seat_z - 0.14
+    strap_bot_z = iron_z + 0.07
+    strap_len = math.hypot(iron_x - top_x, strap_top_z - strap_bot_z)
+    tilt = math.atan2(abs(iron_x - top_x), strap_top_z - strap_bot_z)
+    add_beveled_box(f"Tack_StirrupStrap_{sx}", ((top_x + iron_x) * 0.5, saddle_y + fwd_sign * 0.03, (strap_top_z + strap_bot_z) * 0.5), (0.018, 0.034, strap_len), rot=(0, -sx * tilt, 0), mat=dark_leather)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.070, minor_radius=0.012, location=(iron_x, saddle_y + fwd_sign * 0.03, iron_z), rotation=(0, math.pi * 0.5, 0))
     ir = bpy.context.active_object
     ir.name = f"Tack_Stirrup_{sx}"
     ir.data.materials.append(iron_mat)
     tack_objs.append(ir)
+    # Exact foot-tread anchor (ball of boot rests on the inner bottom of the iron) so Three.js can IK each boot into its stirrup
+    sa = bpy.data.objects.new("StirrupAnchor_" + ("pos" if sx > 0 else "neg"), None)
+    sa.location = (iron_x, saddle_y + fwd_sign * 0.03, iron_z - 0.055)
+    bpy.context.collection.objects.link(sa)
 
 # --- 3. GIRTH, BREASTPLATE, BRIDLE & CURVED LEATHER REINS (tubes via curves!) ---
 def add_tube(name, pts, radius=0.014, mat=dark_leather):
@@ -367,36 +379,79 @@ for i in range(13):
     girth_pts.append((gx, girth_y, gz))
 add_tube("Tack_Girth", girth_pts, radius=0.022, mat=dark_leather)
 
-# Breastplate collar sweeping around chest
-chest_y = mn.y + (0.08 if fwd_sign < 0 else 0.92) * body_len
-chest_pts = [
-    (mid_x - barrel_hw - 0.02, girth_y, seat_z - 0.12),
-    (mid_x - barrel_hw * 0.92, chest_y + (0.14 if fwd_sign < 0 else -0.14), seat_z - 0.22),
-    (mid_x, chest_y + (0.06 if fwd_sign < 0 else -0.06), seat_z - 0.26),
-    (mid_x + barrel_hw * 0.92, chest_y + (0.14 if fwd_sign < 0 else -0.14), seat_z - 0.22),
-    (mid_x + barrel_hw + 0.02, girth_y, seat_z - 0.12),
-]
-add_tube("Tack_Breastplate", chest_pts, radius=0.020, mat=dark_leather)
+# Breastplate collar hugging the lower breast/pectorals (sampled from actual chest vertices — never bowing out beside the neck!)
+breast_z = seat_z - 0.38
+chest_y = saddle_y + fwd_sign * 0.46
+_, _, chest_hw, _ = sample_slice(chest_y, 0.12)
+chest_hw = min(0.21, max(0.14, chest_hw * 0.72))
+chest_pts = []
+for i in range(11):
+    u = (i / 10.0) * 2.0 - 1.0  # -1 left flank -> 0 front breastbone -> +1 right flank
+    au = abs(u)
+    cx_pt = mid_x + u * ((1 - au) * chest_hw + au * (barrel_hw + 0.022))
+    cy_pt = chest_y + fwd_sign * (1 - au * au) * 0.16 - fwd_sign * (au ** 1.6) * 0.32
+    cz_pt = breast_z + (au ** 1.5) * 0.16
+    chest_pts.append((cx_pt, cy_pt, cz_pt))
+add_tube("Tack_Breastplate", chest_pts, radius=0.015, mat=dark_leather)
 
-# Head position from eye sphere bbox centers
+# Head position from eye sphere bbox centers — measure real muzzle width so bridle/reins hug cheeks cleanly!
 head_x = mid_x
-head_y = eye_y + fwd_sign * 0.14
-head_z = eye_z - 0.14
-noseband_pts = [
-    (head_x - 0.12, head_y, head_z),
-    (head_x, head_y + fwd_sign * 0.09, head_z - 0.05),
-    (head_x + 0.12, head_y, head_z),
-    (head_x, head_y - fwd_sign * 0.05, head_z + 0.06),
-    (head_x - 0.12, head_y, head_z),
-]
-add_tube("Tack_Noseband", noseband_pts, radius=0.015, mat=dark_leather)
+head_y = eye_y + fwd_sign * 0.13
+head_z = eye_z - 0.13
+muzzle_band = [v for v in world_verts if abs(v.y - head_y) < 0.10 and abs(v.z - head_z) < 0.12]
+muzzle_hw = min(0.082, max(0.052, max((abs(v.x - mid_x) for v in muzzle_band), default=0.065)))
+bit_x = muzzle_hw + 0.010
+bit_y = head_y + fwd_sign * 0.03
+bit_z = head_z - 0.035
 
-# Curved reins draping smoothly from bit rings to pommel
+noseband_pts = [
+    (head_x - bit_x, head_y, head_z),
+    (head_x - bit_x * 0.72, head_y + fwd_sign * 0.045, head_z - 0.035),
+    (head_x, head_y + fwd_sign * 0.055, head_z - 0.042),
+    (head_x + bit_x * 0.72, head_y + fwd_sign * 0.045, head_z - 0.035),
+    (head_x + bit_x, head_y, head_z),
+    (head_x + bit_x * 0.78, head_y - fwd_sign * 0.03, head_z + 0.042),
+    (head_x, head_y - fwd_sign * 0.04, head_z + 0.052),
+    (head_x - bit_x * 0.78, head_y - fwd_sign * 0.03, head_z + 0.042),
+    (head_x - bit_x, head_y, head_z),
+]
+add_tube("Tack_Noseband", noseband_pts, radius=0.011, mat=dark_leather)
+
+# Cheek straps rising from bit rings up behind ears (poll)
+poll_y = eye_y - fwd_sign * 0.07
+poll_z = eye_z + 0.11
+poll_hw = min(0.088, muzzle_hw + 0.012)
+headstall_pts = [
+    (head_x - bit_x, bit_y, bit_z),
+    (head_x - poll_hw, eye_y, eye_z + 0.02),
+    (head_x - poll_hw * 0.75, poll_y, poll_z),
+    (head_x, poll_y, poll_z + 0.025),
+    (head_x + poll_hw * 0.75, poll_y, poll_z),
+    (head_x + poll_hw, eye_y, eye_z + 0.02),
+    (head_x + bit_x, bit_y, bit_z),
+]
+add_tube("Tack_Headstall", headstall_pts, radius=0.010, mat=dark_leather)
+
+# Forged steel bit rings + smooth 11-point catenary leather reins hugging neck to pommel/hands (zero outward bowing!)
 for sx in (-1, 1):
-    p0 = Vector((head_x + sx * 0.125, head_y - fwd_sign * 0.02, head_z - 0.02))
-    p1 = Vector((mid_x + sx * 0.22, (head_y + saddle_y) * 0.52, seat_z - 0.08))
-    p2 = Vector((mid_x + sx * 0.17, saddle_y + fwd_sign * 0.26, seat_z + 0.16))
-    add_tube(f"Tack_Rein_{sx}", [p0, p0.lerp(p1, 0.5) + Vector((0, 0, -0.05)), p1, p1.lerp(p2, 0.5) + Vector((0, 0, -0.04)), p2], radius=0.012, mat=dark_leather)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.020, minor_radius=0.0045, location=(head_x + sx * (bit_x + 0.004), bit_y, bit_z), rotation=(0, math.pi * 0.5, 0))
+    br = bpy.context.active_object
+    br.name = f"Tack_BitRing_{sx}"
+    br.data.materials.append(iron_mat)
+    tack_objs.append(br)
+    p0 = Vector((head_x + sx * (bit_x + 0.006), bit_y - fwd_sign * 0.01, bit_z - 0.005))
+    p2 = Vector((mid_x + sx * 0.105, saddle_y + fwd_sign * 0.23, seat_z + 0.175))
+    rein_pts = []
+    for k in range(11):
+        u = k / 10.0
+        pt = p0.lerp(p2, u)
+        # Gentle neck clearance (+0.022m at mid-neck) and natural gravity catenary sag (-0.055m)
+        neck_clear = math.sin(u * math.pi) * 0.022
+        sag = math.sin(u * math.pi) * 0.055
+        pt.x += sx * neck_clear
+        pt.z -= sag
+        rein_pts.append((pt.x, pt.y, pt.z))
+    add_tube(f"Tack_Rein_{sx}", rein_pts, radius=0.0095, mat=dark_leather)
 
 # Exact SaddleSeat empty (Three.js reads this world position for seated rider pelvis!)
 seat_empty = bpy.data.objects.new("SaddleSeat", None)
