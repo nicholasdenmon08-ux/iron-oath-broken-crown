@@ -1,3 +1,4 @@
+import {crownMustHold} from '../absence.js';
 // Tactical field battle in the live world. The server creates the engagement from real strategic state (two
 // hostile armies in the same kingdom, the same rules as strategy.js battle), places it on the real ground,
 // holds both armies in escrow while it is fought, resolves each turn with a server-only seed and writes the
@@ -64,6 +65,7 @@ export function engageBlock(w, attacker, defender) {
   if (!(b.soldiers > 0)) return b.name + ' has no army';
   if (w.travel?.[a.id] || w.travel?.[b.id]) return 'An army on the march cannot be brought to battle';
   if ((w.battleCommand?.truces?.[key(attacker, defender)] ?? -1) >= w.day) return 'A binding ceasefire holds';
+  if (crownMustHold(w, attacker, defender, w.fealty?.[defender]?.lord)) return 'Their ruler is away, and no crown may press an absent player';
   const civil = civilEnemies(w, attacker, defender);
   if (a.realm === b.realm && !civil) return 'Not an enemy';
   if (!civil) { const home = Object.values(w.regions).find(r => r.realm === a.realm), enemy = Object.values(w.regions).find(r => r.realm === b.realm); if (!home || !enemy || w.treaties?.[key(home.id, enemy.id)] !== 'war') return 'No declared war'; }
@@ -175,6 +177,7 @@ export function stormBlock(w, attacker) {
   if (w.warLedger?.captives?.[attacker]) return 'A captive cannot give battle';
   if (inTacticalBattle(w, attacker) || w.tactical?.active?.['siege:' + a.regionId]) return 'Already in the field';
   if (w.travel?.[attacker]) return 'An army on the march cannot storm walls';
+  if (crownMustHold(w, attacker, w.regions[a.regionId]?.occupation?.sovereign ?? w.regions[a.regionId]?.owner)) return 'Their ruler is away, and no crown may press an absent player';
   if (!(a.soldiers >= 20)) return 'An assault needs at least twenty soldiers';
   if (!hostileGarrisons(w, attacker).length) return 'No garrison holds the walls: the siege itself will take the town';
   return null;

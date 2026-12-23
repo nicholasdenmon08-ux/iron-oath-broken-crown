@@ -7,8 +7,9 @@
 //  - Peace has terms: reparations, cession, restoration, prisoners, a truce. Broken terms and truces are recorded betrayals.
 //  - Crowns without a player act too, within their means: they need a cause, food, gold and an adult captain who really exists.
 //    Soldiers are recruited from the kingdom's people and paid. Nobody and no coin is created.
-// RIGHT OF ABSENCE: no crown ever declares war on a kingdom ruled by a player's character, no rising unseats one who is absent, and
-// a peace never binds a player who has not accepted it.
+// RIGHT OF ABSENCE (crowns may attack a player's kingdom only while its ruler is present; approved 2026-12-23): no crown declares on,
+// marches against, gives battle to or besieges an absent player; a siege stands idle until they return; no rising unseats one who is
+// absent; occupation never turns into sovereignty by time alone; and a peace never binds a player who has not accepted it.
 import {declareWar, march, marchPlan} from './strategy.js';
 import {transferGold} from './integration.js';
 import {recordDisplacement} from './succession.js';
@@ -143,7 +144,8 @@ function occupationWeek(w, r) {
   else { d -= 1; calm = force >= WAR.holdMen ? 4 : 0; }
   if (hungry) d -= 3; if ((r.tax ?? 5) > 10) d -= 2; if (force < 20) calm -= 3;
   o.consent = clamp(o.consent + d); r.unrest = clamp((r.unrest ?? 0) - calm);
-  if (o.consent >= WAR.accepted && w.day - o.since >= WAR.acceptDays && !activeWars(w, r.id).length) { delete r.occupation; tell(w, 'rule-accepted', r.owner, {region: r.id, former: o.sovereign}); return; }
+  // Time alone never takes a player's crown: only terms they accept, or their own choice, can give it up.
+  if (o.consent >= WAR.accepted && !isPlayer(w, o.sovereign) && w.day - o.since >= WAR.acceptDays && !activeWars(w, r.id).length) { delete r.occupation; tell(w, 'rule-accepted', r.owner, {region: r.id, former: o.sovereign}); return; }
   if (o.consent <= 20 && o.warned !== true) { o.warned = true; notice(w, o.holder, 'The people of ' + r.name + ' are close to rising against you.'); }
   if (o.consent <= WAR.rising && r.unrest >= WAR.risingUnrest && force < WAR.holdMen && lord(w, o.sovereign) && !characterAbsent(w, o.holder)) {
     recordDisplacement(w, r, r.owner, o.sovereign); r.owner = o.sovereign; delete r.occupation; r.unrest = clamp(r.unrest - 40); tell(w, 'people-rose', o.sovereign, {region: r.id, against: o.holder}); notice(w, o.holder, r.name + ' has risen and restored its sovereign.');
@@ -293,16 +295,16 @@ function council(w, r) {
     if (war.offer && war.offer.by === other) { try { answerPeace(w, id, war.id, acceptable(w, war)); } catch { war.offer = null; } if (war.status !== 'active') continue; }
     const c = raise(w, r, war, side), s = standing(w, war, side), age = w.day - war.day, held = foe.occupation?.war === war.id ? foe : null;
     if (c && !w.travel?.[c.id]) {
-      const dest = side === 'attacker' && c.regionId === r.id && !held && c.soldiers >= WAR.march && fit(w, r) ? foe.id : c.regionId !== r.id && (w.sieges?.[r.id] || r.occupation) && side === 'defender' ? r.id : null; if (dest) go(w, c, dest); }
+      const dest = side === 'attacker' && c.regionId === r.id && !held && c.soldiers >= WAR.march && fit(w, r) && !isPlayerAway(w, war.rulers[other]) ? foe.id : c.regionId !== r.id && (w.sieges?.[r.id] || r.occupation) && side === 'defender' ? r.id : null; if (dest) go(w, c, dest); }
     if (war.offer) continue; // ours stands
     const terms = held ? war.goal === 'cede' ? {cede: [foe.id]} : {restore: [foe.id], reparations: Math.min(1500, Math.max(200, Math.floor(foe.treasury / 2)))}
       : age >= WAR.tired || !c && age >= WAR.council || s <= -40 ? {reparations: s <= -40 ? -Math.min(1000, Math.max(0, Math.floor(r.treasury / 4))) : 0} : null;
     if (terms && !isPlayerAway(w, war.rulers[other])) try { offerPeace(w, id, war.id, terms); } catch {}
   }
   if (mine.length || r.occupation || !fit(w, r) || (crown.gold ?? 0) < 1500 || Object.values(wars(w).records).some(x => sideOf(x, r.id) && w.day - (x.ended ?? w.day) < WAR.warYear)) return;
-  // Begin one: only for a lawful cause, against a kingdom no player rules, that is not clearly stronger, and never breaking a truce.
+  // Begin one: only for a lawful cause, never against a player who is away, against a kingdom that is not clearly stronger, and never breaking a truce.
   const men = realm => Object.values(w.actors).reduce((n, a) => n + (a.alive && a.realm === realm ? a.soldiers ?? 0 : 0), 0), friends = q => kingdoms(w).filter(x => w.treaties?.[key(x.id, q.id)] === 'alliance' && x !== r).length;
-  const target = kingdoms(w).filter(q => q.owner !== id && r.neighbors?.includes(q.id) && !isPlayer(w, q.owner) && lord(w, q.owner) && !truceUntil(w, r.id, q.id) && w.treaties?.[key(r.id, q.id)] !== 'alliance' && socialTrust(crown, q.owner) < 60 && friends(q) < 2 && men(q.realm) <= WAR.men && causesOf(w, id, q.id).length)
+  const target = kingdoms(w).filter(q => q.owner !== id && r.neighbors?.includes(q.id) && !isPlayerAway(w, q.owner) && lord(w, q.owner) && !truceUntil(w, r.id, q.id) && w.treaties?.[key(r.id, q.id)] !== 'alliance' && socialTrust(crown, q.owner) < 60 && friends(q) < 2 && men(q.realm) <= WAR.men && causesOf(w, id, q.id).length)
     .sort((x, y) => (grievance(w, r.id, y.id)?.level ?? 0) - (grievance(w, r.id, x.id)?.level ?? 0) || (x.id < y.id ? -1 : 1))[0];
   if (target) declare(w, id, {from: r.id, to: target.id});
 }

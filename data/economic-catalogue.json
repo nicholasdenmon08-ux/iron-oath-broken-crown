@@ -115,8 +115,8 @@
  },
  "counts": {
   "entries": 136,
-  "siteGroups": 90,
-  "sites": 273
+  "siteGroups": 91,
+  "sites": 274
  },
  "entries": [
   {
@@ -7902,6 +7902,19 @@
    ]
   },
   {
+   "id": "site:travel-network.js|hostile",
+   "category": "threshold",
+   "description": "Road condition (0 to 100) a kingdom must keep for a lord's finished road or bridge to shorten travel; not a price",
+   "literals": [
+    {
+     "kind": "named",
+     "label": "upkeep",
+     "amount": "45",
+     "count": 1
+    }
+   ]
+  },
+  {
    "id": "site:weather.js|weatherRitual",
    "category": "service",
    "description": "Weather ritual: 30 gold and 5 food to the region",
@@ -8245,6 +8258,7 @@
   "succession.js|threshold|successionAction:plot||20",
   "succession.js|threshold|successionAction:sponsor||1",
   "succession.js|threshold|successionTick||5",
+  "travel-network.js|named|hostile|upkeep|45",
   "weather.js|credit|weatherRitual||30",
   "weather.js|debit|weatherRitual||30",
   "weather.js|threshold|weatherRitual||30",

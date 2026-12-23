@@ -6,7 +6,8 @@ import {initializeStrategy} from '../strategy.js';
 import {initializeGeography} from '../geography.js';
 import {financialSnapshot, auditWorld} from '../alpha-integrity.js';
 import {recordPresence, aggressiveRequest} from '../absence.js';
-import {startSiege, siegeTick} from '../layers.js';
+import {startSiege, siegeTick, siegeBlock} from '../layers.js';
+import {engageBlock} from '../tactical/encounter.js';
 import * as W from '../realm-wars.js';
 
 const base = initializeStrategy(seedWorld(600)); initializeGeography(base);
@@ -19,6 +20,7 @@ function ruler(w, region = 'region-1') {
   Object.assign(a, {kind: 'player', accountId: 'acct', gold: 3000, food: 500}); (w.accounts ??= {}).acct = {id: 'acct', actorId: a.id}; w.regions[region].owner = a.id; recordPresence(w, 'acct');
   (w.fealty ??= {})[c.id] = {lord: a.id, loyalty: 80, tribute: 0, arrears: 0, lastDay: w.day}; c.gold = 3000; c.food = 2000; return {a, c};
 }
+const away = w => { w.absence.presence.acct.lastActive = Date.now() - 5 * 3600_000; };
 function occupied(cause) {
   const w = fresh(), {a, c} = ruler(w); if (cause === 'grievance') W.grieve(w, 'region-1', 'region-2', 120, 'test');
   const war = W.declare(w, a.id, {from: 'region-1', to: 'region-2', cause}); recruit(w, c.id, 'levy', 80); c.regionId = 'region-2';
@@ -87,11 +89,25 @@ test('crowns act for themselves: war for a cause, real captains and men, an end,
   assert.equal(total(w), before); assert.ok(people(w) >= n); assert.deepEqual(auditWorld(w).issues, []);
 });
 
-test('no crown starts a war on a kingdom a player rules, without a cause, or while hungry', () => {
-  for (const [why, set] of [['a player', w => { ruler(w, 'region-2'); }], ['no cause', w => { w.realmWars.grievances = {}; }], ['hunger', w => { w.regions['region-1'].foodSupply = 100; }], ['a truce', w => { w.realmWars.truces['region-1:region-2'] = 9999; }]]) {
+test('no crown starts a war on a kingdom an absent player rules, without a cause, or while hungry', () => {
+  for (const [why, set] of [['an absent player', w => { ruler(w, 'region-2'); away(w); }], ['no cause', w => { w.realmWars.grievances = {}; }], ['hunger', w => { w.regions['region-1'].foodSupply = 100; }], ['a truce', w => { w.realmWars.truces['region-1:region-2'] = 9999; }]]) {
     const w = fresh(); W.grieve(w, 'region-1', 'region-2', 199, 'test'); for (const r of Object.values(w.regions)) { r.unrest = 10; r.foodSupply = 200000; } w.day = 28; const control = structuredClone(w); W.realmWarsTick(control, SECRET); assert.equal(Object.keys(control.realmWars.records).length, 1); set(w); W.realmWarsTick(w, SECRET); assert.equal(Object.keys(w.realmWars.records).length, 0, why); }
 });
 
 test('a save carries the war, and an old save without one goes on', () => {
   const {w, war} = occupied(), copy = JSON.parse(JSON.stringify(w)); assert.deepEqual(copy.realmWars.records[war.id], JSON.parse(JSON.stringify(war))); week(copy); const old = fresh(); delete old.realmWars; old.treaties['region-1:region-2'] = 'war'; old.day = 28; W.realmWarsTick(old, SECRET); assert.ok(W.realmWarView(old, 'crown-1').wars.length === 0);
+});
+
+test('a crown may make war on a present player, but presses no one who is away', () => {
+  const w = fresh(); const {a, c} = ruler(w, 'region-2'); W.grieve(w, 'region-1', 'region-2', 199, 'test'); for (const r of Object.values(w.regions)) { r.unrest = 10; r.foodSupply = 200000; } w.day = 28; W.realmWarsTick(w, SECRET);
+  const war = Object.values(w.realmWars.records)[0]; assert.equal(war.defender, 'region-2'); assert.ok(w.notices.some(n => n.actor === a.id), 'the player is told');
+  const foe = Object.values(w.actors).find(x => x.kind === 'npc' && x.realm === w.regions['region-1'].realm && x.age >= 25); Object.assign(foe, {regionId: 'region-2', soldiers: 100, army: {levy: 100}, food: 5000}); delete w.travel[foe.id]; c.regionId = 'region-2'; c.soldiers = 40; c.army = {levy: 40};
+  assert.equal(engageBlock(w, foe.id, c.id), null); assert.equal(siegeBlock(w, foe.id, 'region-2'), null); startSiege(w, foe.id, 'region-2'); siegeTick(w); const progress = w.sieges['region-2'].progress; assert.ok(progress > 0);
+  away(w); const food = foe.food; for (let i = 0; i < 30; i++) siegeTick(w); assert.equal(w.sieges['region-2'].progress, progress, 'the siege stands idle'); assert.equal(foe.food, food); assert.equal(w.regions['region-2'].owner, a.id);
+  assert.match(engageBlock(w, foe.id, c.id), /away/); delete w.sieges['region-2']; assert.match(siegeBlock(w, foe.id, 'region-2'), /away/);
+});
+
+test('time alone never turns occupation of a player\'s kingdom into sovereignty', () => {
+  const w = fresh(); const {a} = ruler(w, 'region-2'); const r = w.regions['region-2']; r.owner = 'crown-1'; r.occupation = {sovereign: a.id, holder: 'crown-1', captain: 'crown-1', since: 0, war: null, stance: 'garrison', consent: 100}; r.unrest = 0; r.foodSupply = 1e5; w.day = 2000;
+  for (let i = 0; i < 20; i++) week(w); assert.equal(r.occupation?.sovereign, a.id);
 });

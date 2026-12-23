@@ -606,3 +606,10 @@ export function absenceView(w, accountId, id, opts = {}) {
     rules: {afkMinutes: cfg.afkMinutes, regencyDays: cfg.regencyDays, reviewDays: cfg.reviewDays, removalDays: cfg.removalDays, removalNoticeHours: cfg.removalNoticeHours, vacationMaxDays: cfg.vacationMaxDays, vacationCooldownDays: cfg.vacationCooldownDays, competitiveRemoval: cfg.competitiveRemoval},
   };
 }
+
+// A crown's armies never press a player who is away (Right of Absence). True when no player is behind the attacker and any of the
+// people who would bear the blow is a player's character who is not actively present.
+export function crownMustHold(w, attacker, ...bearers) {
+  if (controllingAccount(w, attacker)) return false;
+  return bearers.some(id => id && controllingAccount(w, id) && characterAbsent(w, id));
+}

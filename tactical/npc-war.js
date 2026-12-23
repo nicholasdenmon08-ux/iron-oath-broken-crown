@@ -47,7 +47,7 @@ export function npcWarTick(w, secret = 'npc-war') {
     }
     // Campaign: meet a weaker hostile NPC army in the same kingdom; sue for a ceasefire if hopelessly outnumbered.
     if (war && a.soldiers > 0) {
-      const foes = enemiesHere(w, a).filter(b => autonomousLord(w, b, pl));
+      const foes = enemiesHere(w, a).filter(b => autonomousLord(w, b, pl) && !engageBlock(w, a.id, b.id));
       const total = foes.reduce((n, b) => n + b.soldiers, 0), weakest = [...foes].sort((x, y) => x.soldiers - y.soldiers || x.id.localeCompare(y.id))[0];
       if (weakest && battles < NPC_WAR.MAX_BATTLES && a.soldiers >= weakest.soldiers * NPC_WAR.ATTACK_RATIO && canSpendTurn(w, a.id)) {
         const b0 = performance.now(); spendTurn(w, a.id, 'give battle'); const r = fieldBattleHeadless(w, a.id, weakest.id, secret); battles++; acts++; time(st, b0, 'battles');
