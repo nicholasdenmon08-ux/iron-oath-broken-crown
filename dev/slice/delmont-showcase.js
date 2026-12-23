@@ -33,7 +33,7 @@ let moodIdx = 0, activeCam = 'approach', activeZone = 'exterior', mounted = fals
 let yawOffset = 0, pitch = 0.22, zoomDelta = 0;
 const player = {x: 0, z: 22.0, yaw: Math.PI};
 const horse = {x: -2.4, z: 21.0, yaw: Math.PI};
-const keys = {w: false, s: false, a: false, d: false, shift: false};
+const keys = {w: false, s: false, a: false, d: false, shift: false, walk: false};
 const authState = {signedIn: false, playerName: 'Ser Rowan of Delmont', actor: null, settlement: null, wardrobe: null, living: adaptLivingScene({hour: 14})};
 
 function toast(msg) { const el = $('statusToast'); if (el) el.textContent = msg; }
@@ -63,6 +63,18 @@ function terrainHeight(x, z) {
   const riverFade = Math.min(1, Math.max(0, Math.abs(z - 36) - 6.0) / 5.5);
   const hills = Math.sin(x * 0.085 + 0.6) * Math.cos(z * 0.065) * 1.65 + Math.sin(x * 0.04 - z * 0.045) * 1.1 + Math.max(0, Math.abs(x) - 14) * 0.05;
   return -0.02 + Math.max(-0.25, hills) * roadFade * castleFlat * riverFade;
+}
+
+// ROUND 152: the arched bridge deck is higher than the river-valley terrain beneath it (-1.55), so a horse or knight crossing it sank into the
+// planks. The deck profile is sampled once by raycasting the real bridge mesh; groundHeight() prefers it inside the span.
+let bridgeDeck = null;
+function groundHeight(x, z) {
+  if (bridgeDeck && z >= bridgeDeck.z0 && z <= bridgeDeck.z1 && Math.abs(x) <= bridgeDeck.halfW) {
+    const f = (z - bridgeDeck.z0) / bridgeDeck.step, i = Math.min(bridgeDeck.y.length - 2, Math.max(0, Math.floor(f))), k = f - i;
+    const a = bridgeDeck.y[i], b = bridgeDeck.y[i + 1];
+    if (a !== null && b !== null) return a + (b - a) * k;
+  }
+  return terrainHeight(x, z);
 }
 
 async function fetchAuthContext() {
@@ -725,6 +737,15 @@ async function boot() {
       o.castShadow = true; o.receiveShadow = true; o.material = weatheredStoneMat;
     });
     extGroup.add(br);
+    br.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(br), rc = new THREE.Raycaster(), step = 0.25, ys = [];
+    const z0 = Math.max(30.0, bb.min.z), z1 = Math.min(42.0, bb.max.z);
+    for (let z = z0; z <= z1 + 1e-6; z += step) {
+      rc.set(new THREE.Vector3(0, bb.max.y + 2, z), new THREE.Vector3(0, -1, 0));
+      const hit = rc.intersectObject(br, true).find(h => h.object.visible);
+      ys.push(hit ? hit.point.y : null);
+    }
+    bridgeDeck = {z0, z1, step, halfW: Math.max(0.5, Math.min(2.6, (bb.max.x - bb.min.x) / 2 - 1.0)), y: ys};
   }
 
   // --- PHASE 2: CANONICAL CASTLE DELMONT FORTRESS (/dev/slice/pilot10/model — ZERO distorted Hyper3D masonry!) ---
@@ -1033,6 +1054,58 @@ async function boot() {
     extGroup.add(yardMount);
   }
 
+  // --- ROUND 152: PROCEDURAL HORSE GAIT (walk / trot / gallop) on the existing 19-bone rig; no clips ship with the model ---
+  const GAITS = {
+    idle:   {freq: 0.0, swing: 0.00, flex: 0.00, bob: 0.000, pitch: 0.000, order: {LF: 0, RF: 0, LH: 0, RH: 0}},
+    walk:   {freq: 0.95, swing: 0.40, flex: 0.55, bob: 0.010, pitch: 0.008, order: {LH: 0.00, LF: 0.25, RH: 0.50, RF: 0.75}},
+    trot:   {freq: 1.85, swing: 0.50, flex: 0.80, bob: 0.028, pitch: 0.014, order: {LF: 0.00, RH: 0.00, RF: 0.50, LH: 0.50}},
+    gallop: {freq: 2.15, swing: 0.68, flex: 0.95, bob: 0.050, pitch: 0.050, order: {RH: 0.00, LH: 0.12, RF: 0.45, LF: 0.57}},
+  };
+  const horseLegs = [];
+  const horseGait = {mode: 'idle', amp: 0, phase: 0, turn: 0};
+  if (horseRoot) {
+    horseRoot.rotation.order = 'YXZ';
+    const bn = {}; horseRoot.traverse(o => { if (o.isBone) bn[o.name] = o; });
+    const mk = (id, a, b, c) => { if (bn[a] && bn[b] && bn[c]) horseLegs.push({id, bones: [bn[a], bn[b], bn[c]], rest: [bn[a], bn[b], bn[c]].map(x => x.quaternion.clone())}); };
+    mk('LF', 'Bone_L', 'Bone_L001', 'Bone_L002'); mk('RF', 'Bone_R', 'Bone_R001', 'Bone_R002');
+    mk('LH', 'Bone_L003', 'Bone_L004', 'Bone_L005'); mk('RH', 'Bone_R003', 'Bone_R004', 'Bone_R005');
+  }
+  const _gq = {p: new THREE.Quaternion(), r: new THREE.Quaternion(), R: new THREE.Quaternion(), ax: new THREE.Vector3()};
+  // Rotate `bone` by `ang` about the horse's own lateral axis (+x of the horse root; +ang swings a hanging hoof backwards).
+  const swingAboutRootX = (bone, restQ, ang) => {
+    bone.quaternion.copy(restQ);
+    bone.parent.updateWorldMatrix(true, false);
+    bone.parent.getWorldQuaternion(_gq.p); horseRoot.getWorldQuaternion(_gq.r);
+    _gq.ax.set(1, 0, 0).applyQuaternion(_gq.r);
+    _gq.R.setFromAxisAngle(_gq.ax, ang);
+    bone.quaternion.copy(_gq.p.clone().invert().multiply(_gq.R).multiply(_gq.p).multiply(restQ));
+    bone.updateMatrixWorld(true);
+  };
+  // Advances the gait and writes the leg bones; returns the body bob / pitch the caller applies to the whole horse.
+  const tickHorseGait = (dt, mode, turn = 0) => {
+    const g = GAITS[mode] ?? GAITS.idle;
+    horseGait.mode = mode;
+    const target = mode === 'idle' ? 0 : 1;
+    horseGait.amp += (target - horseGait.amp) * Math.min(1, dt * 7);
+    if (mode !== 'idle') horseGait.phase = (horseGait.phase + dt * g.freq) % 1;
+    horseGait.turn += (turn - horseGait.turn) * Math.min(1, dt * 6);
+    if (!horseLegs.length) return {bob: 0, pitch: 0};
+    const a = horseGait.amp, gp = GAITS[mode === 'idle' ? (horseGait.lastMoving ?? 'walk') : mode];
+    if (mode !== 'idle') horseGait.lastMoving = mode;
+    for (const leg of horseLegs) {
+      const ph = (horseGait.phase + (gp.order[leg.id] ?? 0)) % 1, w = ph * Math.PI * 2;
+      const swing = -gp.swing * Math.cos(w) * a;                 // hoof forward at phase 0, back at 0.5
+      const lift = Math.max(0, -Math.sin(w)) * gp.flex * a;      // fold the lower leg during the forward swing
+      swingAboutRootX(leg.bones[0], leg.rest[0], swing);
+      swingAboutRootX(leg.bones[1], leg.rest[1], lift);
+      swingAboutRootX(leg.bones[2], leg.rest[2], -lift * 0.45);
+    }
+    const w = horseGait.phase * Math.PI * 2;
+    const bob = (mode === 'gallop' || horseGait.lastMoving === 'gallop' ? Math.sin(w) : Math.sin(w * 2)) * gp.bob * a;
+    const pitch = Math.sin(w + 0.6) * gp.pitch * a;
+    return {bob, pitch};
+  };
+
   // --- PHASE 3A: GOTHIC GREAT HALL (Unhelmeted rigged civilians + armored guards + tapestries + instanced Poly Haven furniture!) ---
   if (hallGltf) {
     const hall = hallGltf.scene;
@@ -1177,7 +1250,9 @@ async function boot() {
     if (!blocked(player.x, nz)) { player.z = nz; }
   }
 
-  const mountedLegIK = () => {
+  let mountBlend = 1, horsePitch = 0, mountAnim = null;
+  const _ikFoot = new THREE.Vector3();
+  const mountedLegIK = (weight = 1) => {
     const root = knightRoot, b = knightBones;
     root.updateMatrixWorld(true);
     const rq = new THREE.Quaternion(); root.getWorldQuaternion(rq);
@@ -1191,6 +1266,7 @@ async function boot() {
       const target = (anchor ?? hp.clone().addScaledVector(left, sgn * 0.4).add(new THREE.Vector3(0, -0.5, 0)))
         .clone().add(new THREE.Vector3(0, 0.085, 0)).addScaledVector(fwd, -0.045);
       const pole = hp.clone().addScaledVector(left, sgn * 1.0).addScaledVector(fwd, 0.55).add(new THREE.Vector3(0, 0.12, 0));
+      if (weight < 1) { foot.getWorldPosition(_ikFoot); target.lerpVectors(_ikFoot, target, weight); }
       solveLegIK(hip, knee, foot, target, pole);
       const entry = b['foot_' + side];
       if (entry.restRootQ) {
@@ -1204,9 +1280,9 @@ async function boot() {
   function syncMount() {
     $('mountBtn').textContent = mounted ? 'Dismount (M)' : 'Mount (M)';
     if (!knightRoot || !horseRoot) return;
-    const hGround = player.z <= 0.6 && Math.abs(player.x) <= 50 ? 0.01 : terrainHeight(horse.x, horse.z) + 0.02;
+    const hGround = player.z <= 0.6 && Math.abs(player.x) <= 50 ? 0.01 : groundHeight(horse.x, horse.z) + 0.02;
     horseRoot.position.set(horse.x, horseGroundY + hGround + (mounted ? horseBob : 0), horse.z);
-    horseRoot.rotation.set(0, horse.yaw, mounted ? horseRoll : 0); horseRoot.updateMatrixWorld(true);
+    horseRoot.rotation.set(mounted ? horsePitch : 0, horse.yaw, mounted ? horseRoll : 0); horseRoot.updateMatrixWorld(true);
     if (mounted) {
       player.x = horse.x; player.z = horse.z; player.yaw = horse.yaw;
       setWalking(false); knightMixer?.stopAllAction();
@@ -1214,7 +1290,7 @@ async function boot() {
       applyKnightPose(THREE, knightBones, 'mounted');
       const seatPos = new THREE.Vector3();
       if (saddleAnchor) saddleAnchor.getWorldPosition(seatPos); else seatPos.set(horse.x, horseGroundY + 1.46, horse.z);
-      knightRoot.rotation.set(0, horse.yaw, horseRoll);
+      knightRoot.rotation.order = 'YXZ'; knightRoot.rotation.set(horsePitch * 0.5, horse.yaw, horseRoll);
       knightRoot.position.copy(seatPos); knightRoot.updateMatrixWorld(true);
       if (knightBones?.pelvis?.bone) {
         const pw = new THREE.Vector3(); knightBones.pelvis.bone.getWorldPosition(pw);
@@ -1222,11 +1298,18 @@ async function boot() {
         knightRoot.position.y += (seatPos.y + 0.075) - pw.y;
         knightRoot.position.z += seatPos.z - pw.z;
       }
-      mountedLegIK();
+      if (mountBlend < 1) {   // ROUND 152: mount / dismount: step from the horse's left side, hop over the saddle, legs settle into the irons
+        const e = mountBlend * mountBlend * (3 - 2 * mountBlend), fin = knightRoot.position.clone();
+        const sx = horse.x + Math.cos(horse.yaw) * 1.05, sz = horse.z - Math.sin(horse.yaw) * 1.05;
+        const gy = knightGroundY + (sz <= 0.6 && Math.abs(sx) <= 50 ? 0.02 : groundHeight(sx, sz) + 0.03);
+        knightRoot.position.set(sx + (fin.x - sx) * e, gy + (fin.y - gy) * e + Math.sin(Math.PI * e) * 0.4, sz + (fin.z - sz) * e);
+        knightRoot.updateMatrixWorld(true);
+      }
+      mountedLegIK(mountBlend < 1 ? Math.max(0, Math.min(1, (mountBlend * mountBlend * (3 - 2 * mountBlend) - 0.3) / 0.7)) : 1);
     } else {
       playerGear?.setMountedGear(false);
       if (!walking) applyKnightPose(THREE, knightBones, 'relaxed');
-      const pGround = player.z <= 0.6 && Math.abs(player.x) <= 50 ? 0.02 : terrainHeight(player.x, player.z) + 0.03;
+      const pGround = player.z <= 0.6 && Math.abs(player.x) <= 50 ? 0.02 : groundHeight(player.x, player.z) + 0.03;
       knightRoot.position.set(player.x, knightGroundY + pGround, player.z);
       knightRoot.rotation.set(0, player.yaw, 0);
     }
@@ -1306,7 +1389,12 @@ async function boot() {
     tb.addEventListener('pointerup', () => { keys[k] = false; });
     tb.addEventListener('pointerleave', () => { keys[k] = false; });
   }
-  $('mountBtn').onclick = () => { mounted = !mounted; syncMount(); };
+  const toggleMount = () => {
+    if (mountAnim || activeZone !== 'exterior') return;
+    mountAnim = {dir: mounted ? -1 : 1, t: 0};
+    if (!mounted) { mounted = true; mountBlend = 0; }
+  };
+  $('mountBtn').onclick = toggleMount;
   $('moodBtn').onclick = () => applyMood(moodIdx + 1);
   $('talkBtn').onclick = () => openInteraction();
   $('npcClose').onclick = () => $('npcDialog')?.classList.remove('open');
@@ -1314,7 +1402,8 @@ async function boot() {
   const KEY_CAM = {Digit1: 'knight-front', Digit2: 'knight-rear', Digit3: 'knight-closeup', Digit4: 'mounted', Digit5: 'approach', Digit6: 'river-bridge', Digit7: 'courtyard', Digit8: 'great-hall', Digit9: 'armory', Digit0: 'stables'};
   addEventListener('keydown', e => {
     if (KEY_CAM[e.code]) setPreset(KEY_CAM[e.code]);
-    if (e.code === 'KeyM') { mounted = !mounted; syncMount(); }
+    if (e.code === 'KeyM') toggleMount();
+    if (e.code === 'KeyC') keys.walk = true;
     if (e.code === 'KeyE') openInteraction();
     if (e.code === 'KeyW') { keys.w = true; activeCam = 'free'; }
     if (e.code === 'KeyS') { keys.s = true; activeCam = 'free'; }
@@ -1326,6 +1415,7 @@ async function boot() {
     if (e.code === 'KeyW') keys.w = false; if (e.code === 'KeyS') keys.s = false;
     if (e.code === 'KeyA') keys.a = false; if (e.code === 'KeyD') keys.d = false;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.shift = false;
+    if (e.code === 'KeyC') keys.walk = false;
   });
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
@@ -1334,7 +1424,10 @@ async function boot() {
     THREE, knightRoot, horseRoot, knightBones, camera, castleColliders, castleAnchors,
     forceWalk: v => { forceWalk = !!v; }, setHorseBob: (b, r) => { horseBob = b; horseRoll = r; syncMount(); },
     movePlayerTo: (x, z) => { tryMovePlayer(x, z); if (mounted) { horse.x = player.x; horse.z = player.z; } syncMount(); return {x: player.x, z: player.z, road: roadSurfaceAt(player.x, player.z)}; },
-    setPreset, setMood: i => applyMood(i), setMounted: v => { mounted = !!v; syncMount(); }, openInteraction,
+    setPreset, setMood: i => applyMood(i), setMounted: v => { mounted = !!v; mountBlend = 1; mountAnim = null; syncMount(); }, openInteraction,
+    toggleMount, press: (k, on) => { keys[k] = !!on; if (on) activeCam = 'free'; },
+    setManual: v => { manualStep = !!v; }, setCamRig: f => { camRig = f; }, stepSim: (dt = 1 / 30) => { simT += dt; tick(dt, simT); },
+    bridgeDeck: () => bridgeDeck, gaitState: () => ({mode: horseGait.mode, amp: +horseGait.amp.toFixed(2), phase: +horseGait.phase.toFixed(2), mounted, mountBlend: +mountBlend.toFixed(2), anim: !!mountAnim, yaw: +horse.yaw.toFixed(2), x: +horse.x.toFixed(2), z: +horse.z.toFixed(2)}),
     getStats: () => ({
       activeCam, activeZone, mounted, mood: MOODS[moodIdx].id, signedIn: authState.signedIn,
       roadSurface: roadSurfaceAt(player.x, player.z),
@@ -1354,27 +1447,57 @@ async function boot() {
 
   setPreset('approach');
   const clock = new THREE.Clock(); let lastPerf = 0, frames = 0;
-  function loop() {
-    requestAnimationFrame(loop);
-    const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
+  let simT = 0, manualStep = false, camRig = null;
+  function tick(dt, t) {
     waterUniforms.uTime.value = t;
     const pulse = 1 + Math.sin(t * 7.2) * 0.1 + Math.cos(t * 17.5) * 0.05;
     for (const f of flickerLights) { f.pt.intensity = f.base * MOODS[moodIdx].fireMult * pulse; if (f.flame) f.flame.scale.y = 0.9 + Math.sin(t * 11 + f.base) * 0.15; }
     for (let i = 0; i < mistPlanes.length; i++) mistPlanes[i].mp.position.x = mistPlanes[i].baseX + Math.sin(t * 0.16 + i * 1.4) * 2.4;
     if (activeZone === 'exterior') {
       const ix = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), iz = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
-      if (ix || iz || forceWalk) {
-        const surf = roadSurfaceAt(player.x, player.z);
-        const baseSp = mounted ? (keys.shift ? 10.5 : 7.2) : (keys.shift ? 6.0 : 3.6);
-        const sp = baseSp * surf.mult, len = Math.hypot(ix, iz) || 1;
+      let gaitMode = 'idle', turnVel = 0;
+      const surf = roadSurfaceAt(player.x, player.z);
+      if (mounted && !mountAnim && (ix || iz)) {
+        // ROUND 152: the horse steers: it turns toward the input at a limited rate and travels along its heading.
+        gaitMode = keys.walk ? 'walk' : (keys.shift ? 'gallop' : 'trot');
+        const baseSp = {walk: 2.6, trot: 7.2, gallop: 10.5}[gaitMode];
+        let diff = Math.atan2(ix, iz) - horse.yaw; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        const rate = {walk: 3.4, trot: 3.0, gallop: 2.0}[gaitMode], stepYaw = Math.max(-rate * dt, Math.min(rate * dt, diff));
+        horse.yaw += stepYaw; turnVel = stepYaw / Math.max(dt, 1e-3);
+        const sp = baseSp * surf.mult * Math.max(0.25, Math.cos(diff));
+        tryMovePlayer(player.x + Math.sin(horse.yaw) * sp * dt, player.z + Math.cos(horse.yaw) * sp * dt);
+        player.yaw = horse.yaw; horse.x = player.x; horse.z = player.z;
+      } else if (!mounted && (ix || iz || forceWalk)) {
+        const baseSp = keys.shift ? 6.0 : 3.6, sp = baseSp * surf.mult, len = Math.hypot(ix, iz) || 1;
         if (ix || iz) {
           tryMovePlayer(player.x + (ix / len) * sp * dt, player.z + (iz / len) * sp * dt);
           player.yaw = Math.atan2(ix, iz);
         }
-        if (mounted) { horse.x = player.x; horse.z = player.z; horse.yaw = player.yaw; const g = keys.shift ? 13 : 9; horseBob = Math.sin(t * g) * 0.022; horseRoll = Math.sin(t * g * 0.5) * 0.012; }
-        else setWalking(true, (keys.shift ? 1.65 : 1.0) * surf.mult);
+        setWalking(true, (keys.shift ? 1.65 : 1.0) * surf.mult);
         syncMount();
       } else if (!mounted) { setWalking(false); }
+      if (mountAnim) {
+        mountAnim.t += dt / 1.1;
+        const k = Math.min(1, mountAnim.t);
+        mountBlend = mountAnim.dir > 0 ? k : 1 - k;
+        if (k >= 1) {
+          if (mountAnim.dir < 0) {
+            mounted = false;
+            player.x = horse.x + Math.cos(horse.yaw) * 1.05; player.z = horse.z - Math.sin(horse.yaw) * 1.05; player.yaw = horse.yaw;
+            horseGait.amp = 0; for (const leg of horseLegs) leg.bones.forEach((b, i) => b.quaternion.copy(leg.rest[i]));
+            horsePitch = 0; horseBob = 0; horseRoll = 0;
+          }
+          mountBlend = 1; mountAnim = null;
+        }
+        syncMount();
+      }
+      if (mounted) {
+        const gm = mountAnim ? 'idle' : gaitMode;
+        const body = tickHorseGait(dt, gm, turnVel);
+        horseBob = body.bob; horsePitch = body.pitch;
+        horseRoll = Math.max(-0.07, Math.min(0.07, -horseGait.turn * (gm === 'gallop' ? 0.045 : 0.03))) + (gm === 'idle' ? 0 : Math.sin(horseGait.phase * Math.PI * 2) * 0.006);
+        syncMount();
+      }
       if (activeCam === 'free') {
         const d = (mounted ? 9.5 : 6.2) + zoomDelta;
         camera.position.lerp(new THREE.Vector3(player.x + Math.sin(yawOffset) * d, 1.8 + Math.sin(pitch) * d, player.z + Math.cos(yawOffset) * d), 0.12);
@@ -1386,6 +1509,7 @@ async function boot() {
       const moving = activeZone === 'exterior' && (keys.w || keys.s || keys.a || keys.d || forceWalk);
       updateClothSway(playerTabard.cloth, t, moving ? (mounted ? 0.013 : 0.010) : 0.0025);
     }
+    if (camRig) camRig(camera, player, horse);
     renderer.render(scene, camera);
     frames++;
     if (performance.now() - lastPerf > 1000) {
@@ -1393,6 +1517,12 @@ async function boot() {
       $('perfLabel').textContent = `${frames} fps · ${renderer.info.render.calls} dc · ${(renderer.info.render.triangles / 1000).toFixed(1)}k tris`;
       frames = 0; lastPerf = performance.now();
     }
+  }
+  function loop() {
+    requestAnimationFrame(loop);
+    if (manualStep) return;
+    const dt = Math.min(0.05, clock.getDelta()); simT += dt;
+    tick(dt, simT);
   }
   loop();
 }
