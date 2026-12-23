@@ -833,7 +833,7 @@ let active3d = null, shown = null;
 function leave3d() { const a = active3d; active3d = null; document.getElementById('io3dReturnPill')?.remove(); a?.destroy?.(); }
 async function sync3d(ctx, host, render) {
   if (!ctx.s?.preview3d) return;
-  const mine = choice, entry = await import('./settlement-3d-entry.js?v=2'); if (mine !== choice) return;
+  const mine = choice, entry = await import('./settlement-3d-entry.js?v=3'); if (mine !== choice) return;
   const at = ctx.s.whereabouts, there = at?.state === 'here' && !!at.place && entry.isSupported3dSettlement(at.place.id);
   if (active3d) { if (!there || at.place.id !== shown) await render(shown, {note: 'You have left the castle, so the walk has ended.'}); return; }
   host.querySelector('.io3dEnter')?.remove();

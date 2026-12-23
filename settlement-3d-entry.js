@@ -296,20 +296,34 @@ export async function mountSettlement3d(stage, {placeId, state, exploration, api
       placeProp(tav, 'slice:quaternius-village:bench-1', 2.4, -0.5, 0, 1.1),
     ]);
 
-    const mixers = [];
-    const spawn = async (id, sc = 1) => {
+    const mixers = [], SADDLE = 0.62;
+    const spawn = async (id, sc = 1, steed = false) => {
       const g = await loadGltf(id); if (!g) return null;
       const mesh = cloneSkeleton(g.scene); mesh.scale.setScalar(sc);
       const mixer = new THREE.AnimationMixer(mesh); mixers.push(mixer);
       const clips = g.animations ?? [];
-      if (clips[0]) mixer.clipAction(clips[0]).play();
-      return {mesh, clips, mixer};
+      // Clips are chosen by name, never by position in the file: this horse's first clip is 'Death'.
+      const find = names => names.map(n => clips.find(c => c.name === n)).find(Boolean) ?? null; let now = null;
+      const gait = pace => { // metres a second: stand, walk or run, with the steps timed to the ground covered
+        const kind = pace < 0.2 ? 'idle' : pace < (steed ? 4 : 2.6) ? 'walk' : 'run', clip = find({idle: ['human_male_idle', 'Idle'], walk: ['human_male_walk', 'Walk'], run: ['human_male_run', 'Run']}[kind]); if (!clip) return;
+        if (now?.getClip() !== clip) { const next = mixer.clipAction(clip); next.reset().fadeIn(now ? 0.2 : 0).play(); now?.fadeOut(0.2); now = next; }
+        now.timeScale = kind === 'idle' ? 1 : Math.max(0.6, Math.min(2.2, pace / (steed ? {walk: 1.3, run: 8.6} : {walk: 1.4, run: 4.2})[kind]));
+      };
+      gait(0);
+      return {mesh, clips, mixer, gait, playing: () => now?.getClip().name ?? null, bones: name => mesh.getObjectByName(name)};
     };
 
     const knight = (await spawn('slice:g6-walk:g6_male_loadout', 1.0)) ?? (await spawn('slice:g6-walk:g6_male_guard_heavy', 1.0));
-    const horse = await spawn('slice:quaternius-horse:quaternius_horse', 0.65);
+    const horse = await spawn('slice:quaternius-horse:quaternius_horse', 0.65, true);
     if (knight) scene.add(knight.mesh);
     if (horse) ext.add(horse.mesh);
+
+    // In the saddle: the clips have no seated pose, so each leg is turned to sit astride (forward and out from the hip, down from the knee).
+    const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
+    const aim = (bone, child, dir) => { if (!bone || !child) return; bone.updateWorldMatrix(true, true); v1.setFromMatrixPosition(bone.matrixWorld); v2.setFromMatrixPosition(child.matrixWorld).sub(v1).normalize(); q1.setFromUnitVectors(v2, dir); bone.getWorldQuaternion(q2); q1.multiply(q2); bone.parent.getWorldQuaternion(q2); bone.quaternion.copy(q2.invert().multiply(q1)); };
+    const sit = (rider, face) => { const turn = (x, y, z) => new THREE.Vector3(x, y, z).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), face); for (const [side, out] of [['L', 1], ['R', -1]]) { const [u, l, f] = ['leg_upper_', 'leg_lower_', 'foot_'].map(n => rider.bones(n + side)); aim(u, l, turn(out * 0.62, -0.5, 0.6)); aim(l, f, turn(out * 0.08, -1, -0.12)); } };
+    const turnTo = (from, to, k) => { let d = (to - from) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return from + d * k; };
+    let hyaw = 0, face = yaw, pace = 0;
 
     const keys = {forward: false, back: false, left: false, right: false};
     const hud = document.createElement('div');
@@ -368,21 +382,26 @@ export async function mountSettlement3d(stage, {placeId, state, exploration, api
       const ix = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
       const iz = (keys.back ? 1 : 0) - (keys.forward ? 1 : 0);
       const mag = Math.hypot(ix, iz);
+      pace = mag > 0.05 ? Math.min(mounted ? 8.6 : 4.2, pace + (mounted ? 7 : 8) * dt) : 0;
       if (mag > 0.05) {
-        const sp = mounted ? 8.6 : 4.2;
+        const sp = pace;
         const nx = ix / mag, nz = iz / mag;
         const cx = Math.max(-22, Math.min(22, px + nx * sp * dt));
         const cz = Math.max(zone === 'tavern' ? -5.2 : -15, Math.min(zone === 'tavern' ? 6.2 : 36, pz + nz * sp * dt));
         const hitsWall = zone === 'exterior' && cz > 8.6 && cz < 11.4 && (cx < -3.1 || cx > 3.1);
-        if (!hitsWall) { px = cx; pz = cz; }
+        if (!hitsWall && (cx !== px || cz !== pz)) { px = cx; pz = cz; } else pace = 0;
         yaw = Math.atan2(nx, nz);
         if (mounted && zone === 'exterior') { hx = px; hz = pz; }
       }
-      if (knight) { knight.mesh.position.set(px, mounted ? 1.15 : 0, pz); knight.mesh.rotation.y = yaw; }
-      if (horse) { horse.mesh.position.set(hx, 0, hz); horse.mesh.rotation.y = yaw; }
+      face = turnTo(face, yaw, Math.min(1, 12 * dt)); if (mounted) hyaw = face;
+      knight?.gait(mounted ? 0 : pace); horse?.gait(mounted ? pace : 0);
+      if (knight) { knight.mesh.position.set(px, mounted ? SADDLE : 0, pz); knight.mesh.rotation.y = face; }
+      if (horse) { horse.mesh.position.set(hx, 0, hz); horse.mesh.rotation.y = hyaw; }
       camera.position.lerp(new THREE.Vector3(px, zone === 'tavern' ? 4.8 : 5.4, pz + (zone === 'tavern' ? 7.5 : mounted ? 11.5 : 8.5)), 0.12);
       camera.lookAt(px, 1.3, pz);
       for (const m of mixers) m.update(dt);
+      if (mounted && knight) sit(knight, face);
+      wrap.dataset.gait = [knight?.playing(), horse?.playing()].join(' ');
       wrap.dataset.at = [zone, px.toFixed(1), pz.toFixed(1), mounted ? 'mounted' : 'foot'].join(' ');
       renderer.render(scene, camera);
     };
