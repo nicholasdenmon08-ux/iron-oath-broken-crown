@@ -3,20 +3,26 @@ import {sheet, consequence} from './ui-kit.js';
 
 const plural = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
 let open = null; // one request on screen at a time
+let asking = null; // the sheet that says you have asked someone
 
 // Buttons for the journey sheet: one for each player standing here who could come.
 export function askButtons(people, {destination, name, api, box}) {
   return people.slice(0, 4).map(p => ({label: 'Ask ' + p.name + ' to come', run: async () => {
     try { await api('/player-party', {action: 'ask', other: p.id, destination}); }
     catch (e) { box.setBody(consequence({why: e.message})); return; }
+    asking = {box, name: p.name};
     box.setBody(consequence({notes: ['You asked ' + p.name + ' to travel with you to ' + name + '. You both set out as soon as they agree. The request lapses at the next dawn.']}));
-    box.setActions([{label: 'Take it back', run: async () => { await api('/player-party', {action: 'withdraw'}).catch(() => {}); box.close(); }}, {label: 'Close', close: true}]);
+    box.setActions([{label: 'Take it back', run: async () => { asking = null; await api('/player-party', {action: 'withdraw'}).catch(() => {}); box.close(); }}, {label: 'Close', close: true}]);
   }}));
 }
 
 // Called when the server says something changed, and after each page refresh.
 export async function checkParty({api, refresh, view = null}) {
   const v = view ?? await api('/player-party'), i = v.invite;
+  if (asking && !v.asked) { // answered: close it if you are on your way, or say that they are not coming
+    const {box, name} = asking; asking = null;
+    if (v.with) box.close(); else if (box.root.isConnected) { box.setBody(consequence({notes: [name + ' is not coming this time. You have not set out.']})); box.setActions([{label: 'Close', close: true}]); }
+  }
   if (!i) { if (open) { open.box.close(); open = null; } if (!view && v.with) { document.dispatchEvent(new CustomEvent('io:set-out')); await refresh?.(); } return v; }
   const key = i.from + '|' + i.to; if (open?.key === key) return v; open?.box.close();
   const answer = async (accept, garrison) => {
