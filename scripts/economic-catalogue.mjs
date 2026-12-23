@@ -25,6 +25,7 @@ import {COMMERCE, freightCost, storageFee} from '../commerce.js';
 import {CAPACITY, TERMS} from '../employment.js';
 import {FEES as LIBRARY_FEES} from '../library.js';
 import {DAY_MS} from '../world-clock.js';
+import {LODGING} from '../lodging.js';
 import {ARCHETYPES, ARCHETYPE_LABELS} from '../economic-archetypes.js';
 
 const args = process.argv.slice(2), opt = (f, d) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : d; };
@@ -109,6 +110,7 @@ for (const [type, h] of Object.entries(healers)) add({id: 'service:healer:' + ty
 for (const [type, s] of Object.entries(species)) add({id: 'item:companion:' + type, category: 'item', name: type, price: s.cost, recurring: {lifeYears: s.life}, source: 'household.js'});
 const gatherings = literalTable('hospitality.js', 'types');
 for (const [kind, [gold, food, trust]] of Object.entries(gatherings)) add({id: 'service:hospitality:' + kind, category: 'service', name: kind, price: gold, unit: 'plus 2 gold and 2 food a guest', materials: {food}, benefit: {trust}, reward: kind === 'tournament' ? {prize: 20, from: 'region treasury'} : null, source: 'hospitality.js'});
+for (const [kind, l] of Object.entries(LODGING)) add({id: 'service:lodging:' + kind, category: 'service', name: l.label, price: l.price, unit: 'a night for each sleeper', materials: {food: l.food ?? 0}, benefit: {health: l.health}, payee: kind === 'castle' ? 'the host (0 for a welcome guest)' : 'region', source: 'lodging.js'});
 for (const [k, v] of Object.entries(LIBRARY_FEES)) add({id: 'service:library:' + k, category: 'service', name: 'Grand Library ' + k, price: v, source: 'library.js FEES'});
 
 // Rewards.

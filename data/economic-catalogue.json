@@ -114,9 +114,9 @@
   }
  },
  "counts": {
-  "entries": 125,
-  "siteGroups": 85,
-  "sites": 262
+  "entries": 132,
+  "siteGroups": 86,
+  "sites": 265
  },
  "entries": [
   {
@@ -5385,6 +5385,202 @@
    }
   },
   {
+   "id": "service:lodging:home",
+   "category": "service",
+   "name": "Your own hall",
+   "price": 0,
+   "unit": "a night for each sleeper",
+   "materials": {
+    "food": 0
+   },
+   "benefit": {
+    "health": 8
+   },
+   "payee": "region",
+   "source": "lodging.js",
+   "acquisition": null
+  },
+  {
+   "id": "service:lodging:castle",
+   "category": "service",
+   "name": "Guest chamber",
+   "price": 10,
+   "unit": "a night for each sleeper",
+   "materials": {
+    "food": 0
+   },
+   "benefit": {
+    "health": 8
+   },
+   "payee": "the host (0 for a welcome guest)",
+   "source": "lodging.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 10,
+     "savingDays": 42,
+     "realHoursAtSaving": 42
+    },
+    "professional": {
+     "grossIncomeDays": 7,
+     "savingDays": 127,
+     "realHoursAtSaving": 127
+    },
+    "merchant": {
+     "grossIncomeDays": 7,
+     "savingDays": 250,
+     "realHoursAtSaving": 250
+    },
+    "noble": {
+     "grossIncomeDays": 9,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:lodging:inn",
+   "category": "service",
+   "name": "Room at the inn",
+   "price": 5,
+   "unit": "a night for each sleeper",
+   "materials": {
+    "food": 0
+   },
+   "benefit": {
+    "health": 5
+   },
+   "payee": "region",
+   "source": "lodging.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 5,
+     "savingDays": 21,
+     "realHoursAtSaving": 21
+    },
+    "professional": {
+     "grossIncomeDays": 4,
+     "savingDays": 64,
+     "realHoursAtSaving": 64
+    },
+    "merchant": {
+     "grossIncomeDays": 4,
+     "savingDays": 125,
+     "realHoursAtSaving": 125
+    },
+    "noble": {
+     "grossIncomeDays": 5,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:lodging:monastery",
+   "category": "service",
+   "name": "Monastery guest house",
+   "price": 3,
+   "unit": "a night for each sleeper",
+   "materials": {
+    "food": 0
+   },
+   "benefit": {
+    "health": 6
+   },
+   "payee": "region",
+   "source": "lodging.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 3,
+     "savingDays": 13,
+     "realHoursAtSaving": 13
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 38,
+     "realHoursAtSaving": 38
+    },
+    "merchant": {
+     "grossIncomeDays": 2,
+     "savingDays": 75,
+     "realHoursAtSaving": 75
+    },
+    "noble": {
+     "grossIncomeDays": 3,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "service:lodging:church",
+   "category": "service",
+   "name": "Pallet in the church",
+   "price": 0,
+   "unit": "a night for each sleeper",
+   "materials": {
+    "food": 0
+   },
+   "benefit": {
+    "health": 3
+   },
+   "payee": "region",
+   "source": "lodging.js",
+   "acquisition": null
+  },
+  {
+   "id": "service:lodging:house",
+   "category": "service",
+   "name": "Members’ house",
+   "price": 0,
+   "unit": "a night for each sleeper",
+   "materials": {
+    "food": 0
+   },
+   "benefit": {
+    "health": 5
+   },
+   "payee": "region",
+   "source": "lodging.js",
+   "acquisition": null
+  },
+  {
+   "id": "service:lodging:camp",
+   "category": "service",
+   "name": "Camp",
+   "price": 0,
+   "unit": "a night for each sleeper",
+   "materials": {
+    "food": 1
+   },
+   "benefit": {
+    "health": 2
+   },
+   "payee": "region",
+   "source": "lodging.js",
+   "acquisition": null
+  },
+  {
    "id": "service:library:tutor",
    "category": "service",
    "name": "Grand Library tutor",
@@ -7005,6 +7201,31 @@
    ]
   },
   {
+   "id": "site:lodging.js|module",
+   "category": "table",
+   "description": "Nightly lodging prices (see \"service:lodging:*\"): inn and monastery to the region, a castle to its host; provisional",
+   "literals": [
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "10",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "price",
+     "amount": "3",
+     "count": 1
+    }
+   ]
+  },
+  {
    "id": "site:npc-schedule.js|townSchedules",
    "category": "threshold",
    "description": "NPCs visit the tavern with 2–3 gold (schedule only; no gold moves)",
@@ -7729,6 +7950,9 @@
   "living-complete.js|threshold|completeTick||250",
   "living.js|threshold|livingTick||35",
   "living.js|threshold|livingTick||5",
+  "lodging.js|named|module|price|10",
+  "lodging.js|named|module|price|3",
+  "lodging.js|named|module|price|5",
   "npc-schedule.js|threshold|townSchedules||2",
   "npc-schedule.js|threshold|townSchedules||3",
   "politics.js|credit|politicalAction:respond||20",
