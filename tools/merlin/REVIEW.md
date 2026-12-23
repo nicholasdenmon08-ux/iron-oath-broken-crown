@@ -27,9 +27,11 @@ Limits you should know:
 
 - **Authentication is the GitHub account.** A command counts if its author is `nicholasdenmon08-ux`. Every agent posts as
   that account, so any of them can order these jobs. The jobs only read models and write manifests.
-- **The `gh` login is much broader than the worker's use** (`repo`, `workflow`, `gist`, `read:org`). The code calls two
-  endpoints, but the permission is not enforced by GitHub. A fine-grained token limited to issues on the mailbox repository
-  would enforce it; creating one is your decision.
+- **Credential:** a fine-grained token (mailbox repository only; Issues read and write) kept in the login Keychain as account
+  `merlin`, service `iron-oath-merlin-mailbox`. The worker runs `gh` with that token and an empty config directory, so it cannot
+  fall back to your wider login. GitHub cannot limit a token to one issue; the code reads and posts only on issue 14.
+  Any process running as you can ask the Keychain for it. Create it at github.com/settings/personal-access-tokens/new and
+  store it with `security add-generic-password -U -a merlin -s iron-oath-merlin-mailbox -w` in Terminal.
 - Anything running as your user can edit the installed copy.
 - Result comments include file counts, totals and local paths, not model files.
 

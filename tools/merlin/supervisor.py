@@ -13,12 +13,28 @@ TYPES = ('inventory', 'inspect', 'classify', 'manifest', 'health')
 SERVICES = {'com.merlin.mcp': ('port', 8767), 'com.merlin.media': ('port', 8766), 'com.merlin.tunnel': ('process', 'tunnel-client run --profile-dir')}
 
 
+KEYCHAIN = ('merlin', 'iron-oath-merlin-mailbox')
+
+
+def keychain_token():
+    r = subprocess.run(['/usr/bin/security', 'find-generic-password', '-a', KEYCHAIN[0], '-s', KEYCHAIN[1], '-w'], capture_output=True, text=True, timeout=60)
+    return r.stdout.strip() if r.returncode == 0 else ''
+
+
+def own_environment(token, config):
+    """gh sees only the mailbox token: an empty config directory means it can never fall back to the owner's wider login."""
+    if not token.startswith('github_pat_'):
+        raise ValueError('a fine-grained token limited to the mailbox repository is required')
+    env = {k: v for k, v in os.environ.items() if k not in ('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GH_HOST')}
+    return {**env, 'GH_TOKEN': token, 'GH_CONFIG_DIR': str(config), 'GH_PROMPT_DISABLED': '1'}
+
+
 class GitHub:
-    def __init__(self, gh):
-        self.gh = gh
+    def __init__(self, gh, env=None):
+        self.gh, self.env = gh, env
 
     def run(self, *args):
-        return subprocess.run([self.gh, *args], check=True, capture_output=True, text=True, timeout=120).stdout
+        return subprocess.run([self.gh, *args], check=True, capture_output=True, text=True, timeout=120, env=self.env).stdout
 
     def comments(self, since):
         pages = json.loads(self.run('api', f'repos/{REPO}/issues/{ISSUE}/comments?per_page=100&since={since}', '--paginate', '--slurp'))
@@ -186,7 +202,17 @@ def main():
                'icloud': home / 'Library/Mobile Documents/com~apple~CloudDocs/Iron Oath/Merlin-Manifests'}
     if a.isolated:
         backups = {'local': a.state / 'backup'}
-    w = Worker(a.state, a.root, GitHub(a.gh), backups, services=SERVICES if a.recover_services and not a.isolated else None, allow=allow)
+    env = None
+    if not a.isolated:
+        config = a.state / 'gh'
+        config.mkdir(mode=0o700, exist_ok=True)
+        try:
+            env = own_environment(keychain_token(), config)
+        except ValueError as e:
+            print('not starting:', e, flush=True)
+            time.sleep(300)  # launchd tries again; no mailbox is read without the restricted token
+            sys.exit(78)
+    w = Worker(a.state, a.root, GitHub(a.gh, env), backups, services=SERVICES if a.recover_services and not a.isolated else None, allow=allow)
     if w.queue.get('installed') is None:
         w.queue.put('installed', iso(time.time()))
     print('recovered', w.queue.recover(AGENT), flush=True)  # the lock proves no other worker owns a running job

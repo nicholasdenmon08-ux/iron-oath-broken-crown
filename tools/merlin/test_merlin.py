@@ -87,6 +87,16 @@ class Assets(Base):
         self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file()})
 
 
+class Credential(unittest.TestCase):
+    def test_only_a_fine_grained_token_and_never_the_owners_login(self):
+        for bad in ('', 'gho_abc', 'ghp_abc'):
+            with self.assertRaises(ValueError):
+                supervisor.own_environment(bad, '/tmp/none')
+        env = supervisor.own_environment('github_pat_x', '/tmp/none')
+        self.assertEqual((env['GH_TOKEN'], env['GH_CONFIG_DIR']), ('github_pat_x', '/tmp/none'))
+        self.assertNotIn('GITHUB_TOKEN', env)
+
+
 class Queueing(Base):
     def test_one_message_one_job_one_of_each_acknowledgment(self):
         w = self.worker()
