@@ -193,6 +193,9 @@ async function createInstance(host, ctx) {
     renderReturn(); // P0 (lane 57): the way out never depends on the canvas
     const sig = JSON.stringify([mode(), inside?.id, view.life?.phase, (insideView?.occupants ?? []).map(o => o.id), view.people.map(p => p.schedule?.building), view.day, view.viewer, view.people.map(p => p.id + p.present), ex.encounter?.contact, ex.bout?.status, ex.bout?.round, ex.journey?.due, (ex.contacts ?? []).map(c => c.id), view.region.weather, view.region.season]);
     const changed = sig !== lastSig; lastSig = sig;
+    // The cards can change while the street does not (an invitation, a new servant): then only the page above the scene is redrawn.
+    const cards = JSON.stringify([ex.lodging, ex.retinue, view.castle, view.stewardship]), cardsChanged = cards !== lastCards; lastCards = cards;
+    if (!changed && game && cardsChanged) renderHead();
     if (!changed && game) return; // nothing visible changed: keep the camera where the player left it
     renderHead(); renderList();
     if (!view.viewer.present && !venue && (!selected || !document.contains(panel.firstChild))) renderPublic();
@@ -213,7 +216,7 @@ async function createInstance(host, ctx) {
   let knightPd = null, knightProbed = false;
   const KNIGHT_LOOK = {worn: {torso: {part: 'plates', mat: 'steel'}, head: {part: 'greathelm', mat: 'steel'}}, body: {}, identity: {}};
   const knightStrip = (arms, {res = 1.5} = {}) => knightPd?.K2D?.ok ? knightPd.bakeTownStrip({...KNIGHT_LOOK, heraldry: arms}, {res}) : null;
-  let lastSig = null, myLook = null, libUi = null, returnTo = null; // returnTo: the building or venue just stepped out of (lane 34d)
+  let lastCards = null, lastSig = null, myLook = null, libUi = null, returnTo = null; // returnTo: the building or venue just stepped out of (lane 34d)
   // Appearance of the people inside (GET /appearance?id=, the character-rendering contract), kept for the visit.
   const looks = new Map();
   async function lookUp(ids) {
@@ -485,12 +488,12 @@ async function createInstance(host, ctx) {
     for (const s of list) { const R = s.report; box.append(el('h4', {textContent: s.name + (R ? ': ' + R.state : '')}));
       if (!R) { box.append(el('p', {className: 'ioNote', textContent: 'No report has reached you yet. Go there, or appoint a steward to write to you.'})); continue; }
       if (!s.live) box.append(el('p', {className: 'ioNote', textContent: 'As last reported on day ' + R.day + '.'}));
-      const dl = el('dl', {className: 'ioBriefGrid'}), row = (k, v) => v && dl.append(el('dt', {textContent: k}), el('dd', {textContent: v})), p = R.people, W = R.workforce;
+      const dl = el('dl', {className: 'ioBriefGrid'}), row = (k, v) => v && dl.append(el('div', {}, el('dt', {textContent: k}), el('dd', {textContent: v}))), p = R.people, W = R.workforce;
       row('People', n(p.counted) + ' in ' + n(p.households) + ' households: ' + n(p.children) + ' children, ' + n(p.adults) + ' adults, ' + n(p.elders) + ' old');
       if (R.month) row('Last month', plural(R.month.births, 'birth', 'births') + ', ' + plural(R.month.deaths, 'death', 'deaths') + ', ' + n(R.month.arrived) + ' came, ' + n(R.month.left) + ' left' + (R.month.fallen ? ', ' + n(R.month.fallen) + ' fell in war' : ''));
       if (R.year?.change != null) row('Past year', sign(R.year.change) + ' people');
       if (W) { row('At work', n(W.ordinary) + ' in fields, woods and workshops, ' + n(W.builders) + ' building' + (R.disturbed ? '. War or revolt keeps many from it' : ''));
-        row('Under arms', n(W.soldiers) + '. ' + n(W.recruitable) + ' more could be raised; each 100 taken costs about ' + n(R.recruitCost) + ' food a day'); }
+        row('Under arms', (W.soldiers ? n(W.soldiers) : 'Nobody') + '. ' + n(W.recruitable) + ' more could be raised; each 100 taken costs about ' + n(R.recruitCost) + ' food a day'); }
       row('Food', n(R.food.days) + ' days in store' + (R.output ? '. Harvest ' + n(R.output.food) + ' a day, eaten ' + n(R.output.eaten) : '') + (R.food.secure ? '' : '. Not secure'));
       if (R.housing) row('Homes', 'Room for ' + n(R.housing.room) + (R.housing.free >= 0 ? ', ' + n(R.housing.free) + ' free' : ', ' + n(-R.housing.free) + ' too few'));
       if (R.works) row('Building', plural(R.works.homes, 'place', 'places') + ' in new homes last month; roads ' + R.works.roads + ' (' + n(R.infrastructure) + ' of 100)' + (R.works.why ? '. Held back by ' + R.works.why : ''));
@@ -511,12 +514,13 @@ async function createInstance(host, ctx) {
     if (castleWord?.place === C.place) { const q = el('div', {className: 'ioCastleWord', role: 'status'}, el('strong', {textContent: castleWord.speaker.name + ', ' + castleWord.speaker.role.toLowerCase()})); for (const t of castleWord.lines) q.append(el('p', {textContent: '\u201c' + t + '\u201d'})); box.append(q); }
     for (const p of C.household) { const row = el('div', {className: 'ioTripOffer'}); box.append(row);
       row.append(el('strong', {textContent: p.title + ': ' + p.name}), el('p', {className: 'ioNote', textContent: (p.arrives ? 'On the way, expected about day ' + p.arrives : p.present ? 'Here now' : 'Away from the castle') + '. In post since day ' + p.since + '.' + (p.kin.length ? ' Family of ' + p.kin.map(k => k.name).join(' and ') + '.' : '') + (p.wage ? ' ' + p.wage + ' gold a week, loyalty ' + p.loyalty + '.' : '')}));
-      if (C.canSpeak && p.present) actionButton(row, 'Speak with ' + p.name, async () => { const r = await api('/castle', {place: C.place, action: 'speak', role: p.role}); castleWord = {place: C.place, ...(r?.result ?? r)}; });
+      if (C.canSpeak && p.present) actionButton(row, 'Speak with ' + p.name, async () => { const r = await api('/castle', {place: C.place, action: 'speak', role: p.role}); castleWord = {place: C.place, ...(r?.result ?? r)}; lastSig = null; });
       if (C.canManage) actionButton(row, 'Dismiss ' + p.name, send({action: 'dismiss', role: p.role})); }
     for (const v of C.vacant ?? []) { const row = el('div', {className: 'ioTripOffer'}); box.append(row); row.append(el('strong', {textContent: v.title + ': vacant (' + v.wage + ' gold a week)'}));
       if (!v.candidates.length) { row.append(el('p', {className: 'ioNote', textContent: 'Nobody in the kingdom is free to serve.'})); continue; }
       const w = el('label', {textContent: 'Choose: '}), s = el('select'); s.style.cssText = 'min-height:44px;max-width:100%'; for (const c of v.candidates) s.append(el('option', {value: c.id, textContent: c.name + (c.promotion ? ' (promotion)' : '')})); w.append(s); row.append(w);
       actionButton(row, 'Appoint ' + v.title.toLowerCase(), () => api('/castle', {place: C.place, action: 'appoint', role: v.role, person: s.value})); }
+    for (const b of box.querySelectorAll('button')) b.style.minHeight = '44px';
     if (C.history?.length) { const ul = el('ul'); for (const h of C.history) ul.append(el('li', {textContent: 'Day ' + h.day + ': ' + (h.name ?? 'Someone') + ', ' + (h.title ?? '').toLowerCase() + ', ' + h.event + '.'})); box.append(ul); }
     return box;
   }
@@ -534,10 +538,12 @@ async function createInstance(host, ctx) {
       body.replaceChildren();
       for (const x of r.away) {
         line(x.name + ': ' + (x.mission ? '"' + x.mission.title + '", ' : '') + x.status + '. Last seen at ' + (x.lastKnown.name ?? 'an unknown place') + ' on day ' + x.lastKnown.day + '. Meeting place: ' + (x.meet.name ?? 'unknown') + (x.order === 'wait' ? '' : ', about day ' + x.expected) + (x.overdue ? ' (overdue)' : '') + (x.commander ? '. Under ' + x.commander.name : '') + (x.share ? '. Brings you ' + x.share + '% of what they earn' : '') + '.', 'ioRetinueAway');
+        if (x.ransom) { line(x.name + ' is held captive. Their captor asks ' + x.ransom + ' gold.', 'ioWhy'); act('Pay ' + x.ransom + ' gold for ' + x.name, send('ransom', {officer: x.id})); }
         if (x.beside && x.order !== 'mission') act('Call ' + x.name + ' back to you', send('recall', {officer: x.id}));
       }
       for (const x of r.shared) { line('"' + x.title + '", led by ' + x.leaderName + ', with ' + x.participants.map(p => p.name).join(', ') + '. Ends about day ' + x.due + '.'); act('Call off "' + x.title + '"', send('call-off', {mission: x.mission})); }
       for (const x of r.reports.slice(0, 4)) if (x.event === 'reunited' || /ended|left|not return/.test(x.event)) line('Day ' + x.day + ': ' + (x.name ?? 'Someone') + (x.event === 'reunited' ? ' met you again at ' + x.placeName + (x.mission ? '. "' + x.title + '": ' + x.result + ', earned ' + x.earned + ' gold and gave you ' + x.paid : '') : ' \u2014 ' + x.event + (x.title ? ': "' + x.title + '", ' + x.result : '')) + '.', 'ioRetinueReport');
+      for (const p of r.people) if (p.record) line(p.name + (p.record.title ? ' (' + p.record.title.toLowerCase() + ')' : '') + ': ' + p.record.missions + (p.record.missions === 1 ? ' mission' : ' missions') + ' for you, ' + p.record.led + ' in command.' + (p.record.recent.length ? ' Day ' + p.record.recent[0].day + ': ' + p.record.recent[0].why + (p.record.recent[0].change > 0 ? ' (closer to you)' : p.record.recent[0].change < 0 ? ' (further from you)' : '') + '.' : ''), 'ioNote ioRecord');
       if (r.lordBusy) { line('You are on "' + r.lordBusy.title + '" until about day ' + r.lordBusy.due + '.'); return; }
       const m = r.missions.find(x => x.id === P.mission) ?? r.missions[0], chosen = r.people.filter(p => P.people.has(p.id) && !p.joinWhy).map(p => p.id).slice(0, 4);
       if (m) {

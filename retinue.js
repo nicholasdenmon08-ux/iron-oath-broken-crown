@@ -9,12 +9,14 @@ import {branch} from './world.js';
 import {joinBlock, dutyBlock, officersOf, recordedTown, travelsWith, settleHome} from './travel-party.js';
 import {transferGold} from './integration.js';
 import {hiddenHeirs} from './heir-privacy.js';
-import {adjustTrust, isAutonomousNpc, isMinor} from './society-common.js';
+import {isAutonomousNpc, isMinor} from './society-common.js';
 import {apprenticeships} from './apprenticeship.js';
 import {socialTrust} from './social-memory.js';
 import {displayName, figureHint} from './npc-identity.js';
 import {presentAt} from './settlement-view.js';
 import {draw} from './variation.js';
+import {missionOutcome, promiseBroken, waiting, rescued, mentoringTick, bondView} from './companion-bonds.js';
+import {restore} from './army.js';
 
 // Provisional balance, for Nicholas and Sid to confirm. The lord's share may only be set within the approved 5-10%.
 export const SHARE = Object.freeze({min: 5, max: 10, initial: 5});
@@ -199,7 +201,17 @@ function begin(w, id, b, secret) {
 }
 function callOff(w, id, b) {
   const s = w.retinue?.shared?.[b.mission]; need(s?.lord === id && w.missions[b.mission]?.status === 'active', 'No shared mission to call off');
-  abandon(w, b.mission, s.leader); return {message: 'You call the mission off.'};
+  const m = w.missions[b.mission], asked = [s.leader, ...(m.assignment.party ?? [])].filter(x => x !== id);
+  abandon(w, b.mission, s.leader); for (const x of asked) promiseBroken(w, id, x, m.title); return {message: 'You call the mission off.'};
+}
+
+// A captor's demand reaches the lord after three days. Paying it frees their officer, who rides home to the meeting place.
+export const DEMAND_DAYS = 3;
+const demand = (w, id, x) => { const c = w.warLedger?.captives?.[x]; return w.retinue?.away?.[x]?.lord === id && c && !c.political && Number.isSafeInteger(c.ransom) && c.ransom > 0 && w.actors[c.captor]?.alive && w.day - (c.day ?? w.day) >= DEMAND_DAYS ? c : null; };
+function ransom(w, id, b) {
+  const x = b.officer, c = typeof x === 'string' ? demand(w, id, x) : null; need(c, 'Nobody has asked you for a ransom for them'); need(c.captor !== id && (w.actors[id].gold ?? 0) >= c.ransom, 'The ransom is ' + c.ransom + ' gold');
+  transferGold(w, 'actor:' + id, 'actor:' + c.captor, c.ransom, 'ransom of ' + x); if (c.units) restore(w.actors[x], c.units); delete w.warLedger.captives[x];
+  rescued(w, id, x); report(w, id, x, 'ransomed', {paid: c.ransom}); return {message: 'You pay ' + c.ransom + ' gold. ' + nameOf(w, x) + ' is free and will look for you at ' + placeName(w, w.retinue.away[x].meet) + '.'};
 }
 
 export function retinueAction(w, id, b, secret) {
@@ -211,6 +223,7 @@ export function retinueAction(w, id, b, secret) {
     case 'invite': return invite(w, id, b, secret);
     case 'begin': return begin(w, id, b, secret);
     case 'call-off': return callOff(w, id, b);
+    case 'ransom': return ransom(w, id, b);
     default: throw Error('Unknown retinue order');
   }
 }
@@ -220,11 +233,12 @@ function reunite(w, x, rec) {
   const lord = rec.lord, town = recordedTown(w, x); delete w.retinue.away[x]; // first: the share can be paid only once
   let paid = 0, owed = 0;
   if (rec.order === 'mission') { owed = Math.floor((rec.earned ?? 0) * rec.rate / 100); paid = Math.min(owed, w.actors[x].gold ?? 0); if (paid > 0) transferGold(w, 'actor:' + x, 'actor:' + lord, paid, 'retinue share of ' + rec.mission); }
+  if (rec.order === 'mission') missionOutcome(w, lord, x, w.missions[rec.mission], rec.result, {led: true}); // the account is settled face to face
   settleHome(w, x, town);
   report(w, lord, x, 'reunited', {place: town, ...(rec.order === 'mission' ? {mission: rec.mission, title: rec.title, result: rec.result, earned: rec.earned ?? 0, rate: rec.rate, owed, paid} : {})});
 }
 export function retinueTick(w, secret) {
-  const s = w.retinue; if (!s) return;
+  const s = w.retinue; if (!s) return; mentoringTick(w);
   for (const [mid, sh] of Object.entries(s.shared)) {
     const m = w.missions[mid], a = w.actors[sh.leader];
     if (m?.status === 'active') {
@@ -232,8 +246,7 @@ export function retinueTick(w, secret) {
       else if (m.assignment.branch?.pending && isAutonomousNpc(a)) branch(w, mid, a.id, (a.personality?.compassion ?? 50) >= 60 && a.food >= 5 ? 'aid' : a.ambition === 'military_glory' ? 'press' : 'caution'); // the leader's own decision
     }
     if (m?.status === 'active') continue;
-    delete s.shared[mid];
-    if (m?.status === 'success' && sh.leader !== sh.lord && a?.alive) adjustTrust(w, sh.leader, sh.lord, 2);
+    delete s.shared[mid]; for (const x of [sh.leader, ...(m?.assignment?.party ?? [])]) if (x !== sh.lord && w.actors[x]?.alive && !w.warLedger?.captives?.[x]) missionOutcome(w, sh.lord, x, m, m?.status, {led: x === sh.leader});
     report(w, sh.lord, sh.leader, 'shared mission ended', {mission: mid, title: m?.title ?? null, result: m?.status ?? 'unknown', shares: m?.outcome?.shares ?? {}});
   }
   for (const [x, rec] of Object.entries(s.away)) {
@@ -252,6 +265,7 @@ export function retinueTick(w, secret) {
     if (away) rec.parted = true;
     if (here && here === there && (rec.order === 'mission' || rec.parted && !missionOf(w, rec.lord))) { reunite(w, x, rec); continue; }
     if (rec.phase !== 'waiting') { rec.phase = 'waiting'; rec.waitingSince = w.day; }
+    if (here === rec.meet && here !== there) waiting(w, rec.lord, x, rec, !!j || !!w.travel?.[rec.lord] || !!missionOf(w, rec.lord) || !!w.warLedger?.captives?.[rec.lord]);
     if (rec.order !== 'mission') continue; // the others keep to the place they were given
     const heading = j ? localTown(w, j.destination) : there; // word left for them at the meeting place
     if (heading && heading !== here && w.day - rec.waitingSince >= rec.patience) { rec.meet = heading; rec.patience = 0; if (ride(w, x, rec, heading)) rec.phase = 'returning'; }
@@ -267,7 +281,7 @@ export function retinueView(w, id) {
   const missions = Object.values(w.missions ?? {}).filter(m => open(w, id, m) && (!m.targetId || m.targetId === id)).sort((a, b) => b.reward.gold - a.reward.gold || (a.id < b.id ? -1 : 1)).slice(0, 12);
   return {
     share: {percent: share, ...SHARE}, town, lordBusy: busy ? {id: busy.id, title: busy.title, due: busy.assignment.due} : null,
-    people: folk.map(x => ({id: x, name: nameOf(w, x), bond: bond(w, id, x), mayLead: bond(w, id, x) !== 'officer', dispatchWhy: dispatchBlock(w, id, x), joinWhy: memberBlock(w, id, x)})),
+    people: folk.map(x => ({id: x, name: nameOf(w, x), bond: bond(w, id, x), record: bondView(w, id, x), mayLead: bond(w, id, x) !== 'officer', dispatchWhy: dispatchBlock(w, id, x), joinWhy: memberBlock(w, id, x)})),
     missions: missions.map(m => ({id: m.id, title: m.title, objective: m.objective, region: m.regionId, regionName: w.regions[m.regionId]?.name, days: m.duration, expires: m.expires, difficulty: m.difficulty, cost: {gold: m.cost.gold, food: m.cost.food}, reward: {gold: m.reward.gold, experience: m.reward.experience},
       remittance: Math.floor(m.reward.gold * share / 100), approaches: m.approaches, needsTroops: !approachFor(m), eligibleLord: eligible(w, m, w.actors[id]), dispatch: m.targetId ? [] : officers.map(x => ({id: x, why: dispatchBlock(w, id, x, m)}))})),
     asked: s?.asked?.[id]?.day === w.day && w.missions[s.asked[id].mission]?.status === 'available' ? s.asked[id] : null,
@@ -281,7 +295,7 @@ export function awayView(w, id) {
   const town = journey(w, id) ? null : recordedTown(w, id);
   return mine(w, id).map(([x, r]) => {
     const near = !!town && !journey(w, x) && !w.warLedger?.captives?.[x] && recordedTown(w, x) === town, overdue = r.expected < w.day;
-    return {id: x, name: nameOf(w, x), figure: figureHint(w.actors[x]), order: r.order, mission: r.mission ? {id: r.mission, title: r.title} : null, commander: r.commander ? {id: r.commander, name: nameOf(w, r.commander)} : null,
+    return {id: x, name: nameOf(w, x), ransom: demand(w, id, x)?.ransom ?? null, figure: figureHint(w.actors[x]), order: r.order, mission: r.mission ? {id: r.mission, title: r.title} : null, commander: r.commander ? {id: r.commander, name: nameOf(w, r.commander)} : null,
       status: near ? 'here' : r.order === 'mission' ? 'on their mission or returning' : r.order === 'wait' ? 'waiting' : overdue || r.expected === w.day ? 'due at the meeting place' : 'riding to the meeting place',
       beside: near, meet: {id: r.meet, name: placeName(w, r.meet)}, expected: r.promised ?? r.expected, overdue: r.order === 'mission' && (r.promised ?? r.expected) < w.day, lastKnown: {...r.seen, name: placeName(w, r.seen.place)}, share: r.rate ?? null};
   });
