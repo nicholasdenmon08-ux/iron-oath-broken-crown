@@ -432,13 +432,34 @@ Castle staffing, 288 castles, 8 days (measured while other jobs ran, so times ar
 | 5,000 | 174 | 692 | 1,728 | 277 ms | 17.2 MB |
 | 10,000 | 263 | 1,048 | 2,618 | 1,819 ms | 30.4 MB |
 
+## Circulation (CLIVE-CONTINUATION-131)
+
+- **Buyers pay sellers** (`market-funds.js`). When a merchant or craftsman sells to a kingdom, the people pay first, from up to a
+  quarter of their common purse, and the treasury pays the rest. It never spends the last quarter of its goal on goods: a poor
+  kingdom refuses dear cargo instead of emptying itself.
+- **Institutions spend what they pile up** (`institutionUpkeep`). Weekly, a house led by an autonomous character spends a thirteenth
+  of what it holds above 200 gold: half as stipends to members serving there, half to the people for servants, repairs and supplies.
+  Houses led by players, and the Grand Library, spend only by their leader's decision.
+- **Fiefs do the same above 500 gold**, unless a player is among their lords.
+
+600 named people, same seed, gold 234,920 throughout, audit clean:
+
+| | before (119) | after (131) |
+|---|---|---|
+| treasuries after year 1 | 3,089-4,487 | 3,447-4,748 |
+| treasuries after year 2 | 472-3,594 | 2,052-4,716 |
+| treasuries after year 3 | 359-2,604 | 2,254-4,854 |
+| gold in institutions after year 3 | about 47,000 | 6,979 |
+| gold in fiefs after year 3 | about 12,800 | 1,502 |
+
+Ten years without this change (119 code) ended at 368-1,569 gold a treasury, against 4-439 on the code before 119. The 131 code has
+been run for three years, not ten.
+
 ## Remaining structural defects
 
-1. **Treasuries are sound for a year, not for good.** From year two the iron-poor kingdoms fall below 1,000 again.
-2. **The treasury is the buyer of last resort for every merchant.** It pays scarcity prices (up to 19 gold a unit) for goods the
-   people then use without paying it.
-3. **Gold pools in institutions**: about 20,000 after year one, 47,000 after year three, and little returns to circulation.
-4. **About a third of revenue is a weekly gift** ("build reputation"), so even a tax of 0 only lowers treasuries slowly, and a crown
+1. **Daily use of food, timber and iron by the people is still unpaid.** Only sales by merchants and craftsmen are.
+2. **About a third of revenue is a weekly gift** ("build reputation"), so even a tax of 0 only lowers treasuries slowly, and a crown
    levy of 15% did not visibly lower them within 180 days with named people. Its cost shows in food and, over decades, in people.
-5. **People with under 200 gold pay no daily tax** at 5%, because the tax is rounded down.
-6. Ore does not grow with population: by year 100 the six kingdoms hold almost no iron.
+3. **People with under 200 gold pay no daily tax** at 5%, because the tax is rounded down.
+4. Ore does not grow with population: by year 100 the six kingdoms hold almost no iron.
+5. Crowns and other authorities hold about 51,000 gold after three years and spend little of it.

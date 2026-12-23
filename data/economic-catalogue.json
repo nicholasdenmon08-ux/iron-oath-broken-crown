@@ -115,8 +115,8 @@
  },
  "counts": {
   "entries": 136,
-  "siteGroups": 87,
-  "sites": 267
+  "siteGroups": 88,
+  "sites": 268
  },
  "entries": [
   {
@@ -6921,6 +6921,19 @@
    ]
   },
   {
+   "id": "site:institutions.js|rewardCrisis",
+   "category": "recurring",
+   "description": "House stipend (HOUSE): up to 3 gold a week from an NPC-led institution to each serving member, only from funds above its reserve",
+   "literals": [
+    {
+     "kind": "named",
+     "label": "stipend",
+     "amount": "3",
+     "count": 1
+    }
+   ]
+  },
+  {
    "id": "site:integration.js|integrationTick",
    "category": "threshold",
    "description": "NPC goal \"survival\" below 50 gold",
@@ -8048,6 +8061,7 @@
   "institutions.js|debit|institutionAction:recoverManuscript||10",
   "institutions.js|debit|institutionAction:train||5",
   "institutions.js|debit|institutionAction||100",
+  "institutions.js|named|rewardCrisis|stipend|3",
   "institutions.js|threshold|archiveCampaignTick||102",
   "institutions.js|threshold|institutionAction:archiveTurn||2",
   "institutions.js|threshold|institutionAction:dispatchDefense||10",

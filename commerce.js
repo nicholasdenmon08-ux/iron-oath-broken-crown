@@ -29,6 +29,7 @@ import {marketQuote, marketPrice, MARKET_TARGETS, DEFAULT_MARKET_TARGET} from '.
 import {planRoute, seatOf} from './travel-network.js';
 import {draw} from './variation.js';
 import {transferGold} from './integration.js';
+import {canPay,payMerchant} from './market-funds.js';
 
 export const COMMERCE = {
   BRANCH_FEE: 100,          // charter fee for a branch, paid to the branch region's treasury
@@ -161,7 +162,7 @@ export function commerceAction(w, a, e, b, check) {
       // The price is the average the market would pay for the whole volume delivered now, so a contract cannot be
       // used to sell into a shortage at the shortage price after the shortage has gone.
       const price = Math.floor(marketQuote(r, good, volume, false) / volume);
-      check(price >= 1 && r.treasury >= price * q, 'that market cannot pay');
+      check(price >= 1 && canPay(r, price * q), 'that market cannot pay');
       const key = 'contract-' + ++s.serial;
       return s.contracts[key] = {id: key, business: e.id, region: r.id, good, quantity: q, price, weeks, delivered: 0, missed: 0, signed: w.day, next: w.day + 7, status: 'active'};
     }
@@ -172,8 +173,8 @@ export function commerceAction(w, a, e, b, check) {
 // --- Weekly and daily settlement -----------------------------------------------------------------------------------
 function sellStored(w, e, c, r) {
   const revenue = marketQuote(r, c.good, c.count, false), toll = marketToll(r, revenue);
-  if (r.treasury < revenue - toll) return false;
-  ledger(w, 'region:' + r.id, 'actor:' + e.owner, revenue - toll, 'factor sale');
+  if (!canPay(r, revenue - toll)) return false;
+  payMerchant(w, r, e.owner, revenue - toll, 'factor sale');
   r.market[c.good] = (r.market[c.good] ?? 0) + c.count;
   c.status = 'sold'; c.closed = w.day; c.destination = r.id; c.toll = toll; c.profit = revenue - toll - c.cost - (c.freight ?? 0); e.profit = (e.profit ?? 0) + c.profit;
   return true;
@@ -232,7 +233,7 @@ export function businessTick(w, secret = 'commerce') {
     if (!e || e.status !== 'active' || !owner?.alive || !r || !hasLocation(e, r.id)) { k.status = 'ended'; continue; }
     k.next = w.day + 7;
     const value = k.price * k.quantity;
-    if (r.treasury < value) { k.status = 'suspended'; k.reason = 'the market could not pay'; continue; }
+    if (!canPay(r, value)) { k.status = 'suspended'; k.reason = 'the market could not pay'; continue; }
     const lots = Object.values(ent.cargo).filter(c => c.business === e.id && c.status === 'stored' && c.location === r.id && c.good === k.good && c.origin !== r.id).sort((x, y) => x.storedDay - y.storedDay || x.id.localeCompare(y.id));
     if (lots.reduce((n, c) => n + c.count, 0) < k.quantity) {
       k.missed++; k.penalties = (k.penalties ?? 0) + pay(w, owner, r, Math.ceil(value * COMMERCE.CONTRACT_PENALTY), 'contract penalty');
@@ -247,7 +248,7 @@ export function businessTick(w, secret = 'commerce') {
       if (!c.count) { c.status = 'delivered'; c.destination = r.id; c.closed = w.day; }
     }
     const toll = marketToll(r, value);
-    ledger(w, 'region:' + r.id, 'actor:' + owner.id, value - toll, 'supply contract delivery');
+    payMerchant(w, r, owner.id, value - toll, 'supply contract delivery');
     r.market[k.good] = (r.market[k.good] ?? 0) + k.quantity;
     e.profit = (e.profit ?? 0) + value - toll - cost;
     k.delivered++; k.revenue = (k.revenue ?? 0) + value - toll;

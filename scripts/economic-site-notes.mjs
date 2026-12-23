@@ -46,6 +46,7 @@ export const SITE_NOTES = {
   'institutions.js|institutionAction:archiveTurn': ['fee', 'Archive preservation: 2 gold to the region'],
   'institutions.js|institutionTick': ['threshold', 'NPC institution membership and founding thresholds (110, 350)'],
   'institutions.js|institutionCrisisTick': ['threshold', 'Crisis response requires 150 in the treasury'],
+  'institutions.js|rewardCrisis': ['recurring', 'House stipend (HOUSE): up to 3 gold a week from an NPC-led institution to each serving member, only from funds above its reserve'],
   'institutions.js|libraryTick': ['threshold', 'Library patronage threshold 120'],
   'institutions.js|archiveCampaignTick': ['threshold', 'Archive campaign threshold 102'],
   'integration.js|integrationTick': ['threshold', 'NPC goal "survival" below 50 gold'],
