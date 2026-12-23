@@ -1137,7 +1137,7 @@
     "saves made before trust-store.js: scores already built up from 0 in a.trust carry no starting point, so those pairs still read low until a later change on the shared scale; not migrated because old values cannot be told apart safely",
     "economy: after three years treasuries hold 2254-4854 and institutions 6979; not yet measured over ten years on this code"
   ],
-  "current": "2026-12-23 ~04:05: decisions 150 implemented; long-world retention completed. Verified at cf3dd7c: npm tests 1329, 1328 pass, 0 fail, 1 skip; ten-year run (seed ten-year-1, 600): gold conserved, 0 audit issues, 0 famine at year 10, missions 9205 (was 24199), save 43 MB (was 59), 365 ms/day. Browser journeys last run at 7646f77: realm 18/18 and robbers 4/4, desktop and phone. OPEN FINDING: no war starts in ten unattended years (crown purses drain to under 100 gold, 1500 needed to raise an army; no grievance becomes a lawful cause). Changing that is a balance decision awaiting Nicholas. Also open: factions and letters in diplomacy, enlisted castle guards. Before release: retention deletes old NPC records on an existing save (docs/retention.md). Model Sonnet 5.6. Not deployed, not pushed.",
+  "current": "2026-12-23 ~09:40: rulers given household income and war funds; wars now start unattended. Verified at b45d07a: npm tests 1334, 1333 pass, 0 fail, 1 skip; realm journey 18/18 and robbers 4/4 desktop and phone; eight-year runs (600, seeds ten-year-1 and war-seed-2) gold unchanged, 0 audit issues, 5 and 8 wars. Treasuries still trend down (above reserve). Next: diplomacy factions and letters, castle guards (docs/royal-finance.md).",
   "overnight": {
     "started": "2026-12-20T04:50Z",
     "mandate": "Age of Living Kingdoms overnight mandate (9 priorities)",
