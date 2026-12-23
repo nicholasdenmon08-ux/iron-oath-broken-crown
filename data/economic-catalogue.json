@@ -115,8 +115,8 @@
  },
  "counts": {
   "entries": 136,
-  "siteGroups": 91,
-  "sites": 272
+  "siteGroups": 92,
+  "sites": 274
  },
  "entries": [
   {
@@ -7442,7 +7442,7 @@
      "kind": "named",
      "label": "cost",
      "amount": "40",
-     "count": 1
+     "count": 2
     },
     {
      "kind": "named",
@@ -7893,6 +7893,25 @@
    ]
   },
   {
+   "id": "site:tavern-midnight.js|buildOffer",
+   "category": "fee",
+   "description": "Late-night tavern offers: 5 gold for an exploration briefing, 8 gold for an intrigue lead",
+   "literals": [
+    {
+     "kind": "named",
+     "label": "fee",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "fee",
+     "amount": "8",
+     "count": 1
+    }
+   ]
+  },
+  {
    "id": "site:travel-network.js|hostile",
    "category": "threshold",
    "description": "Road condition (0 to 100) a kingdom must keep for a lord's finished road or bridge to shorten travel; not a price",
@@ -8247,6 +8266,8 @@
   "succession.js|threshold|successionAction:plot||20",
   "succession.js|threshold|successionAction:sponsor||1",
   "succession.js|threshold|successionTick||5",
+  "tavern-midnight.js|named|buildOffer|fee|5",
+  "tavern-midnight.js|named|buildOffer|fee|8",
   "travel-network.js|named|hostile|upkeep|45",
   "weather.js|credit|weatherRitual||30",
   "weather.js|debit|weatherRitual||30",

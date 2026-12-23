@@ -705,20 +705,94 @@ async function rasterSource(width) {
   ctx.putImageData(im, 0, 0);
   return c.toDataURL('image/png');
 }
+// View modes (POLITICAL-MAP-101): vibrant CK-style political overlay, viewer-scoped subordinate house shades, or pure terrain.
+export const VIEW_MODES = Object.freeze(['terrain', 'political', 'house']);
+export function initialViewMode(search = '') {
+  try {
+    const raw = new URLSearchParams(search).get('view');
+    if (VIEW_MODES.includes(raw)) return raw;
+  } catch {}
+  return 'political';
+}
+// Non-hue accessible pattern modulation factor (returns RGB delta in [-26, +26]) so adjacent realms
+// remain distinguishable even under monochrome or color-vision-deficiency viewing.
+export function patternShade(pattern, X, Y, scale = 4) {
+  const px = Math.floor(X / Math.max(1, scale * 0.5)), py = Math.floor(Y / Math.max(1, scale * 0.5));
+  switch (pattern) {
+    case 'diagonal': return ((px + py) % 6) < 2 ? 22 : -8;
+    case 'cross': return ((px + py) % 6 === 0 || ((px - py) % 6 + 6) % 6 === 0) ? 24 : -6;
+    case 'horizontal': return (py % 5) === 0 ? 22 : -6;
+    case 'vertical': return (px % 5) === 0 ? 22 : -6;
+    case 'dot': return (px % 5 === 1 && py % 5 === 1) ? 28 : -4;
+    default: return 0;
+  }
+}
+// Filter political borders belonging to a selected realm index or region id for the outline highlight layer.
+export function buildTerritoryOutline(borders, {realmIndex = null, regionId = null} = {}) {
+  if (!borders?.features?.length || (realmIndex == null && !regionId)) return {type: 'FeatureCollection', features: []};
+  const features = borders.features.filter(f => {
+    const p = f.properties ?? {};
+    if (p.kind === 'province') return false;
+    if (regionId && Array.isArray(p.regions) && p.regions.includes(regionId)) return true;
+    if (realmIndex != null && p.kind === 'realm' && Array.isArray(p.realms) && p.realms.includes(realmIndex)) return true;
+    return false;
+  });
+  return {type: 'FeatureCollection', features};
+}
+export function accessibleLegendRows(political, mode = 'political', houses = []) {
+  if (!political?.realms?.length || mode === 'terrain') return [];
+  const rows = political.realms.map(r => ({
+    key: r.key,
+    name: r.name,
+    color: r.politicalColor ?? r.color,
+    pattern: r.pattern ?? 'solid',
+    sovereignty: r.sovereignty ?? 'lawful',
+    ownerLabel: r.ownerName ?? 'Regency / Crown lands',
+    regionCount: r.regions?.length ?? 0,
+  }));
+  if (mode === 'house' && houses?.length) {
+    const confirmed = houses.filter(h => h.holderName).length;
+    rows.push({key: '_houses', name: `House holdings (${confirmed} confirmed)`, color: '#9ca8b4', pattern: 'vertical', sovereignty: 'lawful', ownerLabel: 'Shaded by province', regionCount: houses.length});
+  }
+  return rows;
+}
 // Realm tint drawn `scale` times finer than the 2-league territory grid (lane #31 follow-up, display only): each
 // pixel blends the realm colours of the four nearest cells, so realm edges are a soft gradient centred on the same
 // cell edges the border lines follow (no warp: tint and borders keep agreeing, nothing is moved), instead of
 // square cells. With `sea` (the painted coast at this size, from the terrain raster) the tint stops at the
 // painted shore rather than on a 2-league staircase. Contested realms keep their diagonal stripes.
-export function tintPixels(grid, cols, rows, colors, contested = new Set(), {scale = 4, sea = null, px = null, from = 0, to = rows * scale} = {}) {
+// POLITICAL-MAP-101: opt-in `mode: 'political' | 'house'` adds vibrant CK-style fills, accessible non-hue
+// patterns, distinct occupied vs contested (siege) hatching, and subordinate province/house shades.
+export function tintPixels(grid, cols, rows, colors, contested = new Set(), {scale = 4, sea = null, px = null, from = 0, to = rows * scale, mode = 'legacy', patterns = null, occupied = new Set(), provinceGrid = null, provinceShades = null} = {}) {
   const W = cols * scale, H = rows * scale; px ??= new Uint8ClampedArray(W * H * 4);
-  const at = (i, j) => grid[(j < 0 ? 0 : j >= rows ? rows - 1 : j) * cols + (i < 0 ? 0 : i >= cols ? cols - 1 : i)] ?? 0;
+  const at = (g, i, j) => g[(j < 0 ? 0 : j >= rows ? rows - 1 : j) * cols + (i < 0 ? 0 : i >= cols ? cols - 1 : i)] ?? 0;
+  const legacy = mode === 'legacy';
+  const baseAlpha = legacy ? 46 : mode === 'house' ? 128 : 114;
   for (let Y = from; Y < Math.min(H, to); Y++) for (let X = 0; X < W; X++) {
     const u = (X + .5) / scale - .5, v = (Y + .5) / scale - .5, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
     let r = 0, g = 0, b = 0, a = 0, land = 0;
+    const patKey = !legacy ? at(grid, Math.round(u), Math.round(v)) : 0;
+    const patDelta = !legacy && patterns ? patternShade(patterns.get(patKey), X, Y, scale) : 0;
     for (const [di, dj, w] of [[0, 0, (1 - fu) * (1 - fv)], [1, 0, fu * (1 - fv)], [0, 1, (1 - fu) * fv], [1, 1, fu * fv]]) {
-      const idx = at(i0 + di, j0 + dj), rgb = colors.get(idx); if (!rgb || !w) continue;
-      const striped = contested.has(idx) && (Math.floor((X + Y) / scale) % 4 < 2), c = striped ? [150, 40, 30] : rgb, al = striped ? 70 : 46;
+      const idx = at(grid, i0 + di, j0 + dj);
+      let rgb = colors.get(idx);
+      if (mode === 'house' && provinceGrid && provinceShades) {
+        const pidx = at(provinceGrid, i0 + di, j0 + dj);
+        if (provinceShades.has(pidx)) rgb = provinceShades.get(pidx);
+      }
+      if (!rgb || !w) continue;
+      let c = rgb, al = baseAlpha;
+      if (occupied.has(idx)) {
+        const occStripe = ((Math.floor((X - Y) / scale) % 4) + 4) % 4 < 2;
+        c = occStripe ? [116, 36, 48] : [58, 66, 78];
+        al = occStripe ? 156 : 118;
+      } else if (contested.has(idx)) {
+        const striped = (Math.floor((X + Y) / scale) % 4) < 2;
+        if (legacy) { c = striped ? [150, 40, 30] : rgb; al = striped ? 70 : 46; }
+        else { c = striped ? [178, 46, 34] : [230, 178, 62]; al = striped ? 152 : 118; }
+      } else if (!legacy && patDelta) {
+        c = [Math.max(0, Math.min(255, rgb[0] + patDelta)), Math.max(0, Math.min(255, rgb[1] + patDelta)), Math.max(0, Math.min(255, rgb[2] + patDelta))];
+      }
       r += c[0] * al * w; g += c[1] * al * w; b += c[2] * al * w; a += al * w; land += w;
     }
     if (!a) continue;
@@ -728,18 +802,19 @@ export function tintPixels(grid, cols, rows, colors, contested = new Set(), {sca
   }
   return {width: W, height: H, px};
 }
-function tintImage(political) {
+function tintImage(political, mode = 'political', houses = []) {
   const {cols, rows, data} = political.grid;
   const grid = decodeGrid(data, cols * rows);
-  const colors = new Map(political.realms.map(r => [r.index, hexToRgb(r.color)]));
+  const colors = new Map(political.realms.map(r => [r.index, hexToRgb(mode === 'legacy' ? r.color : (r.politicalColor ?? r.color))]));
+  const patterns = new Map(political.realms.map(r => [r.index, r.pattern ?? 'solid']));
   const contested = new Set(political.contested.flatMap(c => political.realms.filter(r => r.regions.includes(c.region)).map(r => r.index)));
+  const occupied = new Set((political.occupied ?? []).flatMap(c => political.realms.filter(r => r.regions.includes(c.region)).map(r => r.index)));
+  const provinceGrid = mode === 'house' && political.provinceGrid ? decodeGrid(political.provinceGrid.data, cols * rows) : null;
+  const provinceShades = mode === 'house' && houses?.length ? new Map(houses.map(h => [h.index, hexToRgb(h.shadeColor)])) : null;
+  const {px} = tintPixels(grid, cols, rows, colors, contested, {scale: 1, mode, patterns, occupied, provinceGrid, provinceShades});
   const c = document.createElement('canvas'); c.width = cols; c.height = rows;
   const ctx = c.getContext('2d'), im = ctx.createImageData(cols, rows);
-  for (let i = 0; i < grid.length; i++) {
-    const rgb = colors.get(grid[i]); if (!rgb) continue;
-    const striped = contested.has(grid[i]) && ((i % cols) + Math.floor(i / cols)) % 4 < 2;
-    im.data[i * 4] = striped ? 150 : rgb[0]; im.data[i * 4 + 1] = striped ? 40 : rgb[1]; im.data[i * 4 + 2] = striped ? 30 : rgb[2]; im.data[i * 4 + 3] = striped ? 70 : 46;
-  }
+  im.data.set(px);
   ctx.putImageData(im, 0, 0);
   return c.toDataURL('image/png');
 }
@@ -793,6 +868,33 @@ const ATLAS_CSS = `
 .ioCtl svg{width:20px;height:20px}
 .ioAtlasZoom{position:absolute;right:14px;bottom:18px;z-index:4;display:flex;flex-direction:column;gap:8px}
 .ioAtlasLegend{position:absolute!important;left:50%!important;right:auto!important;top:14px!important;transform:translateX(-50%);max-width:min(60%,520px)!important;z-index:3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 12.5px Georgia,serif!important;letter-spacing:.06em;color:#f0e0b8!important;background:linear-gradient(180deg,#221b12f0,#16120ce8)!important;border:1px solid #8d7142;border-radius:16px!important;padding:6px 14px!important;box-shadow:0 2px 10px #0007;pointer-events:none}
+/* POLITICAL-MAP-101: view switcher (Terrain / Political / House) & accessible sovereignty legend */
+.ioViewModes{position:absolute;right:74px;top:14px;z-index:5;display:inline-flex;gap:2px;padding:3px;border:1px solid #8d7142;border-radius:22px;background:#1a150fec;box-shadow:0 3px 12px #0009}
+.ioViewModes button{min-height:34px!important;min-width:0!important;margin:0!important;padding:4px 12px!important;border:0!important;border-radius:18px!important;background:none!important;color:#d6c49d!important;font:600 12px system-ui,sans-serif!important;cursor:pointer;box-shadow:none!important;text-transform:none!important;letter-spacing:.02em!important}
+.ioViewModes button:hover{color:#fff3cf!important;background:#2c2419!important}
+.ioViewModes button[aria-pressed=true]{background:linear-gradient(180deg,#7a5f32,#4c3a1d)!important;color:#fff6dc!important;box-shadow:inset 0 1px 0 #ffffff33!important}
+.ioPolKey{position:absolute;left:64px;bottom:18px;z-index:4;max-width:265px;padding:8px 10px;border:1px solid #8d7142;border-radius:10px;background:rgba(22,18,12,.92);color:#f0e2c2;font:11.5px/1.35 system-ui,sans-serif;box-shadow:0 4px 16px #000a}
+.ioPolKey[hidden]{display:none}
+.ioPolKeyTitle{font:600 10px system-ui;letter-spacing:.14em;text-transform:uppercase;color:#c9a864;margin:0 0 5px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.ioPolSwatches{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px}
+.ioPolSwatch{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ioPolBox{flex:none;width:13px;height:13px;border-radius:3px;border:1px solid #f0e2c288}
+.ioPolBox.pat-diagonal{background-image:repeating-linear-gradient(-45deg,transparent 0 3px,rgba(255,255,255,.32) 3px 4px)}
+.ioPolBox.pat-cross{background-image:repeating-linear-gradient(45deg,transparent 0 3px,rgba(255,255,255,.28) 3px 4px),repeating-linear-gradient(-45deg,transparent 0 3px,rgba(255,255,255,.28) 3px 4px)}
+.ioPolBox.pat-horizontal{background-image:repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,255,255,.32) 3px 4px)}
+.ioPolBox.pat-vertical{background-image:repeating-linear-gradient(90deg,transparent 0 3px,rgba(255,255,255,.32) 3px 4px)}
+.ioPolBox.pat-dot{background-image:radial-gradient(rgba(255,255,255,.45) 1.2px,transparent 1.4px);background-size:5px 5px}
+.ioPolBox.pat-contested{background:repeating-linear-gradient(-45deg,#b22e22 0 4px,#e6b23e 4px 7px)}
+.ioPolBox.pat-occupied{background:repeating-linear-gradient(45deg,#742430 0 4px,#3a424e 4px 7px)}
+.ioPolStates{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:6px;padding-top:5px;border-top:1px solid #3a3022;font-size:10.5px;color:#d6c49d}
+.ioPolSel{margin-top:5px;padding-top:5px;border-top:1px solid #3a3022;font-size:11px;color:#ffe7a6}
+@media (max-width:600px){
+  .ioViewModes{left:auto!important;right:10px!important;top:54px!important;transform:none}
+  .ioViewModes button{min-height:38px!important;padding:4px 10px!important;font-size:11.5px!important}
+  .ioPolKey{left:62px;right:62px;bottom:14px;max-width:none;padding:6px 8px;font-size:10.5px}
+  .ioPolSwatches{grid-template-columns:1fr 1fr 1fr;gap:2px 6px}
+  .ioPolBox{width:11px;height:11px}
+}
 .ioAtlasCompass{position:absolute;right:14px!important;top:14px!important;z-index:3;width:50px!important;height:50px!important;border:0!important;background:none!important;pointer-events:none;font-size:0!important}
 .ioAtlasLayers{position:absolute;left:14px!important;bottom:18px!important;top:auto!important;z-index:4;display:block!important;max-width:none!important}
 .ioAtlasLayers .ioLayersToggle{display:grid!important}
@@ -892,7 +994,13 @@ export async function mountAtlas(ctx) {
     '<div class="ioHudBtns"><button type="button" class="ioHudBrowse" aria-expanded="false">Browse settlements</button><button type="button" class="ioHudHome">Return to my location</button></div></div>' +
     '<div class="ioAtlasBrowse" role="dialog" aria-label="Browse settlements" hidden><div class="ioBrowseHead"><b>Settlements</b><button type="button" class="ioCtl ioBrowseClose" aria-label="Close">\u00d7</button></div>' +
     '<input type="search" class="ioBrowseFind" placeholder="Filter by name or region" aria-label="Filter settlements" autocomplete="off"><div class="ioBrowseList"></div></div>' +
-    '<div class="ioAtlasLegend" aria-live="polite"></div><div class="ioAtlasCompass" aria-hidden="true">' + COMPASS_SVG + '</div><div class="ioAtlasToast" role="status" hidden></div>';
+    '<div class="ioAtlasLegend" aria-live="polite"></div>' +
+    '<div class="ioViewModes" role="group" aria-label="Map view mode">' +
+    '<button type="button" data-view="terrain" aria-pressed="false">Terrain</button>' +
+    '<button type="button" data-view="political" aria-pressed="true">Political</button>' +
+    '<button type="button" data-view="house" aria-pressed="false">House</button></div>' +
+    '<div class="ioPolKey" aria-label="Political map legend" hidden></div>' +
+    '<div class="ioAtlasCompass" aria-hidden="true">' + COMPASS_SVG + '</div><div class="ioAtlasToast" role="status" hidden></div>';
   ctx.container.append(host);
   const mapEl = host.querySelector('.ioAtlasMap');
   let state = ctx.state, ctxRef = ctx, mapData = null, political = null, live = null;
@@ -991,8 +1099,15 @@ export async function mountAtlas(ctx) {
   // What the selection ring and route lines currently show. MapLibre keeps no readable copy, and the shell hook (saveView/restoreView) needs one.
   const srcData = new Map();
   function putSrc(id, data) { srcData.set(id, data); map.getSource(id)?.setData(data); }
-  let selectedId = null;
-  function select(lngLat) { if (!lngLat) selectedId = null; putSrc('io-selected', {type: 'FeatureCollection', features: lngLat ? [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: lngLat}}] : []}); }
+  let selectedId = null, selectedTerritory = null;
+  let viewMode = initialViewMode(location.search);
+  host.dataset.viewMode = viewMode;
+  function select(lngLat) { if (!lngLat) { selectedId = null; selectedTerritory = null; putSrc('io-selected-territory', {type: 'FeatureCollection', features: []}); } putSrc('io-selected', {type: 'FeatureCollection', features: lngLat ? [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: lngLat}}] : []}); }
+  function highlightTerritory({realmIndex = null, regionId = null, label = null, status = null, ruler = null} = {}) {
+    selectedTerritory = (realmIndex != null || regionId) ? {realmIndex, regionId, label, status, ruler} : null;
+    if (political) putSrc('io-selected-territory', buildTerritoryOutline(political.borders, {realmIndex, regionId}));
+    renderPoliticalLegend();
+  }
   let anchorBins = null;
   function onSettlement(pos) {
     if (!pos) return false;
@@ -1005,6 +1120,7 @@ export async function mountAtlas(ctx) {
     const q = placeInfo(id); if (!q) return;
     select(coord(q.mapX ?? q.x, q.mapY ?? q.y)); selectedId = q.id; arrangeLabels();
     const realm = political?.realms.find(r => r.regions.includes(q.region));
+    highlightTerritory({realmIndex: realm?.index ?? null, regionId: q.region, label: q.regionName, status: realm?.sovereignty ?? 'lawful', ruler: realm?.ownerName ?? realm?.name ?? null});
     const lines = [q.type.replace(/^./, c => c.toUpperCase()) + ' in ' + q.regionName, realm ? 'Held by ' + (realm.ownerName ?? realm.name) : ''].filter(Boolean);
     const r = (state?.regions ?? []).find(x => x.id === q.region);
     if (r && r.unrest != null) lines.push('Unrest ' + r.unrest + ' · Loyalty ' + r.loyalty);
@@ -1062,40 +1178,100 @@ export async function mountAtlas(ctx) {
   // the smooth realm tint replaces the cell image once the first frame is up (idle time, same size as the ground
   // layer so the painted-coast sample is shared); a newer political state cancels an older pass
   let tintJob = 0;
-  async function smoothTint(p) {
+  async function smoothTint(p, mode = viewMode) {
+    if (!p || mode === 'terrain') return;
     const job = ++tintJob, {cols, rows, data} = p.grid, scale = host.clientWidth < 600 ? 4 : 6;
     await new Promise(r => (globalThis.requestIdleCallback ?? (f => setTimeout(f, 50)))(r, {timeout: 1500}));
     const light = await terrainLight(cols * scale, rows * scale); if (job !== tintJob) return;
-    const t0 = performance.now(), colors = new Map(p.realms.map(r => [r.index, hexToRgb(r.color)]));
+    const t0 = performance.now();
+    const colors = new Map(p.realms.map(r => [r.index, hexToRgb(r.politicalColor ?? r.color)]));
+    const patterns = new Map(p.realms.map(r => [r.index, r.pattern ?? 'solid']));
     const contested = new Set(p.contested.flatMap(c => p.realms.filter(r => r.regions.includes(c.region)).map(r => r.index)));
+    const occupied = new Set((p.occupied ?? []).flatMap(c => p.realms.filter(r => r.regions.includes(c.region)).map(r => r.index)));
+    const provinceGrid = mode === 'house' && p.provinceGrid ? decodeGrid(p.provinceGrid.data, cols * rows) : null;
+    const provinceShades = mode === 'house' && live?.houses?.length ? new Map(live.houses.map(h => [h.index, hexToRgb(h.shadeColor)])) : null;
     const grid = decodeGrid(data, cols * rows), W = cols * scale, H = rows * scale, px = new Uint8ClampedArray(W * H * 4), idle = globalThis.requestIdleCallback ?? (f => setTimeout(f, 16));
     let busy = 0;
-    for (let y = 0; y < H; y += 40) { await new Promise(r => idle(r, {timeout: 400})); if (job !== tintJob) return; const t1 = performance.now(); tintPixels(grid, cols, rows, colors, contested, {scale, sea: light?.sea ?? null, px, from: y, to: y + 40}); busy += performance.now() - t1; }
+    for (let y = 0; y < H; y += 40) { await new Promise(r => idle(r, {timeout: 400})); if (job !== tintJob) return; const t1 = performance.now(); tintPixels(grid, cols, rows, colors, contested, {scale, sea: light?.sea ?? null, px, from: y, to: y + 40, mode, patterns, occupied, provinceGrid, provinceShades}); busy += performance.now() - t1; }
     const out = {width: W, height: H, px};
     const c = document.createElement('canvas'); c.width = out.width; c.height = out.height; const g = c.getContext('2d'), im = g.createImageData(out.width, out.height); im.data.set(out.px); g.putImageData(im, 0, 0);
     if (job !== tintJob) return;
     map.getSource('realmTint')?.updateImage({url: c.toDataURL('image/png'), coordinates: ATLAS_EXTENT});
-    globalThis.__ioAtlasTint = {ms: Math.round(busy), totalMs: Math.round(performance.now() - t0), size: [out.width, out.height], coast: !!light?.sea};
+    globalThis.__ioAtlasTint = {ms: Math.round(busy), totalMs: Math.round(performance.now() - t0), size: [out.width, out.height], coast: !!light?.sea, mode};
+  }
+  function renderPoliticalLegend() {
+    const box = host.querySelector('.ioPolKey');
+    if (!box) return;
+    const rows = accessibleLegendRows(political, viewMode, live?.houses ?? []);
+    if (!rows.length || viewMode === 'terrain') { box.hidden = true; return; }
+    box.hidden = false;
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[ch]));
+    const modeLabel = viewMode === 'house' ? 'House &amp; Lordship View' : 'Political Sovereignty';
+    const swatches = rows.slice(0, 6).map(r => `<div class="ioPolSwatch" title="${esc(r.name)} (${esc(r.pattern)}) — ${esc(r.ownerLabel)}"><span class="ioPolBox pat-${esc(r.pattern)}" style="background-color:${esc(r.color)}"></span><span>${esc(r.name)}</span></div>`).join('');
+    const sel = selectedTerritory?.label ? `<div class="ioPolSel">Selected: <strong>${esc(selectedTerritory.label)}</strong>${selectedTerritory.ruler ? ' · ' + esc(selectedTerritory.ruler) : ''}${selectedTerritory.status && selectedTerritory.status !== 'lawful' ? ' · ' + esc(selectedTerritory.status) : ''}</div>` : '';
+    const realmCount = political?.realms?.length ?? rows.length;
+    box.innerHTML = `<div class="ioPolKeyTitle"><span>${modeLabel}</span><span>${realmCount} realms</span></div>` +
+      `<div class="ioPolSwatches">${swatches}</div>` +
+      `<div class="ioPolStates"><span class="ioPolSwatch"><span class="ioPolBox" style="background:#5b6770"></span>Lawful</span><span class="ioPolSwatch"><span class="ioPolBox pat-contested"></span>Contested</span><span class="ioPolSwatch"><span class="ioPolBox pat-occupied"></span>Occupied</span></div>` + sel;
+  }
+  function applyViewMode(mode) {
+    if (!VIEW_MODES.includes(mode)) return;
+    viewMode = mode; host.dataset.viewMode = mode;
+    for (const btn of host.querySelectorAll('.ioViewModes button')) btn.setAttribute('aria-pressed', String(btn.dataset.view === mode));
+    const showTint = mode !== 'terrain' && layerState.borders;
+    if (map.getLayer('realmTint')) map.setLayoutProperty('realmTint', 'visibility', showTint ? 'visible' : 'none');
+    if (map.getLayer('realmBorders')) {
+      if (mode === 'terrain') {
+        map.setPaintProperty('realmBorders', 'line-color', '#5a2f22');
+        map.setPaintProperty('realmBorders', 'line-width', ['interpolate', ['linear'], ['zoom'], 2, 1.1, 8, 2.4]);
+        map.setPaintProperty('realmBorders', 'line-dasharray', [4, 2]);
+      } else {
+        map.setPaintProperty('realmBorders', 'line-color', '#1f1610');
+        map.setPaintProperty('realmBorders', 'line-width', ['interpolate', ['linear'], ['zoom'], 2, 2.0, 8, 3.8]);
+        map.setPaintProperty('realmBorders', 'line-dasharray', [1, 0]);
+      }
+    }
+    if (map.getLayer('realmHalo')) map.setPaintProperty('realmHalo', 'line-opacity', mode === 'terrain' ? .35 : .68);
+    if (map.getLayer('provinceBorders')) {
+      map.setLayerZoomRange('provinceBorders', mode === 'house' ? 1 : 4.5, 24);
+      map.setPaintProperty('provinceBorders', 'line-opacity', mode === 'house' ? .75 : .48);
+      map.setPaintProperty('provinceBorders', 'line-width', mode === 'house' ? 1.1 : .65);
+    }
+    if (political && mode !== 'terrain') {
+      const url = tintImage(political, mode, live?.houses ?? []);
+      if (map.getSource('realmTint')) map.getSource('realmTint').updateImage({url, coordinates: ATLAS_EXTENT});
+      smoothTint(political, mode);
+    }
+    renderPoliticalLegend();
+    arrangeLabels();
+  }
+  for (const btn of host.querySelectorAll('.ioViewModes button')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.view === viewMode));
+    btn.onclick = () => applyViewMode(btn.dataset.view);
   }
   function renderPolitical(p) {
     if (!p) return;
     political = p;
     map.getSource('borders')?.setData(p.borders);
-    const url = tintImage(p);
+    const contestedRegions = new Set([...(p.contested ?? []).map(c => c.region), ...(p.occupied ?? []).map(o => o.region)]);
+    const contestedLines = {type: 'FeatureCollection', features: (p.borders?.features ?? []).filter(f => f.properties?.kind !== 'province' && (f.properties?.regions ?? []).some(r => contestedRegions.has(r)))};
+    putSrc('io-contested-borders', contestedLines);
+    const url = tintImage(p, viewMode === 'terrain' ? 'political' : viewMode, live?.houses ?? []);
     if (map.getSource('realmTint')) map.getSource('realmTint').updateImage({url, coordinates: ATLAS_EXTENT});
-    else { map.addSource('realmTint', {type: 'image', url, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'realmTint', type: 'raster', source: 'realmTint', paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0}}, 'provinceBorders'); }
-    smoothTint(p);
+    else { map.addSource('realmTint', {type: 'image', url, coordinates: ATLAS_EXTENT}); map.addLayer({id: 'realmTint', type: 'raster', source: 'realmTint', layout: {visibility: viewMode !== 'terrain' && layerState.borders ? 'visible' : 'none'}, paint: {'raster-resampling': 'linear', 'raster-fade-duration': 0}}, 'provinceBorders'); }
+    applyViewMode(viewMode);
     for (const m of realmLabels) m.remove();
     realmLabels.length = 0;
     for (const realm of p.realms) {
       if (!realm.anchor) continue;
       const label = document.createElement('button'); label.type = 'button'; label.className = 'ioRealmLabel';
-      label.innerHTML = '<svg class="ioRealmArms" viewBox="0 0 32 32" width="18" height="18" aria-hidden="true">' + shieldSvg(realm.arms, realm.color, 6, 1, 20) + '</svg>'; label.append(document.createTextNode(realm.name)); label.title = realm.ownerName ? 'Held by ' + realm.ownerName : realm.name;
-      label.onclick = () => { map.flyTo({center: realm.anchor, zoom: Math.max(map.getZoom(), 3.6)}); openPopup(realm.anchor, realm.name, [realm.ownerName ? 'Ruler: ' + realm.ownerName : 'Crown lands', 'Regions: ' + realm.regions.map(regionName).join(', ')], []); };
+      label.innerHTML = '<svg class="ioRealmArms" viewBox="0 0 32 32" width="18" height="18" aria-hidden="true">' + shieldSvg(realm.arms, realm.politicalColor ?? realm.color, 6, 1, 20) + '</svg>'; label.append(document.createTextNode(realm.name)); label.title = realm.ownerName ? 'Held by ' + realm.ownerName : realm.name;
+      label.onclick = () => { highlightTerritory({realmIndex: realm.index, regionId: realm.regions[0] ?? null, label: realm.name, status: realm.sovereignty ?? 'lawful', ruler: realm.ownerName ?? 'Crown lands'}); map.flyTo({center: realm.anchor, zoom: Math.max(map.getZoom(), 3.6)}); openPopup(realm.anchor, realm.name, [realm.ownerName ? 'Ruler: ' + realm.ownerName : 'Crown lands', 'Status: ' + (realm.sovereignty ?? 'lawful'), 'Regions: ' + realm.regions.map(regionName).join(', ')], []); };
       realmLabels.push(opaqueOnTerrain(new maplibregl.Marker({element: label, opacityWhenCovered: '1'})).setLngLat(realm.anchor).addTo(map));
     }
     arrangeLabels();
     renderLegend();
+    renderPoliticalLegend();
   }
   // Labels: realm names first (clear of the map's own controls), then settlement names by tier and rank,
   // each on the first free side of its icon, clear of controls, movers and the icons of other named places.
@@ -1105,7 +1281,7 @@ export async function mountAtlas(ctx) {
   function chromeBoxes(origin) {
     const boxes = [];
     const shell = document.body.classList.contains('ioMapFirst') ? [...document.querySelectorAll('.ioCrumb, .ioResume:not([hidden])')] : []; // the shell's pill and chip float over the map (#14a)
-    for (const el of [...host.querySelectorAll('.ioAtlasFind, .ioAtlasSearch, .ioAtlasResults:not([hidden]), .ioAtlasLegend, .ioAtlasCompass, .ioAtlasLayers > button, .ioLayersPanel:not([hidden]), .ioAtlasZoom, .maplibregl-ctrl-group, .ioAtlasHud, .ioAtlasBrowse:not([hidden])'), ...shell]) {
+    for (const el of [...host.querySelectorAll('.ioAtlasFind, .ioAtlasSearch, .ioAtlasResults:not([hidden]), .ioAtlasLegend, .ioViewModes, .ioPolKey:not([hidden]), .ioAtlasCompass, .ioAtlasLayers > button, .ioLayersPanel:not([hidden]), .ioAtlasZoom, .maplibregl-ctrl-group, .ioAtlasHud, .ioAtlasBrowse:not([hidden])'), ...shell]) {
       if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
       const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
       boxes.push({l: r.left - origin.left, t: r.top - origin.top, r: r.right - origin.left, b: r.bottom - origin.top});
@@ -1479,6 +1655,10 @@ export async function mountAtlas(ctx) {
   }
   map.addSource('io-selected', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
   map.addLayer({id: 'io-selected', type: 'circle', source: 'io-selected', paint: {'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 10, 8, 22], 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#e0bf72', 'circle-stroke-width': 3, 'circle-stroke-opacity': .95}});
+  map.addSource('io-contested-borders', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
+  map.addLayer({id: 'io-contested-borders', type: 'line', source: 'io-contested-borders', layout: {'line-join': 'round'}, paint: {'line-color': '#d94832', 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 2.2, 8, 4.2], 'line-dasharray': [2.5, 1.5], 'line-opacity': .9}});
+  map.addSource('io-selected-territory', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
+  map.addLayer({id: 'io-selected-territory', type: 'line', source: 'io-selected-territory', layout: {'line-join': 'round', 'line-cap': 'round'}, paint: {'line-color': '#f5e29e', 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 3.2, 8, 6.0], 'line-opacity': .95}});
   map.addSource('io-legs', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
   map.addLayer({id: 'io-legs', type: 'line', source: 'io-legs', minzoom: 3, layout: {'line-cap': 'round'}, paint: {'line-color': ['case', ['get', 'own'], '#f4e3a1', '#efe6cf'], 'line-opacity': .75, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.2, 8, 3], 'line-dasharray': [1, 1.6]}});
 
@@ -1730,6 +1910,9 @@ export async function mountAtlas(ctx) {
     },
     self: {setFigure, get marker() { return self.marker; }, position: () => selfPosition()},
     localRoads: () => localNet?.loaded() ?? [],
+    setViewMode: mode => applyViewMode(mode),
+    getViewMode: () => viewMode,
+    highlightTerritory,
     focusPlace(id) { const q = placeInfo(id); if (q) { flyTo(q); map.once('moveend', () => { if (innerWidth < 900 && q.type !== 'kingdom') map.easeTo({center: map.getCenter(), offset: [0, -Math.round(innerHeight * .2)], duration: 0}); showSettlement(id); }); } },
   };
   window.IronAtlas = instance; // the shell hook reads the one live map through this; never a second mount

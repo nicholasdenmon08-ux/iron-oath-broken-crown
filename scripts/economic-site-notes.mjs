@@ -7,6 +7,7 @@
 export const SITE_NOTES = {
   'advancement.js|advancementAction:guild': ['fee', 'Guild membership: 5 gold to the guild treasury'],
   'advancement.js|advancementTick': ['threshold', 'NPC career choices: joining a guild (15), entering service (10), buying a home (240)'],
+  'tavern-midnight.js|buildOffer': ['fee', 'Late-night tavern offers: 5 gold for an exploration briefing, 8 gold for an intrigue lead'],
   'alpha-life.js|lifeTick': ['price', 'Alpha daily life: household provisions 5 food for 5 gold to the region; family legacy 10 gold to a child; goal thresholds 50/300/350/100/1000'],
   'ambition.js|pursue': ['threshold', 'NPC life aims: buy a farm (120) or home (60) above their reserve; office aim pays the 5-gold guild fee above 15'],
   'apparel.js|module': ['table', 'Wardrobe price list (see entries "item:wardrobe:*"); paid to the region market'],

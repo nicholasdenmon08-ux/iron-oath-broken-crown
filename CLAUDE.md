@@ -7,6 +7,7 @@ This adds to the rules in AGENTS.md and replaces none of them.
 - Use Sonnet at medium effort for standard engineering.
 - Reserve Opus at high effort for complex architecture, difficult debugging and interconnected gameplay decisions.
 - Use Haiku for simple delegated tasks where available.
+- Reserve Gemini selectively for bounded artistic evaluation and visual QC (target at least 30% weekly remaining when instructed).
 - Use local scripts for deterministic operations rather than repeated AI calls.
 - Batch similar tasks to avoid unnecessary model switching and context rebuilding.
 - Commit completed work and preserve a continuation checkpoint before clearing context.

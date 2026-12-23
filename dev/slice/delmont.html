@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Castle Delmont Playable Vertical Slice (dev only, PROVISIONAL)</title>
+<link rel="stylesheet" href="./delmont.css">
+</head>
+<body>
+<canvas id="view" aria-label="Playable 3D Castle Delmont scene"></canvas>
+
+<header class="dlStamp" role="banner">
+  <strong>PROVISIONAL &middot; Delmont 3D Preview (Nonpersistent Sandbox)</strong>
+  <a href="/" class="dlMeta" style="color:#e6c47a;text-decoration:underline">Return to Live Atlas</a>
+  <span id="zoneBadge" class="dlMeta">Approach Road &amp; Courtyard</span>
+  <span id="actorBadge" class="dlMeta">Connecting to isolated world&hellip;</span>
+  <span id="gearChip" class="dlMeta">House Delmont &middot; Knight</span>
+  <span id="perfChip" class="dlMeta"></span>
+  <span id="assetBadge" class="dlMeta"></span>
+</header>
+
+<aside class="dlObjectives" aria-label="Playable slice objectives">
+  <h2>Delmont Slice</h2>
+  <ul id="objList"></ul>
+</aside>
+
+<div id="statusToast" class="dlStatus" role="status" aria-live="polite" hidden></div>
+
+<section id="drawer" class="dlModal" aria-live="polite" hidden></section>
+
+<div class="dlBar">
+  <div class="dlPad" aria-label="Movement controls">
+    <span></span>
+    <button type="button" data-dir="forward" aria-label="Move forward">&uarr;</button>
+    <span></span>
+    <button type="button" data-dir="left" aria-label="Move left">&larr;</button>
+    <button type="button" data-dir="back" aria-label="Move back">&darr;</button>
+    <button type="button" data-dir="right" aria-label="Move right">&rarr;</button>
+  </div>
+  <div class="dlActions">
+    <button type="button" id="actBtn" class="dlBtn primary" disabled>Approach horse or gate</button>
+    <button type="button" id="mountBtn" class="dlBtn">Mount (M)</button>
+    <button type="button" id="runBtn" class="dlBtn" aria-pressed="false">Run</button>
+    <button type="button" id="camBtn" class="dlBtn">Camera (V)</button>
+    <button type="button" id="moodBtn" class="dlBtn">Light: Day (T)</button>
+    <button type="button" id="houseBtn" class="dlBtn">Household (H)</button>
+    <button type="button" id="gearBtn" class="dlBtn">Wardrobe (G)</button>
+    <button type="button" id="mapBtn" class="dlBtn">Open Map (Tab)</button>
+    <button type="button" id="leaveBtn" class="dlBtn">Leave Town</button>
+  </div>
+</div>
+
+<script type="module" src="./delmont.js"></script>
+</body>
+</html>

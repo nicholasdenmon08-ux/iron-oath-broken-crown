@@ -1,0 +1,155 @@
+// DELMONT-PREVIEW-RC-77: Scoped, production-safe, authenticated Nicholas-only opt-in 3D journey preview gate.
+//
+// Security invariants:
+// 1. OFF by default everywhere: requires IRON_OATH_PREVIEW_3D === '1' AND a non-empty allowlist
+//    (PREVIEW_3D_ACTORS and/or PREVIEW_3D_ACCOUNTS).
+// 2. Authenticated allowlisted caller ONLY: unauthenticated callers and non-allowlisted authenticated
+//    accounts ALWAYS receive 404 (never leaking existence or assets).
+// 3. Does NOT loosen /dev/slice/* (slice-dev.js) or IMMERSIVE_DEV — dev endpoints stay 404 on Railway/production.
+// 4. Serves ONLY CC0-1.0 / MIT verified GLB files from private PREVIEW_3D_ASSET_DIR (e.g. mounted volume),
+//    checked with exact sha256 + verifyModelFile + path-escape refusal, with private no-store headers.
+// 5. Explicitly labeled PROVISIONAL & isolated-nonpersistent by default: preserves live Atlas fallback
+//    and authoritative server rules with zero teleportation and zero duplicate rewards.
+import {readFileSync, existsSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {isAbsolute, resolve, sep} from 'node:path';
+import {validateSliceModel, sliceModelPath} from './slice-dev.js';
+import {verifyModelFile} from './model3d-gate.js';
+import {MODELS} from './dev/slice/delmont-core.js';
+import {PRIVATE_ONLY_CANDIDATES} from './dev/slice/asset-integration.js';
+
+export const PREVIEW_3D_VERSION = 1;
+export const PREVIEW_3D_PROVISIONAL_BANNER =
+  'PROVISIONAL OPT-IN 3D PREVIEW — Nicholas-only private evaluation; nonpersistent local 3D movement (live Atlas & world unchanged).';
+export const PREVIEW_ALLOWED_LICENCES = Object.freeze(new Set(['CC0-1.0', 'MIT']));
+export const PREVIEW_MODEL_IDS = Object.freeze([...new Set([...Object.values(MODELS), 'slice:g6-walk:g6_male_loadout'])]);
+
+const parseList = v => new Set(String(v ?? '').split(',').map(s => s.trim()).filter(Boolean));
+const sha = b => createHash('sha256').update(b).digest('hex');
+
+export function preview3dEnabled(env) {
+  if (env?.IRON_OATH_PREVIEW_3D !== '1') return false;
+  const actors = parseList(env?.PREVIEW_3D_ACTORS);
+  const accounts = parseList(env?.PREVIEW_3D_ACCOUNTS);
+  return actors.size > 0 || accounts.size > 0;
+}
+
+export function preview3dAllowed(env, {accountId = null, actorId = null} = {}) {
+  if (!preview3dEnabled(env)) return false;
+  if (!accountId && !actorId) return false;
+  const actors = parseList(env?.PREVIEW_3D_ACTORS);
+  const accounts = parseList(env?.PREVIEW_3D_ACCOUNTS);
+  if (actorId && actors.has(String(actorId))) return true;
+  if (accountId && accounts.has(String(accountId))) return true;
+  return false;
+}
+
+export function preview3dLibrary({manifest, root, read = p => (existsSync(p) ? readFileSync(p) : null)}) {
+  const allowedIds = new Set(PREVIEW_MODEL_IDS);
+  const models = [], refused = [], byId = new Map();
+  for (const e of Array.isArray(manifest?.models) ? manifest.models : []) {
+    if (!allowedIds.has(e?.id)) continue;
+    if (e?.privateOnly || PRIVATE_ONLY_CANDIDATES.has(e?.id)) {
+      refused.push(`preview model ${e?.id}: private-only derivative refused outside private dev slice`);
+      continue;
+    }
+    const errs = validateSliceModel(e);
+    if (!PREVIEW_ALLOWED_LICENCES.has(e?.licence?.id)) errs.push(`preview model ${e?.id}: only CC0-1.0 or MIT permitted in private preview`);
+    if (errs.length) { refused.push(...errs); continue; }
+    if (byId.has(e.id)) continue;
+    const p = sliceModelPath(root, e);
+    if (!p) { refused.push(`preview model ${e.id}: PREVIEW_3D_ASSET_DIR must be an absolute path`); continue; }
+    const bytes = read(p);
+    const bad = verifyModelFile(e, bytes, sha);
+    if (bad.length) { refused.push(...bad); continue; }
+    byId.set(e.id, {e, bytes});
+    models.push({
+      id: e.id, url: '/preview/delmont-3d/model/' + encodeURIComponent(e.id),
+      tier: e.tier, triangles: e.triangles, bytes: e.bytes,
+      licence: e.licence.id, sha256: e.sha256, approval: e.approval.status,
+    });
+  }
+  return {models, refused, byId, root: !!(root && isAbsolute(root))};
+}
+
+const PREVIEW_FILES = Object.freeze({
+  '/preview/delmont-3d/': ['dev/slice/delmont.html', 'text/html; charset=utf-8'],
+  '/preview/delmont-3d/index.html': ['dev/slice/delmont.html', 'text/html; charset=utf-8'],
+  '/preview/delmont-3d/delmont.js': ['dev/slice/delmont.js', 'text/javascript; charset=utf-8'],
+  '/preview/delmont-3d/delmont-core.js': ['dev/slice/delmont-core.js', 'text/javascript; charset=utf-8'],
+  '/preview/delmont-3d/delmont.css': ['dev/slice/delmont.css', 'text/css; charset=utf-8'],
+  '/preview/delmont-3d/character-appearance.js': ['dev/slice/character-appearance.js', 'text/javascript; charset=utf-8'],
+  '/preview/delmont-3d/living-scene-adapter.js': ['dev/slice/living-scene-adapter.js', 'text/javascript; charset=utf-8'],
+  '/preview/delmont-3d/asset-integration.js': ['dev/slice/asset-integration.js', 'text/javascript; charset=utf-8'],
+  '/preview/delmont-3d/scene-assembler.js': ['dev/slice/scene-assembler.js', 'text/javascript; charset=utf-8'],
+});
+
+const MANIFEST_URL = new URL('./dev/slice/models.json', import.meta.url);
+let cached = null;
+function loadLibrary(env) {
+  const root = env.PREVIEW_3D_ASSET_DIR ?? '';
+  const stamp = root + '|' + Math.floor(Date.now() / 10000);
+  if (cached?.stamp !== stamp) {
+    const manifest = existsSync(MANIFEST_URL) ? JSON.parse(readFileSync(MANIFEST_URL, 'utf8')) : {models: []};
+    cached = {stamp, lib: preview3dLibrary({manifest, root})};
+  }
+  return cached.lib;
+}
+
+// Authenticated route handler for /preview/delmont-3d/*. MUST be invoked ONLY after session auth
+// resolves {accountId, actorId}. Returns true when it handled the request.
+export function preview3dRoute(req, res, {env = process.env, accountId = null, actorId = null, json}) {
+  const path = req.url.split('?')[0];
+  if (!path.startsWith('/preview/delmont-3d/')) return false;
+  if (req.method !== 'GET' || !preview3dAllowed(env, {accountId, actorId})) {
+    json(res, 404, {error: 'Not found'});
+    return true;
+  }
+  const head = {
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+    'X-Robots-Tag': 'noindex, nofollow',
+    'X-Iron-Oath-Preview': 'authenticated-only; provisional; nonpersistent',
+  };
+  if (path === '/preview/delmont-3d/config') {
+    const lib = loadLibrary(env);
+    json(res, 200, {
+      v: PREVIEW_3D_VERSION,
+      enabled: true,
+      mode: 'isolated-nonpersistent',
+      provisional: true,
+      banner: PREVIEW_3D_PROVISIONAL_BANNER,
+      fallbackUrl: '/',
+      assetRootConfigured: lib.root,
+      availableModels: lib.models.length,
+      expectedModels: PREVIEW_MODEL_IDS.length,
+      refused: lib.refused,
+    });
+    return true;
+  }
+  if (path === '/preview/delmont-3d/models') {
+    const lib = loadLibrary(env);
+    json(res, 200, {
+      v: PREVIEW_3D_VERSION,
+      provisional: true,
+      banner: PREVIEW_3D_PROVISIONAL_BANNER,
+      assetRoot: lib.root,
+      models: lib.models,
+      refused: lib.refused,
+    });
+    return true;
+  }
+  if (path.startsWith('/preview/delmont-3d/model/')) {
+    const id = decodeURIComponent(path.slice('/preview/delmont-3d/model/'.length));
+    const hit = loadLibrary(env).byId.get(id);
+    if (!hit) { json(res, 404, {error: 'Not found'}); return true; }
+    res.writeHead(200, {...head, 'Content-Type': 'model/gltf-binary', 'Content-Length': hit.bytes.length});
+    res.end(hit.bytes);
+    return true;
+  }
+  const f = Object.hasOwn(PREVIEW_FILES, path) ? PREVIEW_FILES[path] : null;
+  if (!f) { json(res, 404, {error: 'Not found'}); return true; }
+  res.writeHead(200, {...head, 'Content-Type': f[1]});
+  res.end(readFileSync(new URL('./' + f[0], import.meta.url)));
+  return true;
+}

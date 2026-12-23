@@ -29,6 +29,7 @@ const seatArms = (w, place) => {
 import {publicEmployment} from './employment.js';
 import {publicRelationships} from './relationships.js';
 import {townSchedules, townBuildings, hourOf, phaseOf} from './npc-schedule.js';
+import {lateNightView, executeTavernMidnight} from './tavern-midnight.js';
 import {currentEmployment} from './employment.js';
 // westmark.js `courtiers` (not imported: westmark.js pulls in engine.js and would close an import cycle via catalog.js)
 const WESTMARK_COURTIERS = ['npc-5-2', 'npc-5-3', 'npc-5-4'];
@@ -217,7 +218,29 @@ export function settlementView(w, viewerId, placeId, {hour} = {}) {
   // Daily life (npc-schedule.js): what each listed person is doing at this hour, from their own simulation.
   // Computed only over the people listed above, so minors and concealed heirs stay out of it.
   const life = townSchedules(w, place, people, hour == null ? {} : {hour});
-  for (const p of people) p.schedule = life.schedules[p.id] ?? null;
+  for (const p of people) {
+    p.schedule = life.schedules[p.id] ?? null;
+    if (life.tavern?.keeper?.id === p.id) {
+      p.tavernDuty = life.tavern.keeper.substitute ? 'substitute' : 'keeper';
+      if (!p.occupation || p.occupation === 'Townsperson') p.occupation = life.tavern.keeper.substitute ? 'Duty Substitute Innkeeper' : 'Innkeeper of ' + life.tavern.name;
+    }
+  }
+  const tavernOut = life.tavern ? {
+    ...life.tavern,
+    lateNight: lateNightView(w, viewerId, place, life.tavern, {hour: life.hour, residence: residenceOf}),
+  } : null;
+  let shownPeople = people.slice(0, 60);
+  const pinnedIds = [life.tavern?.keeper?.id, ...(life.tavern?.lateNightPatrons ?? []).map(x => x.id)].filter(Boolean);
+  for (const pid of pinnedIds) {
+    if (!shownPeople.some(p => p.id === pid)) {
+      const hit = people.find(p => p.id === pid);
+      if (hit) shownPeople = [...shownPeople.slice(0, 59), hit];
+    }
+  }
+  const hosp = present ? hospitality(w, viewerId, place) : null;
+  if (hosp?.tavern && tavernOut) {
+    hosp.tavern = {...hosp.tavern, open: tavernOut.open, status: tavernOut.status, hoursLabel: tavernOut.hoursLabel, closedReason: tavernOut.closedReason, keeper: tavernOut.keeper, lateNight: tavernOut.lateNight};
+  }
   const war = Object.entries(w.treaties ?? {}).some(([k, v]) => v === 'war' && k.split(':').includes(place.region)) || !!w.sieges?.[place.region];
   return {
     version: SETTLEMENT_VIEW_VERSION, day: w.day, access: present ? 'present' : 'observed',
@@ -226,12 +249,20 @@ export function settlementView(w, viewerId, placeId, {hour} = {}) {
     place: {id: place.id, name: place.name, type: place.type, terrain: place.terrain ?? null, owner: ownerName(place.owner), arms: seatArms(w, place), x: place.x, y: place.y},
     profile: profileOf(w, place), encampment: encampmentAt(w, place), inhabitants: placeView(w, place.id),
     region: {id: region.id, name: region.name, ruler: ownerName(region.owner), season: region.season ?? null, weather: typeof region.weather === 'string' ? region.weather : region.weather?.condition ?? region.weather?.kind ?? null /* weather.js stores an object, civilizationTick a string: read both */,
-      prosperity: prosperity(region), unrest: region.unrest ?? 0, population: region.population ?? null, war, market: viewer.regionId === region.id ? region.market ?? null : null},
-    establishments, hospitality: present ? hospitality(w, viewerId, place) : null,
+      prosperity: prosperity(region), unrest: region.unrest ?? 0, population: region.population ?? null, war, market: viewer.regionId === region.region || viewer.regionId === region.id ? region.market ?? null : null},
+    establishments, hospitality: hosp, tavern: tavernOut,
     viewer: {present, marching: !!w.travel?.[viewerId], sameRegion: viewer.regionId === place.region, location: here?.id ?? null, venue: e.locations?.[viewerId] ?? null, gold: viewer.gold, food: viewer.food, soldiers: viewer.soldiers ?? 0},
     life: {hour: life.hour, phase: life.phase, label: life.label, holyDay: life.holyDay},
-    people: people.slice(0, 60), residents: people.filter(p => p.resident).length, presentCount: people.filter(p => p.present).length,
+    people: shownPeople, residents: people.filter(p => p.resident).length, presentCount: people.filter(p => p.present).length,
   };
+}
+
+export function tavernMidnightAction(w, actorId, body = {}, opts = {}) {
+  const loc = w.exploration?.locations?.[actorId];
+  const town = settlementOf(w, loc) ?? (body.place ? w.geography?.places?.[body.place] : null);
+  if (!town) throw Error('Enter a settlement tavern first');
+  const view = settlementView(w, actorId, town.id, opts.hour == null ? {} : {hour: opts.hour});
+  return executeTavernMidnight(w, actorId, body, {view, residence: residenceOf, hour: opts.hour});
 }
 
 // ---- remote viewing: public knowledge only, plus what this viewer personally saw on a past visit ----------

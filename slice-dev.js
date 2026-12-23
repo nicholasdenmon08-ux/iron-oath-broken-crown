@@ -18,6 +18,7 @@ import {createHash} from 'node:crypto';
 import {isAbsolute, resolve, sep} from 'node:path';
 import {immersiveDevEnabled} from './three-vendor.js';
 import {BUDGETS, verifyModelFile, MODEL_FILE} from './model3d-gate.js';
+import {validateHandoffCandidate} from './dev/slice/asset-integration.js';
 
 export const SLICE_VERSION = 1;
 export const PROVISIONAL = 'PROVISIONAL \u2014 not accepted (dev slice; art approval belongs to Merlin/Rowan, final acceptance to Nicholas)';
@@ -79,13 +80,16 @@ export function sliceModelPath(root, e) {
 export function sliceLibrary({manifest, root, read = p => (existsSync(p) ? readFileSync(p) : null)}) {
   const models = [], refused = [], byId = new Map();
   for (const e of Array.isArray(manifest?.models) ? manifest.models : []) {
-    const errs = validateSliceModel(e); if (errs.length) { refused.push(...errs); continue; }
+    const errs = e?.privateOnly || e?.licence?.id === 'private-derivative'
+      ? validateHandoffCandidate(e, {context: 'private-dev'})
+      : validateSliceModel(e);
+    if (errs.length) { refused.push(...errs); continue; }
     if (byId.has(e.id)) { refused.push(`slice model ${e.id}: duplicate id`); continue; }
     const p = sliceModelPath(root, e); if (!p) { refused.push(`slice model ${e.id}: SLICE_ASSET_DIR is not set to an absolute path`); continue; }
     const bytes = read(p), bad = verifyModelFile(e, bytes, sha); if (bad.length) { refused.push(...bad.map(x => x.replace(/^model /, 'slice model '))); continue; }
     byId.set(e.id, {e, bytes});
     models.push({id: e.id, url: '/dev/slice/model/' + encodeURIComponent(e.id), tier: e.tier, triangles: e.triangles, bytes: e.bytes, use: e.use ?? null,
-      licence: e.licence.id, credit: e.licence.credit ?? null, provenance: {source: e.provenance.source, url: e.provenance.url}, approval: e.approval.status});
+      privateOnly: Boolean(e.privateOnly), licence: e.licence.id, credit: e.licence.credit ?? null, provenance: {source: e.provenance.source, url: e.provenance.url}, approval: e.approval.status});
   }
   return {models, refused, byId, root: !!root};
 }
@@ -97,6 +101,22 @@ const FILES = Object.freeze({
   // pilot #10 (Castle Delmont map-to-ground): the castle page, behind the same switch
   '/dev/slice/castle.html': ['dev/slice/castle.html', 'text/html; charset=utf-8'], '/dev/slice/castle.js': ['dev/slice/castle.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/castle-core.js': ['dev/slice/castle-core.js', 'text/javascript; charset=utf-8'],
+  // DELMONT-PLAYABLE-70: isolated playable Delmont vertical slice prototype (dev only, PROVISIONAL)
+  '/dev/slice/delmont.html': ['dev/slice/delmont.html', 'text/html; charset=utf-8'], '/dev/slice/delmont.js': ['dev/slice/delmont.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/delmont-showcase.html': ['dev/slice/delmont-showcase.html', 'text/html; charset=utf-8'], '/dev/slice/delmont-showcase.js': ['dev/slice/delmont-showcase.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/delmont-core.js': ['dev/slice/delmont-core.js', 'text/javascript; charset=utf-8'], '/dev/slice/delmont.css': ['dev/slice/delmont.css', 'text/css; charset=utf-8'],
+  // TACTICAL-FORMATIONS-80 / 81 / 82 / 84: private tactical 3D + audio benchmark (dev only, PROVISIONAL)
+  '/dev/slice/tactical-bench.html': ['dev/slice/tactical-bench.html', 'text/html; charset=utf-8'], '/dev/slice/tactical-bench.js': ['dev/slice/tactical-bench.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/tactical-formations.js': ['dev/slice/tactical-formations.js', 'text/javascript; charset=utf-8'], '/dev/slice/tactical-combat-fx.js': ['dev/slice/tactical-combat-fx.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/tactical-crowd-bench.js': ['dev/slice/tactical-crowd-bench.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/tactical-film-grade.js': ['dev/slice/tactical-film-grade.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/character-appearance.js': ['dev/slice/character-appearance.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/asset-integration.js': ['dev/slice/asset-integration.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/scene-assembler.js': ['dev/slice/scene-assembler.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/living-scene-adapter.js': ['dev/slice/living-scene-adapter.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/personal-combat-fx.js': ['dev/slice/personal-combat-fx.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/tactical-audio.js': ['dev/slice/tactical-audio.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/tactical-audio-manifest.json': ['dev/slice/tactical-audio-manifest.json', 'application/json; charset=utf-8'],
 });
 // ---------- pilot #10: one PROCEDURAL model of our own (licence 'own', as model3d-gate LIVE_LICENCES), dev only ----------
 // The record (dev/slice/pilot10.json) binds the file to its sha256, byte length, triangle and texture figures (checked
@@ -124,10 +144,17 @@ export function pilotModel({record, root, read = p => (existsSync(p) ? readFileS
   const bytes = read(p), bad = verifyModelFile(record, bytes, sha); return bad.length ? {errs: bad} : {bytes, errs: []};
 }
 const MANIFEST = new URL('./dev/slice/models.json', import.meta.url);
+const HANDOFF_124_MANIFEST = new URL('./dev/slice/handoff-124.json', import.meta.url);
+const HANDOFF_127_MANIFEST = new URL('./dev/slice/handoff-127.json', import.meta.url);
 let cached = null;
 function library(env) {
   const root = env.SLICE_ASSET_DIR ?? '', stamp = root + '|' + Math.floor(Date.now() / 10000); // re-verified at most every 10 s
-  if (cached?.stamp !== stamp) cached = {stamp, lib: sliceLibrary({manifest: existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')) : {models: []}, root})};
+  if (cached?.stamp !== stamp) {
+    const base = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')).models ?? [] : [];
+    const extra124 = existsSync(HANDOFF_124_MANIFEST) ? JSON.parse(readFileSync(HANDOFF_124_MANIFEST, 'utf8')).models ?? [] : [];
+    const extra127 = existsSync(HANDOFF_127_MANIFEST) ? JSON.parse(readFileSync(HANDOFF_127_MANIFEST, 'utf8')).models ?? [] : [];
+    cached = {stamp, lib: sliceLibrary({manifest: {models: [...base, ...extra124, ...extra127]}, root})};
+  }
   return cached.lib;
 }
 
@@ -146,6 +173,83 @@ export function sliceRoute(req, res, {env = process.env, json}) {
     if (path.endsWith('/info')) { json(res, 200, {v: SLICE_VERSION, provisional: PROVISIONAL, id: record?.id ?? null, procedural: true, served: !got.errs.length, refused: got.errs, triangles: record?.triangles ?? null, bytes: record?.bytes ?? null, sourceFingerprint: record?.provenance?.sourceFingerprint ?? null, approval: record?.approval?.status ?? null}); return true; }
     if (got.errs.length) { json(res, 404, {error: 'Not found'}); return true; }
     res.writeHead(200, {...head, 'Content-Type': 'model/gltf-binary', 'Content-Length': got.bytes.length}); res.end(got.bytes); return true;
+  }
+  if (path.startsWith('/dev/slice/benchmark-asset/')) {
+    const file = decodeURIComponent(path.slice('/dev/slice/benchmark-asset/'.length));
+    const ALLOWED = new Set([
+      'delmont_knight_realistic.glb', 'delmont_gatehouse.glb', 'delmont_horse_realistic.glb',
+      'delmont_gothic_hall.glb', 'delmont_royal_bridge.glb',
+      'fir_sapling_lod1.glb', 'shrub_01_lod1.glb', 'boulder_01_lod1.glb', 'lantern_iron_lod.glb',
+      'ph_goblets_lod.glb', 'ph_candleholder_lod.glb', 'ph_metal_jug_lod.glb',
+      'ph_wooden_bowl_lod.glb', 'ph_fern_lod.glb', 'ph_castle_door_lod.glb',
+    ]);
+    const dir = env.BENCHMARK_DELMONT_DIR ?? '';
+    if (!ALLOWED.has(file) || !isAbsolute(dir)) { json(res, 404, {error: 'Not found'}); return true; }
+    const target = resolve(dir, file);
+    if (!target.startsWith(resolve(dir) + sep) || !existsSync(target)) { json(res, 404, {error: 'Not found'}); return true; }
+    const bytes = readFileSync(target);
+    res.writeHead(200, {...head, 'Content-Type': 'model/gltf-binary', 'Content-Length': bytes.length}); res.end(bytes); return true;
+  }
+  if (path.startsWith('/dev/slice/delmont-prop/')) {
+    const file = decodeURIComponent(path.slice('/dev/slice/delmont-prop/'.length));
+    const ALLOWED_PROPS = new Map([
+      ['ph_WoodenChair_01_1k.glb', 'delmont52/ph_WoodenChair_01_1k.glb'],
+      ['ph_WoodenTable_01_1k.glb', 'delmont52/ph_WoodenTable_01_1k.glb'],
+      ['ph_WoodenTable_02_1k.glb', 'delmont52/ph_WoodenTable_02_1k.glb'],
+      ['ph_painted_wooden_bench_1k.glb', 'delmont52/ph_painted_wooden_bench_1k.glb'],
+      ['ph_lantern_chandelier_01_1k.glb', 'delmont52/ph_lantern_chandelier_01_1k.glb'],
+      ['ph_Barrel_01_1k.glb', 'delmont52/ph_Barrel_01_1k.glb'],
+      ['ph_wine_barrel_01_1k.glb', 'delmont52/ph_wine_barrel_01_1k.glb'],
+      ['g6_male_villager_a.glb', 'delmont52/g6_male_villager_a.glb'],
+      ['g6_male_villager_b.glb', 'delmont52/g6_male_villager_b.glb'],
+      ['g6_female_villager_a.glb', 'delmont52/g6_female_villager_a.glb'],
+      ['g6_female_villager_b.glb', 'delmont52/g6_female_villager_b.glb'],
+      ['sword_g6.glb', 'slice38-g6-sword/sword_g6.glb'],
+      ['kite_shield_lod1400.glb', 'slice9c-polyhaven-kite-shield/kite_shield_lod1400.glb'],
+      ['castle_wall_slates_diff_1k.jpg', 'slice27d-polyhaven-castle_wall_slates/castle_wall_slates_diff_1k.jpg'],
+      ['castle_wall_slates_nor_gl_1k.jpg', 'slice27d-polyhaven-castle_wall_slates/castle_wall_slates_nor_gl_1k.jpg'],
+      ['castle_wall_slates_arm_1k.jpg', 'slice27d-polyhaven-castle_wall_slates/castle_wall_slates_arm_1k.jpg'],
+      ['cobblestone_floor_08_diff_1k.jpg', 'polyhaven-cobblestone_floor_08/cobblestone_floor_08_diff_1k.jpg'],
+      ['cobblestone_floor_08_nor_gl_1k.jpg', 'polyhaven-cobblestone_floor_08/cobblestone_floor_08_nor_gl_1k.jpg'],
+      ['cobblestone_floor_08_arm_1k.jpg', 'polyhaven-cobblestone_floor_08/cobblestone_floor_08_arm_1k.jpg'],
+      ['dirt_floor_diff_1k.jpg', 'polyhaven-dirt_floor/dirt_floor_diff_1k.jpg'],
+      ['dirt_floor_nor_gl_1k.jpg', 'polyhaven-dirt_floor/dirt_floor_nor_gl_1k.jpg'],
+      ['dirt_floor_arm_1k.jpg', 'polyhaven-dirt_floor/dirt_floor_arm_1k.jpg'],
+    ]);
+    const rel = ALLOWED_PROPS.get(file);
+    const dir = env.DELMONT_OPT_DIR ?? '';
+    if (!rel || !isAbsolute(dir)) { json(res, 404, {error: 'Not found'}); return true; }
+    const target = resolve(dir, rel);
+    if (!target.startsWith(resolve(dir) + sep) || !existsSync(target)) { json(res, 404, {error: 'Not found'}); return true; }
+    const bytes = readFileSync(target);
+    const ct = file.endsWith('.jpg') ? 'image/jpeg' : 'model/gltf-binary';
+    res.writeHead(200, {...head, 'Content-Type': ct, 'Content-Length': bytes.length}); res.end(bytes); return true;
+  }
+  if (path.startsWith('/dev/slice/polyhaven-lod/')) {
+    const file = decodeURIComponent(path.slice('/dev/slice/polyhaven-lod/'.length));
+    const ALLOWED_LOD = new Set([
+      'fir_sapling_lod_phone.glb',
+      'fir_sapling_medium_lod_phone.glb',
+      'pine_sapling_medium_lod_phone.glb',
+      'pine_sapling_small_lod_phone.glb',
+      'tree_small_02_lod_phone.glb',
+      'island_tree_01_lod_phone.glb',
+      'shrub_01_lod_phone.glb',
+      'pine_roots_lod_phone.glb',
+      'root_cluster_01_lod_phone.glb',
+      'dead_tree_trunk_02_lod_phone.glb',
+      'tree_stump_02_lod_phone.glb',
+      'bark_debris_01_lod_phone.glb',
+      'rock_moss_set_01_lod_phone.glb',
+      'boulder_01_lod_phone.glb',
+      'flower_heliophila_lod_phone.glb',
+    ]);
+    const dir = env.POLYHAVEN_LOD_DIR ?? '';
+    if (!ALLOWED_LOD.has(file) || !isAbsolute(dir)) { json(res, 404, {error: 'Not found'}); return true; }
+    const target = resolve(dir, file);
+    if (!target.startsWith(resolve(dir) + sep) || !existsSync(target)) { json(res, 404, {error: 'Not found'}); return true; }
+    const bytes = readFileSync(target);
+    res.writeHead(200, {...head, 'Content-Type': 'model/gltf-binary', 'Content-Length': bytes.length}); res.end(bytes); return true;
   }
   if (path.startsWith('/dev/slice/model/')) {
     const id = decodeURIComponent(path.slice('/dev/slice/model/'.length)), hit = library(env).byId.get(id);

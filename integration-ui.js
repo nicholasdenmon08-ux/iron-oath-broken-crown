@@ -835,9 +835,11 @@ function mountTown(ctx, section, force = false) {
     new MutationObserver(() => { if (!section.hidden) townModule?.refreshSettlement(); }).observe(section, {attributes: true, attributeFilter: ['hidden']});
     const tick = setInterval(() => { if (!host.isConnected) clearInterval(tick); else if (!section.hidden && !document.hidden) townModule?.refreshSettlement(); }, 30000);
   }
+  let active3d = null, force2d = false, lastExploration = null;
   const start = async () => {
     try {
       const ex = await ctx.rawApi('/exploration');
+      lastExploration = ex;
       const towns = (ex.places ?? []).filter(p => TOWN_TYPES.includes(p.type));
       // #21/#23: on the road the reference point is the nearest place on the road (journeyView.near), not where you set out
       const nearId = ex.journey ? ex.journeyView?.near?.id : null;
@@ -888,10 +890,61 @@ function mountTown(ctx, section, force = false) {
       await render(target);
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
-  const render = async placeId => {
-    townModule ??= await import('./settlement-client.js?v=72');
+  const render = async (placeId, {prefer2d = false} = {}) => {
+    active3d?.destroy?.()
+; active3d = null;
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
-    await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
+    host.querySelector('.io3dNote')?.remove();
+    const mount2d = async note => {
+      if (note) host.querySelector('h3')?.after(Object.assign(document.createElement('p'), {className: 'ioNote io3dNote', textContent: note}));
+      townModule ??= await import('./settlement-client.js?v=72');
+      await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
+    };
+    // SETTLEMENT-3D-ENTRY-78: "Walk around town" automatically enters 3D mode for Nicholas-only supported
+    // Delmont locations; unsupported locations or errors retain explicit existing 2D fallback (zero dead buttons).
+    if (ctx.s?.preview3d && !prefer2d && !force2d) {
+      try {
+        const entryMod = await import('./settlement-3d-entry.js?v=1');
+        const decision = entryMod.resolveSettlementEntry({state: ctx.s, placeId, force2d: prefer2d || force2d, webglSupported: entryMod.detectWebGL()});
+        if (decision.mode === '3d') {
+          const tok = localStorage.getItem('io.token') || localStorage.getItem('token') || localStorage.getItem('ironToken') || '';
+          active3d = await entryMod.mountSettlement3d(stage, {
+            placeId, state: ctx.s, exploration: lastExploration, api: ctx.rawApi, token: tok,
+            onOpenMap: (snap, closeMap) => {
+              document.getElementById('io3dReturnPill')?.remove();
+              const pill = Object.assign(document.createElement('button'), {
+                id: 'io3dReturnPill', type: 'button',
+                textContent: 'Close Map \u00b7 Return to Castle Delmont (' + snap.zone + ')',
+              });
+              pill.style.cssText = 'position:fixed;right:16px;bottom:76px;z-index:999;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid #e6c47a;background:#7d5b28;color:#fff;font:600 13.5px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.45);cursor:pointer';
+              pill.onclick = () => { pill.remove(); ctx.navigate('Daily life'); closeMap(); };
+              document.body.append(pill);
+              ctx.navigate('Strategic atlas');
+            },
+            onLeaveTown: () => {
+              document.getElementById('io3dReturnPill')?.remove();
+              active3d = null;
+              ctx.navigate('Strategic atlas');
+              ctx.refresh?.();
+            },
+            onFallback2d: reason => {
+              document.getElementById('io3dReturnPill')?.remove();
+              active3d = null; force2d = true; mount2d(reason);
+            },
+            onChanged: () => ctx.refresh?.(),
+          });
+          return;
+        }
+        if (decision.reason === 'unsupported-location' && decision.label) {
+          await mount2d(decision.label);
+          return;
+        }
+      } catch (e) {
+        await mount2d('3D settlement unavailable (' + e.message + '); showing 2D settlement view.');
+        return;
+      }
+    }
+    await mount2d(null);
   };
   if (!section.hidden || force) start();
   else { const mo = new MutationObserver(() => { if (!section.isConnected) mo.disconnect(); else if (!section.hidden) { mo.disconnect(); start(); } }); mo.observe(section, {attributes: true, attributeFilter: ['hidden']}); }

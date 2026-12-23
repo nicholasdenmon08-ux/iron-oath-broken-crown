@@ -29,6 +29,27 @@ const COLS = 300 / TERRITORY_STEP, ROWS = 200 / TERRITORY_STEP;
 // The original six realm colours, kept so the default world looks as before.
 export const REALM_COLORS = ['#b88b48', '#718e76', '#8d9eae', '#657e51', '#a18475', '#779e99'];
 const HOUSE_COLORS = ['#9b5d4f', '#6f6a9a', '#a3894a', '#4f7f8a', '#8a5f86', '#7f8f4b', '#b0704a', '#5d7a9e'];
+// Original CK-style political map palette (POLITICAL-MAP-101): high-distinction hues paired with
+// varied lightness and non-hue hatch/dot patterns for colorblind accessibility.
+export const POLITICAL_PALETTE = Object.freeze([
+  {color: '#d99b26', pattern: 'diagonal', label: 'Yamamah'},     // burnished saffron amber
+  {color: '#b83a3a', pattern: 'cross', label: 'Ashford'},        // imperial crimson-oxblood
+  {color: '#3b6fb6', pattern: 'horizontal', label: 'Northreach'}, // glacial cobalt-steel
+  {color: '#2f8f5b', pattern: 'dot', label: 'Valewood'},         // deep emerald
+  {color: '#86529c', pattern: 'vertical', label: 'Dunmere'},     // heather plum-violet
+  {color: '#1f8a96', pattern: 'solid', label: 'Westmark'},       // royal coastal teal
+]);
+export const POLITICAL_HOUSE_COLORS = Object.freeze([
+  '#c44b4b', '#3f76c2', '#349464', '#cf9328', '#8d5aa8', '#1e8c96', '#b86239', '#5a6cb5',
+]);
+const PATTERNS = ['diagonal', 'cross', 'horizontal', 'dot', 'vertical', 'solid'];
+export function shadeHex(hex, factor = 0) {
+  const n = parseInt(String(hex).replace('#', ''), 16);
+  const clampByte = v => Math.max(0, Math.min(255, Math.round(v)));
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const shift = ch => factor >= 0 ? clampByte(ch + (255 - ch) * factor) : clampByte(ch * (1 + factor));
+  return '#' + [shift(r), shift(g), shift(b)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 function hash2(x, y) { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + 7919; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; }
@@ -110,14 +131,35 @@ export function chaikin(points, rounds = 3) {
 const politicalCache = new Map();
 function realmKey(r) { return r.owner ? 'owner:' + r.owner : 'region:' + r.id; }
 export function politicalSignature(w) {
-  const regions = Object.values(w.regions).map(r => [r.id, r.owner ?? null, w.actors[r.owner]?.name ?? null, w.actors[r.owner]?.age >= 18]);
-  return createHash('sha1').update(JSON.stringify([regions, Object.keys(w.sieges ?? {}).sort()])).digest('hex').slice(0, 16);
+  const regions = Object.values(w.regions).map(r => [r.id, r.owner ?? null, r.occupiedBy ?? null, w.actors[r.owner]?.name ?? null, w.actors[r.owner]?.age >= 18]);
+  const campaigns = Object.entries(w.campaigns?.records ?? {}).filter(([, c]) => c && !['secured', 'defeated', 'independent'].includes(c.status)).map(([k, c]) => [k, c.region, c.status]).sort();
+  return createHash('sha1').update(JSON.stringify([regions, Object.keys(w.sieges ?? {}).sort(), campaigns])).digest('hex').slice(0, 16);
 }
 function realmColor(owner, firstRegionIndex, actor) {
   const crown = /^crown-(\d+)$/.exec(owner ?? '');
   if (crown) return REALM_COLORS[Number(crown[1]) % REALM_COLORS.length];
   if (owner && actor) return HOUSE_COLORS[hashString(owner) % HOUSE_COLORS.length];
   return REALM_COLORS[firstRegionIndex % REALM_COLORS.length];
+}
+function politicalRealmStyle(owner, firstRegionIndex, actor) {
+  const crown = /^crown-(\d+)$/.exec(owner ?? '');
+  if (crown) {
+    const entry = POLITICAL_PALETTE[Number(crown[1]) % POLITICAL_PALETTE.length];
+    return {politicalColor: entry.color, pattern: entry.pattern};
+  }
+  if (owner && actor) {
+    const h = hashString(owner);
+    return {politicalColor: POLITICAL_HOUSE_COLORS[h % POLITICAL_HOUSE_COLORS.length], pattern: PATTERNS[h % PATTERNS.length]};
+  }
+  const entry = POLITICAL_PALETTE[firstRegionIndex % POLITICAL_PALETTE.length];
+  return {politicalColor: entry.color, pattern: entry.pattern};
+}
+function regionSovereignty(w, regionId) {
+  const r = w.regions[regionId];
+  if (r?.occupiedBy && r.occupiedBy !== r.owner) return 'occupied';
+  if (w.sieges?.[regionId]) return 'contested';
+  if (Object.values(w.campaigns?.records ?? {}).some(c => c?.region === regionId && !['secured', 'defeated', 'independent'].includes(c.status))) return 'contested';
+  return 'lawful';
 }
 export function politicalAtlas(w) {
   const g = w.geography ?? initializeGeography(w);
@@ -134,20 +176,27 @@ export function politicalAtlas(w) {
     const sovereign = actor && actor.kind !== 'authority' && actor.kind !== 'ancestor';
     // A child ruler is never named on the map; the realm keeps its kingdom name (a regency).
     const minor = sovereign && !(actor.age >= 18);
+    const {politicalColor, pattern} = politicalRealmStyle(owner, regionIndex.get(own[0].id), actor);
+    const statuses = own.map(r => regionSovereignty(w, r.id));
+    const sovereignty = statuses.includes('occupied') ? 'occupied' : statuses.includes('contested') ? 'contested' : 'lawful';
     return {index: index + 1, key, owner, ownerName: minor ? null : actor?.name ?? null, arms: sovereign && !minor ? armsOf(w, actor) : null,
       name: sovereign && !minor ? actor.name : own.map(r => r.realm ?? r.name).filter((v, i, a) => a.indexOf(v) === i).join(' & '),
-      color: realmColor(owner, regionIndex.get(own[0].id), actor), regions: own.map(r => r.id), cells: 0, anchor: null};
+      color: realmColor(owner, regionIndex.get(own[0].id), actor), politicalColor, pattern, sovereignty,
+      regions: own.map(r => r.id), cells: 0, anchor: null};
   });
   const realmOfRegion = new Map();
   for (const realm of realms) for (const r of realm.regions) realmOfRegion.set(r, realm);
-  const provinces = [...new Set(t.seats.map(s => s.province))];
+  const provinces = [...new Set(t.seats.map(s => s.province))].sort();
   const provinceIndex = new Map(provinces.map((p, i) => [p, i]));
   const grid = new Uint8Array(COLS * ROWS);
+  const provinceGrid = new Uint8Array(COLS * ROWS);
   const sums = realms.map(() => [0, 0, 0]);
   for (let c = 0; c < t.cells.length; c++) {
     const s = t.cells[c]; if (s < 0) continue;
-    const realm = realmOfRegion.get(t.seats[s].region); if (!realm) continue;
+    const seat = t.seats[s];
+    const realm = realmOfRegion.get(seat.region); if (!realm) continue;
     grid[c] = realm.index; realm.cells++;
+    provinceGrid[c] = (provinceIndex.get(seat.province) ?? 0) + 1;
     const acc = sums[realm.index - 1]; acc[0] += c % COLS; acc[1] += Math.floor(c / COLS); acc[2]++;
   }
   realms.forEach((realm, k) => {
@@ -168,7 +217,7 @@ export function politicalAtlas(w) {
     else if (s1.province !== s2.province) { kind = 'province'; k1 = provinceIndex.get(s1.province); k2 = provinceIndex.get(s2.province); }
     else return;
     const key = kind + ':' + Math.min(k1, k2) + ':' + Math.max(k1, k2);
-    let gr = groups.get(key); if (!gr) groups.set(key, gr = {kind, segments: []});
+    let gr = groups.get(key); if (!gr) groups.set(key, gr = {kind, realms: kind === 'realm' ? [r1.index, r2.index] : [r1.index], regions: [s1.region, s2.region], segments: []});
     gr.segments.push([a, b]);
   };
   const P = (i, j) => j * (COLS + 1) + i;
@@ -178,18 +227,70 @@ export function politicalAtlas(w) {
     if (j + 1 < ROWS && t.cells[c + COLS] >= 0 && t.cells[c + COLS] !== t.cells[c]) edge(c, c + COLS, P(i, j + 1), P(i + 1, j + 1));
   }
   const features = [];
-  for (const [key, {kind, segments}] of groups) for (const line of chain(segments)) {
+  for (const [key, {kind, realms: edgeRealms, regions: edgeRegions, segments}] of groups) for (const line of chain(segments)) {
     // A closed loop of under ~24 map units is a holding's halo, not a frontier worth drawing.
     if (line.length < 14 && line[0] === line.at(-1)) continue;
     const pts = chaikin(line.map(p => [(p % (COLS + 1)) * TERRITORY_STEP, Math.floor(p / (COLS + 1)) * TERRITORY_STEP]));
-    features.push({type: 'Feature', properties: {kind, key}, geometry: {type: 'LineString', coordinates: pts.map(toMap)}});
+    features.push({type: 'Feature', properties: {kind, key, realms: [...new Set(edgeRealms)], regions: [...new Set(edgeRegions)]}, geometry: {type: 'LineString', coordinates: pts.map(toMap)}});
   }
-  const contested = Object.entries(w.sieges ?? {}).filter(([r]) => w.regions[r]).map(([region, s]) => ({region, besieger: w.actors[s.id]?.name ?? null, progress: s.progress ?? 0, fortification: w.regions[region].fortification ?? 50}));
-  const value = {version: ATLAS_LIVE_VERSION, signature, grid: {cols: COLS, rows: ROWS, step: TERRITORY_STEP, data: Buffer.from(grid).toString('base64')},
-    realms, borders: {type: 'FeatureCollection', features}, contested};
+  const contested = Object.entries(w.sieges ?? {}).filter(([r]) => w.regions[r]).map(([region, s]) => {
+    const b = w.actors[s.id];
+    const besieger = b && b.age >= 18 && b.kind !== 'authority' && b.kind !== 'ancestor' ? b.name : null;
+    return {region, kind: 'siege', besieger, progress: s.progress ?? 0, fortification: w.regions[region].fortification ?? 50};
+  });
+  const occupied = regions.filter(r => r.occupiedBy && r.occupiedBy !== r.owner).map(r => {
+    const occ = w.actors[r.occupiedBy];
+    const occupier = occ && occ.age >= 18 && occ.kind !== 'authority' && occ.kind !== 'ancestor' ? occ.name : null;
+    return {region: r.id, kind: 'occupied', occupier};
+  });
+  const value = {version: ATLAS_LIVE_VERSION, signature,
+    grid: {cols: COLS, rows: ROWS, step: TERRITORY_STEP, data: Buffer.from(grid).toString('base64')},
+    provinceGrid: {cols: COLS, rows: ROWS, step: TERRITORY_STEP, data: Buffer.from(provinceGrid).toString('base64')},
+    realms, borders: {type: 'FeatureCollection', features}, contested, occupied};
   politicalCache.set(signature, {geography: g, value});
   if (politicalCache.size > 16) politicalCache.delete(politicalCache.keys().next().value);
   return value;
+}
+
+// Viewer-knowledge-scoped subordinate house/province shade overlay (POLITICAL-MAP-101).
+// Never leaks concealed heirs, minors, or other players' private holdings or fealty oaths.
+export function houseOverlay(w, viewerId, sight = atlasSight(w, viewerId), political = politicalAtlas(w)) {
+  const g = w.geography ?? initializeGeography(w);
+  const t = territory(g);
+  const provinces = [...new Set(t.seats.map(s => s.province))].sort();
+  const realmOfRegion = new Map();
+  for (const realm of political.realms) for (const r of realm.regions) realmOfRegion.set(r, realm);
+  const shades = [-0.20, 0.08, -0.10, 0.18, -0.26, 0.0, 0.14, -0.14];
+  const houses = provinces.map((provId, idx) => {
+    const place = g.places[provId];
+    const region = place?.region ?? provId.split('-').slice(0, 2).join('-');
+    const realm = realmOfRegion.get(region);
+    const parentColor = realm?.politicalColor ?? '#7f8c96';
+    const shift = shades[hashString(provId) % shades.length];
+    const shadeColor = shadeHex(parentColor, shift);
+    // Authoritative holder: province governor/owner if public & permitted for this viewer.
+    const rawHolderId = place?.owner ?? place?.governor ?? null;
+    const holder = rawHolderId ? w.actors[rawHolderId] : null;
+    const isSelf = rawHolderId && rawHolderId === viewerId;
+    const isPublicNpc = holder && holder.kind === 'npc' && !holder.accountId && holder.id !== 'rowan';
+    const permitted = Boolean(isSelf || (isPublicNpc && sight.seen.has(region) && nameable(sight, holder)));
+    const status = regionSovereignty(w, region);
+    return {
+      index: idx + 1,
+      id: provId,
+      name: place?.name ?? provId,
+      region,
+      realmKey: realm?.key ?? null,
+      parentColor,
+      shadeColor,
+      pattern: realm?.pattern ?? 'solid',
+      status,
+      holderName: permitted ? (isSelf ? holder.name : displayName(w, holder)) : null,
+      holderLabel: permitted ? (isSelf ? holder.name : displayName(w, holder)) : (rawHolderId ? 'Unconfirmed holding' : 'Crown lands'),
+      holderConfirmed: permitted || !rawHolderId,
+    };
+  });
+  return houses;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -468,11 +569,12 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
   for (const i of shown) { const k = i.stale ? 'reported' : i.kind; counts[k] = (counts[k] ?? 0) + 1; }
   const quiet = !Object.values(w.actors).some(a => a?.alive && (a.soldiers > 0 || w.travel?.[a.id]?.commercial)) && !Object.values(w.routes ?? {}).some(t => t.status === 'traveling') && !Object.values(w.maritime?.fleets ?? {}).some(f => f?.ships > 0);
   const {people, townsfolk} = peopleInSight(w, viewerId, sight);
+  const houses = houseOverlay(w, viewerId, sight, political);
   // The viewer's own heraldry (for their atlas medallion when no approved portrait is assigned) and the hour of
   // the game day by the same rule the walkable towns use (npc-schedule hourOf), so the atlas HUD and the street agree.
   const hour = hourOf(w, clock?.now ?? now ?? Date.now()), phase = phaseOf(hour);
   const self = {arms: armsOf(w, w.actors[viewerId]), time: {hour, phase, label: PHASE_LABEL[phase]}};
-  return {version: ATLAS_LIVE_VERSION, day: w.day, people, townsfolk, self, serverNow: clock?.now ?? now ?? Date.now(), clock: {running: !!clock, nextDayAt: clock ? clock.nextTickAt : null},
+  return {version: ATLAS_LIVE_VERSION, day: w.day, people, townsfolk, houses, self, serverNow: clock?.now ?? now ?? Date.now(), clock: {running: !!clock, nextDayAt: clock ? clock.nextTickAt : null},
     signature: political.signature, quiet, items: shown, truncated: items.length > limit, counts,
     flows: [...flows.values()].map(f => {
       const a = regionSeat(w, f.from), b = regionSeat(w, f.to);

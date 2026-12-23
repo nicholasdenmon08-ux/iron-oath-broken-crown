@@ -18,6 +18,8 @@ import {characterAbsent,controllingAccount} from './absence.js';
 import {trade as marketTrade} from './world.js';
 import {marketQuote} from './market-price.js';
 import {relationshipAction} from './relationships.js';
+import {isTavernOpen,hourOf} from './npc-schedule.js';
+
 const innAdjectives=['Silver','Golden','Black','White','Red','Green','Grey','Copper','Iron','Ivory','Amber','Blue','Old','Royal','Wandering','Sleeping','Laughing','Dancing','Broken','Crooked','Quiet','Bold','Rusty','Lucky','Gentle','Wild','Humble','Gilded','Painted','Hollow','Hidden','Faithful'];
 const innSubjects=['Stag','Fox','Lion','Crown','Lantern','Harp','Oak','Raven','Hound','Swan','Pilgrim','Knight','Plough','Anchor','Falcon','Boar','Bear','Hare','Wolf','Ram','Bell','Shield','Spear','Rose','Thistle','Wren','Horse','Goose','Heron','Pike','Grail','Horseshoe','Sickle','Badger','Miller','Shepherd','Sailor','Archer','Abbott','Dragon','Wheel','Chalice','Cockerel','Owl','Hawk','Fisher','Merchant','Smith','Trout','Salmon','Apple','Pear','Acorn','Willow','Tower','Gate','Bridge','Barrel','Kettle','Anvil','Quill','Candle','Moon','Sun'];
 function venueName(p,type,used){if(type==='library')return p.name+' Library';let h=2166136261;for(const c of p.id)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;for(let i=0;i<2048;i++){const n=(h+i)%2048;const regional={yamamah:['Date Palm','Desert Rose','Falcon','Caravan','Oasis','Crescent','Jasmine','Acacia','Water Jar','Gazelle','Dune','Frankincense','Saffron','Sand Grouse','Fig Tree','Mountain Spring'],northreach:['Elk','Snow Hare','Pine','Mountain Goat','Wolf','Fir','Icefall','Raven','Frost','Bear','Peak','Hearth','Antler','Owl','Spruce','Ram'],valewood:['Oak','Fern','Hind','Hazel','Wren','Acorn','Fox','Willow','Ash','Thorn','Badger','Woodpecker','Ivy','Brook','Rowan','Beech'],dunmere:['Heron','Reed','Pike','Eel','Otter','Marsh','Rush','Swan','Kingfisher','Moor','Crane','Frog','Sedge','Watermill','Duck','Fen'],westmark:['Anchor','Gull','Sail','Harbor','Lighthouse','Dolphin','Tern','Herring','Cod','Compass','Ship','Oar','Cliff','Tide','Shell','Seahorse'],ashford:['Stag','Plough','Crown','Horseshoe','Wheat','Anvil','Miller','Shepherd','Harp','Knight','Bell','Rose','Hound','Barrel','Apple','Shield']};const pool=regional[String(p.region).toLowerCase()]??innSubjects;const name='The '+innAdjectives[n%32]+' '+pool[Math.floor(n/32)%pool.length]+(n>=32*pool.length?' of '+p.name:'');if(!used.has(name)){used.add(name);return name;}}return 'The '+p.name+' Lantern';}
@@ -261,7 +263,7 @@ export function resolveEncounter(w,id,choice){
  return out;
 }
 
-export function venueAction(w,id,action){
+export function venueAction(w,id,action,opts={}){
  const a=w.actors[id],e=w.exploration,p=w.geography?.places[e?.locations[id]];
  if(!a?.alive||!p||p.region!==a.regionId)throw Error('Venue unavailable');
  const why=localBlock(w,id);if(why)throw Error(why);
@@ -271,6 +273,11 @@ export function venueAction(w,id,action){
  const abbey=p.type==='religious',ALMS={meal:2,lodging:3,research:2};
  let rule=rules[action];if(rule&&abbey)rule=[p.type,ALMS[action],rule[2],rule[3]];
  if(!rule||p.type!==rule[0])throw Error(p.type==='religious'||rules[action]?.[0]==='tavern'&&p.type!=='tavern'?'There is no '+(rules[action]?.[0]??'place for that')+' here: '+(abbey?'the guest house serves travellers':'look for the town tavern'):'Activity unavailable');
+ // Authoritative tavern opening hours (06:00–23:00): enforced whenever the world clock is running or an explicit hour is provided.
+ if(p.type==='tavern'&&(opts.hour!==undefined||Number.isFinite(w?.clock?.nextTickAt))){
+  const h=opts.hour??hourOf(w);
+  if(!isTavernOpen(h))throw Error(p.name+' is closed for the night (open 06:00\u201323:00; reopens at 06:00).');
+ }
  if(a.gold<rule[1])throw Error('Not enough gold: '+rule[1]+' needed');
  const today=a.venueDay?.day===w.day?a.venueDay:(a.venueDay={day:w.day,counts:{}});if((today.counts[action]??0)>=rule[2])throw Error(rule[3]);today.counts[action]=(today.counts[action]??0)+1;transferGold(w,'actor:'+id,'region:'+a.regionId,rule[1],action);
  if(action==='meal')a.food+=5;

@@ -104,7 +104,7 @@ const VENUES = ['tavern', 'library'];
 const INSIDE = ['smithy', 'chapel', 'barracks', 'keep', 'hall', 'house', 'stable'];
 // Buildings drawn as painted rooms (interior-art.js) instead of the tile room; the tavern and library keep theirs.
 const PAINTED = new Set(INSIDE);
-const WHO = {smithy: /artisan|miner/, chapel: /clergy|seer|physician/, barracks: /soldier|swordsman/, keep: /soldier|swordsman|household|diplomat/, hall: /household|diplomat|scholar/, house: /./, stable: /explorer|soldier/};
+const WHO = {smithy: /artisan|miner/, chapel: /clergy|seer|physician/, barracks: /soldier|swordsman/, keep: /soldier|swordsman|household|diplomat/, hall: /household|diplomat|scholar/, house: /./, stable: /explorer|soldier/, tavern: /innkeeper/};
 // Cinematic artwork (approved by Rowan or Merlin only; the public catalogue holds nothing else): the settlement's
 // illustration in town, the venue's scene inside. Lazy, placeholder-first; absent art leaves the header unchanged.
 const CINE_KINGDOMS = ['Yamamah', 'Ashford', 'Northreach', 'Valewood', 'Dunmere', 'Westmark']; // = cinematic-ui.js CINE_KINGDOMS
@@ -1167,7 +1167,8 @@ async function createInstance(host, ctx) {
       });
       if (libView?.keeper?.inResidence) { const k = addPerson(s, {id: 'rowan', name: libView.keeper.name, professions: ['scholar']}, room.roomSeats.archive[0]); k.on('pointerup', () => libUi?.openRoom(panel, 'archive')); label(s, k.x, k.y + 2, 'The Keeper', 3 * TILE); }
     }
-    if (!patrons.length && !room.zones) label(s, W / 2, H / 2 - 6, insideView?.building.kind === 'house' ? 'Nobody is at home.' : 'The room is quiet. Nobody you could speak with is here.', W - 40);
+    const closedNote = venue?.type === 'tavern' && view.tavern && !view.tavern.open ? view.tavern.closedReason : null;
+    if (!patrons.length && !room.zones) label(s, W / 2, H / 2 - 6, closedNote ?? (insideView?.building.kind === 'house' ? 'Nobody is at home.' : 'The room is quiet. Nobody you could speak with is here.'), W - 40);
     if (insideView) label(s, W / 2, 2.1 * TILE, insideView.building.name, W - 2 * TILE);
     const me = asFigure(ctx.state?.actor);
     if (me) { const a = addPerson(s, me, room.door, frameFor(me), myLook?.ap ?? null).clearTint(); s.tweens.add({targets: a, y: a.y - 3 * TILE, duration: 700}); }
@@ -1212,6 +1213,20 @@ async function createInstance(host, ctx) {
       panel.append(card);
     }
     for (const a of iv.actions) actionButton(panel, a.label, () => api(a.route, a.body));
+    if (iv.encounter) {
+      const enc = iv.encounter, card = el('div', {className: 'ioCard'});
+      const sched = enc.schedule.open
+        ? ('Open \u00b7 ' + enc.schedule.hoursLabel + (enc.duty.keeper ? ' \u00b7 On duty: ' + enc.duty.keeper.name + ' (' + enc.duty.keeper.role + ')' : ''))
+        : (enc.schedule.closedReason ?? ('Closed \u00b7 Open ' + enc.schedule.hoursLabel));
+      card.append(el('p', {className: 'ioNote', textContent: sched}));
+      if (enc.story?.text) card.append(el('p', {className: 'ioNote', textContent: enc.story.sourceLabel + ': ' + enc.story.text}));
+      for (const e of enc.encounters ?? []) {
+        if (e.claimed) card.append(el('p', {className: 'ioNote', textContent: 'Settled for today.'}));
+        else if (e.prerequisite) disabledAction(card, e.label, e.prerequisite);
+        else actionButton(card, e.label, () => api('/location-encounter', {place: iv.place.id, building: iv.building.id, kind: iv.building.kind, encounterId: e.id}));
+      }
+      panel.append(card);
+    }
     if (iv.almsGiven) panel.append(el('p', {className: 'ioNote', textContent: 'You have given alms here today.'}));
     if (iv.page) panel.append(nav(iv.page[0], iv.page[1]));
     panel.append(el('p', {className: 'ioNote', textContent: iv.note}));
@@ -1220,8 +1235,50 @@ async function createInstance(host, ctx) {
   function renderInteriorPanel() {
     if (insideView) return renderInsidePanel();
     if (!venue) return;
-    panel.replaceChildren(el('h4', {textContent: 'Inside ' + venue.name}));
-    if (venue.type === 'tavern') { actionButton(panel, 'Buy a meal (3 gold)', () => api('/venue', {action: 'meal'})); actionButton(panel, 'Take a room for the night (5 gold)', () => api('/venue', {action: 'lodging'})); }
+    panel.replaceChildren(el('h4', {textContent: 'Inside ' + venue.name + (view.life?.label ? ' \u00b7 ' + view.life.label : '')}));
+    if (venue.type === 'tavern') {
+      const tv = view.tavern;
+      const open = !tv || tv.open !== false;
+      const hours = tv?.hoursLabel ?? '06:00\u201323:00';
+      panel.append(el('p', {className: 'ioNote', textContent: open ? ('Open \u00b7 Hours ' + hours + (tv?.keeper ? ' \u00b7 On duty: ' + tv.keeper.name + ' (' + tv.keeper.role + ')' : '')) : (tv.closedReason ?? ('Closed for the night (open ' + hours + ').'))}));
+      if (open) {
+        const patrons = patronsHere();
+        const keeperId = tv?.keeper?.id ?? null;
+        const ordered = [...patrons].sort((a, b) => Number(b.id === keeperId) - Number(a.id === keeperId));
+        for (const o of ordered.slice(0, 10)) {
+          const isKeeper = o.id === keeperId || o.schedule?.calling === 'innkeeper';
+          const role = isKeeper ? (tv?.keeper?.role ?? 'Innkeeper') : (o.occupation ?? 'Patron');
+          const sub = [role, o.schedule?.activity].filter(Boolean).join(' \u00b7 ');
+          panel.append(personRow(o, sub, () => select('patron', o), isKeeper ? 'Speak / rumors (' + shortName(o.name) + ')' : 'Speak with ' + shortName(o.name)));
+        }
+        actionButton(panel, 'Buy a meal & ale (3 gold)', () => api('/venue', {action: 'meal'}));
+        actionButton(panel, 'Take a room for the night (5 gold)', () => api('/venue', {action: 'lodging'}));
+        if (tv?.lateNight?.active) {
+          panel.append(el('h5', {textContent: 'Late-Night Company (' + tv.lateNight.windowLabel + ')'}));
+          if (tv.lateNight.quiet) {
+            panel.append(el('p', {className: 'ioNote', textContent: 'A quiet late night by the hearth \u2014 only the innkeeper is about.'}));
+          } else {
+            for (const lp of tv.lateNight.patrons) {
+              const card = el('div', {className: 'ioCard'});
+              card.append(el('strong', {textContent: lp.name + ' \u00b7 ' + lp.role}));
+              card.append(el('p', {className: 'ioNote', textContent: lp.story.sourceLabel + ': ' + lp.story.text}));
+              if (lp.offer.claimed) card.append(el('p', {className: 'ioNote', textContent: 'Settled for tonight.'}));
+              else if (lp.offer.prerequisite) disabledAction(card, lp.offer.label, lp.offer.prerequisite);
+              else actionButton(card, lp.offer.label, () => api('/tavern-midnight', {patronId: lp.id, action: lp.offer.kind}));
+              if (lp.offer.kind !== 'story' && lp.talkAllowed) {
+                actionButton(card, 'Buy a round & hear midnight story (2 gold)', () => api('/tavern-midnight', {patronId: lp.id, action: 'story'}));
+              }
+              panel.append(card);
+            }
+          }
+        }
+        panel.append(nav('Recruit & muster (Military)', 'Military'));
+      } else {
+        const whyClosed = tv.closedReason ?? ('Closed until 06:00 (open ' + hours + ').');
+        disabledAction(panel, 'Buy a meal & ale (3 gold)', whyClosed);
+        disabledAction(panel, 'Take a room for the night (5 gold)', whyClosed);
+      }
+    }
     else if (libView?.grand) { // the Grand Library of Nicholi De'mon: rooms, catalogue, scriptorium, archive, scholars (library-ui.js)
       const host = el('div'); panel.append(host);
       import('/library-ui.js?v=1').then(m => { libUi = m; return m.renderLibraryPanel(host, {api, el, actionButton, flash, nav, venue, placeName: view.place.name, view: libView}); }).catch(e => host.append(el('p', {className: 'ioTownError', textContent: 'The library\u2019s catalogue could not be opened: ' + e.message})));

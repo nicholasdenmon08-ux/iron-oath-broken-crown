@@ -7,11 +7,12 @@
 // settlementView, so the same privacy rules apply (minors and concealed heirs are never listed). The actions
 // offered are existing routes (repairs at /craft-item, mentorship at /society, training at /train); the one
 // new action, alms at the chapel, moves real gold into the region's treasury through the ledger.
-import {settlementView} from './settlement-view.js';
+import {settlementView, residenceOf} from './settlement-view.js';
 import {townBuildings, homeOf, townSchedules, phaseOf, PHASE_LABEL} from './npc-schedule.js';
 import {transferGold} from './integration.js';
 import {rememberMeeting} from './social-memory.js';
 import {heraldryOf} from './appearance.js';
+import {locationEncounterView, executeLocationEncounter, LOCATION_TEMPLATES} from './location-encounters.js';
 
 export const INTERIOR_KINDS = Object.freeze(['smithy', 'chapel', 'barracks', 'keep', 'hall', 'house', 'stable']);
 export const ALMS = 3;
@@ -53,9 +54,37 @@ export function interiorView(w, viewerId, placeId, buildingId, opts = {}) {
     if (sergeant) actions.push({id: 'mentor', label: 'Ask ' + sergeant.name + ' to train you as a soldier', route: '/society', body: {system: 'mentorship', action: 'request', other: sergeant.id, profession: 'soldier'}});
   }
   const pages = {chapel: ['Faith and rites', 'Beliefs'], barracks: ['Muster and command', 'Military'], keep: ['Court and fealty', 'Fealty'], hall: ['Court and fealty', 'Fealty'], smithy: ['Crafts and guild work', 'Professions'], stable: ['Mounts and travel', 'Strategic atlas']};
+  const encounter = locationEncounterView(w, viewerId, place, {
+    kind: b.kind, buildingId: b.id, buildingName: name,
+    people: view.people, occupants, hour: view.life?.hour, residence: residenceOf,
+  });
   return {building: {id: b.id, kind: b.kind, name}, place: {id: place.id, name: place.name, type: place.type}, life: view.life, day: view.day,
-    occupants, actions, page: pages[b.kind] ?? null, almsGiven: me.almsDay === w.day, arms: (lord => lord?.alive ? {...heraldryOf(w, lord), of: lord.name} : null)(w.actors[place.owner]), expected: occupants.length ? [] : expectedHere(w, place, view, b), elsewhere: occupants.length ? [] : elsewhereNow(view, b),
+    occupants, actions, encounter, page: pages[b.kind] ?? null, almsGiven: me.almsDay === w.day, arms: (lord => lord?.alive ? {...heraldryOf(w, lord), of: lord.name} : null)(w.actors[place.owner]), expected: occupants.length ? [] : expectedHere(w, place, view, b), elsewhere: occupants.length ? [] : elsewhereNow(view, b),
     note: 'Walking in and out of buildings takes no time.'};
+}
+
+// Authoritative handler for POST /location-encounter across all data-driven location types (staffed venues
+// and empty abandoned/wilderness sites). Zero bespoke per-room branching.
+export function locationEncounterAction(w, id, body = {}, opts = {}) {
+  const kind = String(body.kind ?? '');
+  if (!Object.hasOwn(LOCATION_TEMPLATES, kind)) throw Error('Unknown location type');
+  const placeId = String(body.place ?? w.exploration?.locations?.[id] ?? '');
+  const rawPlace = w.geography?.places?.[placeId];
+  const townPlace = ['tavern', 'library'].includes(rawPlace?.type) ? w.geography?.places?.[rawPlace.parent] : rawPlace;
+  if (!townPlace) throw Error('Enter a valid settlement or site first');
+  const view = settlementView(w, id, townPlace.id, opts.hour == null ? {} : {hour: opts.hour});
+  if (!view.viewer?.present) throw Error('Travel to ' + view.place.name + ' first');
+  let contract;
+  if (INTERIOR_KINDS.includes(kind) && body.building) {
+    contract = interiorView(w, id, townPlace.id, body.building, opts.hour == null ? {} : {hour: opts.hour}).encounter;
+  } else {
+    contract = locationEncounterView(w, id, townPlace, {
+      kind, buildingId: String(body.building ?? kind),
+      buildingName: body.name ?? (kind === 'abandoned' ? 'Abandoned Watch-Ruin' : kind === 'wilderness' ? 'Outer March Trail' : townPlace.name),
+      people: view.people, occupants: [], hour: view.life?.hour, residence: residenceOf,
+    });
+  }
+  return executeLocationEncounter(w, id, body, {contract, residence: residenceOf});
 }
 
 // The chapel's alms box: real gold, ledgered into the region treasury (economic conservation), once a day.
