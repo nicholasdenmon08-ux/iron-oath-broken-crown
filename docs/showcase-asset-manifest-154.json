@@ -1,0 +1,258 @@
+{
+ "commit": "57076a1",
+ "note": "Assets are NOT in the repository and NOT mounted in production. Only /dev/slice (triple-gated) serves them. G6 civilians (CC0, sha-pinned) are listed in dev/slice/models.json; Poly Haven props/textures come from optimized/delmont52 and polyhaven-lod.",
+ "files": [
+  {
+   "file": "boulder_01_lod1.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 3156824,
+   "sha256": "3f1647bd0b2536df32e4fdf050ee44cf357da2dfd7bca4c75aecb07a1846214b",
+   "licence": "CC0-1.0 (Poly Haven, decimated)",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "delmont_gatehouse.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 1707220,
+   "sha256": "5946388843aaf2ddb0c8b2f87a9a93e994ab6fc0f7aef6b3b81db2c9c7062c39",
+   "licence": "Gravity-built procedural Blender asset (no third-party geometry)",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "delmont_gothic_hall.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 923216,
+   "sha256": "697db223e737bbb8ea12107bb1b93c8b40eb98f1080def87daf733df19f0ad69",
+   "licence": "Gravity-built procedural Blender asset (no third-party geometry)",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "delmont_horse_realistic.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 812392,
+   "sha256": "a7a70483f73c57f6ebc7c650339fe58933b38c904fedce884522734527ad38af",
+   "licence": "Gravity-built Blender derivative; source geometry Hyper3D output: licence terms NOT verified by Gravity",
+   "approval": "unverified",
+   "note": ""
+  },
+  {
+   "file": "delmont_knight_realistic.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 3077820,
+   "sha256": "0030834f172f4ae51e3f3052bf0d7e2992ff70105c8dbdbdd3ca324db1578ff9",
+   "licence": "Gravity-built Blender derivative; source geometry Hyper3D output: licence terms NOT verified by Gravity",
+   "approval": "unverified",
+   "note": ""
+  },
+  {
+   "file": "delmont_royal_bridge.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 710324,
+   "sha256": "b78af9f6df314a0314adb70a3ff131d66b774c4ebb8ba2b254b2aad4d082da52",
+   "licence": "Gravity-built procedural Blender asset (no third-party geometry)",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "fir_sapling_lod1.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 4240868,
+   "sha256": "c6d4c8280eeeb8605d66ad115d32f41dabf8e982a4060b031ef49a15f13ff423",
+   "licence": "CC0-1.0 (Poly Haven, decimated)",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "lantern_iron_lod.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 1798856,
+   "sha256": "032030d9c7e066c196f6f431bbb37ba31a0e16267c31ef8a17638bd633137c7a",
+   "licence": "Gravity-built procedural Blender asset (no third-party geometry)",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "ph_candleholder_lod.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 8944244,
+   "sha256": "4344dfbae5f7ceaf3fa1ef48b33d02c05e3fd72c5f0cb859f7c9cabc565c8f03",
+   "licence": "CC0-1.0 (Poly Haven, decimated)",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "ph_castle_door_lod.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 3053648,
+   "sha256": "8f386d368d3a2b859b518f5f40ed324aa334db229848053a66adce2c46d13f99",
+   "licence": "CC0-1.0 (Poly Haven, decimated)",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "ph_fern_lod.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 1683652,
+   "sha256": "ea58eb54f7d4ac2494a37aba33c4573b355eb91f5289251640e9ddeae9dfbb96",
+   "licence": "CC0-1.0 (Poly Haven, decimated)",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "ph_goblets_lod.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 4590200,
+   "sha256": "657c7f2552a1489f43b41ce420a6847f7601b1d681a2da5470c22f4ff18093a0",
+   "licence": "CC0-1.0 (Poly Haven, decimated)",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "ph_metal_jug_lod.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 1945172,
+   "sha256": "8a89ba19dc1ef1e699fe1303e90a64fc78e0e29006c739226f24a8688aabfb2f",
+   "licence": "CC0-1.0 (Poly Haven, decimated)",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "ph_wooden_bowl_lod.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 2631960,
+   "sha256": "76c6dc340156f11f1d6fb50f93b0ab9b18fb5fa4981122b167ffda247948a396",
+   "licence": "CC0-1.0 (Poly Haven, decimated)",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "shrub_01_lod1.glb",
+   "role": "benchmark-delmont-141",
+   "bytes": 2760024,
+   "sha256": "88fd36697af7aa82e151d9c1226461aa5ca476eac88bddb66637070bc243e387",
+   "licence": "CC0-1.0 (Poly Haven, decimated)",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "castle-delmont-pilot10.glb",
+   "role": "castle (Merlin pilot-10)",
+   "bytes": 966376,
+   "sha256": "e36b155382d6c6a15b93dbd6861318e47bdbd11b115a648d51ef2a34eb96efb4",
+   "licence": "Merlin pilot-10 deliverable; provenance to be confirmed by Merlin",
+   "approval": "dev only",
+   "note": ""
+  },
+  {
+   "file": "mk_anvil.glb",
+   "role": "smithy props",
+   "bytes": 258544,
+   "sha256": "d169372fa4e550c6c8848c7796fba2b527fc875006a0c4dc22b9416975917878",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard])",
+   "approval": "library status: UNAPPROVED dev candidate",
+   "note": ""
+  },
+  {
+   "file": "mk_axe_bronze.glb",
+   "role": "smithy props",
+   "bytes": 407200,
+   "sha256": "568d87d7bb623c7cebf3742972c6de9be141817249823d130b57d227f0f60c0a",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard])",
+   "approval": "library status: UNAPPROVED dev candidate",
+   "note": ""
+  },
+  {
+   "file": "mk_barrel.glb",
+   "role": "smithy props",
+   "bytes": 602384,
+   "sha256": "90bfd9060085d3bdaf7271c5abf3a3aedb363264dacc46b7c8f1d6c19e6922a0",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard])",
+   "approval": "library status: UNAPPROVED dev candidate",
+   "note": ""
+  },
+  {
+   "file": "mk_bucket_metal.glb",
+   "role": "smithy props",
+   "bytes": 252952,
+   "sha256": "edbeebbe5bdf5e7cfe6170240bf1ab3dc620416f2d8b16a388756dd6c9d40a7a",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard])",
+   "approval": "library status: UNAPPROVED dev candidate",
+   "note": ""
+  },
+  {
+   "file": "mk_chest_wood.glb",
+   "role": "smithy props",
+   "bytes": 738912,
+   "sha256": "c4792fb64d7f55e5c440f64dc43bc42717cd8d6d1316f77b79f0128d0f50b3f6",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard])",
+   "approval": "library status: UNAPPROVED dev candidate",
+   "note": ""
+  },
+  {
+   "file": "mk_crate_wooden.glb",
+   "role": "smithy props",
+   "bytes": 611808,
+   "sha256": "a2b1e9073d5b2084d790c23a0c3b06df321284e86e96c9abadad6518e97ed830",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard])",
+   "approval": "library status: UNAPPROVED dev candidate",
+   "note": ""
+  },
+  {
+   "file": "mk_pickaxe_bronze.glb",
+   "role": "smithy props",
+   "bytes": 406516,
+   "sha256": "7d1b461249f1be92ab038079910d369abd1a3a9f2633bdb7571fd0f7a97d5e18",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard])",
+   "approval": "library status: UNAPPROVED dev candidate",
+   "note": ""
+  },
+  {
+   "file": "mk_shield_wooden.glb",
+   "role": "smithy props",
+   "bytes": 981716,
+   "sha256": "4d8330467c283cc62d5e8998ca31b833074dfa2073b5684a61570a9c3c7978b3",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard])",
+   "approval": "library status: UNAPPROVED dev candidate",
+   "note": ""
+  },
+  {
+   "file": "mk_sword_bronze.glb",
+   "role": "smithy props",
+   "bytes": 448776,
+   "sha256": "441f2fc0aa914963e8366a6582356ad6b4b2dcea0265e35206a3bbee14825680",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard])",
+   "approval": "library status: UNAPPROVED dev candidate",
+   "note": ""
+  },
+  {
+   "file": "mk_torch_metal.glb",
+   "role": "smithy props",
+   "bytes": 273352,
+   "sha256": "13c807ca8163a92e48589d19890836d2a5424299c39abefe4ff2bc517d0f267d",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard])",
+   "approval": "library status: UNAPPROVED dev candidate",
+   "note": ""
+  },
+  {
+   "file": "mk_weaponstand.glb",
+   "role": "smithy props",
+   "bytes": 616472,
+   "sha256": "321c83d0a34f26a3f9a2b51d8cbd189d78b15d218568d02efdcc4369c7348ecc",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard])",
+   "approval": "library status: UNAPPROVED dev candidate",
+   "note": ""
+  },
+  {
+   "file": "mk_workbench.glb",
+   "role": "smithy props",
+   "bytes": 609348,
+   "sha256": "2fb9d222a00056d9781b964badbd2192d99c67584c4d531d47d4fc96de084b00",
+   "licence": "CC0-1.0 (Quaternius Fantasy Props MegaKit [Standard])",
+   "approval": "library status: UNAPPROVED dev candidate",
+   "note": ""
+  }
+ ]
+}
