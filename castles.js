@@ -71,7 +71,7 @@ function pool(w, region) {
 }
 export function suitability(a, role) {
   const P = role === 'guard' ? GUARD : POSTS[role], trade = Math.max(0, ...P.trades.map(t => a.professions?.[t]?.active ? 30 + Math.min(20, (a.professions[t].xp ?? 0) / 10) : 0));
-  return trade + (P.ambitions.includes(a.ambition) ? 15 : 0) + ((a[P.skill] ?? 50) - 50) / 2 + Math.min(10, (a.age - 18) / 3);
+  return trade + (a.military?.knighted && P.skill === 'leadership' ? 15 : 0) + (P.ambitions.includes(a.ambition) ? 15 : 0) + ((a[P.skill] ?? 50) - 50) / 2 + Math.min(10, (a.age - 18) / 3);
 }
 const kinOf = (w, a) => new Set([a?.spouse, ...(a?.parentIds ?? []), ...Object.values(w.actors).filter(x => x.alive && x.parentIds?.includes(a?.id)).map(x => x.id)].filter(Boolean));
 const best = (list, role, extra = () => 0) => list.map(a => [suitability(a, role) + extra(a), a]).sort((x, y) => y[0] - x[0] || (x[1].id < y[1].id ? -1 : 1))[0]?.[1] ?? null;
