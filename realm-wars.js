@@ -84,7 +84,8 @@ export function declare(w, id, {from, to, cause} = {}) {
   const lawful = causesOf(w, id, to), chosen = cause ?? lawful[0] ?? 'conquest';
   need(CAUSES[chosen], 'Unknown cause'); need(chosen === 'conquest' || lawful.includes(chosen), 'You have no such cause against ' + w.regions[to].name);
   const s = wars(w), until = truceUntil(w, from, to), allied = w.treaties?.[key(from, to)] === 'alliance';
-  if (until || allied) betray(w, from, to, until ? 'broke a sworn truce' : 'made war on an ally'); // possible, and remembered
+  const kin = kinTie(w, from, to);
+  if (until || allied || kin) betray(w, from, to, until ? 'broke a sworn truce' : allied ? 'made war on an ally' : 'made war on their own kin by marriage'); // possible, and remembered
   if (chosen === 'conquest') { for (const r of kingdoms(w)) if (r.owner !== id) adjustTrust(w, r.owner, id, -WAR.noCause); strain(w, id, 10); w.regions[from].unrest = clamp((w.regions[from].unrest ?? 0) + 10); }
   declareWar(w, from, to); delete s.truces[key(from, to)];
   const war = s.records[++s.serial] = {id: String(s.serial), attacker: from, defender: to, rulers: {attacker: id, defender: w.regions[to].owner}, cause: chosen, goal: CAUSES[chosen].goal, day: w.day, status: 'active', offer: null, taken: [], captains: {}, spent: {}};
@@ -354,4 +355,17 @@ export function realmWarView(w, id) {
     occupied: kingdoms(w).filter(r => r.occupation).map(r => ({region: r.id, name: r.name, holder: named(w, r.owner), sovereign: named(w, r.occupation.sovereign), since: r.occupation.since, ...(r.owner === id ? {mine: true, stance: r.occupation.stance, consent: r.occupation.consent, force: holdingForce(w, r), stances: STANCES} : {})})),
     declare: rules.flatMap(f => kingdoms(w).filter(t => t.owner !== id).map(t => { const why = warBlock(w, id, f.id, t.id); return {from: f.id, to: t.id, name: t.name, available: !why, ...(why ? {why} : {}), causes: causesOf(w, id, t.id).map(c => ({cause: c, label: CAUSES[c].label})), truce: truceUntil(w, f.id, t.id)}; })),
     vassals: Object.entries(w.fealty ?? {}).filter(([v, f]) => f.lord === id && w.actors[v]?.alive && w.actors[v].soldiers > 0).map(([v]) => ({id: v, name: named(w, v), soldiers: w.actors[v].soldiers, here: w.actors[v].regionId === w.actors[id]?.regionId, pledged: !!w.pledges?.[v]}))};
+}
+
+// Two ruling houses are joined when anyone of one (the ruler, their spouse, parents or children) is married to anyone of the other.
+// The marriage itself is made elsewhere, with both people's consent; this only gives it weight. Protected heirs never count, so
+// nothing concealed can be learned from how a kingdom behaves.
+export function kinTie(w, a, b) {
+  const hidden = new Set(Object.values(w.protectedHeirs ?? {}).filter(h => ['protected', 'orphaned'].includes(h.status)).map(h => h.heir));
+  const house = region => {
+    const id = w.regions[region]?.owner, x = w.actors[id]; if (!x) return new Set();
+    return new Set([id, x.spouse, ...(x.parentIds ?? []), ...Object.values(w.actors).filter(c => c.parentIds?.includes(id)).map(c => c.id)].filter(p => p && w.actors[p]?.alive && !hidden.has(p)));
+  };
+  const ours = house(a), theirs = house(b);
+  return [...ours].some(p => theirs.has(w.actors[p].spouse));
 }

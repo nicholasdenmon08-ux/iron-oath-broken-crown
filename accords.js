@@ -7,7 +7,7 @@
 //  - defence: an alliance for two years. When one is attacked the other owes help within four weeks: gold, food, or war on the attacker.
 // Gold and food only move. RIGHT OF ABSENCE: nothing binds a player who has not accepted it, an offer they never saw lapses, and an
 // absent ally is excused from a call they never heard. Sir Rowan answers for himself.
-import {wars, homeOf, warBetween, betray, tell} from './realm-wars.js';
+import {wars, homeOf, warBetween, betray, tell, kinTie} from './realm-wars.js';
 import {transferGold} from './integration.js';
 import {treasuryReserve, treasuryGoal} from './public-finance.js';
 import {adjustTrust} from './society-common.js';
@@ -61,7 +61,7 @@ export function weigh(w, o) {
   const me = w.regions[o.to], them = w.regions[o.from], trust = socialTrust(w.actors[o.ruler], o.by), sore = injury(w, o.to, o.from), false_ = (w.realmWars?.breaches ?? []).some(b => b.by === o.from && w.day - b.day <= 720) ? 30 : 0;
   if (o.kind === 'redress') return o.gold * ACCORD.perGold >= Math.min(sore, 30) ? 1 : -1;
   const threatened = Object.values(w.realmWars?.records ?? {}).some(x => x.status === 'active' && x.defender === o.to), lacks = ['iron', 'wood'].some(g => (me.market?.[g] ?? 0) < 100 && (them.market?.[g] ?? 0) > 200);
-  return trust - sore / 2 - false_ + ({trade: 5 + (lacks ? 20 : 0), peace: 5, defence: -10 + (threatened ? 25 : 0)})[o.kind] - 45;
+  return trust - sore / 2 - false_ + (kinTie(w, o.from, o.to) ? 15 : 0) + ({trade: 5 + (lacks ? 20 : 0), peace: 5, defence: -10 + (threatened ? 25 : 0)})[o.kind] - 45;
 }
 function end(w, x) { delete state(w).active[x.id]; if (x.kind === 'defence') { if (w.treaties?.[pair(x.a, x.b)] === 'alliance') delete w.treaties[pair(x.a, x.b)]; for (const [k, d] of Object.entries(state(w).duties)) if (d.accord === x.id) delete state(w).duties[k]; } if (x.kind === 'peace' && wars(w).truces[pair(x.a, x.b)] === x.until) delete wars(w).truces[pair(x.a, x.b)]; }
 export function breakAccord(w, id, accord) {
@@ -132,5 +132,5 @@ export function accordView(w, id) {
     offers: Object.values(s?.offers ?? {}).filter(o => o.by === id || o.ruler === id).map(o => ({id: o.id, kind: o.kind, title: ACCORDS[o.kind].title, mine: o.by === id, with: name(o.by === id ? o.to : o.from), gold: o.gold, due: o.due})),
     active: Object.values(s?.active ?? {}).filter(x => own.has(x.a) || own.has(x.b)).map(x => ({id: x.id, kind: x.kind, title: ACCORDS[x.kind].title, with: name(own.has(x.a) ? x.b : x.a), until: x.until})),
     duties: Object.values(s?.duties ?? {}).filter(d => own.has(d.ally) && d.status === 'owed').map(d => ({id: d.id, friend: name(d.friend), attacker: name(d.attacker), due: d.due})),
-    partners: kingdoms(w).filter(q => !own.has(q.id)).map(q => ({id: q.id, name: q.name, ruler: w.actors[q.owner] ? displayName(w, w.actors[q.owner]) : null, kinds: Object.keys(ACCORDS).filter(k => !accordBlock(w, id, {from: from.id, to: q.id, kind: k, gold: 1}))}))};
+    partners: kingdoms(w).filter(q => !own.has(q.id)).map(q => ({kin: kinTie(w, from.id, q.id), id: q.id, name: q.name, ruler: w.actors[q.owner] ? displayName(w, w.actors[q.owner]) : null, kinds: Object.keys(ACCORDS).filter(k => !accordBlock(w, id, {from: from.id, to: q.id, kind: k, gold: 1}))}))};
 }

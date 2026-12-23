@@ -17,3 +17,8 @@ between rulers, never offers that were declined.
 
 Not covered here: marriages between houses (`dynastic.js`, with both people's consent) are not yet terms of an agreement; crowns have
 no families, so they cannot marry; regency and competing claims are unchanged (`governance.js`, `succession.js`).
+
+## Marriage
+
+A marriage between two ruling houses (ruler, spouse, parents, children) adds 15 to how a crown weighs an offer from that house,
+and declaring war on such kin is a broken faith, remembered like a broken truce. No marriage can be bought or ordered by a treaty.

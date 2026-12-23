@@ -53,3 +53,11 @@ test('crowns settle injuries before they become wars, and the running world stay
   const w = world({player: false}), before = gold(w); W.grieve(w, 'region-3', 'region-2', 80, 'herds'); for (let i = 0; i < 70; i++) tick(w, secret); assert.equal(gold(w), before); assert.deepEqual(auditWorld(w).issues, []);
   assert.ok((w.chronicles?.events ?? []).some(e => e.type === 'accord-redress'), 'redress was paid'); assert.ok(Object.values(w.realmWars.records).every(x => x.status !== 'active'));
 });
+
+test('a marriage between ruling houses counts: agreements come easier and war on kin breaks faith', () => {
+  const w = world(), offer = {from: 'region-1', to: 'region-2', by: 'lord', ruler: 'crown-2', kind: 'peace'}, apart = A.weigh(w, offer);
+  assert.equal(W.kinTie(w, 'region-1', 'region-2'), false); w.actors['crown-2'].spouse = 'lord'; w.actors.lord.spouse = 'crown-2';
+  assert.equal(A.weigh(w, offer), apart + 15); assert.equal(A.accordView(w, 'lord').partners.find(p => p.id === 'region-2').kin, true);
+  w.protectedHeirs = {h: {heir: 'crown-2', status: 'protected'}}; assert.equal(W.kinTie(w, 'region-1', 'region-2'), false, 'a concealed heir shows nothing'); delete w.protectedHeirs;
+  W.declare(w, 'lord', {from: 'region-1', to: 'region-2', cause: 'conquest'}); assert.ok(w.realmWars.breaches.some(b => /own kin/.test(b.what)));
+});
