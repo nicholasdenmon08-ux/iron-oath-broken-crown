@@ -117,3 +117,12 @@ Every bucket conserves men (survivors + fallen + prisoners). Engine cost rose fr
 `hiddenEnemy` says how many enemy formations are unseen, never where. `hidden: true` on a unit of the player's own means the enemy
 cannot see it. `terrain[y * width + x]` names the ground. The line "X sprang an ambush on Y" in `log` marks an ambush. Never draw hidden
 enemies, never infer them, and never block movement through `woods`.
+
+## Companies that remember (Sprint 141, phases 3 and 7)
+
+`companies.js`. Ten or more men of one arm who fight under the same commander become a company, named for the place of their first
+victory. Cohesion (0-100) grows with each battle, falls with losses, and is diluted by recruits. Its only effect is that losses shake
+the company up to a quarter less. A destroyed company keeps its record and is not replaced. Numbers in `COMPANY` are provisional.
+
+For the renderer: a unit in `tacticalView` has `company` (its name or null), seen by both sides; `cohesion` is only on one's own units.
+Limits: an ally's column fights under its largest arm; prisoners who return count as new men.

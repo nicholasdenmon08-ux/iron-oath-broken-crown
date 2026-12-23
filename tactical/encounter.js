@@ -6,6 +6,7 @@
 // chronicle. Battles never move the world clock: one is fought inside the current day (it costs one of the
 // day's activity turns at the server route), and a battle left unfinished is settled by standing orders when
 // the natural day turns.
+import {companyOf, companyFought, companiesView} from '../companies.js';
 import {createBattle, deploy, aiDeployment, resolveTurn, aiOrders, tacticalView, report, setStanding, standingOrders, normalStanding, MAX_TURNS} from './engine.js';
 import {commandMoraleBonus} from '../knowledge-influence.js';
 import {appendItemEvent, recordBattleEquipment, notable, itemFame, addLegend, itemEpithet, combatRecord} from './heirlooms.js';
@@ -120,9 +121,9 @@ function formationsOf(w, owner, army, {commander = null, arrives = null, prefix,
   const a = w.actors[owner], kinds = Object.entries(army).filter(([, n]) => n > 0).sort(([x], [y]) => x.localeCompare(y));
   if (single && kinds.length) { const [kind] = [...kinds].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0], count = kinds.reduce((n, [, v]) => n + v, 0);
     return [{id: prefix + ':' + owner + ':column', name: (a.name ?? owner).split(' ')[0] + "'s column", type: KIND_TO_TYPE[kind] ?? 'levy', sourceType: kind, owner, count, mixed: Object.fromEntries(kinds),
-      morale: clamp(Number.isFinite(a.morale) ? a.morale : 70, 10, 100), experience: clamp(a.military?.experience ?? 0, 0, 100), arrives, commander, kit: kitOf(w, owner, kind), standing: standingDefaults(a)}]; }
+      morale: clamp(Number.isFinite(a.morale) ? a.morale : 70, 10, 100), experience: clamp(a.military?.experience ?? 0, 0, 100), arrives, commander, kit: kitOf(w, owner, kind), standing: standingDefaults(a), company: companyOf(a, kind, army[kind])}]; }
   return kinds.map(([kind, count]) => ({id: prefix + ':' + owner + ':' + kind, name: (a.name ?? owner).split(' ')[0] + "'s " + (KIND_NAME[kind] ?? kind), type: KIND_TO_TYPE[kind] ?? 'levy', sourceType: kind, owner, count,
-    morale: clamp(Number.isFinite(a.morale) ? a.morale : 70, 10, 100), experience: clamp(a.military?.experience ?? 0, 0, 100), arrives, commander, kit: kitOf(w, owner, kind), standing: standingDefaults(a)}));
+    morale: clamp(Number.isFinite(a.morale) ? a.morale : 70, 10, 100), experience: clamp(a.military?.experience ?? 0, 0, 100), arrives, commander, kit: kitOf(w, owner, kind), standing: standingDefaults(a), company: companyOf(a, kind, count)}));
 }
 // The commander rides with the guard, else the horse if mounted, else the largest foot formation.
 function attachCommander(groups, snap) {
@@ -423,6 +424,9 @@ export function settle(w, rec, secret) {
     m.battles.push({battleId: rec.id, day: w.day, title, role: p.role, side: p.side === 0 ? 'attacker' : 'defender', outcome: s.winner === null ? 'undecided' : s.winner === p.side ? 'victory' : 'defeat', fate: fates.find(f => f.id === pid)?.fate ?? null, kind: rec.kind ?? 'field'});
     if (m.battles.length > 40) m.battles.splice(0, m.battles.length - 40);
   }
+  // Each arm that fought under a living commander remembers it together (companies.js). A garrison's men belong to its post.
+  for (const [owner, o] of Object.entries(owners)) { const a = w.actors[owner], esc = rec.escrow[owner]; if (!a?.alive || esc.garrison) continue; const result = s.winner === null ? 'undecided' : s.winner === esc.side ? 'victory' : 'defeat';
+    for (const kind of Object.keys(esc.army)) { const survivors = (o.survivors[kind] ?? 0) + (s.winner === null ? o.captured[kind] ?? 0 : 0); companyFought(w, a, kind, {battle: rec.id, title, placeName, initial: survivors + (o.fallen[kind] ?? 0) + (s.winner === null ? 0 : o.captured[kind] ?? 0), survivors, result}); } }
   // War animals that marched with either host share its fortune, as in the abstract battle.
   if (s.winner !== null) { formationBattle(w, rec.attacker, s.winner !== 0, secret + ':' + rec.id); if (w.actors[rec.defender]) formationBattle(w, rec.defender, s.winner !== 1, secret + ':' + rec.id); }
   if (rec.kind === 'siege') result.siege = settleSiege(w, rec, s);
@@ -465,7 +469,7 @@ export function tacticalOverview(w, id) {
   return {soldiers: a?.soldiers ?? 0, inBattle: !!rec, last, commanding: rec ? rec.control[0] === id : false, battle: rec ? presentView(w, rec.state, tacticalView(rec.state, mine ?? 0)) : null,
     enemies, prisoners: Object.entries(w.warLedger?.prisoners ?? {}).filter(([, p]) => p.captor === id || p.from === id).map(([k, p]) => ({key: k, captor: w.actors[p.captor]?.name, from: w.actors[p.from]?.name, count: sum(p.units), yours: p.captor === id, day: p.day, ransom: ransomQuote(p), offer: p.offer ? {price: p.offer.price} : null, exchangeFor: p.exchangeOffer?.for ?? null})),
     recent: history, record: a?.military ? {heroicDeeds: a.military.heroicDeeds ?? 0, rank: rankOf(a.military.heroicDeeds ?? 0), honors: a.military.honors ?? [], deeds: (a.military.deeds ?? []).slice(-5), battles: (a.military.battles ?? []).slice(-8).reverse()} : null,
-    standing: standingDefaults(a), supply: a ? supplyOf(a) : 0,
+    standing: standingDefaults(a), supply: a ? supplyOf(a) : 0, companies: companiesView(a),
     siege: siegeOffer(w, id)};
 }
 

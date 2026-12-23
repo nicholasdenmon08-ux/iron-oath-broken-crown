@@ -959,6 +959,35 @@
       },
       "test": "full suite on a copy identical to 7b8d5a4: 1308 tests, 1307 pass, 0 fail, 1 skip; scripts/realm-journey.mjs 10/10 at 1440x900 and 10/10 at 390x844",
       "scope": "Sprint 141 phase 8 in part: lord and commander journeys in the real page"
+    },
+    {
+      "files": [
+        "accords.js",
+        "docs/accords.md"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite on a copy identical to a2c2eeb: 1315 tests, 1314 pass, 0 fail, 1 skip; scripts/realm-journey.mjs 11/11 desktop and 11/11 phone",
+      "scope": "Sprint 141 phase 5 in part: agreements between rulers"
+    },
+    {
+      "files": [
+        "companies.js",
+        "tactical/encounter.js",
+        "tactical/engine.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "tests/companies.test.js and related tactical, prisoner, siege and absence tests: 92 pass, 0 fail",
+      "scope": "Sprint 141 phases 3 and 7 in part: companies that remember"
     }
   ],
   "remaining": [
@@ -1072,11 +1101,11 @@
     },
     {
       "sprint": 141,
-      "next": "phase 5 diplomacy and dynastic politics (check alliances.js, succession.js, politics.js first); then phases 6 and 7, and the adventurer journey of phase 8"
+      "next": "phase 5 leftovers: marriages as terms of an agreement, factions, diplomatic letters; then phase 6 and the adventurer journey of phase 8; then phase 7 personal histories"
     },
     {
       "sprint": 141,
-      "next": "phase 3 and 4 leftovers: veteran company cohesion, enlisted castle guards, feuds between vassals as petitions, the works-and-travel contract awaiting review"
+      "next": "phase 4 leftovers: enlisted castle guards, feuds between vassals as petitions, the works-and-travel contract awaiting review"
     }
   ],
   "blockers": [
@@ -1106,10 +1135,9 @@
     "settlement: on desktop, 'Approach and speak' produced no reply lines within 20 s in one isolated QA run (phone passed)",
     "settlement: a resource answers 401 while entering the tavern (console error, both viewports)",
     "saves made before trust-store.js: scores already built up from 0 in a.trust carry no starting point, so those pairs still read low until a later change on the shared scale; not migrated because old values cannot be told apart safely",
-    "economy: after three years treasuries hold 2254-4854 and institutions 6979; not yet measured over ten years on this code",
-    "tactical: at a river, computer-led hosts of 55 and 70 men drew off without a fight in 60 of 60 sample battles; same before Sprint 141"
+    "economy: after three years treasuries hold 2254-4854 and institutions 6979; not yet measured over ten years on this code"
   ],
-  "current": "Sprint 141: phase 1 verified, phase 2 done, phases 3 and 4 done in part, lord and commander journeys pass in the browser; next is phase 5. Not deployed, not pushed.",
+  "current": "Round 145: warfare architecture complete (causes, occupation, peace, tactical woodland, companies); lordship and rulers' agreements in place. Safe checkpoint to switch to Sonnet at medium effort. Not deployed, not pushed.",
   "overnight": {
     "started": "2026-12-20T04:50Z",
     "mandate": "Age of Living Kingdoms overnight mandate (9 priorities)",

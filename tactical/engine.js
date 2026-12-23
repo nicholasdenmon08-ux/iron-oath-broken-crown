@@ -113,7 +113,7 @@ export function createBattle({seed = 'field', terrainKind = 'plains', sides, wea
         stance: 'hold', formation: 'line', facing: side ? [-1, 0] : [1, 0], ammo: ranged(g) ? 8 : 0,
         commander: g.commander ? structuredClone(g.commander) : null, officer: g.officer ? structuredClone(g.officer) : null, rallyUsed: false};
       const want = s.supply[side]; if (want < 40) { u.fatigue = clamp(Math.round((40 - want) / 2), 0, 40); u.morale = clamp(u.morale - Math.round((40 - want) / 3), 10, 100); }
-      if (g.mixed) u.mixed = structuredClone(g.mixed);
+      if (g.mixed) u.mixed = structuredClone(g.mixed); if (g.company) u.company = {name: g.company.name ?? null, cohesion: clamp(g.company.cohesion ?? 0, 0, 100)};
       s.units.push(u);
       if (!late) { const want = {x: side ? WIDTH - 2 - Math.floor(placed / 6) : 1 + Math.floor(placed / 6), y: 1 + (placed % 6) * 2}; const c = freeCell(s, side, want); check(c, 'no room to deploy'); u.x = c.x; u.y = c.y; placed++; }
     }
@@ -429,7 +429,7 @@ export function resolveTurn(state, turn, ordersA, ordersB) {
   for (const u of s.units) {
     const n = Math.min(u.count, damage.get(u.id) ?? 0); if (!n) continue;
     // A steady commander nearby blunts the shock of losses (leadership 50: x0.8, 90: x0.64).
-    const lead = s.units.find(v => v.side === u.side && v.commander && active(v) && dist(v, u) <= 3)?.commander, steady = (lead ? 1 - (lead.leadership ?? 50) / 250 : 1) * (u.officer ? 1 - (u.officer.leadership ?? 50) / 500 : 1);
+    const lead = s.units.find(v => v.side === u.side && v.commander && active(v) && dist(v, u) <= 3)?.commander, steady = (lead ? 1 - (lead.leadership ?? 50) / 250 : 1) * (u.officer ? 1 - (u.officer.leadership ?? 50) / 500 : 1) * (1 - (u.company?.cohesion ?? 0) / 400); // a company that has stood together before
     u.count -= n; u.fallen += n; u.morale = clamp(u.morale - Math.ceil(75 * steady * n / Math.max(1, u.count + n)), 0, 100); events.push(u.name + ' lost ' + n);
     if (u.count > 0 && !u.routed && (u.morale <= 28 || u.count <= u.initial * .25)) { u.routed = true; newRouts.push(u); events.push(u.name + ' broke formation'); }
   }
@@ -715,7 +715,7 @@ export function tacticalView(s, side) {
       offField: u.offField, reserve: u.side === side ? u.reserve : undefined, arrives: u.side === side ? u.arrives : undefined, formation: u.formation, stance: u.stance, facing: u.facing,
       morale: u.side === side ? Math.round(u.morale) : (u.morale < 35 ? 'wavering' : u.morale < 65 ? 'steady' : 'eager'), fatigue: u.side === side ? Math.round(u.fatigue) : undefined,
       ammo: u.side === side ? u.ammo : undefined, fallen: u.fallen, captured: u.captured, commander: u.commander ? publicCommander(u.commander) : null, officer: u.officer ? publicOfficer(u.officer) : null,
-      kind: u.sourceType, kit: u.kit ?? null, veteran: u.experience >= 40, hidden: u.side === side ? concealed(s, u) : undefined, standing: u.side === side ? u.standing ?? normalStanding() : undefined, mixed: u.side === side && u.mixed ? u.mixed : undefined};
+      kind: u.sourceType, kit: u.kit ?? null, veteran: u.experience >= 40, company: u.company?.name ?? null, cohesion: u.side === side ? u.company?.cohesion ?? 0 : undefined, hidden: u.side === side ? concealed(s, u) : undefined, standing: u.side === side ? u.standing ?? normalStanding() : undefined, mixed: u.side === side && u.mixed ? u.mixed : undefined};
     if (u.side === side && active(u) && s.status === 'active') { v.reach = reachable(s, u.id).map(p => [p.x, p.y]); v.targets = attackTargets(s, u.id); v.rally = rallyOptions(s, u.id); v.forms = Object.keys(FORMATIONS).filter(f => FORMATIONS[f].types.includes(u.type)); v.assault = canAssaultGate(s, u); }
     return v;
   });

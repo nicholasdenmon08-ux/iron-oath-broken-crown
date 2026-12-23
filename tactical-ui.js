@@ -89,6 +89,8 @@ export async function openFieldBattle({api, done} = {}) {
   let o; try { o = await call('/tactical'); } catch (e) { box.setBody(stateBox('error', e.message, () => openFieldBattle({api, done}))); return; }
   if (o.inBattle) { box.close(); return battlefield({call, done}); }
   const notes = ['You command ' + o.soldiers + ' soldiers. A field battle is fought today, on the ground where the armies stand; it takes one of the day\'s activities and does not advance the clock.'];
+  for (const c of o.companies?.standing ?? []) notes.push((c.name ?? 'Your ' + c.kind.replace(/[A-Z]/g, x => ' ' + x.toLowerCase()) + ' company, not yet named') + ': ' + c.men + ' men, ' + c.veterans + ' of them veterans; cohesion ' + c.cohesion + ' of 100. Last fought: ' + c.honours[0].title + ' (' + c.honours[0].result + ').');
+  for (const c of (o.companies?.fallen ?? []).slice(0, 2)) notes.push(c.name + ' were destroyed at the ' + c.last + ', after ' + c.fought + (c.fought === 1 ? ' battle.' : ' battles.'));
   if (o.record) notes.push('Your record: ' + o.record.rank + (o.record.honors.length ? ' (' + o.record.honors.join(', ') + ')' : '') + '.');
   const again = () => openFieldBattle({api, done});
   const extras = [siegeCard(o, call, box, done), standingEditor(o, call, again), prisonerList(o, call, again), recentList(o)];
