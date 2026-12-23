@@ -6,6 +6,14 @@
 // Pure: the card's words and buttons, or null when there is no stop on the road.
 export function roadStopModel(enc) {
   if (!enc?.road) return null;
+  if (enc.hostile) { // robbers (road-hostile.js); the fight itself is the bout below the choices
+    const near = enc.placeName ? ' near ' + enc.placeName : '', o = enc.outcome, many = (enc.band?.length ?? 1) > 1;
+    const text = o ? (o.result === 'won' ? 'You drove the robbers off' + near + '.' : o.result === 'lost' ? 'The robbers had the better of it' + near + (o.taken ? ' and took ' + o.taken + ' gold' : '') + '.' : 'Neither side could finish it' + near + '. The robbers slipped away.')
+      : enc.gone ? 'The robbers have gone. The road is open.' : enc.band.map(x => x.name).join(', ') + (many ? ' bar' : ' bars') + ' the road' + near + ' and ' + (many ? 'want ' : 'wants ') + enc.demand + ' gold. Nobody can die here, but wounds last until they heal.';
+    const open = enc.choices.filter(c => c.available !== false);
+    return {title: o ? 'After the fight' : 'Robbers on the road', text, buttons: open.map(c => ({label: c.label + (c.chance ? ' (' + c.chance + '% chance)' : ''), body: {choice: c.choice}})),
+      notes: [...enc.choices.filter(c => c.available === false).map(c => c.label + ': ' + c.why), ...open.filter(c => c.risk).map(c => c.risk + '.')]};
+  }
   const who = enc.name ? enc.name + (enc.kind ? ', a ' + enc.kind + ',' : '') : null;
   const title = enc.name ? 'Stopped on the road: ' + enc.name : 'Stopped on the road';
   const text = who ? who + ' has stopped you' + (enc.placeName ? ' near ' + enc.placeName : '') + '. Your party waits where it stands; nothing is lost while you talk' + (enc.held ? ' (held ' + enc.held + (enc.held === 1 ? ' day' : ' days') + ' so far)' : '') + '.'

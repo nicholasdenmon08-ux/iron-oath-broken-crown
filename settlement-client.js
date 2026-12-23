@@ -9,7 +9,7 @@ import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_IC
 import {portraitSVG as portraitSVG0, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
 import {mountRerouteBanner} from './reroute-banner.js?v=1';
-import {roadStopCard} from './road-encounter-card.js?v=1';
+import {roadStopCard} from './road-encounter-card.js?v=2';
 import {buildIsoTown, prepaintTown} from './iso-town.js?v=25';
 import {entryFor, roleOf, bearsArms, shieldSvg} from './town-selection.js?v=2';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
@@ -291,7 +291,7 @@ async function createInstance(host, ctx) {
     if (enc?.road) { // lane #12: stopped on the road mid-journey; the server lists the choices
       // once a bout has begun the card holds only the bout and the way on; before that the offer follows the other choices
       const bout = ex.bout, begun = bout && bout.status !== 'offer', onward = {choice: 'continue', available: true, label: bout?.status === 'resolved' ? 'Part as friends and resume your journey' : 'Break off and resume your journey'};
-      const shown = begun ? {...enc, choices: [onward]} : enc;
+      const shown = begun && !enc.hostile ? {...enc, choices: [onward]} : enc;
       const card = roadStopCard(document, shown, {send: async body => { try { const r = await api('/road-encounter', body), x = r?.result ?? {}; if (x.dialogue?.length) talk = {placeId: x.place ?? enc.place, placeName: x.placeName ?? enc.placeName ?? null, contact: x.contact ?? enc.contact, age: x.age ?? null, name: x.name ?? enc.name, kind: x.kind ?? enc.kind, road: true, lines: x.dialogue}; lastSig = null; await load(); ctx.onChanged?.(); } catch (e) { flash(e.message, true); } }});
       if (card && bout) { const ring = el('div'); boutControls(ring, bout, enc); if (begun) card.lastChild.before(ring); else card.append(ring); }
       if (card) head.append(card);
@@ -646,6 +646,11 @@ async function createInstance(host, ctx) {
   // A friendly bout with whoever stopped you (personal-combat.js). The server resolves every round.
   function boutControls(box, bout, enc) {
     const send = body => () => api('/personal-combat', body), note = text => box.append(el('p', {className: 'ioNote', textContent: text}));
+    if (bout.status === 'offer' && bout.hostile) {
+      if (!bout.available) { if (enc.name) note('Fight: ' + bout.reason + '.'); return; }
+      note((bout.companions.length ? bout.companions.map(x => x.name).join(', ') + ' will stand with you. ' : '') + 'Fighting uses no activity turn. If you are beaten or yield they take twice what they ask.');
+      actionButton(box, 'Fight', send({action: 'start'})); return;
+    }
     if (bout.status === 'offer') {
       if (!bout.available) { note('Friendly bout: ' + bout.reason + '.'); return; }
       note('Or offer a friendly bout. It uses one of today\u2019s activity turns. Nobody can die and nothing is wagered, but anyone who goes down is wounded.');
@@ -672,10 +677,10 @@ async function createInstance(host, ctx) {
     const foes = bout.fighters.filter(f => f.side === 1 && f.status === 'fighting'), choosing = active && foes.length > 1;
     const target = () => foes.find(f => f.id === boutTarget) ?? foes[0];
     const bar = (label, value, colour) => { const p = el('progress', {max: 100, value}); p.style.cssText = 'flex:1 1 0;width:0;min-width:0;height:10px;accent-color:' + colour; p.setAttribute('aria-label', label + ' ' + value + ' of 100'); const row = el('span', {}, el('span', {textContent: label + ' ' + value}), p); row.style.cssText = 'display:flex;gap:6px;align-items:center;font-size:12px;min-width:0'; row.firstChild.style.cssText = 'flex:none;width:6em;white-space:nowrap'; return row; };
-    box.append(el('h5', {textContent: active ? 'Friendly bout, round ' + (bout.round + 1) : 'The bout is over: ' + ({won: 'you won', lost: 'you lost', draw: 'neither side won'})[bout.result]}));
+    box.append(el('h5', {textContent: active ? (bout.hostile ? 'Fight, round ' : 'Friendly bout, round ') + (bout.round + 1) : (bout.hostile ? 'The fight is over: ' : 'The bout is over: ') + ({won: 'you won', lost: 'you lost', draw: 'neither side won'})[bout.result]}));
     if (!active) {
-      const left = side => bout.fighters.filter(f => f.side === side && f.status === 'fighting').length, each = bout.fighters.length / 2, hurt = bout.fighters.filter(f => bout.wounded.includes(f.id)).map(f => f.you ? 'you' : f.name);
-      note('Still standing: ' + left(0) + ' of ' + each + ' on your side, ' + left(1) + ' of ' + each + ' on theirs. ' + (hurt.length ? 'Went down and carry a wound that will heal: ' + hurt.join(', ') + '.' : 'Nobody was wounded.'));
+      const left = side => bout.fighters.filter(f => f.side === side && f.status === 'fighting').length, size = side => bout.fighters.filter(f => f.side === side).length, hurt = bout.fighters.filter(f => bout.wounded.includes(f.id)).map(f => f.you ? 'you' : f.name);
+      note('Still standing: ' + left(0) + ' of ' + size(0) + ' on your side, ' + left(1) + ' of ' + size(1) + ' on theirs. ' + (hurt.length ? 'Went down and carry a wound that will heal: ' + hurt.join(', ') + '.' : 'Nobody was wounded.'));
     }
     // Two columns, yours and theirs. While there is a choice, an opponent's card is the button that picks your target.
     const list = el('div', {className: 'ioBout'}), cards = []; list.style.cssText = 'display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start'; box.append(list);
@@ -690,7 +695,7 @@ async function createInstance(host, ctx) {
         col.append(card);
       }
     }
-    const labels = {attack: 'Strike', heavy: 'Heavy strike', block: 'Block', parry: 'Parry', dodge: 'Dodge', recover: 'Catch your breath', surrender: 'Yield'};
+    const labels = {attack: 'Strike', heavy: 'Heavy strike', block: 'Block', parry: 'Parry', dodge: 'Dodge', recover: 'Catch your breath', surrender: 'Yield', retreat: 'Break away'};
     const acts = el('div', {className: 'ioBoutActs'}), blows = []; acts.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:8px 0';
     if (choosing) note('Tap an opponent to choose whom you strike. Your companions choose for themselves.');
     box.append(acts);

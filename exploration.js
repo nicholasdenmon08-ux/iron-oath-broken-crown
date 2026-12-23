@@ -2,6 +2,7 @@ import {mayExplore} from './army-movement.js';
 import {missionOf} from './engine.js';
 import {rememberMeeting,renderConversation,socialTrust} from './social-memory.js';
 import {boutView} from './personal-combat.js';
+import {hostileStop,hostileView,hostileAction,hostileRoadsTick,roadBarred} from './road-hostile.js';
 import {company,departTogether,arriveTogether,syncParty,syncParties,partyView} from './travel-party.js';
 import {initializeGeography} from './geography.js';
 import {transferGold,canSpendTurn,spendTurn} from './integration.js';
@@ -190,6 +191,7 @@ export function stopPlan(w,id){
  return {at:r.via[k],days,due:w.day+days,departed:w.day+days-span,refund,route:{...r,to:r.via[k],edges:r.edges.slice(0,k),via:r.via.slice(0,k+1),days:span,length:Math.round(run*10)/10}};
 }
 export function stopJourney(w,id){
+ const barred=roadBarred(w,id);if(barred)throw Error(barred);
  const plan=stopPlan(w,id);if(!plan)throw Error('No settlement to stop at before your destination');
  const a=w.actors[id],j=w.exploration.journeys[id];
  a.food=(a.food??0)+plan.refund;
@@ -197,6 +199,7 @@ export function stopJourney(w,id){
  return {at:plan.at,due:plan.due,refund:plan.refund};
 }
 export function rerouteJourney(w,id){
+ const barred=roadBarred(w,id);if(barred)throw Error(barred);
  const plan=reroutePlan(w,id);if(!plan)throw Error('No shorter road from here');
  const a=w.actors[id],j=w.exploration.journeys[id];
  if(plan.food>0&&(a.food??0)<plan.food)throw Error('Insufficient provisions: '+plan.food+' more food needed');
@@ -205,6 +208,7 @@ export function rerouteJourney(w,id){
  return {due:plan.due,saves:plan.saves,food:-plan.food,from:plan.from};
 }
 export function cancelJourney(w,id){
+ const barred=roadBarred(w,id);if(barred)throw Error(barred);
  const a=w.actors[id],e=w.exploration,j=e?.journeys?.[id];
  if(!a?.alive||!j)throw Error('No journey to cancel');
  const plan=turnBackPlan(w,id);
@@ -290,6 +294,8 @@ export function venueAction(w,id,action){
 //  3. Patrols question travellers (the conversation, conversation-access.js). A toll needs existing territorial
 //     authority or law: none exists for a traveller on the road (ROAD_GAPS), so no toll is offered. No search,
 //     confiscation, compelled help, combat or death.
+// Later direction (Nicholas, CLIVE-CONTINUATION-131): some stops may be robbers. That is road-hostile.js, behind its own
+// switch (ROAD_HOSTILE, OFF); without it everything in this section stays exactly as approved.
 // The weights below are the lane's tunable defaults for "adjusted by population, road and territory" (not separately
 // approved numbers: see ROAD_TUNING_NOTE). The switch itself, and turning this on anywhere live, is Nicholas's call.
 export const ROAD_RATE = Object.freeze({
@@ -403,6 +409,7 @@ function resumeRoad(w, id, how) {
 function roadEncounterTick(w, secret) {
   const e = w.exploration; if (!e) return;
   const resumed = new Set();
+  hostileRoadsTick(w);
   // 1. Held parties. A present player's party stays where it stopped: the day passes and its departure and arrival
   //    move on by that day, so no progress is lost and none is gained, for at most holdDays days; after that the
   //    meeting lapses and the journey goes on, uncharged for that day. RIGHT OF ABSENCE: an absent player's party is
@@ -439,7 +446,7 @@ function roadEncounterTick(w, secret) {
     const region = roadRegion(w, id, j), locals = roadContacts(w, id, region); if (!locals.length) continue; // nobody there: no stop
     const b = locals[Math.floor(draw(secret, id, w.day, 'road-checkpoint-contact') * locals.length) % locals.length];
     j.setOut ??= departed; // the real day of setting out stays put while the party is held
-    e.encounters[id] = {day: w.day, place: at, region, contact: b.id, name: b.name, kind: roadKind(b), road: true};
+    e.encounters[id] = {day: w.day, place: at, region, ...(hostileStop(w, id, region, locals, secret) ?? {contact: b.id, name: b.name, kind: roadKind(b)}), road: true};
     j.paused = {day: w.day, at, held: 0};
   }
 }
@@ -469,6 +476,7 @@ function roadHelpOffer(w, id, b) {
 const GO_ON = [{choice: 'continue', label: 'Resume your journey', available: true}, {choice: 'ignore', label: 'Pass by without stopping', available: true}];
 export function roadEncounterView(w, id) {
   const e = w.exploration, enc = e?.encounters?.[id]; if (!enc?.road) return null;
+  if (enc.hostile) return hostileView(w, id, enc);
   const j = e.journeys?.[id], a = w.actors[id], b = contactShown(w, id, enc), place = w.geography?.places?.[enc.place];
   const base = {day: enc.day, place: enc.place, placeName: place?.name ?? null, kind: enc.kind, road: true, paused: !!j?.paused, held: j?.paused?.held ?? 0, spoken: !!enc.spoken};
   if (!b) return {...base, contact: null, name: null, figure: null, gone: true, choices: GO_ON};
@@ -524,10 +532,11 @@ function roadTalk(w, id, enc) {
 //  trade            world.js trade at the traveller's own region's market (local prices); travelling merchants only
 //  help {gold}      relationships.js gift: your gold to them, their trust in you; optional, party stays stopped
 //  continue|ignore  resume the journey; nothing is charged
-export function roadEncounterAction(w, id, body = {}) {
+export function roadEncounterAction(w, id, body = {}, secret = '') {
   const a = w.actors[id], e = w.exploration, enc = e?.encounters?.[id];
   if (!enc?.road) return resolveEncounter(w, id, body.choice);
   if (!a?.alive) throw Error('No available encounter');
+  if (enc.hostile) return hostileAction(w, id, body, secret, () => resumeRoad(w, id, 'robbers'));
   const choice = String(body.choice ?? ''), b = contactShown(w, id, enc);
   const out = {choice, road: true, kind: enc.kind, place: enc.place, placeName: w.geography?.places?.[enc.place]?.name ?? null, contact: b?.id ?? null, name: b ? displayName(w, b) : null, dialogue: []};
   if (choice === 'talk' || choice === 'approach') return {...out, ...roadTalk(w, id, enc), paused: true};
