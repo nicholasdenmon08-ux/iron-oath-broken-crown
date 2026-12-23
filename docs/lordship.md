@@ -25,3 +25,9 @@ geography, a check of every route's days before and after, and a rule for decay.
 
 Limits: no separate castle guard is recruited (patrols are paid, not enlisted); feuds between vassals are not yet petitions; numbers
 are provisional balance for Nicholas and Sid.
+
+## Feuds
+
+If two of a ruler's own sworn people living in the kingdom are already rivals, one petitions about it. The ruler may make peace (20 gold
+to each from the treasury; both gain a little loyalty and the rivalry ends), find for either side (that one gains loyalty and trust, the
+other loses more), or refuse. A crown without a player answers peace or refusal by its nature, as with other petitions.

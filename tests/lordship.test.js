@@ -64,3 +64,14 @@ test('crowns answer for themselves, and a running world stays sound', () => {
   assert.ok(Object.values(w.lordship.projects).some(x => x.region === 'region-3' && x.by === w.regions['region-3'].owner && x.week > 0), 'a crown mends its own failing roads');
   const done = Object.values(w.lordship.petitions).filter(q => q.answered); assert.ok(done.length); assert.ok(done.every(q => q.by === w.regions[q.region].owner || ['lapsed'].includes(q.status)));
 });
+
+test('a feud between sworn vassals can be settled with gold or judged, and both remember which', () => {
+  const make = () => { const w = calm(realm()), owner = R(w).owner, [a, b] = Object.values(w.actors).filter(x => x.kind === 'npc' && x.alive && x.regionId === 'region-1' && x.age >= 25).slice(0, 2);
+    for (const x of [a, b]) (w.fealty ??= {})[x.id] = {lord: owner, loyalty: 60}; (w.social ??= {})[JSON.stringify([a.id, b.id].sort())] = {a: a.id, b: b.id, affinity: -60, type: 'rival'};
+    ask(w); const q = Object.values(w.lordship.petitions).find(q => q.region === 'region-1' && q.status === 'pending'); assert.equal(q?.kind, 'feud'); return {w, q, owner, a, b}; };
+  const peace = make(), before = gold(peace.w); lordshipAction(peace.w, peace.owner, {action: 'answer', petition: peace.q.id, accept: true});
+  assert.equal(gold(peace.w), before); assert.equal(peace.w.fealty[peace.a.id].loyalty, 62); assert.equal(Object.values(peace.w.social).find(e => e.a === peace.a.id && e.b === peace.b.id).type, 'acquaintance'); assert.deepEqual(auditWorld(peace.w).issues, []);
+  const sided = make(); assert.throws(() => lordshipAction(sided.w, sided.owner, {action: 'answer', petition: sided.q.id, favour: 'rowan'}), /one of the two/);
+  lordshipAction(sided.w, sided.owner, {action: 'answer', petition: sided.q.id, favour: sided.q.against});
+  assert.equal(sided.w.fealty[sided.q.against].loyalty, 68); assert.equal(sided.w.fealty[sided.q.from].loyalty, 48); assert.equal(sided.q.status, 'judged');
+});

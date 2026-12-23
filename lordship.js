@@ -90,27 +90,42 @@ const REASONS = {
   bread: {when: (w, r) => r.foodDemand > 0 && r.foodSupply < LORDSHIP.hungry * r.foodDemand && (r.market?.food ?? 0) > 0, text: 'Bread is running out. Buy food from the market for those who have none.', cost: 60},
   tax: {when: (w, r) => (r.tax ?? 0) > LORDSHIP.heavyTax, text: 'The tax is more than we can carry. Lower it by two parts in a hundred.', cost: 0},
   robbers: {when: (w, r) => (r.banditStrength ?? 0) >= LORDSHIP.robbers && captains(w, r).length > 0 && !(w.lordship?.budgets[r.id]?.watch > 0), text: 'Robbers hold the roads. Pay for patrols.', cost: 24},
+  feud: {when: (w, r) => !!feudIn(w, r), text: 'There is bad blood between two who are sworn to you. Settle it before it turns to steel.', cost: 40},
   roads: {when: (w, r) => (r.infrastructure ?? 100) < LORDSHIP.badRoads && !activeWork(w, r.id).some(x => x.kind === 'road'), text: 'The road by our homes is failing. Have it repaired.', cost: 20},
 };
-const fact = (w, r, kind) => ({bread: Math.floor(r.foodSupply / Math.max(1, r.foodDemand)) + ' days of food left', tax: 'tax stands at ' + r.tax + '%', robbers: 'robbers at ' + Math.round(r.banditStrength ?? 0) + ' of 100', roads: 'roads at ' + Math.round(r.infrastructure ?? 0) + ' of 100'})[kind];
+// Two of a ruler's own sworn people, at home in this kingdom, whom the world already counts as rivals.
+function feudIn(w, r) {
+  const hidden = hiddenHeirs(w, null), sworn = id => w.fealty?.[id]?.lord === r.owner && w.actors[id]?.alive && w.actors[id].regionId === r.id && !hidden.has(id) && !isMinor(w, w.actors[id]) && !isCaptive(w, id) && isAutonomousNpc(w.actors[id]);
+  return Object.values(w.social ?? {}).filter(e => e.type === 'rival' && sworn(e.a) && sworn(e.b)).sort((x, y) => x.affinity - y.affinity || (x.a + x.b < y.a + y.b ? -1 : 1))[0] ?? null;
+}
+// The lord's judgement: gold to both and the quarrel closed, or one side upheld and the other left to remember it.
+function judge(w, q, favour) {
+  const r = w.regions[q.region], edge = w.social?.[JSON.stringify([q.from, q.against].sort())], loyal = (id, n) => { const f = w.fealty?.[id]; if (f) f.loyalty = clamp((f.loyalty ?? 50) + n); };
+  if (!favour) { for (const id of [q.from, q.against]) { pay(w, 'region:' + r.id, r.id, REASONS.feud.cost / 2, 'a feud settled'); transferGold(w, 'commons:' + r.id, 'actor:' + id, REASONS.feud.cost / 2, 'a feud settled'); loyal(id, 2); } if (edge) { edge.affinity = 0; edge.type = 'acquaintance'; } return; }
+  const other = favour === q.from ? q.against : q.from; loyal(favour, 8); loyal(other, -12); adjustTrust(w, favour, r.owner, 8); adjustTrust(w, other, r.owner, -10); if (edge) edge.affinity = Math.max(-100, edge.affinity - 10); q.favour = favour;
+}
+const fact = (w, r, kind) => ({feud: 'they will not sit at one table', bread: Math.floor(r.foodSupply / Math.max(1, r.foodDemand)) + ' days of food left', tax: 'tax stands at ' + r.tax + '%', robbers: 'robbers at ' + Math.round(r.banditStrength ?? 0) + ' of 100', roads: 'roads at ' + Math.round(r.infrastructure ?? 0) + ' of 100'})[kind];
 function bring(w, r, secret) {
   const s = state(w), mine = Object.values(s.petitions).filter(q => q.region === r.id); if (mine.some(q => q.status === 'pending') || !w.actors[r.owner]?.alive) return;
   const kind = Object.keys(REASONS).find(k => REASONS[k].when(w, r) && !mine.some(q => q.kind === k && w.day - q.day < 4 * LORDSHIP.every)); if (!kind) return; // nobody asks the same thing every month
   const hidden = hiddenHeirs(w, null), folk = Object.values(w.actors).filter(a => a.alive && a.regionId === r.id && isAutonomousNpc(a) && !isMinor(w, a) && !isCaptive(w, a.id) && !hidden.has(a.id) && (a.rank ?? 0) < 3 && a.id !== r.owner && !w.travel?.[a.id] && !w.exploration?.journeys?.[a.id]).sort((a, b) => a.id < b.id ? -1 : 1); if (!folk.length) return;
-  const from = folk[Math.floor(draw(secret, w.day, r.id, 'petitioner') * folk.length)], id = 'petition-' + ++s.serial;
-  s.petitions[id] = {id, kind, region: r.id, from: from.id, to: r.owner, place: residenceOf(w, from) ?? null, day: w.day, due: w.day + LORDSHIP.petitionDays, fact: fact(w, r, kind), status: 'pending'};
+  const feud = kind === 'feud' ? feudIn(w, r) : null, from = feud ? w.actors[feud.a] : folk[Math.floor(draw(secret, w.day, r.id, 'petitioner') * folk.length)], id = 'petition-' + ++s.serial;
+  s.petitions[id] = {id, kind, region: r.id, from: from.id, to: r.owner, place: residenceOf(w, from) ?? null, day: w.day, due: w.day + LORDSHIP.petitionDays, fact: fact(w, r, kind), status: 'pending', ...(feud ? {against: feud.b} : {})};
 }
 const roadPlace = (w, q) => places(w)[q.place]?.region === q.region ? q.place : Object.values(places(w)).find(p => p.region === q.region && p.type === 'village')?.id;
-function answer(w, q, accept, by, limit = Infinity) {
+function answer(w, q, accept, by, limit = Infinity, favour = null) {
   const r = w.regions[q.region], R = REASONS[q.kind];
+  if (favour) { need(q.kind === 'feud' && [q.from, q.against].includes(favour), 'Choose one of the two'); judge(w, q, favour); q.status = 'judged'; q.answered = w.day; q.by = by; log(w, 'petition judged', {petition: q.id, kind: q.kind, region: r.id, from: q.from, by}); return q; }
   if (accept) {
     need(R.cost <= limit && (q.kind === 'tax' || spare(r) >= R.cost), 'The treasury cannot bear it now');
     if (q.kind === 'bread') need((q.cost = relief(w, r, R.cost)) > 0, 'There is no food to be bought');
+    if (q.kind === 'feud') judge(w, q, null);
     if (q.kind === 'tax') r.tax = Math.max(0, r.tax - 2);
     if (q.kind === 'robbers') { const b = state(w).budgets[r.id] ??= {by: r.owner, day: w.day, watch: 0, repairs: 0, relief: 0, delegate: false}; b.watch = Math.max(b.watch, R.cost); }
     if (q.kind === 'roads') q.work = orderProject(w, r.owner, {kind: 'road', place: roadPlace(w, q), petition: q.id}).id;
     r.unrest = clamp((r.unrest ?? 0) - 2);
   } else r.unrest = clamp((r.unrest ?? 0) + 1);
+  if (!accept && q.against) adjustTrust(w, q.against, r.owner, -6);
   q.status = accept ? 'granted' : 'refused'; q.answered = w.day; q.by = by; adjustTrust(w, q.from, r.owner, accept ? 6 : -6); log(w, 'petition ' + q.status, {petition: q.id, kind: q.kind, region: r.id, from: q.from, by}); return q;
 }
 // A ruler or steward without a player decides by nature and means.
@@ -152,8 +167,8 @@ export function lordshipAction(w, id, b = {}) {
   if (b.action === 'budget') { setBudget(w, id, b.region, b); return {message: 'The household budget is set.'}; }
   if (b.action === 'build') { const x = orderProject(w, id, b); return {message: PROJECTS[x.kind].title + ' at ' + places(w)[x.place].name + ' is ordered: ' + PROJECTS[x.kind].gold + ' gold over ' + x.weeks + ' weeks.', work: x.id}; }
   if (b.action === 'stop') { const x = typeof b.work === 'string' && Object.hasOwn(state(w).projects, b.work) ? state(w).projects[b.work] : null; need(x?.by === id && ['building', 'waiting'].includes(x.status), 'That is not a work of yours'); abandon(w, x, 'called off'); return {message: 'The work is called off. What was paid is spent.'}; }
-  need(b.action === 'answer' && typeof b.accept === 'boolean', 'Unknown order'); const q = typeof b.petition === 'string' && Object.hasOwn(state(w).petitions, b.petition) ? state(w).petitions[b.petition] : null;
-  need(q?.status === 'pending' && q.to === id && w.regions[q.region].owner === id, 'No such petition awaits you'); answer(w, q, b.accept, id); return {message: b.accept ? 'You grant it. ' + displayName(w, w.actors[q.from]) + ' will remember.' : 'You refuse ' + displayName(w, w.actors[q.from]) + '.'};
+  need(b.action === 'answer' && (typeof b.accept === 'boolean' || typeof b.favour === 'string'), 'Unknown order'); const q = typeof b.petition === 'string' && Object.hasOwn(state(w).petitions, b.petition) ? state(w).petitions[b.petition] : null;
+  need(q?.status === 'pending' && q.to === id && w.regions[q.region].owner === id, 'No such petition awaits you'); answer(w, q, b.accept, id, Infinity, b.favour ?? null); return {message: b.favour ? 'You give judgement for ' + displayName(w, w.actors[b.favour]) + '.' : b.accept ? 'You grant it. ' + displayName(w, w.actors[q.from]) + ' will remember.' : 'You refuse ' + displayName(w, w.actors[q.from]) + '.'};
 }
 const work = (w, x) => ({id: x.id, kind: x.kind, title: PROJECTS[x.kind].title, place: x.place, placeName: places(w)[x.place]?.name, region: x.region, week: x.week, weeks: x.weeks, status: x.status, why: x.why ?? null});
 // For rendering (Gravity): what stands or is being built in a place, seen by anyone there. Never who paid, or from what purse.
@@ -165,6 +180,6 @@ export function lordshipView(w, id) {
     domains: ruled(w, id).map(r => { const b = s?.budgets[r.id], all = Object.values(places(w)).filter(p => p.region === r.id), pick = f => all.filter(f).sort((x, y) => (y.id === local) - (x.id === local)).slice(0, 12).map(p => ({id: p.id, name: p.name})), x = stewardFor(w, r);
       return {id: r.id, name: r.name, treasury: r.treasury, spare: spare(r), roads: Math.round(r.infrastructure ?? 0), robbers: Math.round(r.banditStrength ?? 0), captains: captains(w, r).length, steward: x ? name(x.advisor) : null, budget: b ? {watch: b.watch, repairs: b.repairs, relief: b.relief, delegate: b.delegate, last: b.last ?? null} : null,
         sites: {road: pick(p => p.type === 'village'), bridge: pick(p => p.type === 'village' && !projectBlock(w, id, 'bridge', p.id)), walls: pick(p => p.type === 'fortress' && !!w.castles?.[p.id])}}; }),
-    petitions: Object.values(s?.petitions ?? {}).filter(q => q.to === id && q.status === 'pending').map(q => ({id: q.id, kind: q.kind, from: {id: q.from, name: name(q.from)}, text: REASONS[q.kind].text, fact: q.fact, cost: REASONS[q.kind].cost, due: q.due, regionName: w.regions[q.region].name})),
+    petitions: Object.values(s?.petitions ?? {}).filter(q => q.to === id && q.status === 'pending').map(q => ({id: q.id, kind: q.kind, from: {id: q.from, name: name(q.from)}, against: q.against ? {id: q.against, name: name(q.against)} : null, text: REASONS[q.kind].text, fact: q.fact, cost: REASONS[q.kind].cost, due: q.due, regionName: w.regions[q.region].name})),
     works: Object.values(s?.projects ?? {}).filter(x => x.by === id).slice(-12).map(x => ({...work(w, x), paid: x.paid, cost: PROJECTS[x.kind].gold}))};
 }
