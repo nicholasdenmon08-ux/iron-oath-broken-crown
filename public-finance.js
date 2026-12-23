@@ -1,6 +1,8 @@
 // Regional public finance rules shared by the daily tick, fiscal policy and provisions.
 // Every rule here moves existing gold or food between owners; nothing is created or destroyed.
 
+import {transferGold} from './integration.js';
+
 // The treasury a region should keep for public duties (the same level fiscal.js levies towards).
 export function treasuryReserve(r){return Math.max(300,Math.ceil((Number.isFinite(r?.population)?r.population:0)/20));}
 
@@ -10,6 +12,19 @@ export function treasuryReserve(r){return Math.max(300,Math.ceil((Number.isFinit
 // comes in there are no wages and the balance falls: a deficit is felt, never papered over. Provisional balance for Nicholas and Sid.
 export const BUDGET=Object.freeze({goal:10,smooth:.25,save:.5,release:1/26,start:1/5});
 export const treasuryGoal=r=>BUDGET.goal*treasuryReserve(r);
+// The ruler's own purse is not the treasury. It pays the rewards the ruler offers and the household's part in war, so it needs an
+// income: a weekly civil list from the treasury's money above its reserve, bigger for a bigger kingdom, until the household holds
+// its target (rewards already promised count as held). A poor kingdom keeps a poor court. `floor` is what a ruler keeps back from
+// everyday offers. Provisional balance for Nicholas and Sid.
+export const HOUSEHOLD=Object.freeze({floor:1000,target:4000,heads:100});
+export function royalHouseholdTick(w,day=w.day){
+ if(day%7)return;const promised={};for(const m of Object.values(w.missions??{}))if(m.escrow>0)promised[m.issuerId]=(promised[m.issuerId]??0)+m.escrow;
+ for(const r of Object.values(w.regions)){
+  const a=w.actors[r.owner];if(!a?.alive||!Number.isFinite(a.gold)||!Number.isFinite(r.treasury))continue;
+  const n=Math.min(Math.ceil((r.population||0)/HOUSEHOLD.heads),r.treasury-treasuryReserve(r),HOUSEHOLD.target-a.gold-(promised[a.id]??0));
+  if(n>0)transferGold(w,'region:'+r.id,'actor:'+a.id,n,'royal household');
+ }
+}
 export function budgetTick(w,day=w.day){
  for(const r of Object.values(w.regions)){
   if(!Number.isFinite(r.treasury))continue;

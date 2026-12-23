@@ -22,14 +22,14 @@ import {adjustTrust} from './society-common.js';
 import {socialTrust} from './trust-store.js';
 import {characterAbsent, controllingAccount} from './absence.js';
 import {civilEnemies} from './rebellion.js';
-import {treasuryGoal, treasuryReserve} from './public-finance.js';
+import {treasuryGoal, treasuryReserve, HOUSEHOLD} from './public-finance.js';
 import {autonomousLord} from './tactical/npc-war.js';
 import {dutyBlock} from './travel-party.js';
 import {draw} from './variation.js';
 
 // Provisional balance for Nicholas and Sid.
 export const WAR = Object.freeze({grievance: 100, truceDays: 360, warYear: 360, tired: 180, council: 28, men: 60, share: 1 / 2, march: 40,
-  foodDays: 90, unrest: 45, deserters: .05, instalments: 12, accepted: 80, acceptDays: 360, quarrel: .1, rising: 10, risingUnrest: 70, holdMen: 50, noCause: 15, betrayal: 25});
+  foodDays: 90, retaliation: 150, mostQuarrel: .6, hungryDays: 30, plentyDays: 150, rival: 35, unrest: 45, deserters: .05, instalments: 12, accepted: 80, acceptDays: 360, quarrel: .1, rising: 10, risingUnrest: 70, holdMen: 50, noCause: 15, betrayal: 25});
 export const CAUSES = Object.freeze({
   reclaim: {label: 'to recover a kingdom taken from its sovereign', goal: 'restore'}, succession: {label: 'a claim of blood', goal: 'cede'},
   betrayal: {label: 'a broken peace', goal: 'reparations'}, ally: {label: 'in defence of an ally', goal: 'reparations'},
@@ -235,7 +235,7 @@ function payArmies(w) { // a crown pays the captains it commissioned: from its p
     const c = w.actors[id], r = w.regions[war[side]], crown = lord(w, w.fealty?.[id]?.lord); if (!c?.alive || !(c.soldiers > 0) || !crown || isPlayer(w, crown.id)) continue;
     let due = Math.max(0, c.soldiers * 10 - (c.gold ?? 0)); const own = Math.min(due, Math.floor((crown.gold ?? 0) / 4)); if (own > 0) { transferGold(w, 'actor:' + crown.id, 'actor:' + id, own, 'army pay'); due -= own; }
     const public_ = r.owner === crown.id ? Math.min(due, Math.max(0, r.treasury - Math.floor(treasuryGoal(r) / 4))) : 0; if (public_ > 0) transferGold(w, 'region:' + r.id, 'actor:' + id, public_, 'army pay');
-    war.spent[side] = (war.spent[side] ?? 0) + own + public_;
+    war.spent[side] = (war.spent[side] ?? 0) + own + public_; if (public_) (war.public ??= {})[side] = (war.public[side] ?? 0) + public_;
   }
 }
 function campaignWeek(w) {
@@ -257,13 +257,18 @@ function campaignWeek(w) {
 // Real injuries between neighbours, weekly. They fade; war comes only where they pile up.
 function injuries(w, secret) {
   const s = wars(w), all = kingdoms(w);
-  // Border quarrels: men of one kingdom drive off another's herds. The food really moves, and the loser remembers.
+  // Border quarrels: men of one kingdom drive off another's herds. The food really moves, and the loser remembers. Those who have
+  // been wronged raid back more readily, so an unanswered injury can grow into a feud.
   if (w.day % WAR.council === 0) for (const r of all) for (const q of all) if (r !== q && r.neighbors?.includes(q.id) && !['alliance', 'war'].includes(w.treaties?.[key(r.id, q.id)]) && !truceUntil(w, r.id, q.id) &&
-    draw(secret, 'border:' + q.id + '>' + r.id, w.day, 'quarrel') < WAR.quarrel + (q.unrest ?? 0) / 500) { const n = Math.min(60, Math.floor(r.foodSupply / 50)); r.foodSupply -= n; q.foodSupply += n; grieve(w, r.id, q.id, 25, 'herds driven off across the border'); }
+    draw(secret, 'border:' + q.id + '>' + r.id, w.day, 'quarrel') < Math.min(WAR.mostQuarrel, WAR.quarrel + (q.unrest ?? 0) / 500 + (grievance(w, q.id, r.id)?.level ?? 0) / WAR.retaliation)) { const n = Math.min(60, Math.floor(r.foodSupply / 50)); r.foodSupply -= n; q.foodSupply += n; grieve(w, r.id, q.id, 25, 'herds driven off across the border'); }
   for (const k of Object.keys(s.grievances)) { const g = s.grievances[k]; g.level -= 1; if (g.level <= 0) delete s.grievances[k]; }
   for (const r of all) {
     for (const q of all) { if (q === r || !r.neighbors?.includes(q.id) || w.treaties?.[key(r.id, q.id)] === 'alliance') continue;
-      if ((q.banditStrength ?? 0) >= 40) grieve(w, r.id, q.id, 3, 'outlaws from across the border'); }
+      if ((q.banditStrength ?? 0) >= 40) grieve(w, r.id, q.id, 3, 'outlaws from across the border');
+      // trade: a hungry kingdom resents a neighbour that sits on plenty
+      if (r.foodSupply < (r.foodDemand || 1) * WAR.hungryDays && q.foodSupply > (q.foodDemand || 1) * WAR.plentyDays) grieve(w, r.id, q.id, 3, 'grain withheld in a hungry year');
+      // ambition and rivalry: rulers who distrust each other find fault
+      if (w.actors[r.owner] && socialTrust(w.actors[r.owner], q.owner) < WAR.rival) grieve(w, r.id, q.id, 3, 'bad blood between the rulers'); }
     // iron: a kingdom with none resents the neighbour with the most to spare that keeps it
     if ((r.market?.iron ?? 0) < 5) { const rich = all.filter(q => q !== r && r.neighbors?.includes(q.id) && (q.market?.iron ?? 0) > 400).sort((x, y) => y.market.iron - x.market.iron || (x.id < y.id ? -1 : 1))[0]; if (rich) grieve(w, r.id, rich.id, 2, 'iron withheld'); }
     if (r.occupation && lord(w, r.occupation.sovereign)) { const old = seat(w, w.actors[r.occupation.sovereign].realm); const by = homeOf(w, r.owner); if (old && by && old !== by) grieve(w, old.id, by.id, 5, 'a kingdom under occupation'); }
@@ -274,14 +279,20 @@ export function captainFor(w, r) {
   const worth = a => (a.professions?.soldier?.active || a.professions?.swordsman?.active ? 40 : 0) + (a.military?.experience ?? 0) + (a.skill ?? 50) + 5 * (a.rank ?? 0);
   return mine.sort((x, y) => worth(y) - worth(x) || (x.id < y.id ? -1 : 1))[0] ?? null;
 }
-// A crown raises an army it can pay: a captain is sworn, given a war chest from the crown's purse and enlists real men.
+// Military funds: what the ruler can spare from the household, and the kingdom's money above its reserve. Neither is created.
+export function warFunds(w, r, crown) {
+  return {own: Math.max(0, (crown.gold ?? 0) - HOUSEHOLD.floor), public: r.owner === crown.id ? Math.max(0, Math.floor(r.treasury - treasuryReserve(r))) : 0};
+}
+// A crown raises an army it can pay: a captain is sworn, given a war chest from those funds and enlists real men.
 function raise(w, r, war, side) {
   const crown = w.actors[r.owner], held = war.captains[side] && w.actors[war.captains[side]]; if (held?.alive && held.soldiers >= 20 && !w.warLedger?.captives?.[held.id]) return held;
-  if (w.sieges?.[r.id] && side === 'attacker') return null; const chest = Math.floor((crown.gold ?? 0) * WAR.share), kind = chest >= 2400 ? 'spear' : 'levy', cost = kind === 'spear' ? 25 : 10;
+  if (w.sieges?.[r.id] && side === 'attacker') return null; const funds = warFunds(w, r, crown), own = Math.floor(funds.own * WAR.share), shared = Math.floor(funds.public * WAR.share), kind = own + shared >= 2400 ? 'spear' : 'levy', cost = kind === 'spear' ? 25 : 10;
+  const chest = Math.min(own + shared, WAR.men * (cost + 14)), mine = Math.min(own, chest), public_ = chest - mine;
   const men = Math.min(WAR.men, Math.floor(chest / (cost + 14))); if (men < 20) return null; const c = held?.alive && autonomousLord(w, held) && held.regionId === r.id ? held : captainFor(w, r); if (!c) return null;
   w.fealty ??= {}; if (!w.fealty[c.id]) w.fealty[c.id] = {lord: r.owner, loyalty: 65, lordLoyalty: 60, arrears: 0, tribute: 0, lastDay: w.day, commission: war.id};
-  transferGold(w, 'actor:' + crown.id, 'actor:' + c.id, chest, 'war chest'); war.spent[side] = (war.spent[side] ?? 0) + chest;
-  try { recruit(w, c.id, kind, men); } catch { transferGold(w, 'actor:' + c.id, 'actor:' + crown.id, Math.min(chest, c.gold), 'war chest returned'); return null; }
+  if (mine) transferGold(w, 'actor:' + crown.id, 'actor:' + c.id, mine, 'war chest'); if (public_) transferGold(w, 'region:' + r.id, 'actor:' + c.id, public_, 'war chest');
+  try { recruit(w, c.id, kind, men); } catch { if (mine) transferGold(w, 'actor:' + c.id, 'actor:' + crown.id, mine, 'war chest returned'); if (public_) transferGold(w, 'actor:' + c.id, 'region:' + r.id, public_, 'war chest returned'); return null; }
+  war.spent[side] = (war.spent[side] ?? 0) + chest; if (public_) (war.public ??= {})[side] = (war.public[side] ?? 0) + public_;
   c.food = (c.food ?? 0); const food = Math.min(Math.floor(r.foodSupply / 10), men * 5); r.foodSupply -= food; c.food += food;
   war.captains[side] = c.id; tell(w, 'army-raised', c.id, {war: war.id, soldiers: men, realm: r.realm}); return c;
 }
@@ -301,7 +312,7 @@ function council(w, r) {
       : age >= WAR.tired || !c && age >= WAR.council || s <= -40 ? {reparations: s <= -40 ? -Math.min(1000, Math.max(0, Math.floor(r.treasury / 4))) : 0} : null;
     if (terms && !isPlayerAway(w, war.rulers[other])) try { offerPeace(w, id, war.id, terms); } catch {}
   }
-  if (mine.length || r.occupation || !fit(w, r) || (crown.gold ?? 0) < 1500 || Object.values(wars(w).records).some(x => sideOf(x, r.id) && w.day - (x.ended ?? w.day) < WAR.warYear)) return;
+  if (mine.length || r.occupation || !fit(w, r) || Object.values(warFunds(w, r, crown)).reduce((a, b) => a + b) < 1500 || Object.values(wars(w).records).some(x => sideOf(x, r.id) && w.day - (x.ended ?? w.day) < WAR.warYear)) return;
   // Begin one: only for a lawful cause, never against a player who is away, against a kingdom that is not clearly stronger, and never breaking a truce.
   const men = realm => Object.values(w.actors).reduce((n, a) => n + (a.alive && a.realm === realm ? a.soldiers ?? 0 : 0), 0), friends = q => kingdoms(w).filter(x => w.treaties?.[key(x.id, q.id)] === 'alliance' && x !== r).length;
   const target = kingdoms(w).filter(q => q.owner !== id && r.neighbors?.includes(q.id) && !isPlayerAway(w, q.owner) && lord(w, q.owner) && !truceUntil(w, r.id, q.id) && w.treaties?.[key(r.id, q.id)] !== 'alliance' && socialTrust(crown, q.owner) < 60 && friends(q) < 2 && men(q.realm) <= WAR.men && causesOf(w, id, q.id).length)
@@ -322,7 +333,10 @@ function standDown(w) {
     for (const [side, id] of Object.entries(war.captains)) { const c = w.actors[id], home = w.regions[war[side]], f = w.fealty?.[id]; if (!c?.alive || f?.commission !== war.id) continue;
       if (c.regionId !== home.id) { busy = true; if (!w.travel?.[id] && !w.warLedger?.captives?.[id]) go(w, c, home.id); if (!w.travel?.[id] && w.day - war.ended > 120) { const n = c.soldiers; if (n) { detach(c, n); releaseMobilized(w, c, n); } delete f.commission; } continue; }
       const n = c.soldiers ?? 0; if (n && !Object.values(w.pledges ?? {}).some(p => p.lord === id)) { normalizeArmy(c); detach(c, n); releaseMobilized(w, c, n); }
-      const back = Math.floor(Math.max(0, (c.gold ?? 0) - 200)); if (back > 0 && lord(w, f.lord)) transferGold(w, 'actor:' + id, 'actor:' + f.lord, Math.min(back, war.spent[side] ?? 0) || 1, 'war chest returned'); delete f.commission; }
+      // What is left of the chest goes back: the kingdom's share first, then the ruler's.
+      let back = Math.min(Math.floor(Math.max(0, (c.gold ?? 0) - 200)), war.spent[side] ?? 0);
+      const kingdom = Math.min(back, war.public?.[side] ?? 0); if (kingdom > 0) { transferGold(w, 'actor:' + id, 'region:' + home.id, kingdom, 'war chest returned'); back -= kingdom; }
+      if (back > 0 && lord(w, f.lord)) transferGold(w, 'actor:' + id, 'actor:' + f.lord, back, 'war chest returned'); delete f.commission; }
     if (!busy) war.stoodDown = true;
   }
 }
