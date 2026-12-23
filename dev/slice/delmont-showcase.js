@@ -14,11 +14,15 @@ import {adaptLivingScene, describeNpcActionAvailability} from './living-scene-ad
 import {resolveCharacterAppearance} from './character-appearance.js';
 
 const $ = id => document.getElementById(id);
-const BENCH_BASE = '/dev/slice/benchmark-asset/';
-const LOD_BASE = '/dev/slice/polyhaven-lod/';
-const PROP_BASE = '/dev/slice/delmont-prop/';
-const MODEL_LIST_URL = '/dev/slice/models';
-const PILOT10_URL = '/dev/slice/pilot10/model';
+// Two delivery modes: the triple-gated dev routes (default), or the authenticated, allowlisted, manifest-verified preview route when the
+// page is mounted by showcase-3d-entry.js (it sets __IRON_OATH_SHOWCASE_PREVIEW) or served under /preview/delmont-3d/.
+const PREVIEW = globalThis.__IRON_OATH_SHOWCASE_PREVIEW === true || location.pathname.startsWith('/preview/delmont-3d/');
+const PV = '/preview/delmont-3d/asset/';
+const BENCH_BASE = PREVIEW ? PV + 'bench/' : '/dev/slice/benchmark-asset/';
+const LOD_BASE = PREVIEW ? PV + 'lod/' : '/dev/slice/polyhaven-lod/';
+const PROP_BASE = PREVIEW ? PV + 'prop/' : '/dev/slice/delmont-prop/';
+const MODEL_LIST_URL = PREVIEW ? '/preview/delmont-3d/showcase-models' : '/dev/slice/models';
+const PILOT10_URL = PREVIEW ? PV + 'pilot10/castle-delmont-pilot10.glb' : '/dev/slice/pilot10/model';
 const token = localStorage.getItem('io.token') || localStorage.getItem('token') || localStorage.getItem('ironToken') || '';
 
 const MOODS = [
@@ -597,7 +601,13 @@ async function boot() {
   const loadSliceModel = id => { const rec = modelById.get(id); return rec ? loadUrl(rec.url) : Promise.resolve(null); };
   const loadTex = async (file, rx = 1, ry = 1, srgb = false) => {
     try {
-      const t = await texLoader.loadAsync(PROP_BASE + file);
+      let t;
+      if (PREVIEW) {   // <img> loads cannot carry the Bearer header the gated route needs: fetch the bytes with it and hand three an ImageBitmap
+        const r = await fetch(PROP_BASE + file, token ? {headers: {Authorization: 'Bearer ' + token}} : {});
+        if (!r.ok) throw Error('texture HTTP ' + r.status);
+        const bmp = await createImageBitmap(await r.blob(), {imageOrientation: 'flipY'});
+        t = new THREE.Texture(bmp); t.flipY = false; t.needsUpdate = true;
+      } else t = await texLoader.loadAsync(PROP_BASE + file);
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       return t;
