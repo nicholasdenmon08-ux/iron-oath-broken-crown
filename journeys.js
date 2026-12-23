@@ -176,7 +176,7 @@ export function idChoices(message, s) {
   if (!/\bIDs?\b/.test(m)) return null;
   const contacts = [...(s.family ?? []), ...(s.localContacts ?? [])].filter((x, i, a) => x?.id && a.findIndex(y => y.id === x.id) === i);
   // Every ID prompt gets its own eligible list; an empty one says so. Nothing here may reveal who is secretly an agent.
-  const people = contacts.slice(0, 40).map(c => ({value: c.id, label: c.name})), person = id => contacts.find(c => c.id === id)?.name ?? 'someone';
+  const people = contacts.map(c => ({value: c.id, label: c.name ?? 'someone'})).sort((x, y) => x.label.localeCompare(y.label)), person = id => contacts.find(c => c.id === id)?.name ?? 'someone';
   if (/conspiracy/i.test(m)) return (s.succession?.plots ?? []).filter(p => p.exposedBy === s.actor.id && p.status !== 'exposed').map(p => ({value: p.id, label: 'Conspiracy of ' + person(p.leader) + ' (' + words(p.status) + ')'}));
   if (/Agent/i.test(m)) { const mine = new Set((s.network?.agents ?? []).map(a => a.id)); return people.filter(p => !mine.has(p.value)); }
   if (/unicorn|animal/i.test(m)) return (s.companions?.pets ?? []).filter(p => p.alive && (!/unicorn/i.test(m) || p.species === 'unicorn')).map(p => ({value: p.id, label: p.name}));
