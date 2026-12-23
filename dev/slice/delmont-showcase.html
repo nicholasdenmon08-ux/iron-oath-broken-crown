@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Castle Delmont — Realistic Cinematic Benchmark (Dev Only)</title>
+<title>Castle Delmont — Walkable Fortress, Interiors &amp; Living World (Dev Only)</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0d1420;color:#e8eef5;font:13px/1.35 system-ui,-apple-system,sans-serif}
@@ -12,55 +12,66 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0d1420;col
 .sbTop{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:7px 12px;background:rgba(10,16,26,.88);border-bottom:1px solid #5c7088;backdrop-filter:blur(6px)}
 .sbTop strong{color:#d4b26a;font-family:Georgia,serif;letter-spacing:.03em}
 .sbMeta{color:#b8c6d6;font-size:12px}
+.sbRoad{color:#9fd4a8;font-size:11.5px;padding:2px 8px;border:1px solid rgba(159,212,168,.38);border-radius:999px;background:rgba(18,34,26,.72)}
 .sbAuth{margin-left:auto;color:#d8c48d;font-size:11.5px;padding:2px 8px;border:1px solid rgba(212,178,106,.45);border-radius:999px;background:rgba(28,34,44,.75)}
 .sbPresetBar{position:fixed;left:10px;right:10px;bottom:10px;z-index:20;display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:space-between;pointer-events:none}
 .sbGroup{display:flex;flex-wrap:wrap;gap:5px;pointer-events:auto}
-.sbBtn{min-height:40px;padding:6px 11px;border-radius:7px;border:1px solid #5c7088;background:rgba(14,22,34,.92);color:#e8eef5;font:600 12px system-ui;cursor:pointer}
+.sbBtn{min-height:40px;padding:6px 10px;border-radius:7px;border:1px solid #5c7088;background:rgba(14,22,34,.92);color:#e8eef5;font:600 12px system-ui;cursor:pointer}
 .sbBtn:hover{border-color:#d4b26a}
 .sbBtn.active{background:#6e2426;border-color:#d4b26a;color:#fff5e6}
 .sbStatus{position:fixed;left:50%;transform:translateX(-50%);top:48px;z-index:22;padding:5px 12px;border-radius:999px;background:rgba(10,16,26,.88);border:1px solid #5c7088;color:#d8e3f0;font-size:12px;pointer-events:none;max-width:92vw;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-.sbDialog{position:fixed;right:12px;bottom:64px;z-index:25;width:min(340px,90vw);padding:12px 14px;border-radius:10px;border:1px solid #d4b26a;background:rgba(10,16,26,.94);color:#e8eef5;box-shadow:0 8px 28px rgba(0,0,0,.55);display:none}
+.sbDialog{position:fixed;right:12px;bottom:64px;z-index:25;width:min(360px,92vw);padding:12px 14px;border-radius:10px;border:1px solid #d4b26a;background:rgba(10,16,26,.95);color:#e8eef5;box-shadow:0 8px 28px rgba(0,0,0,.55);display:none}
 .sbDialog.open{display:block}
 .sbDialog h3{margin:0 0 4px;color:#d4b26a;font-family:Georgia,serif;font-size:14px}
 .sbDialog p{margin:4px 0;font-size:12.5px;color:#cdd8e6}
 .sbDialog .sbRole{font-size:11px;color:#9bb0c8;margin-bottom:6px}
+.sbActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sbTouchPad{position:fixed;left:12px;bottom:108px;z-index:21;display:none;gap:4px;grid-template-columns:repeat(3,40px);pointer-events:auto}
+.sbTouchPad button{height:40px;border-radius:8px;border:1px solid #5c7088;background:rgba(14,22,34,.86);color:#e8eef5;font:700 13px system-ui}
 @media (max-width:720px){
   .sbBtn{min-height:36px;padding:4px 7px;font-size:10.5px}
   .sbTop{font-size:11px;padding:5px 8px;gap:4px 8px}
-  .sbAuth{display:none}
-  .sbStatus{display:none}
-  .sbDialog{right:8px;left:8px;width:auto;bottom:104px}
+  .sbAuth,.sbStatus,.sbRoad{display:none}
+  .sbDialog{right:8px;left:8px;width:auto;bottom:112px}
+  .sbTouchPad{display:grid}
 }
 </style>
 </head>
 <body>
-<canvas id="view" aria-label="Castle Delmont realistic cinematic 3D benchmark"></canvas>
+<canvas id="view" aria-label="Castle Delmont walkable Gothic fortress and interiors"></canvas>
 <header class="sbTop">
-  <strong>PLAYABLE IN-ENGINE BENCHMARK &middot; Castle Delmont (Provisional)</strong>
-  <span id="zoneLabel" class="sbMeta">Loading realistic assets&hellip;</span>
+  <strong>CASTLE DELMONT &middot; Walkable Fortress &amp; Interiors (Provisional)</strong>
+  <span id="zoneLabel" class="sbMeta">Loading fortress, interiors &amp; household&hellip;</span>
   <span id="perfLabel" class="sbMeta"></span>
+  <span id="roadChip" class="sbRoad">Royal Paved Highway &middot; 1.35&times; pace (bridge clears ford)</span>
   <span id="authChip" class="sbAuth">Checking session&hellip;</span>
 </header>
-<div id="statusToast" class="sbStatus">Keys: WASD move &middot; Shift run &middot; M mount &middot; E interact &middot; Drag orbit &middot; 1&ndash;8 views</div>
+<div id="statusToast" class="sbStatus">WASD move &middot; Shift run &middot; M mount &middot; E interact/enter door &middot; Drag orbit &middot; 1&ndash;0 views</div>
+<div class="sbTouchPad" aria-label="Touch movement controls">
+  <span></span><button type="button" data-mv="w">&uarr;</button><span></span>
+  <button type="button" data-mv="a">&larr;</button><button type="button" data-mv="s">&darr;</button><button type="button" data-mv="d">&rarr;</button>
+</div>
 <aside id="npcDialog" class="sbDialog" role="dialog" aria-label="Character interaction">
-  <h3 id="npcName">Household Knight</h3>
+  <h3 id="npcName">Household Member</h3>
   <div id="npcRole" class="sbRole">Castle Delmont</div>
   <p id="npcBody"></p>
+  <div id="npcActions" class="sbActions"></div>
   <button class="sbBtn" id="npcClose" style="margin-top:8px;min-height:32px;padding:4px 10px">Close</button>
 </aside>
 <div class="sbPresetBar">
   <div class="sbGroup" id="viewBtns">
     <button class="sbBtn active" data-cam="approach">5 Road &amp; Gate</button>
-    <button class="sbBtn" data-cam="knight-front">1 Knight Front</button>
-    <button class="sbBtn" data-cam="knight-rear">2 Knight Rear</button>
+    <button class="sbBtn" data-cam="knight-front">1 Knight</button>
     <button class="sbBtn" data-cam="knight-closeup">3 Close-Up</button>
     <button class="sbBtn" data-cam="mounted">4 Mounted</button>
-    <button class="sbBtn" data-cam="river-bridge">6 River Bridge</button>
+    <button class="sbBtn" data-cam="river-bridge">6 Bridge</button>
     <button class="sbBtn" data-cam="courtyard">7 Courtyard</button>
     <button class="sbBtn" data-cam="great-hall">8 Great Hall</button>
+    <button class="sbBtn" data-cam="armory">9 Armory &amp; Smithy</button>
+    <button class="sbBtn" data-cam="stables">0 Stables &amp; Inn</button>
   </div>
   <div class="sbGroup">
-    <button class="sbBtn" id="talkBtn">Talk (E)</button>
+    <button class="sbBtn" id="talkBtn">Interact (E)</button>
     <button class="sbBtn" id="mountBtn">Mount (M)</button>
     <button class="sbBtn" id="moodBtn">Light: Night Steel-Blue</button>
   </div>
