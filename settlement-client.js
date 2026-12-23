@@ -443,7 +443,7 @@ async function createInstance(host, ctx) {
     const box = el('details', {className: 'ioTownParty ioCard'}), n = party.present.length; box.open = root.dataset.ioPartyOpen === '1';
     box.ontoggle = () => { root.dataset.ioPartyOpen = box.open ? '1' : ''; };
     const head = el('summary', {textContent: 'Who travels with you: ' + (n ? party.present.map(x => x.name).join(', ') : 'nobody')}); head.style.cssText = 'min-height:44px;display:flex;align-items:center;cursor:pointer'; box.append(head);
-    box.style.scrollMarginTop = '8rem'; box.append(el('p', {className: 'ioNote', textContent: 'Ask up to ' + party.max + ' sworn officers to ride out with you. They eat from your stores on the road. Everyone else stays where they are and keeps their duties.'}));
+    box.style.scrollMarginTop = '8rem'; box.append(el('p', {className: 'ioNote', textContent: 'Ask up to ' + party.max + ' sworn officers or hired companions to ride out with you. They eat from your stores on the road. Everyone else stays where they are and keeps their duties.'}));
     for (const o of party.officers) {
       const row = el('div', {className: 'ioTripOffer'}); box.append(row);
       const b = actionButton(row, o.assigned ? o.name + ' comes with you: ask to stay behind' : 'Ask ' + o.name + ' to come', () => api('/army', {action: 'companion', officer: o.id, join: !o.assigned}));

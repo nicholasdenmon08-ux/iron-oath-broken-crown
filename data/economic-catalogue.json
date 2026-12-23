@@ -115,8 +115,8 @@
  },
  "counts": {
   "entries": 136,
-  "siteGroups": 89,
-  "sites": 271
+  "siteGroups": 90,
+  "sites": 272
  },
  "entries": [
   {
@@ -6282,6 +6282,18 @@
    ]
   },
   {
+   "id": "site:employment.js|openPositions",
+   "category": "threshold",
+   "description": "Work a character may apply for: a household needs 150 gold and any employer four weeks of the wage in hand; wages are the existing fair wage; nothing is paid here; provisional",
+   "literals": [
+    {
+     "kind": "threshold",
+     "amount": "150",
+     "count": 1
+    }
+   ]
+  },
+  {
    "id": "site:enterprise.js|autonomousTrade",
    "category": "threshold",
    "description": "An NPC house trades only above a 200 gold reserve (300 in autumn and winter)",
@@ -8015,6 +8027,7 @@
   "diplomacy.js|threshold|diplomacyTick||110",
   "diplomacy.js|transfer|diplomacyTick|diplomatic relief|10",
   "employment.js|threshold|autonomousHiring||80",
+  "employment.js|threshold|openPositions||150",
   "enterprise.js|credit|enterpriseAction:found||100",
   "enterprise.js|debit|enterpriseAction:found||100",
   "enterprise.js|threshold|autonomousTrade||200",

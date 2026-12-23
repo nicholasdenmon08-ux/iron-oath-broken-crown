@@ -18,6 +18,7 @@ export const EMPLOYER_TYPES = ['household', 'enterprise', 'institution'];
 export const CAPACITY = {household: 3, enterprise: 5, institution: 10};
 export const PAY_PERIOD = 7;
 export const TERMS = [28, 91, 182, 364];
+export const COMPANION_TRADES = ['swordsman', 'soldier', 'explorer', 'physician'];
 const MIN_TRUST = 30, OFFER_DAYS = 14, ABSENCE_LIMIT = 7;
 
 const mastery = (a, p) => Math.max(0, Math.min(100, Math.floor((a?.professions?.[p]?.xp ?? 0) / 2)));
@@ -89,6 +90,15 @@ function fail(reasons) { const r = reasons[0]; throw new Refusal(r.code, r.text)
 export function employmentAction(w, id, b = {}) {
   const s = society(w).employment, actor = w.actors[id];
   if (!actor?.alive) refuse('unavailable', 'Character unavailable');
+  if (b.action === 'apply') {
+    const open = openPositions(w, id).find(p => b.employer && key(p.employer) === key(b.employer) && p.profession === b.profession);
+    if (!open) refuse('position', 'That position is no longer open to you');
+    const k = String(++s.serial), c = s.contracts[k] = {id: k, employer: {...open.employer}, worker: id, profession: open.profession, duty: open.duty, wage: open.wage, term: open.term,
+      status: 'active', offered: w.day, expires: w.day, start: w.day, ends: w.day + open.term, nextPay: w.day + PAY_PERIOD, paid: 0, history: [{day: w.day, event: 'taken on'}]};
+    adjustTrust(w, id, resolveEmployer(w, c.employer).contact, 2);
+    for (const o of Object.values(s.contracts)) if (o !== c && o.worker === id && o.status === 'offered') close(w, o, 'declined', 'accepted elsewhere');
+    return c;
+  }
   if (b.action === 'offer') {
     const ref = b.employer ?? {type: 'household', id};
     const emp = resolveEmployer(w, ref);
@@ -139,6 +149,12 @@ function settle(w, c) {
   if (emp && owed > 0 && balance(w, emp.payer) >= owed && w.actors[c.worker]) { moveGold(w, emp.payer, 'actor:' + c.worker, owed, 'final wage'); c.paid += owed; }
 }
 function close(w, c, status, reason) {
+  // A term served out is remembered by the employer and by others; being put out is remembered too.
+  const emp = c.status === 'active' ? resolveEmployer(w, c.employer) : null, worker = w.actors[c.worker];
+  if (emp && worker && (status === 'completed' || status === 'dismissed')) {
+    worker.renown = Math.max(0, (worker.renown ?? 0) + (status === 'completed' ? 2 : -1)); if (status === 'completed') adjustTrust(w, emp.contact, c.worker, 5);
+    (worker.service_record ??= []).push({day: w.day, employer: emp.name, profession: c.profession, ended: status}); if (worker.service_record.length > 20) worker.service_record.shift();
+  }
   c.status = status; c.closed = w.day; if (reason) c.reason = reason;
   c.history.push({day: w.day, event: status}); if (c.history.length > 20) c.history.splice(0, c.history.length - 20);
   return c;
@@ -206,6 +222,25 @@ export function employmentTick(w, secret = w.seed ?? 'iron-oath') {
   if (w.day % 7 === 0 && s.lastHiring !== w.day) { s.lastHiring = w.day; autonomousHiring(w, secret); }
 }
 
+// Work a character may ask for today: real employers in their kingdom with the money and a free place, for a craft they practise. An
+// employer who does not trust them offers nothing. Players and Sir Rowan hire only by their own choice, so they are never listed.
+export function openPositions(w, id) {
+  const a = w.actors[id]; if (!a?.alive || isMinor(w, a) || isCaptive(w, id) || currentEmployment(w, id) || w.advancement?.jobs?.[id]) return [];
+  const trades = Object.keys(a.professions ?? {}).filter(p => a.professions[p].active && paths[p]); if (!trades.length) return [];
+  const refs = [], npc = x => isAutonomousNpc(w.actors[x]) && x !== id;
+  for (const i of Object.values(w.institutions?.records ?? {})) if (i.region === a.regionId && npc(i.leader) && i.treasury >= 40) refs.push({ref: {type: 'institution', id: i.id}, wants: null});
+  for (const e of Object.values(w.enterprises?.records ?? {})) if (e.region === a.regionId && e.status === 'active' && npc(e.owner)) refs.push({ref: {type: 'enterprise', id: e.id}, wants: ['merchant', 'artisan', 'sailor', 'miner', 'soldier', 'swordsman', 'farmer']});
+  for (const x of Object.values(w.actors)) if (x.regionId === a.regionId && x.alive && npc(x.id) && !isMinor(w, x) && (x.rank ?? 0) >= 3 && x.gold >= 150) refs.push({ref: {type: 'household', id: x.id}, wants: ['household', 'soldier', 'swordsman', 'farmer', 'explorer', 'scholar', 'physician']});
+  const out = [];
+  for (const {ref, wants} of refs) for (const p of trades) {
+    if (wants && !wants.includes(p)) continue; const emp = resolveEmployer(w, ref); if (!emp || socialTrust(w.actors[emp.contact], id) < MIN_TRUST) continue;
+    const t = tier(a, p), wage = fairWage(w, emp.region, p, t), terms = {profession: p, duty: p + ':' + t, wage, term: TERMS[0]};
+    if (balance(w, emp.payer) < wage * 4 || employmentEligibility(w, ref, id, terms).some(r => r.code !== 'trust' && r.code !== 'duplicate')) continue;
+    out.push({employer: ref, employerName: emp.name, ...terms, dutyName: duties(p)[t]?.name ?? null, trust: Math.round(socialTrust(w.actors[emp.contact], id))});
+  }
+  return out.sort((x, y) => y.wage - x.wage || y.trust - x.trust || key(x.employer).localeCompare(key(y.employer))).slice(0, 8);
+}
+
 // Weekly: a bounded number of NPC employers per region (at most 25 considered, 3 offers) offer a position to an unemployed local
 // NPC who practises a fitting profession. Rowan and players never act automatically.
 const HIRES_PER_REGION = 3, OFFERS_PER_SEEKER = 2; // two employers may compete for the same worker
@@ -263,7 +298,7 @@ export function employmentView(w, id) {
     for (const e of Object.values(w.enterprises?.records ?? {})) if (e.owner === id && e.status === 'active') employers.push({type: 'enterprise', id: e.id, name: e.name});
     for (const i of Object.values(w.institutions?.records ?? {})) if (i.leader === id) employers.push({type: 'institution', id: i.id, name: i.name});
   }
-  return {contracts: rows, employers, terms: TERMS, payPeriod: PAY_PERIOD, capacity: CAPACITY};
+  return {contracts: rows, employers, terms: TERMS, payPeriod: PAY_PERIOD, capacity: CAPACITY, positions: openPositions(w, id), record: (a?.service_record ?? []).slice(-6).reverse()};
 }
 
 // Public, non-private fact: whom a person works for (active contracts only; no wages).

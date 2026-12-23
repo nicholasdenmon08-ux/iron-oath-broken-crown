@@ -26,7 +26,7 @@ export const HERO_SKIP = new Set(['Map', 'Daily life']);
 // that finds nothing falls through to the current settlement's picture, then to the heraldic fallback.
 const FORGE = {venue: 'forge'}, CAMP = {venue: 'camp'}, COUNCIL = {venue: 'council'}, TAVERN = {venue: 'tavern'};
 export const SECTION_SCENE = Object.freeze({
-  'Health & gear': FORGE, Training: FORGE, Professions: FORGE, 'Guilds & contracts': FORGE, 'Family settlements and workshops': FORGE,
+  'Health & gear': FORGE, Training: FORGE, Professions: FORGE, 'Work and companions': FORGE, 'Guilds & contracts': FORGE, 'Family settlements and workshops': FORGE,
   Military: CAMP, Campaigns: CAMP, Service: CAMP,
   Court: COUNCIL, 'Succession and councils': COUNCIL, Governance: COUNCIL, Realm: COUNCIL, 'Faith & council': COUNCIL, Fealty: COUNCIL,
   'Feudal obligations': COUNCIL, 'War and peace': COUNCIL, 'Household and works': COUNCIL, 'Rebellions and loyalists': COUNCIL, 'Intelligence and household': COUNCIL, 'House ambitions': COUNCIL,

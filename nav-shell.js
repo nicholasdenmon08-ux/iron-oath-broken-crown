@@ -24,6 +24,7 @@ const TABLE = [
   ['Health & gear', 'character', 'Inventory & equipment', 'Health & equipment', 'items equip heal physician gear'],
   ['Training', 'character', 'Skills & professions', 'Training', 'skill practice'],
   ['Professions', 'character', 'Skills & professions', 'Professions', 'career job work'],
+  ['Work and companions', 'character', 'Skills & professions', 'Work & companions', 'employment hire wage companion adventurer'],
   ['Guilds & contracts', 'character', 'Skills & professions', 'Guilds & contracts', 'guild apprenticeship contract'],
   ['Service', 'character', 'Skills & professions', 'Service & followers', 'followers requests'],
   ['Family', 'character', 'Family & dynasty', 'Family & household', 'children descendant heir play as house'],
