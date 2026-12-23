@@ -1,5 +1,6 @@
 import {regionCaravans} from './atlas-sight.js';
 import {sightings} from './intelligence.js';
+import {populationReport} from './population.js';
 // Live sight is only where the viewer stands. Held lands elsewhere send dated reports instead (holdingReportTick
 // below; Nicholas, 2026-12-20): they used to count as observed live.
 export function observedRegions(w,id){const a=w.actors[id];return new Set([a.regionId]);}
@@ -12,7 +13,7 @@ export function visibleMap(w,id,map){const seen=observedRegions(w,id);const clea
 // an active steward or regent on the spot, whose report travels for the same three days a remote order takes to
 // reach them (governance.js). Only player-held regions keep reports; nothing here changes the region itself.
 export const REPORT_DAYS=3;
-const snapshot=(w,r,owner)=>({day:w.day,unrest:r.unrest,loyalty:r.loyalty,market:r.market?{...r.market}:r.market,fortification:r.fortification,armies:sightings(w,r.id),caravans:regionCaravans(w,r.id,[owner])});
+const snapshot=(w,r,owner)=>({day:w.day,unrest:r.unrest,loyalty:r.loyalty,market:r.market?{...r.market}:r.market,fortification:r.fortification,armies:sightings(w,r.id),caravans:regionCaravans(w,r.id,[owner]),...(r.demography?{people:populationReport(w,r)}:{})});
 export function holdingReportTick(w){
  for(const r of Object.values(w.regions??{})){
   const o=w.actors?.[r.owner];if(!o?.alive||!(o.kind==='player'||o.accountId))continue;

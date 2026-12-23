@@ -11,6 +11,7 @@ import {createHash} from 'node:crypto';
 import {observedRegions} from './visibility.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {settlementProfile} from './settlement-profile.js';
+import {placeView} from './population.js';
 import {houseOf, heraldryOf} from './appearance.js';
 // The settlement lord's canonical arms (appearance.js heraldryOf), shown on its hall and keep in the town view (lane
 // 34d): the place's own lord, else the region's ruler who holds it. Public, like the names already in this view.
@@ -221,7 +222,7 @@ export function settlementView(w, viewerId, placeId, {hour} = {}) {
     status: present ? 'Currently present' : lastVisitText(w, viewerId, place.id) ?? 'Watching over your own lands',
     public: publicKnowledge(w, viewerId, place), travel: present ? null : travelEstimate(w, viewerId, place), lastVisit: lastVisit(w, viewerId, place.id),
     place: {id: place.id, name: place.name, type: place.type, terrain: place.terrain ?? null, owner: ownerName(place.owner), arms: seatArms(w, place), x: place.x, y: place.y},
-    profile: profileOf(w, place), encampment: encampmentAt(w, place),
+    profile: profileOf(w, place), encampment: encampmentAt(w, place), inhabitants: placeView(w, place.id),
     region: {id: region.id, name: region.name, ruler: ownerName(region.owner), season: region.season ?? null, weather: typeof region.weather === 'string' ? region.weather : region.weather?.condition ?? region.weather?.kind ?? null /* weather.js stores an object, civilizationTick a string: read both */,
       prosperity: prosperity(region), unrest: region.unrest ?? 0, population: region.population ?? null, war, market: viewer.regionId === region.id ? region.market ?? null : null},
     establishments, hospitality: present ? hospitality(w, viewerId, place) : null,
