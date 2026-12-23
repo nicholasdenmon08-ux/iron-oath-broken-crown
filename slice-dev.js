@@ -184,6 +184,32 @@ export function sliceRoute(req, res, {env = process.env, json}) {
     const bytes = readFileSync(target);
     res.writeHead(200, {...head, 'Content-Type': 'model/gltf-binary', 'Content-Length': bytes.length}); res.end(bytes); return true;
   }
+  if (path.startsWith('/dev/slice/polyhaven-lod/')) {
+    const file = decodeURIComponent(path.slice('/dev/slice/polyhaven-lod/'.length));
+    const ALLOWED_LOD = new Set([
+      'fir_sapling_lod_phone.glb',
+      'fir_sapling_medium_lod_phone.glb',
+      'pine_sapling_medium_lod_phone.glb',
+      'pine_sapling_small_lod_phone.glb',
+      'tree_small_02_lod_phone.glb',
+      'island_tree_01_lod_phone.glb',
+      'shrub_01_lod_phone.glb',
+      'pine_roots_lod_phone.glb',
+      'root_cluster_01_lod_phone.glb',
+      'dead_tree_trunk_02_lod_phone.glb',
+      'tree_stump_02_lod_phone.glb',
+      'bark_debris_01_lod_phone.glb',
+      'rock_moss_set_01_lod_phone.glb',
+      'boulder_01_lod_phone.glb',
+      'flower_heliophila_lod_phone.glb',
+    ]);
+    const dir = env.POLYHAVEN_LOD_DIR ?? '';
+    if (!ALLOWED_LOD.has(file) || !isAbsolute(dir)) { json(res, 404, {error: 'Not found'}); return true; }
+    const target = resolve(dir, file);
+    if (!target.startsWith(resolve(dir) + sep) || !existsSync(target)) { json(res, 404, {error: 'Not found'}); return true; }
+    const bytes = readFileSync(target);
+    res.writeHead(200, {...head, 'Content-Type': 'model/gltf-binary', 'Content-Length': bytes.length}); res.end(bytes); return true;
+  }
   if (path.startsWith('/dev/slice/model/')) {
     const id = decodeURIComponent(path.slice('/dev/slice/model/'.length)), hit = library(env).byId.get(id);
     if (!hit) { json(res, 404, {error: 'Not found'}); return true; }

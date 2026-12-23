@@ -1,8 +1,12 @@
-# Headless Blender 5.3.1 build script: Delmont Realistic Horse (delmont_horse_realistic.glb)
-# Reuses CC0 1.0 riggedHorse.blend (OpenGameArt 'Rigged Horse'), normalizes height to ~1.62m
-# at the withers, adds sculpted leather saddle (pommel, cantle, skirts, girth), iron stirrups,
-# bridle/reins, breastplate harness, House Delmont heraldic caparison (argent, fess sable, crescent),
-# and a SaddleSeat empty anchor for natural rider mounting.
+# Headless Blender 5.3.1 build script: Delmont Realistic Warhorse (delmont_horse_realistic.glb)
+# Reuses CC0 1.0 riggedHorse.blend (OpenGameArt 'Rigged Horse'), fixes the double-scale bug and
+# keeps mane (BezierCurve.005), tail (BezierCurve), and eyes (Sphere/Sphere.002) aligned with the
+# body (Plane). Normalizes ear-tip height to ~1.95m (withers ~1.58m), builds a sculpted curved
+# draped heraldic caparison (bmesh cloth arching over barrel with soft pleated folds, argent +
+# fess sable + oxblood trim), carved medieval war-saddle (pommel, cantle, padded skirts), girth,
+# breastplate, forged iron stirrups, curved tube leather reins, and exact SaddleSeat empty anchor.
+#
+# Joins static tack pieces by material for minimal draw calls.
 #
 # Run (via shared heavy gate):
 #   blender -b --factory-startup --python tools/blender/build_delmont_horse_141.py -- <riggedHorse.blend> <out.glb>
@@ -11,7 +15,7 @@ import os
 import math
 import bpy
 import bmesh
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 argv = sys.argv
 args = argv[argv.index("--") + 1:] if "--" in argv else []
@@ -22,7 +26,13 @@ os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
 
 bpy.ops.wm.open_mainfile(filepath=SRC_BLEND)
 
-# Keep only mesh & armature objects; strip stray lights/cameras/empties
+if bpy.context.object and bpy.context.object.mode != "OBJECT":
+    try:
+        bpy.ops.object.mode_set(mode="OBJECT")
+    except Exception:
+        pass
+
+# Keep only mesh & armature objects; strip lights/cameras/empties
 for obj in list(bpy.data.objects):
     if obj.type not in ("MESH", "ARMATURE"):
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -31,42 +41,32 @@ meshes = [o for o in bpy.data.objects if o.type == "MESH"]
 if not meshes:
     raise RuntimeError("No mesh found in " + SRC_BLEND)
 
-# Measure world-space bounding box of horse mesh
-bpy.context.view_layer.update()
-mins = [Vector((1e9, 1e9, 1e9))]
-maxs = [Vector((-1e9, -1e9, -1e9))]
-for o in meshes:
-    for c in o.bound_box:
-        wc = o.matrix_world @ Vector(c)
-        mins[0].x = min(mins[0].x, wc.x)
-        mins[0].y = min(mins[0].y, wc.y)
-        mins[0].z = min(mins[0].z, wc.z)
-        maxs[0].x = max(maxs[0].x, wc.x)
-        maxs[0].y = max(maxs[0].y, wc.y)
-        maxs[0].z = max(maxs[0].z, wc.z)
+def world_bbox(objs):
+    bpy.context.view_layer.update()
+    mn = Vector((1e9, 1e9, 1e9))
+    mx = Vector((-1e9, -1e9, -1e9))
+    for o in objs:
+        for c in o.bound_box:
+            wc = o.matrix_world @ Vector(c)
+            mn.x = min(mn.x, wc.x); mn.y = min(mn.y, wc.y); mn.z = min(mn.z, wc.z)
+            mx.x = max(mx.x, wc.x); mx.y = max(mx.y, wc.y); mx.z = max(mx.z, wc.z)
+    return mn, mx
 
-mn, mx = mins[0], maxs[0]
+# Measure original horse body (primary mesh 'Plane', fallback largest mesh)
+body_obj = bpy.data.objects.get("Plane") or max(meshes, key=lambda o: len(o.data.vertices))
+armatures = [o for o in bpy.data.objects if o.type == "ARMATURE"]
+arm = armatures[0] if armatures else None
+
+# Parent any unparented hair/eye meshes to a temporary root empty so ALL parts transform ONCE identically
+mn, mx = world_bbox(meshes)
 height = max(0.001, mx.z - mn.z)
-target_height = 1.95  # ear tip ~1.95m, withers ~1.58m
+target_height = 1.95
 scale_f = target_height / height
 cx, cy = (mn.x + mx.x) * 0.5, (mn.y + mx.y) * 0.5
 
-armatures = [o for o in bpy.data.objects if o.type == "ARMATURE"]
-roots = armatures if armatures else meshes
-for r in roots:
-    if r.parent is None:
-        r.location.x -= cx
-        r.location.y -= cy
-        r.location.z -= mn.z
-        r.scale *= scale_f
+norm_matrix = Matrix.Translation((-cx * scale_f, -cy * scale_f, -mn.z * scale_f)) @ Matrix.Scale(scale_f, 4)
 
-# Leave any non-OBJECT mode safely in headless Blender 5.3.1
-if bpy.context.object and bpy.context.object.mode != "OBJECT":
-    try:
-        bpy.ops.object.mode_set(mode="OBJECT")
-    except Exception:
-        pass
-
+# Bake clean world transform ONCE into every top-level object (no double-scaling!)
 def select_only(objs):
     for ob in bpy.data.objects:
         ob.select_set(False)
@@ -75,61 +75,73 @@ def select_only(objs):
     if objs:
         bpy.context.view_layer.objects.active = objs[0]
 
-def safe_apply_transform(objs, loc=False, rot=False, scl=False):
-    select_only(objs)
+# Parent loose hair/eyes safely to normalized space by applying matrix directly
+for o in list(bpy.data.objects):
+    if o.parent is None:
+        o.matrix_world = norm_matrix @ o.matrix_world
+
+bpy.context.view_layer.update()
+
+# Apply transforms cleanly on meshes without arm first, then scale armature once
+def safe_apply(obj, loc=False, rot=False, scl=False):
+    select_only([obj])
     try:
         bpy.ops.object.transform_apply(location=loc, rotation=rot, scale=scl)
     except Exception:
         pass
 
-# Normalize using parent-less root transform directly (no fragile context ops)
-for r in roots:
-    if r.parent is None:
-        r.location.x -= cx
-        r.location.y -= cy
-        r.location.z -= mn.z
-        r.scale *= scale_f
-
-bpy.context.view_layer.update()
-safe_apply_transform(list(bpy.data.objects), loc=True, rot=False, scl=True)
-bpy.context.view_layer.update()
-
-# Re-measure normalized bounds
-mn = Vector((1e9, 1e9, 1e9))
-mx = Vector((-1e9, -1e9, -1e9))
 for o in meshes:
-    for c in o.bound_box:
-        wc = o.matrix_world @ Vector(c)
-        for i in range(3):
-            mn[i] = min(mn[i], wc[i])
-            mx[i] = max(mx[i], wc[i])
+    if o.parent is None:
+        safe_apply(o, loc=True, rot=False, scl=True)
 
-# Detect forward axis (horse is longer along X or Y)
-len_x, len_y = mx.x - mn.x, mx.y - mn.y
-if len_x > len_y:
-    for r in roots:
-        if r.parent is None:
-            r.rotation_euler.z += math.pi * 0.5
-    bpy.context.view_layer.update()
-    safe_apply_transform(list(bpy.data.objects), loc=False, rot=True, scl=False)
-    bpy.context.view_layer.update()
-    mn = Vector((1e9, 1e9, 1e9))
-    mx = Vector((-1e9, -1e9, -1e9))
-    for o in meshes:
-        for c in o.bound_box:
-            wc = o.matrix_world @ Vector(c)
-            for i in range(3):
-                mn[i] = min(mn[i], wc[i])
-                mx[i] = max(mx[i], wc[i])
-
+bpy.context.view_layer.update()
+mn, mx = world_bbox([body_obj])
 body_len = mx.y - mn.y
 body_h = mx.z - mn.z
-withers_z = mn.z + body_h * 0.72
 mid_x = (mn.x + mx.x) * 0.5
-saddle_y = (mn.y + mx.y) * 0.5 + body_len * 0.02
 
-# Helper materials (rich dark bay coat if untextured, oiled leather, steel, Delmont heraldic cloth)
-def make_pbr(name, color, roughness=0.5, metallic=0.0):
+# Determine forward direction from eye sphere bounding-box centers (NOT matrix_world.translation after apply!)
+eyes = [o for o in meshes if "sphere" in o.name.lower()]
+def obj_center(o):
+    mn_o, mx_o = world_bbox([o])
+    return (mn_o + mx_o) * 0.5
+eye_centers = [obj_center(o) for o in eyes]
+eye_y = sum(c.y for c in eye_centers) / max(1, len(eye_centers)) if eye_centers else mn.y + body_len * 0.1
+eye_z = sum(c.z for c in eye_centers) / max(1, len(eye_centers)) if eye_centers else mn.z + body_h * 0.78
+fwd_sign = -1.0 if eye_y < (mn.y + mx.y) * 0.5 else 1.0  # -1 means nose points along -Y (glTF +Z)
+try:
+    body_obj.data.validate(clean_customdata=False)
+except Exception:
+    pass
+
+# Sample actual horse spine/barrel height at saddle position by inspecting body vertices
+bm_body = bmesh.new()
+depsgraph = bpy.context.evaluated_depsgraph_get()
+eval_body = body_obj.evaluated_get(depsgraph)
+bm_body.from_mesh(eval_body.to_mesh())
+mw = body_obj.matrix_world
+world_verts = [mw @ v.co for v in bm_body.verts]
+bm_body.free()
+eval_body.to_mesh_clear()
+
+# Locate saddle center slightly behind withers toward center of back
+saddle_y = (mn.y + mx.y) * 0.5 - fwd_sign * body_len * 0.02
+
+def sample_slice(y_pos, half_band=0.14):
+    band = [v for v in world_verts if abs(v.y - y_pos) <= half_band and v.z > mn.z + body_h * 0.35]
+    if not band:
+        return mid_x, mn.z + body_h * 0.62, 0.27, mn.z + body_h * 0.42
+    top_z = max(v.z for v in band)
+    mid_band = [v for v in band if v.z < top_z - 0.06 and v.z > top_z - 0.55]
+    half_w = max((abs(v.x - mid_x) for v in mid_band), default=0.26)
+    belly_z = min((v.z for v in band), default=mn.z + body_h * 0.42)
+    return mid_x, top_z, min(0.36, max(0.20, half_w)), belly_z
+
+_, back_top_z, barrel_hw, belly_z = sample_slice(saddle_y, 0.18)
+print(f"[build_delmont_horse_141] normalized body: len={body_len:.2f}m h={body_h:.2f}m fwd={fwd_sign} saddle_y={saddle_y:.2f} back_top={back_top_z:.2f} barrel_hw={barrel_hw:.2f} belly_z={belly_z:.2f}")
+
+# Materials
+def make_pbr(name, color, roughness=0.55, metallic=0.0):
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
@@ -139,119 +151,250 @@ def make_pbr(name, color, roughness=0.5, metallic=0.0):
         bsdf.inputs["Metallic"].default_value = metallic
     return mat
 
-# Ensure horse coat material has realistic dark-bay PBR response
-coat_mat = make_pbr("DelmontHorseCoat", (0.14, 0.085, 0.055), roughness=0.56, metallic=0.0)
-for o in meshes:
-    if not o.data.materials:
-        o.data.materials.append(coat_mat)
-    else:
-        for m in o.data.materials:
-            if m and m.use_nodes:
-                bsdf = m.node_tree.nodes.get("Principled BSDF")
-                if bsdf and not bsdf.inputs["Base Color"].is_linked:
-                    c = bsdf.inputs["Base Color"].default_value
-                    # Darken overly bright placeholder coats toward rich medieval warhorse bay
-                    if c[0] > 0.65 and c[1] > 0.65 and c[2] > 0.65:
-                        bsdf.inputs["Base Color"].default_value = (0.16, 0.095, 0.06, 1.0)
-                    bsdf.inputs["Roughness"].default_value = min(0.68, max(0.45, bsdf.inputs["Roughness"].default_value))
+coat_mat = make_pbr("DelmontHorseCoat", (0.145, 0.082, 0.050), roughness=0.54, metallic=0.02)
+mane_mat = make_pbr("DelmontHorseMane", (0.045, 0.032, 0.026), roughness=0.72, metallic=0.0)
+eye_mat = make_pbr("DelmontHorseEye", (0.03, 0.025, 0.02), roughness=0.08, metallic=0.0)
+leather_mat = make_pbr("SaddleLeather", (0.16, 0.072, 0.032), roughness=0.44, metallic=0.05)
+dark_leather = make_pbr("BridleLeather", (0.09, 0.042, 0.020), roughness=0.42, metallic=0.06)
+iron_mat = make_pbr("TackSteel", (0.70, 0.74, 0.79), roughness=0.28, metallic=0.92)
+cloth_silver = make_pbr("DelmontCaparisonArgent", (0.84, 0.81, 0.74), roughness=0.84, metallic=0.0)
+cloth_sable = make_pbr("DelmontCaparisonSable", (0.075, 0.088, 0.11), roughness=0.88, metallic=0.0)
+oxblood_trim = make_pbr("DelmontOxbloodTrim", (0.38, 0.07, 0.075), roughness=0.78, metallic=0.0)
+gold_mat = make_pbr("DelmontTackGold", (0.74, 0.58, 0.25), roughness=0.32, metallic=0.86)
 
-# Decimate overly dense horse mesh gently to stay real-time friendly (~12k tris)
+body_obj.data.materials.clear()
+body_obj.data.materials.append(coat_mat)
 for o in meshes:
-    tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
-    if tris > 14000:
+    nm = o.name.lower()
+    if "bezier" in nm:
+        o.data.materials.clear()
+        o.data.materials.append(mane_mat)
+    elif "sphere" in nm:
+        o.data.materials.clear()
+        o.data.materials.append(eye_mat)
+
+# Gentle decimate on very dense hair curves so horse stays ~14k tris total
+for o in meshes:
+    tris = sum(max(1, len(p.vertices) - 2) for p in o.data.polygons)
+    cap = 9000 if o == body_obj else (2200 if "bezier" in o.name.lower() else 400)
+    if tris > cap:
         mod = o.modifiers.new("OptDecimate", "DECIMATE")
-        mod.ratio = max(0.18, 12000.0 / tris)
+        mod.ratio = max(0.12, cap / tris)
         bpy.context.view_layer.objects.active = o
-        bpy.ops.object.modifier_apply(modifier=mod.name)
+        try:
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        except Exception:
+            pass
 
-leather_mat = make_pbr("SaddleLeather", (0.16, 0.075, 0.035), roughness=0.46, metallic=0.04)
-iron_mat = make_pbr("TackSteel", (0.68, 0.72, 0.77), roughness=0.32, metallic=0.9)
-cloth_dark = make_pbr("DelmontCaparisonSable", (0.09, 0.11, 0.14), roughness=0.84, metallic=0.0)
-cloth_silver = make_pbr("DelmontCaparisonArgent", (0.82, 0.80, 0.74), roughness=0.82, metallic=0.0)
-oxblood_trim = make_pbr("DelmontOxbloodTrim", (0.36, 0.08, 0.08), roughness=0.78, metallic=0.0)
+# Smooth shading on horse body/hair/eyes
+for o in meshes:
+    for p in o.data.polygons:
+        p.use_smooth = True
 
 tack_objs = []
 
-def add_beveled_box(name, loc, scale, rot=(0, 0, 0), mat=leather_mat):
+def add_beveled_box(name, loc, scale, rot=(0, 0, 0), mat=leather_mat, segs=2):
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc, rotation=rot)
     obj = bpy.context.active_object
     obj.name = name
     obj.scale = scale
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     bev = obj.modifiers.new("Bevel", "BEVEL")
-    bev.width = min(scale) * 0.18
-    bev.segments = 2
+    bev.width = min(scale) * 0.20
+    bev.segments = segs
     bpy.ops.object.modifier_apply(modifier=bev.name)
+    for p in obj.data.polygons:
+        p.use_smooth = True
     obj.data.materials.append(mat)
     tack_objs.append(obj)
     return obj
 
-# 1. Saddle seat, high medieval war-cantle & pommel, padded skirts
-seat_z = withers_z - 0.02
-add_beveled_box("Tack_SaddleSeat", (mid_x, saddle_y, seat_z + 0.03), (0.42, 0.56, 0.09), mat=leather_mat)
-add_beveled_box("Tack_SaddlePommel", (mid_x, saddle_y - 0.27, seat_z + 0.14), (0.34, 0.09, 0.20), rot=(-0.22, 0, 0), mat=leather_mat)
-add_beveled_box("Tack_SaddleCantle", (mid_x, saddle_y + 0.28, seat_z + 0.16), (0.40, 0.10, 0.24), rot=(0.24, 0, 0), mat=leather_mat)
-for sx in (-1, 1):
-    add_beveled_box(f"Tack_SaddleSkirt_{sx}", (mid_x + sx * 0.25, saddle_y + 0.01, seat_z - 0.18), (0.06, 0.52, 0.42), rot=(0, sx * 0.18, 0), mat=leather_mat)
-    # Stirrup leather strap + forged iron stirrup
-    add_beveled_box(f"Tack_StirrupStrap_{sx}", (mid_x + sx * 0.30, saddle_y + 0.02, seat_z - 0.44), (0.028, 0.045, 0.50), rot=(0, sx * 0.06, 0), mat=leather_mat)
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.075, minor_radius=0.014, location=(mid_x + sx * 0.32, saddle_y + 0.02, seat_z - 0.70), rotation=(0, math.pi * 0.5, 0))
+# --- 1. SCULPTED DRAPED HERALDIC CAPARISON (curved barrel-hugging cloth w/ natural pleats!) ---
+def build_draped_caparison(name, y_front, y_back, drop=0.48, extra_out=0.022, z_start=0.0):
+    bm = bmesh.new()
+    ny, nu = 16, 18
+    grid = []
+    for iy in range(ny + 1):
+        ty = iy / ny
+        yy = y_front + (y_back - y_front) * ty
+        # Sample real barrel curve at this longitudinal slice
+        _, z_top, hw, _ = sample_slice(yy, 0.16)
+        hw = hw + extra_out
+        # Slight drape flare toward hem + gentle vertical cloth pleats
+        row = []
+        for iu in range(nu + 1):
+            u = (iu / nu) * 2.0 - 1.0  # -1 left hem, 0 spine, +1 right hem
+            au = abs(u)
+            sgn = -1.0 if u < 0 else (1.0 if u > 0 else 0.0)
+            pleat = math.sin(ty * math.pi * 6.0) * 0.012 * (au ** 1.4)
+            # Rounded arch over spine transitioning smoothly into vertical draped flank skirt
+            if au < 0.42:
+                ang = (au / 0.42) * (math.pi * 0.46)
+                x = mid_x + sgn * math.sin(ang) * hw * 0.94
+                z = z_top + 0.018 - (1.0 - math.cos(ang)) * 0.24
+            else:
+                dt = (au - 0.42) / 0.58
+                x = mid_x + sgn * (hw * 0.94 + dt * 0.045 + pleat)
+                # Subtle scalloped lower edge
+                scallop = -0.028 * math.sin(ty * math.pi * 4.0) * (dt ** 1.8)
+                z = (z_top + 0.018 - 0.24) - dt * drop + scallop
+            z += z_start
+            row.append(bm.verts.new((x, yy, z)))
+        grid.append(row)
+    bm.verts.ensure_lookup_table()
+    # Assign Delmont heraldic stripes cleanly by vertical band (argent, fess sable, oxblood trim)
+    for iy in range(ny):
+        for iu in range(nu):
+            v00, v01 = grid[iy][iu], grid[iy][iu + 1]
+            v11, v10 = grid[iy + 1][iu + 1], grid[iy + 1][iu]
+            f = bm.faces.new((v00, v01, v11, v10))
+            f.smooth = True
+            u_mid = abs(((iu + 0.5) / nu) * 2.0 - 1.0)
+            if u_mid > 0.92:
+                f.material_index = 2  # oxblood border
+            elif 0.62 <= u_mid <= 0.80:
+                f.material_index = 1  # sable fess
+            else:
+                f.material_index = 0  # argent field
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(cloth_silver)
+    obj.data.materials.append(cloth_sable)
+    obj.data.materials.append(oxblood_trim)
+    # Give real fabric thickness
+    sol = obj.modifiers.new("Solidify", "SOLIDIFY")
+    sol.thickness = 0.014
+    sol.offset = 1.0
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=sol.name)
+    tack_objs.append(obj)
+    return obj
+
+y_front_cap = saddle_y + fwd_sign * 0.44
+y_back_cap = saddle_y - fwd_sign * 0.62
+build_draped_caparison("Tack_Caparison", y_front_cap, y_back_cap, drop=0.44, extra_out=0.025)
+
+# --- 2. SCULPTED MEDIEVAL WAR-SADDLE (curved seat, high pommel & cantle, leather skirts) ---
+seat_z = back_top_z + 0.045
+add_beveled_box("Tack_SaddleSeat", (mid_x, saddle_y, seat_z), (0.38, 0.52, 0.08), mat=leather_mat)
+# Cantle & Pommel tilted naturally to cradle rider
+add_beveled_box("Tack_SaddlePommel", (mid_x, saddle_y + fwd_sign * 0.25, seat_z + 0.13), (0.34, 0.085, 0.21), rot=(fwd_sign * 0.28, 0, 0), mat=leather_mat)
+add_beveled_box("Tack_SaddleCantle", (mid_x, saddle_y - fwd_sign * 0.25, seat_z + 0.15), (0.40, 0.095, 0.24), rot=(-fwd_sign * 0.28, 0, 0), mat=leather_mat)
+# Gold boss studs along pommel/cantle rim
+for sx in (-0.14, 0.0, 0.14):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=0.016, location=(mid_x + sx, saddle_y - fwd_sign * 0.29, seat_z + 0.23))
     st = bpy.context.active_object
-    st.name = f"Tack_Stirrup_{sx}"
-    st.data.materials.append(iron_mat)
+    st.name = f"Tack_CantleStud_{sx}"
+    st.data.materials.append(gold_mat)
     tack_objs.append(st)
 
-# 2. Girth strap under barrel + chest breastplate
-add_beveled_box("Tack_Girth", (mid_x, saddle_y - 0.06, seat_z - 0.34), (0.58, 0.07, 0.62), mat=leather_mat)
-add_beveled_box("Tack_Breastplate", (mid_x, saddle_y - 0.58, seat_z - 0.14), (0.54, 0.06, 0.08), rot=(0.2, 0, 0), mat=leather_mat)
-
-# 3. Saddlecloth / House Delmont heraldic caparison (argent + fess sable + oxblood border)
+# Flank leather skirts tucked flush against caparison, stirrup straps & forged iron stirrups
 for sx in (-1, 1):
-    add_beveled_box(f"Tack_Caparison_Upper_{sx}", (mid_x + sx * 0.28, saddle_y + 0.12, seat_z - 0.22), (0.035, 0.92, 0.34), rot=(0, sx * 0.10, 0), mat=cloth_silver)
-    add_beveled_box(f"Tack_Caparison_Fess_{sx}", (mid_x + sx * 0.295, saddle_y + 0.12, seat_z - 0.36), (0.032, 0.93, 0.16), rot=(0, sx * 0.06, 0), mat=cloth_dark)
-    add_beveled_box(f"Tack_Caparison_Trim_{sx}", (mid_x + sx * 0.30, saddle_y + 0.12, seat_z - 0.45), (0.030, 0.94, 0.045), rot=(0, sx * 0.04, 0), mat=oxblood_trim)
+    add_beveled_box(f"Tack_SaddleSkirt_{sx}", (mid_x + sx * (barrel_hw + 0.005), saddle_y + fwd_sign * 0.01, seat_z - 0.16), (0.025, 0.34, 0.28), rot=(0, sx * 0.28, 0), mat=leather_mat)
+    strap_x = mid_x + sx * (barrel_hw + 0.038)
+    add_beveled_box(f"Tack_StirrupStrap_{sx}", (strap_x, saddle_y + fwd_sign * 0.03, seat_z - 0.40), (0.018, 0.034, 0.46), rot=(0, sx * 0.06, 0), mat=dark_leather)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.068, minor_radius=0.012, location=(strap_x + sx * 0.01, saddle_y + fwd_sign * 0.03, seat_z - 0.64), rotation=(0, math.pi * 0.5, 0))
+    ir = bpy.context.active_object
+    ir.name = f"Tack_Stirrup_{sx}"
+    ir.data.materials.append(iron_mat)
+    tack_objs.append(ir)
 
-# 4. Bridle & reins reaching from pommel toward horse head
-head_y = mn.y + body_len * 0.10
-head_z = mn.z + body_h * 0.78
-add_beveled_box("Tack_Headstall", (mid_x, head_y, head_z), (0.24, 0.30, 0.045), rot=(0.45, 0, 0), mat=leather_mat)
+# --- 3. GIRTH, BREASTPLATE, BRIDLE & CURVED LEATHER REINS (tubes via curves!) ---
+def add_tube(name, pts, radius=0.014, mat=dark_leather):
+    curve_data = bpy.data.curves.new(name + "_curve", type="CURVE")
+    curve_data.dimensions = "3D"
+    curve_data.bevel_depth = radius
+    curve_data.bevel_resolution = 3
+    curve_data.resolution_u = 8
+    spline = curve_data.splines.new("POLY")
+    spline.points.add(len(pts) - 1)
+    for idx, p in enumerate(pts):
+        spline.points[idx].co = (p[0], p[1], p[2], 1.0)
+    cobj = bpy.data.objects.new(name, curve_data)
+    bpy.context.collection.objects.link(cobj)
+    select_only([cobj])
+    bpy.ops.object.convert(target="MESH")
+    mobj = bpy.context.active_object
+    mobj.data.materials.append(mat)
+    for p in mobj.data.polygons:
+        p.use_smooth = True
+    tack_objs.append(mobj)
+    return mobj
+
+# Girth band hugging underside of barrel
+girth_y = saddle_y + fwd_sign * 0.14
+girth_pts = []
+for i in range(13):
+    ang = math.pi * (i / 12.0)  # 0 right flank -> pi/2 belly -> pi left flank
+    gx = mid_x + math.cos(ang) * (barrel_hw + 0.032)
+    gz = (seat_z - 0.22) - math.sin(ang) * max(0.28, (seat_z - 0.22) - (belly_z - 0.02))
+    girth_pts.append((gx, girth_y, gz))
+add_tube("Tack_Girth", girth_pts, radius=0.022, mat=dark_leather)
+
+# Breastplate collar sweeping around chest
+chest_y = mn.y + (0.08 if fwd_sign < 0 else 0.92) * body_len
+chest_pts = [
+    (mid_x - barrel_hw - 0.02, girth_y, seat_z - 0.12),
+    (mid_x - barrel_hw * 0.92, chest_y + (0.14 if fwd_sign < 0 else -0.14), seat_z - 0.22),
+    (mid_x, chest_y + (0.06 if fwd_sign < 0 else -0.06), seat_z - 0.26),
+    (mid_x + barrel_hw * 0.92, chest_y + (0.14 if fwd_sign < 0 else -0.14), seat_z - 0.22),
+    (mid_x + barrel_hw + 0.02, girth_y, seat_z - 0.12),
+]
+add_tube("Tack_Breastplate", chest_pts, radius=0.020, mat=dark_leather)
+
+# Head position from eye sphere bbox centers
+head_x = mid_x
+head_y = eye_y + fwd_sign * 0.14
+head_z = eye_z - 0.14
+noseband_pts = [
+    (head_x - 0.12, head_y, head_z),
+    (head_x, head_y + fwd_sign * 0.09, head_z - 0.05),
+    (head_x + 0.12, head_y, head_z),
+    (head_x, head_y - fwd_sign * 0.05, head_z + 0.06),
+    (head_x - 0.12, head_y, head_z),
+]
+add_tube("Tack_Noseband", noseband_pts, radius=0.015, mat=dark_leather)
+
+# Curved reins draping smoothly from bit rings to pommel
 for sx in (-1, 1):
-    p0 = Vector((mid_x + sx * 0.12, head_y - 0.06, head_z - 0.04))
-    p1 = Vector((mid_x + sx * 0.18, saddle_y - 0.26, seat_z + 0.16))
-    mid = (p0 + p1) * 0.5
-    diff = p1 - p0
-    add_beveled_box(f"Tack_Rein_{sx}", mid, (0.022, diff.length, 0.028), rot=(math.atan2(diff.z, diff.y), 0, 0), mat=leather_mat)
+    p0 = Vector((head_x + sx * 0.125, head_y - fwd_sign * 0.02, head_z - 0.02))
+    p1 = Vector((mid_x + sx * 0.22, (head_y + saddle_y) * 0.52, seat_z - 0.08))
+    p2 = Vector((mid_x + sx * 0.17, saddle_y + fwd_sign * 0.26, seat_z + 0.16))
+    add_tube(f"Tack_Rein_{sx}", [p0, p0.lerp(p1, 0.5) + Vector((0, 0, -0.05)), p1, p1.lerp(p2, 0.5) + Vector((0, 0, -0.04)), p2], radius=0.012, mat=dark_leather)
 
-# Parent tack to armature root (or spine bone if found) so tack moves cleanly with the horse
-if armatures:
-    arm = armatures[0]
-    spine = next((b for b in arm.pose.bones if any(k in b.name.lower() for k in ("spine", "torso", "chest", "body", "pelvis", "root"))), None)
-    for o in tack_objs:
-        o.parent = arm
-        if spine and "Rein" not in o.name and "Headstall" not in o.name:
-            o.parent_type = "BONE"
-            o.parent_bone = spine.name
-            o.matrix_parent_inverse = (arm.matrix_world @ spine.matrix).inverted()
-        else:
-            o.matrix_parent_inverse = arm.matrix_world.inverted()
-
-# Exact rider mount anchor empty
+# Exact SaddleSeat empty (Three.js reads this world position for seated rider pelvis!)
 seat_empty = bpy.data.objects.new("SaddleSeat", None)
-seat_empty.location = (mid_x, saddle_y, seat_z + 0.06)
+seat_empty.location = (mid_x, saddle_y, seat_z + 0.03)
 bpy.context.collection.objects.link(seat_empty)
-if armatures:
-    seat_empty.parent = armatures[0]
-    seat_empty.matrix_parent_inverse = armatures[0].matrix_world.inverted()
 
-# Export clean glTF 2.0 binary
+# Keep only clean single-material merged tack groups (slashes draw calls to ~4 tack draws!)
+bpy.ops.object.select_all(action="DESELECT")
+by_mat = {}
+for o in tack_objs:
+    # Keep multi-material caparison standalone
+    if len(o.data.materials) > 1:
+        continue
+    mname = o.data.materials[0].name if o.data.materials else "default"
+    by_mat.setdefault(mname, []).append(o)
+
+for mname, group in by_mat.items():
+    if len(group) > 1:
+        select_only(group)
+        bpy.ops.object.join()
+        bpy.context.active_object.name = f"TackMerged_{mname}"
+
 bpy.ops.export_scene.gltf(
     filepath=OUT_GLB,
     export_format="GLB",
     export_apply=True,
     export_yup=True,
-    export_animations=True,
+    export_animations=False,
     export_skins=True,
     export_lights=False,
     export_cameras=False,
 )
-print(f"[build_delmont_horse_141] exported {OUT_GLB} (size={os.path.getsize(OUT_GLB)} bytes, height={body_h:.2f}m)")
+final_mn, final_mx = world_bbox([body_obj])
+print(f"[build_delmont_horse_141] exported {OUT_GLB} (size={os.path.getsize(OUT_GLB)} bytes, final_h={final_mx.z - final_mn.z:.2f}m, final_len={final_mx.y - final_mn.y:.2f}m)")

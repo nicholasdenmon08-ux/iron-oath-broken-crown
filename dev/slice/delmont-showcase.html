@@ -12,16 +12,24 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0d1420;col
 .sbTop{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:7px 12px;background:rgba(10,16,26,.88);border-bottom:1px solid #5c7088;backdrop-filter:blur(6px)}
 .sbTop strong{color:#d4b26a;font-family:Georgia,serif;letter-spacing:.03em}
 .sbMeta{color:#b8c6d6;font-size:12px}
+.sbAuth{margin-left:auto;color:#d8c48d;font-size:11.5px;padding:2px 8px;border:1px solid rgba(212,178,106,.45);border-radius:999px;background:rgba(28,34,44,.75)}
 .sbPresetBar{position:fixed;left:10px;right:10px;bottom:10px;z-index:20;display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:space-between;pointer-events:none}
 .sbGroup{display:flex;flex-wrap:wrap;gap:5px;pointer-events:auto}
 .sbBtn{min-height:40px;padding:6px 11px;border-radius:7px;border:1px solid #5c7088;background:rgba(14,22,34,.92);color:#e8eef5;font:600 12px system-ui;cursor:pointer}
 .sbBtn:hover{border-color:#d4b26a}
 .sbBtn.active{background:#6e2426;border-color:#d4b26a;color:#fff5e6}
-.sbStatus{position:fixed;left:50%;transform:translateX(-50%);top:46px;z-index:22;padding:5px 12px;border-radius:999px;background:rgba(10,16,26,.86);border:1px solid #5c7088;color:#d8e3f0;font-size:12px;pointer-events:none}
+.sbStatus{position:fixed;left:50%;transform:translateX(-50%);top:48px;z-index:22;padding:5px 12px;border-radius:999px;background:rgba(10,16,26,.88);border:1px solid #5c7088;color:#d8e3f0;font-size:12px;pointer-events:none;max-width:92vw;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.sbDialog{position:fixed;right:12px;bottom:64px;z-index:25;width:min(340px,90vw);padding:12px 14px;border-radius:10px;border:1px solid #d4b26a;background:rgba(10,16,26,.94);color:#e8eef5;box-shadow:0 8px 28px rgba(0,0,0,.55);display:none}
+.sbDialog.open{display:block}
+.sbDialog h3{margin:0 0 4px;color:#d4b26a;font-family:Georgia,serif;font-size:14px}
+.sbDialog p{margin:4px 0;font-size:12.5px;color:#cdd8e6}
+.sbDialog .sbRole{font-size:11px;color:#9bb0c8;margin-bottom:6px}
 @media (max-width:720px){
-  .sbBtn{min-height:38px;padding:4px 8px;font-size:11px}
-  .sbTop{font-size:11.5px;padding:5px 8px}
+  .sbBtn{min-height:36px;padding:4px 7px;font-size:10.5px}
+  .sbTop{font-size:11px;padding:5px 8px;gap:4px 8px}
+  .sbAuth{display:none}
   .sbStatus{display:none}
+  .sbDialog{right:8px;left:8px;width:auto;bottom:104px}
 }
 </style>
 </head>
@@ -31,8 +39,15 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0d1420;col
   <strong>PLAYABLE IN-ENGINE BENCHMARK &middot; Castle Delmont (Provisional)</strong>
   <span id="zoneLabel" class="sbMeta">Loading realistic assets&hellip;</span>
   <span id="perfLabel" class="sbMeta"></span>
+  <span id="authChip" class="sbAuth">Checking session&hellip;</span>
 </header>
-<div id="statusToast" class="sbStatus">Keys: WASD move &middot; Shift run &middot; M mount &middot; Drag orbit &middot; 1&ndash;8 views</div>
+<div id="statusToast" class="sbStatus">Keys: WASD move &middot; Shift run &middot; M mount &middot; E interact &middot; Drag orbit &middot; 1&ndash;8 views</div>
+<aside id="npcDialog" class="sbDialog" role="dialog" aria-label="Character interaction">
+  <h3 id="npcName">Household Knight</h3>
+  <div id="npcRole" class="sbRole">Castle Delmont</div>
+  <p id="npcBody"></p>
+  <button class="sbBtn" id="npcClose" style="margin-top:8px;min-height:32px;padding:4px 10px">Close</button>
+</aside>
 <div class="sbPresetBar">
   <div class="sbGroup" id="viewBtns">
     <button class="sbBtn active" data-cam="approach">5 Road &amp; Gate</button>
@@ -45,6 +60,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0d1420;col
     <button class="sbBtn" data-cam="great-hall">8 Great Hall</button>
   </div>
   <div class="sbGroup">
+    <button class="sbBtn" id="talkBtn">Talk (E)</button>
     <button class="sbBtn" id="mountBtn">Mount (M)</button>
     <button class="sbBtn" id="moodBtn">Light: Night Steel-Blue</button>
   </div>

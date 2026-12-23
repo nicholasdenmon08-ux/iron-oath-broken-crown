@@ -180,13 +180,46 @@ for sx in (-1, 1):
         em.name = f"BannerCrescent_{sx}_{by}"
         em.data.materials.append(gold_trim)
 
-# Iron chandelier rings suspended down the nave
+# Iron chandelier rings suspended down the nave (with glowing candle stubs)
+candle_wax = pbr("CandleWax", (0.86, 0.80, 0.68), roughness=0.72)
+candle_flame = pbr("CandleFlame", (1.0, 0.72, 0.28), roughness=0.4, emission=(1.0, 0.66, 0.22), em_strength=7.5)
 for cy in (-3.0, 3.0):
     bpy.ops.mesh.primitive_torus_add(major_radius=1.25, minor_radius=0.055, location=(0, cy, 5.9))
     ch = bpy.context.active_object
     ch.name = f"Chandelier_{cy}"
     ch.data.materials.append(iron_mat)
     box(f"Chain_{cy}", (0, cy, 7.6), (0.04, 0.04, 3.4), iron_mat)
+    for k in range(6):
+        ang = (k / 6.0) * math.pi * 2.0
+        cx, yy = math.cos(ang) * 1.25, cy + math.sin(ang) * 1.25
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.045, depth=0.22, location=(cx, yy, 6.04))
+        w = bpy.context.active_object
+        w.name = f"Candle_{cy}_{k}"
+        w.data.materials.append(candle_wax)
+        bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.03, radius2=0.0, depth=0.11, location=(cx, yy, 6.20))
+        fl = bpy.context.active_object
+        fl.name = f"Flame_{cy}_{k}"
+        fl.data.materials.append(candle_flame)
+
+# Join static hall meshes BY MATERIAL (keeps ChairAnchor_* empties intact!)
+# Cuts ~180 individual object draw calls down to ~12 draw calls total!
+groups = {}
+for ob in list(bpy.data.objects):
+    if ob.type != "MESH" or not ob.data.materials:
+        continue
+    mname = ob.data.materials[0].name
+    groups.setdefault(mname, []).append(ob)
+
+for mname, objs in groups.items():
+    if len(objs) < 2:
+        continue
+    for o in bpy.data.objects:
+        o.select_set(False)
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    bpy.context.active_object.name = f"HallMerged_{mname}"
 
 bpy.ops.export_scene.gltf(
     filepath=OUT_GLB,
@@ -196,4 +229,4 @@ bpy.ops.export_scene.gltf(
     export_lights=False,
     export_cameras=False,
 )
-print(f"[build_gothic_hall_141] exported {OUT_GLB} (size={os.path.getsize(OUT_GLB)} bytes)")
+print(f"[build_gothic_hall_141] exported {OUT_GLB} (size={os.path.getsize(OUT_GLB)} bytes, merged_groups={len(groups)})")
