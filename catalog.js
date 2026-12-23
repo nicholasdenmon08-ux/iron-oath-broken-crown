@@ -1,4 +1,4 @@
-import {professionCatalog} from './professions.js';
+import {professionCatalog} from './profession-catalog.js';
 import {religiousCatalog,faithCatalog} from './religious-catalog.js';
 import {ancestralCatalog} from './ancestry.js';
 import {authorityCatalog,generalExpansion} from "./expansion.js";
