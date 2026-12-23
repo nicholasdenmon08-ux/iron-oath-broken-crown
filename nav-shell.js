@@ -295,6 +295,8 @@ function renderStatus() {
   nav.pending = pend; nav.duty = st.duty;
 }
 
+if (typeof window !== 'undefined') window.addEventListener?.('io:purse', e => { if (nav.s?.actor && nav.ready && Number.isFinite(e.detail?.gold)) { nav.s.actor.gold = e.detail.gold; renderStatus(); } });
+
 function renderAccount() {
   const s = nav.s, box = $('accountMenu'); box.replaceChildren(); box.hidden = false;
   const d = h('details', 'ioAccountMenu', box), sum = h('summary', null, d);
@@ -609,7 +611,7 @@ async function maybeMountFlyout(ctx) {
     if (!flags.mapFlyout) return;
     const slot = document.createElement('div'); slot.dataset.flyoutSlot = '1';
     mountFlyout(slot, {anchor: 'auto'});
-    const m = await import('/wardrobe-flyout.js?v=1');
+    const m = await import('/wardrobe-flyout.js?v=2');
     window.__ioFlyout = m.mountWardrobeFlyout(slot, {api: ctx.api, shell: window.IronShell});
   } catch (e) { console.warn('Map flyout unavailable', e); }
 }
