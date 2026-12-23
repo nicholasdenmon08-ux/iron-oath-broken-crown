@@ -12,7 +12,7 @@ DOMAIN="gui/$(id -u)"
 
 if [ "${1:-}" = uninstall ]; then
   launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-  rm -f "$PLIST" "$APP/assets.py" "$APP/jobs.py" "$APP/supervisor.py"
+  rm -f "$PLIST" "$APP/assets.py" "$APP/jobs.py" "$APP/supervisor.py" "$APP/prepare.py" "$APP/budgets.json"
   rm -rf "$APP/__pycache__"
   rmdir "$APP" 2>/dev/null || true
   echo "removed $LABEL; history and manifests are still in $STATE"
@@ -34,7 +34,7 @@ unset TOKEN; rm -rf "$EMPTY"
 mkdir -p "$APP" "$STATE"
 chmod 700 "$STATE"
 launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-cp "$SRC/assets.py" "$SRC/jobs.py" "$SRC/supervisor.py" "$APP/"
+cp "$SRC/assets.py" "$SRC/jobs.py" "$SRC/supervisor.py" "$SRC/prepare.py" "$SRC/budgets.json" "$APP/"
 rm -f "$STATE/STOP"
 cp "$SRC/$LABEL.plist" "$PLIST"
 launchctl bootstrap "$DOMAIN" "$PLIST"

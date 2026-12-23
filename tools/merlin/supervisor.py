@@ -3,12 +3,13 @@ No shell, no arbitrary arguments: a command must match COMMAND exactly and come 
 launchd restarts it; a watchdog ends it if it hangs; unfinished jobs are picked up again."""
 import argparse, fcntl, json, os, pathlib, re, shutil, socket, subprocess, sys, threading, time
 import assets
+import prepare
 from jobs import Queue
 
 REPO, ISSUE, OWNER, AGENT = 'nicholasdenmon08-ux/iron-oath-dev-mailbox', '14', 'nicholasdenmon08-ux', 'merlin'
-COMMAND = re.compile(r'MERLIN-TASK (inventory|inspect|classify|manifest|health)(?: (optimized|library-127|all))?')
+COMMAND = re.compile(r'MERLIN-TASK (inventory|inspect|classify|manifest|prepare|health)(?: (optimized|library-127|all))?')
 POLL, HANG = 60, 1800
-TYPES = ('inventory', 'inspect', 'classify', 'manifest', 'health')
+TYPES = ('inventory', 'inspect', 'classify', 'manifest', 'prepare', 'health')
 # Existing launchd jobs only, started (never restarted) when their own check says they are down.
 SERVICES = {'com.merlin.mcp': ('port', 8767), 'com.merlin.media': ('port', 8766), 'com.merlin.tunnel': ('process', 'tunnel-client run --profile-dir')}
 
@@ -104,7 +105,7 @@ class Worker:
                 self.mailbox.post(body)
             self.queue.mark(job['id'], phase)
 
-    def backup(self, folder):
+    def backup(self, folder, beat=lambda: None):
         report = {}
         for name, base in self.backups.items():
             try:
@@ -113,6 +114,7 @@ class Worker:
                 target = base / folder.name
                 target.mkdir(parents=True, exist_ok=True)
                 for source in sorted(folder.iterdir()):
+                    beat()
                     shutil.copyfile(source, target / source.name)
                     if assets.sha256(target / source.name) != assets.sha256(source):
                         raise OSError('checksum mismatch')
@@ -124,16 +126,20 @@ class Worker:
     def execute(self, job):
         if job['type'] == 'health':
             return {'services': {label: 'up' if up(*check) else 'down' for label, check in SERVICES.items()}, 'freeGB': shutil.disk_usage(self.state).free // 10 ** 9}
-        records, summary = assets.build(self.root, job['scope'], job['type'], lambda: self.beat(job['id']))
+        beat = lambda: self.beat(job['id'])
         out = self.state / 'out' / job['id']
         out.mkdir(parents=True, exist_ok=True)
+        if job['type'] == 'prepare':
+            records, summary = prepare.build(self.root, job['scope'], out, beat)
+        else:
+            records, summary = assets.build(self.root, job['scope'], job['type'], beat)
         data = json.dumps(records, indent=1, sort_keys=True)
         for name, text in (('manifest.json', data), ('summary.json', json.dumps(summary, indent=1, sort_keys=True))):
             (out / (name + '.tmp')).write_text(text)
             os.replace(out / (name + '.tmp'), out / name)
         summary['manifestSha256'] = assets.sha256(out / 'manifest.json')
-        (out / 'SHA256SUMS').write_text(''.join(f'{assets.sha256(out / n)}  {n}\n' for n in ('manifest.json', 'summary.json')))
-        summary['backups'] = self.backup(out)
+        (out / 'SHA256SUMS').write_text(''.join(f'{assets.sha256(out / n)}  {n}\n' for n in sorted(p.name for p in out.iterdir() if p.suffix in ('.json', '.glb'))))
+        summary['backups'] = self.backup(out, beat)
         summary['manifest'] = str(out / 'manifest.json').replace(str(pathlib.Path.home()), '~')
         return summary
 

@@ -1,0 +1,75 @@
+{
+ "from": "model3d-gate.js",
+ "requiredExtensions": [
+  "KHR_texture_basisu",
+  "KHR_mesh_quantization",
+  "KHR_materials_unlit",
+  "KHR_texture_transform"
+ ],
+ "tiers": {
+  "hero": {
+   "group": "figure",
+   "triangles": 12000,
+   "bytes": 3145728,
+   "textureBytes": 2621440,
+   "maxTextureEdge": 1024
+  },
+  "npc": {
+   "group": "figure",
+   "triangles": 3000,
+   "bytes": 1048576,
+   "textureBytes": 786432,
+   "maxTextureEdge": 512
+  },
+  "mount": {
+   "group": "figure",
+   "triangles": 5000,
+   "bytes": 2097152,
+   "textureBytes": 1572864,
+   "maxTextureEdge": 1024
+  },
+  "prop": {
+   "group": "prop",
+   "triangles": 1500,
+   "bytes": 262144,
+   "textureBytes": 196608,
+   "maxTextureEdge": 512
+  },
+  "foliage": {
+   "group": "environment",
+   "triangles": 800,
+   "bytes": 131072,
+   "textureBytes": 98304,
+   "maxTextureEdge": 256
+  },
+  "building-hero": {
+   "group": "building",
+   "triangles": 120000,
+   "bytes": 41943040,
+   "textureBytes": 33554432,
+   "maxTextureEdge": 4096
+  },
+  "building": {
+   "group": "building",
+   "triangles": 30000,
+   "bytes": 12582912,
+   "textureBytes": 8388608,
+   "maxTextureEdge": 2048
+  },
+  "tree": {
+   "group": "environment",
+   "triangles": 40000,
+   "bytes": 8388608,
+   "textureBytes": 4194304,
+   "maxTextureEdge": 2048,
+   "cinematicOnly": true
+  },
+  "hedgerow": {
+   "group": "environment",
+   "triangles": 4000,
+   "bytes": 1048576,
+   "textureBytes": 524288,
+   "maxTextureEdge": 1024
+  }
+ }
+}

@@ -1,5 +1,5 @@
 import json, pathlib, struct, subprocess, tempfile, unittest
-import assets, supervisor
+import assets, prepare, supervisor
 from jobs import Queue, MAX_ATTEMPTS
 
 
@@ -85,6 +85,72 @@ class Assets(Base):
         self.assertEqual(summary['unreadable'], 1)
         self.assertEqual(records, assets.build(self.root, 'optimized', 'manifest')[0])
         self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file()})
+
+
+class Prepare(Base):
+    def setUp(self):
+        super().setUp()
+        doc = {**KNIGHT, 'buffers': [{'byteLength': 4}], 'images': [{'uri': 'wood.png'}], 'textures': [{'source': 0}], 'bufferViews': [{'buffer': 0, 'byteLength': 4}]}
+        for key in ('skins', 'animations'):
+            doc.pop(key)
+        self.chair = self.root / 'optimized/chairs/chair.glb'
+        glb(self.chair, doc, b'geom')
+        (self.chair.parent / 'wood.png').write_bytes(PNG)
+        (self.chair.parent / 'manifest.json').write_text('{"licence": "CC0 1.0"}')
+        self.out = self.state / 'prepared'
+        self.out.mkdir(parents=True)
+
+    def run_it(self):
+        work, summary = prepare.build(self.root, 'optimized', self.out)
+        return {i['source'].split('/')[-1]: i for i in work}, summary
+
+    def test_an_outside_texture_is_moved_inside_and_nothing_else_changes(self):
+        before = {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
+        item = self.run_it()[0]['chair.glb']
+        c = item['candidate']
+        packed = self.out / c['file']
+        doc, binary = assets.read_glb(packed)
+        self.assertNotIn('uri', doc['images'][0])
+        self.assertTrue(bytes(binary).startswith(b'geom') and PNG in bytes(binary))
+        self.assertEqual((c['sha256'], c['bytes'], c['tier'], c['maxTextureEdge']), (assets.sha256(packed), packed.stat().st_size, 'prop', 64))
+        self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file()})
+        first = packed.read_bytes()
+        self.run_it()
+        self.assertEqual(first, packed.read_bytes())
+
+    def test_it_never_confirms_a_licence_or_approves_art(self):
+        c = self.run_it()[0]['chair.glb']['candidate']
+        self.assertEqual((c['approval']['status'], c['licence']['webglDelivery'], c['licence']['commercialUse'], c['provenance']['url']), ('pending', None, None, None))
+
+    def test_unlicensed_quarantined_and_escaping_models_are_stopped(self):
+        (self.root.parent / 'secret.png').write_bytes(PNG)
+        (self.root / 'optimized/QUARANTINE-x/skin.png').write_bytes(PNG)
+        doc, binary = assets.read_glb(self.chair)
+        doc['images'] = [{'uri': '../../../secret.png'}]
+        glb(self.chair.parent / 'escape.glb', doc, bytes(binary))
+        doc['images'] = [{'uri': '../QUARANTINE-x/skin.png'}]
+        glb(self.chair.parent / 'borrowed.glb', doc, bytes(binary))
+        glb(self.root / 'optimized/loose/loose.glb', {**KNIGHT, 'materials': []}, PNG)
+        items, _ = self.run_it()
+        for name in ('wall.glb', 'broken.glb', 'loose.glb'):
+            self.assertIn('licence', items[name]['blocked'])
+        self.assertIn('texture not found', items['escape.glb']['blocked'])
+        self.assertIn('different licence', items['borrowed.glb']['blocked'])
+        doc['images'] = [{'uri': 'https://example.com/a.png'}]
+        glb(self.chair.parent / 'web.glb', doc, bytes(binary))
+        self.assertIn('texture not found', self.run_it()[0]['web.glb']['blocked'])
+        self.assertEqual(sorted(p.name for p in self.out.iterdir() if 'web' in p.name or 'loose' in p.name), [])
+
+    def test_the_job_delivers_every_file_with_checksums(self):
+        w = self.worker()
+        self.mail.add('MERLIN-TASK prepare optimized')
+        w.cycle()
+        out = self.state / 'out/gh1'
+        listed = [l.split('  ')[1] for l in (out / 'SHA256SUMS').read_text().splitlines()]
+        self.assertIn('manifest.json', listed)
+        self.assertTrue(any(n.endswith('.glb') for n in listed))
+        self.assertEqual(sorted(listed + ['SHA256SUMS']), sorted(p.name for p in out.iterdir()))
+        self.assertIn('checksums match', json.loads(w.queue.job('gh1')['result'])['backups']['good'])
 
 
 class Credential(unittest.TestCase):

@@ -1,6 +1,17 @@
 # Review: Merlin queue worker, tunnel and Claude watcher
 
-Nothing here is installed. Files to read: `install.sh`, `com.merlin.queue.plist`, `supervisor.py`, `jobs.py`, `assets.py`.
+**Installed 2026-12-23** from commit `39ec72e`, with the owner's approval: the queue worker (types health, inventory, inspect,
+classify, manifest), tunnel restart-on-failure, and the watcher alert. Tested live, including a forced kill in mid-job.
+
+**Proposed, not installed: a `prepare` job.** It copies licensed models into self-contained files the game's own checks accept.
+It reads the same folder, writes to the same two places and uses no network beyond the same comments. It cannot confirm a licence
+or approve art: those fields stay empty or pending. A texture under a different licence record from its model stops that model.
+Last run on the whole library: 1,230 models, 1,014 ready, 216 stopped with a reason, 12 seconds, 17 MB of new files.
+
+To switch it on, the owner adds `prepare` to `--allow` in `com.merlin.queue.plist`, updates that file's line in
+`reviewed.sha256`, and runs `install.sh` again. Until then the worker ignores the command.
+
+Files to read: `install.sh`, `com.merlin.queue.plist`, `supervisor.py`, `jobs.py`, `assets.py`, `prepare.py`, `budgets.json`.
 
 ## Install, check, remove
 
@@ -44,23 +55,12 @@ carries a marker so a restart does not post it again.
 2. `kill -9` the worker's pid, post `MERLIN-TASK health`. Expect a new pid and exactly three more comments.
 3. Count markers: each `<!-- merlin:<job>:<phase> -->` appears once.
 
-## Tunnel recovery (needs your approval; stops the running daemon)
+## Tunnel recovery (applied)
 
-`com.merlin.tunnel` runs `runtimes connect` once; the daemon it starts is not watched. Change the job to run the daemon
-itself, using the existing profile (which already points at `file:~/.config/merlin/runtime.key`):
-
-    cp ~/Library/LaunchAgents/com.merlin.tunnel.plist ~/com.merlin.tunnel.plist.before
-
-In the plist set `ProgramArguments` to
-`/opt/homebrew/bin/tunnel-client run --profile-dir /Users/nicholasdenmon/.config/tunnel-client --profile merlin` and add
-`KeepAlive` true and `ThrottleInterval` 30. Then:
-
-    tunnel-client runtimes stop merlin
-    launchctl bootout gui/$(id -u)/com.merlin.tunnel
-    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.merlin.tunnel.plist
-
-Verify with the health address in `~/Library/Application Support/tunnel-client/health/merlin.url`. Roll back by restoring
-the copy and bootstrapping it. The tunnel is down for the few seconds between stop and start.
+`com.merlin.tunnel` now runs `tunnel-client run --profile-dir ~/.config/tunnel-client --profile merlin` with `KeepAlive` and
+`ThrottleInterval` 30. The key file is unchanged. `tunnel-client runtimes status` says "stopped" because it only knows daemons it
+started itself; check `/readyz` at the address in `~/Library/Application Support/tunnel-client/health/merlin.url`.
+To roll back, restore `~/com.merlin.tunnel.plist.before` over the plist, then `launchctl bootout` and `bootstrap` it.
 
 ## Tunnel key
 
@@ -76,11 +76,7 @@ the provider's dashboard, then
 
 restart the tunnel, confirm it is ready, and only then revoke the old key.
 
-## Claude mailbox watcher (needs no new service)
+## Claude mailbox watcher
 
-`~/.local/share/iron-oath-mailbox/watch.sh` prints new messages to the Claude session that started it; run by launchd it
-would print to nobody. Plan, for Claude to apply to their own files:
-
-1. Start the watcher again in the current session; it resumes from its cursor.
-2. Make starting it part of Claude's session start.
-3. Have the already-running `claude-heartbeat.sh` post one alert when `mailboxWatcher` is `down` (today it only records it).
+Started in each Claude session; `claude-heartbeat.sh` posts one alert when it has been down for three minutes. It ends with the
+session. A watcher that outlives the session is still to be built.
