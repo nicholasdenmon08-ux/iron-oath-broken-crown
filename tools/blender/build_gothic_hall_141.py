@@ -21,6 +21,7 @@ args = argv[argv.index("--") + 1:] if "--" in argv else []
 if len(args) < 1:
     raise SystemExit("Usage: blender -b --python build_gothic_hall_141.py -- <out.glb>")
 OUT_GLB = os.path.abspath(args[0])
+SHELL_ONLY = "--shell-only" in args
 os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -121,44 +122,39 @@ box("HearthJambL", (-W / 2 + 0.65, -3.45, 1.25), (1.15, 0.55, 2.5), stone_trim, 
 box("HearthJambR", (-W / 2 + 0.65, -0.55, 1.25), (1.15, 0.55, 2.5), stone_trim, bevel=0.03)
 box("HearthEmbers", (-W / 2 + 0.58, -2.0, 0.22), (0.55, 1.65, 0.28), ember_mat, bevel=0.05)
 
-# Raised dais & High Table beneath the three lancet windows
+# Raised dais beneath the three lancet windows
 box("Dais", (0, -7.2, 0.14), (7.6, 3.6, 0.28), dark_oak, bevel=0.02)
-box("HighTableTop", (0, -6.9, 1.06), (5.0, 1.15, 0.10), carved_oak, bevel=0.02)
-for lx in (-2.1, 2.1):
-    box(f"HighTableLeg_{lx}", (lx, -6.9, 0.64), (0.18, 0.95, 0.78), dark_oak, bevel=0.02)
 
-# Side oak feasting tables
-for sx in (-1, 1):
-    box(f"FeastTableTop_{sx}", (sx * 4.5, 2.2, 0.78), (1.25, 7.6, 0.09), carved_oak, bevel=0.02)
-    for ly in (-0.8, 2.2, 5.2):
-        box(f"FeastLeg_{sx}_{ly}", (sx * 4.5, ly, 0.39), (1.0, 0.16, 0.72), dark_oak, bevel=0.02)
+if not SHELL_ONLY:
+    box("HighTableTop", (0, -6.9, 1.06), (5.0, 1.15, 0.10), carved_oak, bevel=0.02)
+    for lx in (-2.1, 2.1):
+        box(f"HighTableLeg_{lx}", (lx, -6.9, 0.64), (0.18, 0.95, 0.78), dark_oak, bevel=0.02)
+    for sx in (-1, 1):
+        box(f"FeastTableTop_{sx}", (sx * 4.5, 2.2, 0.78), (1.25, 7.6, 0.09), carved_oak, bevel=0.02)
+        for ly in (-0.8, 2.2, 5.2):
+            box(f"FeastLeg_{sx}_{ly}", (sx * 4.5, ly, 0.39), (1.0, 0.16, 0.72), dark_oak, bevel=0.02)
 
-# High-back carved Gothic chairs with oxblood cushions + exact ChairAnchor empties!
+# High-back carved Gothic chairs OR exact ChairAnchor empties when shell-only (real Poly Haven furniture replaces primitives!)
 def add_gothic_chair(name, x, y, z, yaw):
-    grp = bpy.data.objects.new(name, None)
-    grp.location = (x, y, z)
-    grp.rotation_euler.z = yaw
-    bpy.context.collection.objects.link(grp)
+    anc = bpy.data.objects.new(f"ChairAnchor_{name}", None)
+    anc.location = (x, y, z + 0.50)
+    anc.rotation_euler.z = yaw
+    bpy.context.collection.objects.link(anc)
+    if SHELL_ONLY:
+        return
     parts = [
         box(f"{name}_Seat", (x, y, z + 0.46), (0.64, 0.58, 0.09), carved_oak, rot=(0, 0, yaw), bevel=0.015),
         box(f"{name}_Cushion", (x, y, z + 0.52), (0.56, 0.50, 0.05), oxblood_velvet, rot=(0, 0, yaw), bevel=0.015),
         box(f"{name}_Base", (x, y, z + 0.22), (0.56, 0.50, 0.42), dark_oak, rot=(0, 0, yaw), bevel=0.012),
     ]
-    # Backrest offset behind chair local +Y
     bx = x - math.sin(yaw) * 0.26
     by = y + math.cos(yaw) * 0.26
     parts.append(box(f"{name}_BackFrame", (bx, by, z + 1.05), (0.64, 0.09, 1.24), carved_oak, rot=(0, 0, yaw), bevel=0.02))
     parts.append(box(f"{name}_BackCloth", (bx + math.sin(yaw) * 0.04, by - math.cos(yaw) * 0.04, z + 1.04), (0.44, 0.05, 0.92), oxblood_velvet, rot=(0, 0, yaw), bevel=0.01))
-    # Finial gold caps
     for fx in (-0.28, 0.28):
         px = bx + math.cos(yaw) * fx
         py = by + math.sin(yaw) * fx
         parts.append(box(f"{name}_Finial_{fx}", (px, py, z + 1.72), (0.08, 0.08, 0.14), gold_trim, rot=(0, 0, yaw), bevel=0.015))
-    # Empty anchor where seated knight sits (facing out from chair)
-    anc = bpy.data.objects.new(f"ChairAnchor_{name}", None)
-    anc.location = (x, y, z + 0.52)
-    anc.rotation_euler.z = yaw + math.pi
-    bpy.context.collection.objects.link(anc)
 
 # Lord's throne chair on dais + 2 council seats flanking + 6 council chairs lining hall (matches ref 011!)
 add_gothic_chair("LordThrone", 0.0, -7.8, 0.28, 0.0)
@@ -180,26 +176,27 @@ for sx in (-1, 1):
         em.name = f"BannerCrescent_{sx}_{by}"
         em.data.materials.append(gold_trim)
 
-# Iron chandelier rings suspended down the nave (with glowing candle stubs)
-candle_wax = pbr("CandleWax", (0.86, 0.80, 0.68), roughness=0.72)
-candle_flame = pbr("CandleFlame", (1.0, 0.72, 0.28), roughness=0.4, emission=(1.0, 0.66, 0.22), em_strength=7.5)
-for cy in (-3.0, 3.0):
-    bpy.ops.mesh.primitive_torus_add(major_radius=1.25, minor_radius=0.055, location=(0, cy, 5.9))
-    ch = bpy.context.active_object
-    ch.name = f"Chandelier_{cy}"
-    ch.data.materials.append(iron_mat)
-    box(f"Chain_{cy}", (0, cy, 7.6), (0.04, 0.04, 3.4), iron_mat)
-    for k in range(6):
-        ang = (k / 6.0) * math.pi * 2.0
-        cx, yy = math.cos(ang) * 1.25, cy + math.sin(ang) * 1.25
-        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.045, depth=0.22, location=(cx, yy, 6.04))
-        w = bpy.context.active_object
-        w.name = f"Candle_{cy}_{k}"
-        w.data.materials.append(candle_wax)
-        bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.03, radius2=0.0, depth=0.11, location=(cx, yy, 6.20))
-        fl = bpy.context.active_object
-        fl.name = f"Flame_{cy}_{k}"
-        fl.data.materials.append(candle_flame)
+# Iron chandelier rings suspended down the nave (skipped in shell-only mode: real Poly Haven lantern chandelier loads!)
+if not SHELL_ONLY:
+    candle_wax = pbr("CandleWax", (0.86, 0.80, 0.68), roughness=0.72)
+    candle_flame = pbr("CandleFlame", (1.0, 0.72, 0.28), roughness=0.4, emission=(1.0, 0.66, 0.22), em_strength=7.5)
+    for cy in (-3.0, 3.0):
+        bpy.ops.mesh.primitive_torus_add(major_radius=1.25, minor_radius=0.055, location=(0, cy, 5.9))
+        ch = bpy.context.active_object
+        ch.name = f"Chandelier_{cy}"
+        ch.data.materials.append(iron_mat)
+        box(f"Chain_{cy}", (0, cy, 7.6), (0.04, 0.04, 3.4), iron_mat)
+        for k in range(6):
+            ang = (k / 6.0) * math.pi * 2.0
+            cx, yy = math.cos(ang) * 1.25, cy + math.sin(ang) * 1.25
+            bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.045, depth=0.22, location=(cx, yy, 6.04))
+            w = bpy.context.active_object
+            w.name = f"Candle_{cy}_{k}"
+            w.data.materials.append(candle_wax)
+            bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.03, radius2=0.0, depth=0.11, location=(cx, yy, 6.20))
+            fl = bpy.context.active_object
+            fl.name = f"Flame_{cy}_{k}"
+            fl.data.materials.append(candle_flame)
 
 # Join static hall meshes BY MATERIAL (keeps ChairAnchor_* empties intact!)
 # Cuts ~180 individual object draw calls down to ~12 draw calls total!

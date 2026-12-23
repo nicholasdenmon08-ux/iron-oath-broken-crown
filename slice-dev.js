@@ -176,13 +176,52 @@ export function sliceRoute(req, res, {env = process.env, json}) {
   }
   if (path.startsWith('/dev/slice/benchmark-asset/')) {
     const file = decodeURIComponent(path.slice('/dev/slice/benchmark-asset/'.length));
-    const ALLOWED = new Set(['delmont_knight_realistic.glb', 'delmont_gatehouse.glb', 'delmont_horse_realistic.glb', 'delmont_gothic_hall.glb', 'delmont_royal_bridge.glb']);
+    const ALLOWED = new Set([
+      'delmont_knight_realistic.glb', 'delmont_gatehouse.glb', 'delmont_horse_realistic.glb',
+      'delmont_gothic_hall.glb', 'delmont_royal_bridge.glb',
+      'fir_sapling_lod1.glb', 'shrub_01_lod1.glb', 'boulder_01_lod1.glb', 'lantern_iron_lod.glb',
+    ]);
     const dir = env.BENCHMARK_DELMONT_DIR ?? '';
     if (!ALLOWED.has(file) || !isAbsolute(dir)) { json(res, 404, {error: 'Not found'}); return true; }
     const target = resolve(dir, file);
     if (!target.startsWith(resolve(dir) + sep) || !existsSync(target)) { json(res, 404, {error: 'Not found'}); return true; }
     const bytes = readFileSync(target);
     res.writeHead(200, {...head, 'Content-Type': 'model/gltf-binary', 'Content-Length': bytes.length}); res.end(bytes); return true;
+  }
+  if (path.startsWith('/dev/slice/delmont-prop/')) {
+    const file = decodeURIComponent(path.slice('/dev/slice/delmont-prop/'.length));
+    const ALLOWED_PROPS = new Map([
+      ['ph_WoodenChair_01_1k.glb', 'delmont52/ph_WoodenChair_01_1k.glb'],
+      ['ph_WoodenTable_01_1k.glb', 'delmont52/ph_WoodenTable_01_1k.glb'],
+      ['ph_WoodenTable_02_1k.glb', 'delmont52/ph_WoodenTable_02_1k.glb'],
+      ['ph_painted_wooden_bench_1k.glb', 'delmont52/ph_painted_wooden_bench_1k.glb'],
+      ['ph_lantern_chandelier_01_1k.glb', 'delmont52/ph_lantern_chandelier_01_1k.glb'],
+      ['ph_Barrel_01_1k.glb', 'delmont52/ph_Barrel_01_1k.glb'],
+      ['ph_wine_barrel_01_1k.glb', 'delmont52/ph_wine_barrel_01_1k.glb'],
+      ['g6_male_villager_a.glb', 'delmont52/g6_male_villager_a.glb'],
+      ['g6_male_villager_b.glb', 'delmont52/g6_male_villager_b.glb'],
+      ['g6_female_villager_a.glb', 'delmont52/g6_female_villager_a.glb'],
+      ['g6_female_villager_b.glb', 'delmont52/g6_female_villager_b.glb'],
+      ['sword_g6.glb', 'slice38-g6-sword/sword_g6.glb'],
+      ['kite_shield_lod1400.glb', 'slice9c-polyhaven-kite-shield/kite_shield_lod1400.glb'],
+      ['castle_wall_slates_diff_1k.jpg', 'slice27d-polyhaven-castle_wall_slates/castle_wall_slates_diff_1k.jpg'],
+      ['castle_wall_slates_nor_gl_1k.jpg', 'slice27d-polyhaven-castle_wall_slates/castle_wall_slates_nor_gl_1k.jpg'],
+      ['castle_wall_slates_arm_1k.jpg', 'slice27d-polyhaven-castle_wall_slates/castle_wall_slates_arm_1k.jpg'],
+      ['cobblestone_floor_08_diff_1k.jpg', 'polyhaven-cobblestone_floor_08/cobblestone_floor_08_diff_1k.jpg'],
+      ['cobblestone_floor_08_nor_gl_1k.jpg', 'polyhaven-cobblestone_floor_08/cobblestone_floor_08_nor_gl_1k.jpg'],
+      ['cobblestone_floor_08_arm_1k.jpg', 'polyhaven-cobblestone_floor_08/cobblestone_floor_08_arm_1k.jpg'],
+      ['dirt_floor_diff_1k.jpg', 'polyhaven-dirt_floor/dirt_floor_diff_1k.jpg'],
+      ['dirt_floor_nor_gl_1k.jpg', 'polyhaven-dirt_floor/dirt_floor_nor_gl_1k.jpg'],
+      ['dirt_floor_arm_1k.jpg', 'polyhaven-dirt_floor/dirt_floor_arm_1k.jpg'],
+    ]);
+    const rel = ALLOWED_PROPS.get(file);
+    const dir = env.DELMONT_OPT_DIR ?? '';
+    if (!rel || !isAbsolute(dir)) { json(res, 404, {error: 'Not found'}); return true; }
+    const target = resolve(dir, rel);
+    if (!target.startsWith(resolve(dir) + sep) || !existsSync(target)) { json(res, 404, {error: 'Not found'}); return true; }
+    const bytes = readFileSync(target);
+    const ct = file.endsWith('.jpg') ? 'image/jpeg' : 'model/gltf-binary';
+    res.writeHead(200, {...head, 'Content-Type': ct, 'Content-Length': bytes.length}); res.end(bytes); return true;
   }
   if (path.startsWith('/dev/slice/polyhaven-lod/')) {
     const file = decodeURIComponent(path.slice('/dev/slice/polyhaven-lod/'.length));

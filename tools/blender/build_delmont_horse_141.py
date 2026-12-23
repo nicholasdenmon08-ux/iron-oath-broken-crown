@@ -291,12 +291,45 @@ for sx in (-0.14, 0.0, 0.14):
     st.data.materials.append(gold_mat)
     tack_objs.append(st)
 
-# Flank leather skirts tucked flush against caparison, stirrup straps & forged iron stirrups
+# Curved barrel-conforming leather saddle flaps (replaces boxy beveled rectangles!) + stirrups
+def build_curved_skirt(sx):
+    bm = bmesh.new()
+    ny, nz = 8, 8
+    grid = []
+    for iz in range(nz + 1):
+        tz = iz / nz  # 0 top (near seat edge), 1 bottom (over caparison)
+        row = []
+        for iy in range(ny + 1):
+            ty = (iy / ny) * 2.0 - 1.0  # -1 back, +1 front
+            yy = saddle_y + ty * (0.20 - 0.03 * tz) + fwd_sign * 0.015 * tz
+            # Smooth teardrop rounding on lower corners
+            edge_curve = math.sqrt(max(0.05, 1.0 - (ty * 0.88) ** 2))
+            z = (seat_z - 0.02) - tz * 0.30 * (0.72 + 0.28 * edge_curve)
+            x = mid_x + sx * (0.19 + math.sin(tz * math.pi * 0.56) * (barrel_hw - 0.165) + 0.012)
+            row.append(bm.verts.new((x, yy, z)))
+        grid.append(row)
+    for iz in range(nz):
+        for iy in range(ny):
+            f = bm.faces.new((grid[iz][iy], grid[iz][iy + 1], grid[iz + 1][iy + 1], grid[iz + 1][iy]))
+            f.smooth = True
+    mesh = bpy.data.meshes.new(f"Tack_SaddleSkirt_{sx}")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(f"Tack_SaddleSkirt_{sx}", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(leather_mat)
+    sol = obj.modifiers.new("Solidify", "SOLIDIFY")
+    sol.thickness = 0.016
+    sol.offset = sx * 1.0
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=sol.name)
+    tack_objs.append(obj)
+
 for sx in (-1, 1):
-    add_beveled_box(f"Tack_SaddleSkirt_{sx}", (mid_x + sx * (barrel_hw + 0.005), saddle_y + fwd_sign * 0.01, seat_z - 0.16), (0.025, 0.34, 0.28), rot=(0, sx * 0.28, 0), mat=leather_mat)
-    strap_x = mid_x + sx * (barrel_hw + 0.038)
-    add_beveled_box(f"Tack_StirrupStrap_{sx}", (strap_x, saddle_y + fwd_sign * 0.03, seat_z - 0.40), (0.018, 0.034, 0.46), rot=(0, sx * 0.06, 0), mat=dark_leather)
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.068, minor_radius=0.012, location=(strap_x + sx * 0.01, saddle_y + fwd_sign * 0.03, seat_z - 0.64), rotation=(0, math.pi * 0.5, 0))
+    build_curved_skirt(sx)
+    strap_x = mid_x + sx * (barrel_hw + 0.036)
+    add_beveled_box(f"Tack_StirrupStrap_{sx}", (strap_x, saddle_y + fwd_sign * 0.03, seat_z - 0.39), (0.016, 0.032, 0.44), rot=(0, sx * 0.05, 0), mat=dark_leather)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.068, minor_radius=0.012, location=(strap_x + sx * 0.008, saddle_y + fwd_sign * 0.03, seat_z - 0.62), rotation=(0, math.pi * 0.5, 0))
     ir = bpy.context.active_object
     ir.name = f"Tack_Stirrup_{sx}"
     ir.data.materials.append(iron_mat)
