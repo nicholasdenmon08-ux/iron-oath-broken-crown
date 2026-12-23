@@ -70,7 +70,8 @@ test('works are built by the crew under an official, and an embassy delivers a r
 
 test('crowns run their own kingdoms the same way, and the world stays whole', () => {
   const w = structuredClone(base); w.regions['region-2'].banditStrength = 80; const total = gold(w); for (let i = 0; i < 30; i++) tick(w, SECRET);
-  assert.ok(Object.values(w.royalCouncil.operations).some(o => o.ruler === 'crown-2' && o.kind === 'patrol')); assert.equal(gold(w), total); assert.deepEqual(auditWorld(w).issues, []);
+  const o = Object.values(w.royalCouncil.operations).find(o => o.ruler === 'crown-2' && o.kind === 'patrol'); assert.ok(o); assert.equal(gold(w), total); assert.deepEqual(auditWorld(w).issues, []);
+  o.spent = o.budget; o.status = 'active'; week(w); assert.equal(o.status, 'done', 'a crown is never left waiting on itself');
 });
 
 test('a disloyal official takes from the money, is suspected, and an audit recovers it; an honest one is offended', () => {

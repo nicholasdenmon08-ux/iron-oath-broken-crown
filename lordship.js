@@ -91,8 +91,17 @@ const REASONS = {
   tax: {when: (w, r) => (r.tax ?? 0) > LORDSHIP.heavyTax, text: 'The tax is more than we can carry. Lower it by two parts in a hundred.', cost: 0},
   robbers: {when: (w, r) => (r.banditStrength ?? 0) >= LORDSHIP.robbers && captains(w, r).length > 0 && !(w.lordship?.budgets[r.id]?.watch > 0), text: 'Robbers hold the roads. Pay for patrols.', cost: 24},
   feud: {when: (w, r) => !!feudIn(w, r), text: 'There is bad blood between two who are sworn to you. Settle it before it turns to steel.', cost: 40},
+  faction: {when: (w, r) => !!factionIn(w, r), text: 'Many of us are of one mind and will not be put off. Hear us, and give something for it.', cost: 40},
   roads: {when: (w, r) => (r.infrastructure ?? 100) < LORDSHIP.badRoads && !activeWork(w, r.id).some(x => x.kind === 'road'), text: 'The road by our homes is failing. Have it repaired.', cost: 20},
 };
+// An interest faction the kingdom's troubles have really gathered (legacy.js): people who want the same thing and say so together.
+const WANTS = Object.freeze({security: 'safety in their own homes', wealth: 'food and a fair share', influence: 'a voice in how the land is ruled'});
+const factionIn = (w, r) => Object.values(w.factions ?? {}).filter(f => f.region === r.id && f.status === 'active').sort((x, y) => y.members.length - x.members.length || (x.goal < y.goal ? -1 : 1))[0] ?? null;
+// Granting it is remembered by every member; so is turning them away, and a sworn member takes it hardest.
+function heedFaction(w, q, r, accept) {
+  for (const id of q.members ?? []) { if (!w.actors[id]?.alive || id === r.owner) continue; adjustTrust(w, id, r.owner, accept ? 4 : -4); const f = w.fealty?.[id]; if (f?.lord === r.owner) f.loyalty = clamp((f.loyalty ?? 50) + (accept ? 3 : -6)); }
+  r.unrest = clamp((r.unrest ?? 0) + (accept ? -2 : 2));
+}
 // Two of a ruler's own sworn people, at home in this kingdom, whom the world already counts as rivals.
 function feudIn(w, r) {
   const hidden = hiddenHeirs(w, null), sworn = id => w.fealty?.[id]?.lord === r.owner && w.actors[id]?.alive && w.actors[id].regionId === r.id && !hidden.has(id) && !isMinor(w, w.actors[id]) && !isCaptive(w, id) && isAutonomousNpc(w.actors[id]);
@@ -104,13 +113,14 @@ function judge(w, q, favour) {
   if (!favour) { for (const id of [q.from, q.against]) { pay(w, 'region:' + r.id, r.id, REASONS.feud.cost / 2, 'a feud settled'); transferGold(w, 'commons:' + r.id, 'actor:' + id, REASONS.feud.cost / 2, 'a feud settled'); loyal(id, 2); } if (edge) { edge.affinity = 0; edge.type = 'acquaintance'; } return; }
   const other = favour === q.from ? q.against : q.from; loyal(favour, 8); loyal(other, -12); adjustTrust(w, favour, r.owner, 8); adjustTrust(w, other, r.owner, -10); if (edge) edge.affinity = Math.max(-100, edge.affinity - 10); q.favour = favour;
 }
-const fact = (w, r, kind) => ({feud: 'they will not sit at one table', bread: Math.floor(r.foodSupply / Math.max(1, r.foodDemand)) + ' days of food left', tax: 'tax stands at ' + r.tax + '%', robbers: 'robbers at ' + Math.round(r.banditStrength ?? 0) + ' of 100', roads: 'roads at ' + Math.round(r.infrastructure ?? 0) + ' of 100'})[kind];
+const fact = (w, r, kind) => ({faction: factionIn(w, r) && factionIn(w, r).members.length + ' people seek ' + WANTS[factionIn(w, r).goal], feud: 'they will not sit at one table', bread: Math.floor(r.foodSupply / Math.max(1, r.foodDemand)) + ' days of food left', tax: 'tax stands at ' + r.tax + '%', robbers: 'robbers at ' + Math.round(r.banditStrength ?? 0) + ' of 100', roads: 'roads at ' + Math.round(r.infrastructure ?? 0) + ' of 100'})[kind];
 function bring(w, r, secret) {
   const s = state(w), mine = Object.values(s.petitions).filter(q => q.region === r.id); if (mine.some(q => q.status === 'pending') || !w.actors[r.owner]?.alive) return;
   const kind = Object.keys(REASONS).find(k => REASONS[k].when(w, r) && !mine.some(q => q.kind === k && w.day - q.day < 4 * LORDSHIP.every)); if (!kind) return; // nobody asks the same thing every month
   const hidden = hiddenHeirs(w, null), folk = Object.values(w.actors).filter(a => a.alive && a.regionId === r.id && isAutonomousNpc(a) && !isMinor(w, a) && !isCaptive(w, a.id) && !hidden.has(a.id) && (a.rank ?? 0) < 3 && a.id !== r.owner && !w.travel?.[a.id] && !w.exploration?.journeys?.[a.id]).sort((a, b) => a.id < b.id ? -1 : 1); if (!folk.length) return;
-  const feud = kind === 'feud' ? feudIn(w, r) : null, from = feud ? w.actors[feud.a] : folk[Math.floor(draw(secret, w.day, r.id, 'petitioner') * folk.length)], id = 'petition-' + ++s.serial;
-  s.petitions[id] = {id, kind, region: r.id, from: from.id, to: r.owner, place: residenceOf(w, from) ?? null, day: w.day, due: w.day + LORDSHIP.petitionDays, fact: fact(w, r, kind), status: 'pending', ...(feud ? {against: feud.b} : {})};
+  const band = kind === 'faction' ? factionIn(w, r) : null, voices = band ? folk.filter(a => band.members.includes(a.id)) : folk; if (!voices.length) return;
+  const feud = kind === 'feud' ? feudIn(w, r) : null, from = feud ? w.actors[feud.a] : voices[Math.floor(draw(secret, w.day, r.id, 'petitioner') * voices.length)], id = 'petition-' + ++s.serial;
+  s.petitions[id] = {id, kind, region: r.id, from: from.id, to: r.owner, place: residenceOf(w, from) ?? null, day: w.day, due: w.day + LORDSHIP.petitionDays, fact: fact(w, r, kind), status: 'pending', ...(feud ? {against: feud.b} : {}), ...(band ? {goal: band.goal, members: [...band.members]} : {})};
 }
 const roadPlace = (w, q) => places(w)[q.place]?.region === q.region ? q.place : Object.values(places(w)).find(p => p.region === q.region && p.type === 'village')?.id;
 function answer(w, q, accept, by, limit = Infinity, favour = null) {
@@ -120,11 +130,12 @@ function answer(w, q, accept, by, limit = Infinity, favour = null) {
     need(R.cost <= limit && (q.kind === 'tax' || spare(r) >= R.cost), 'The treasury cannot bear it now');
     if (q.kind === 'bread') need((q.cost = relief(w, r, R.cost)) > 0, 'There is no food to be bought');
     if (q.kind === 'feud') judge(w, q, null);
+    if (q.kind === 'faction') { pay(w, 'region:' + r.id, r.id, R.cost, 'a faction heard'); heedFaction(w, q, r, true); }
     if (q.kind === 'tax') r.tax = Math.max(0, r.tax - 2);
     if (q.kind === 'robbers') { const b = state(w).budgets[r.id] ??= {by: r.owner, day: w.day, watch: 0, repairs: 0, relief: 0, delegate: false}; b.watch = Math.max(b.watch, R.cost); }
     if (q.kind === 'roads') q.work = orderProject(w, r.owner, {kind: 'road', place: roadPlace(w, q), petition: q.id}).id;
     r.unrest = clamp((r.unrest ?? 0) - 2);
-  } else r.unrest = clamp((r.unrest ?? 0) + 1);
+  } else { r.unrest = clamp((r.unrest ?? 0) + 1); if (q.kind === 'faction') heedFaction(w, q, r, false); }
   if (!accept && q.against) adjustTrust(w, q.against, r.owner, -6);
   q.status = accept ? 'granted' : 'refused'; q.answered = w.day; q.by = by; adjustTrust(w, q.from, r.owner, accept ? 6 : -6); log(w, 'petition ' + q.status, {petition: q.id, kind: q.kind, region: r.id, from: q.from, by}); return q;
 }

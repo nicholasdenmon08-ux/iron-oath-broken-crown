@@ -79,3 +79,16 @@ test('a feud between sworn vassals can be settled with gold or judged, and both 
   lordshipAction(sided.w, sided.owner, {action: 'answer', petition: sided.q.id, favour: sided.q.against});
   assert.equal(sided.w.fealty[sided.q.against].loyalty, 68); assert.equal(sided.w.fealty[sided.q.from].loyalty, 48); assert.equal(sided.q.status, 'judged');
 });
+
+test('a faction that the kingdom\'s troubles have gathered puts its demand, and is remembered either way', async () => {
+  const {seedWorld} = await import('../world.js'), {initializeStrategy} = await import('../strategy.js'), {initializeGeography} = await import('../geography.js'), {financialSnapshot} = await import('../alpha-integrity.js'), L = await import('../lordship.js'), {socialTrust} = await import('../trust-store.js');
+  const base = initializeStrategy(seedWorld(600)); initializeGeography(base);
+  for (const accept of [true, false]) {
+    const w = structuredClone(base), r = w.regions['region-1'], lord = w.actors['npc-1-0']; Object.assign(lord, {kind: 'player', accountId: 'a', age: 30}); r.owner = lord.id; r.unrest = 50; r.foodSupply = 100000; r.treasury = 3000; r.banditStrength = 0; r.infrastructure = 90;
+    const members = Object.values(w.actors).filter(a => a.kind === 'npc' && a.regionId === r.id && a.age >= 20 && a.id !== lord.id).slice(0, 6).map(a => a.id); w.factions = {x: {goal: 'security', region: r.id, members, status: 'active', day: 1}};
+    w.day = L.LORDSHIP.every; L.lordshipTick(w, 'faction-petition-secret'); const q = Object.values(w.lordship.petitions).find(q => q.kind === 'faction'); assert.ok(q && members.includes(q.from)); assert.match(q.fact, /6 people seek safety/);
+    const before = socialTrust(w.actors[members[1]], lord.id), total = financialSnapshot(w).trackedTotal, unrest = r.unrest;
+    L.lordshipAction(w, lord.id, {action: 'answer', petition: q.id, accept}); assert.equal(financialSnapshot(w).trackedTotal, total);
+    assert.ok(accept ? socialTrust(w.actors[members[1]], lord.id) > before && r.unrest < unrest : socialTrust(w.actors[members[1]], lord.id) < before && r.unrest > unrest);
+  }
+});

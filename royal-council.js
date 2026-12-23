@@ -96,6 +96,7 @@ function finish(w, o, status, why) {
 function hold(w, o, why) { o.status = 'waiting'; o.why = why; if (++o.stalled >= ROYAL.stalled) finish(w, o, 'cancelled', why); }
 function spend(w, o, cost, what) { // false when the step cannot be paid for: over budget asks the ruler, an empty treasury waits
   const r = w.regions[o.region];
+  if (o.spent + cost > o.budget && !isPlayer(w, o.ruler)) { finish(w, o, 'done', 'the budget is spent'); return false; } // a crown has nobody to ask
   if (o.spent + cost > o.budget) { if (o.status !== 'escalated') { o.status = 'escalated'; o.why = 'the budget is spent'; notice(w, o.ruler, KINDS[o.kind].title + ' in ' + r.name + ' has spent its budget. Approve more or cancel it.'); } return false; }
   if (spare(r) < cost) { hold(w, o, 'the treasury cannot pay'); return false; }
   if (what) {
