@@ -44,3 +44,11 @@ test('the computer plays by the same rule: it does not strike or make for what i
   assert.deepEqual(aiOrders(s, 0), aiOrders(moved, 0), 'the same orders wherever the hidden men are'); assert.notEqual(aiOrders(s, 0)[0].kind, 'attack');
   let t = s, n = 0; while (t.status === 'active' && concealed(t, get(t, 'b')) && n++ < 12) t = resolveTurn(t, t.turn, aiOrders(t, 0), hold); assert.ok(n < 12, 'found by searching');
 });
+
+test('two computer-led hosts in a forest always find each other: no battle ends with nobody hurt', () => {
+  const u = (id, type, count, c) => ({id, name: id, type, count, commander: c ? {id: c, name: c, leadership: 50} : null});
+  for (let i = 0; i < 60; i++) { // forest-1, 27 and 49 dithered at the edge of the woods until nightfall before each side remembered where it had looked
+    let s = createBattle({seed: 'forest' + i, terrainKind: 'forest', sides: [[u('a1', 'infantry', 30, 'A'), u('a2', 'levy', 25)], [u('b1', 'spearmen', 40, 'B'), u('b2', 'levy', 30)]]}); s = deploy(s, 0, aiDeployment(s, 0)); s = deploy(s, 1, aiDeployment(s, 1));
+    let n = 0; while (s.status === 'active' && n++ < 40) { assert.ok(!('looked' in tacticalView(s, 0))); s = resolveTurn(s, s.turn, aiOrders(s, 0), aiOrders(s, 1)); } assert.ok(s.units.some(v => v.fallen + v.captured > 0), 'forest' + i);
+  }
+});

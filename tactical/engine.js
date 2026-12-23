@@ -313,7 +313,7 @@ export function resolveTurn(state, turn, ordersA, ordersB) {
   check(state.status === 'active', 'battle is not under way'); check(turn === state.turn, 'stale turn');
   validateOrders(state, 0, ordersA); validateOrders(state, 1, ordersB);
   const s = structuredClone(state), events = [], actions = [], sideOrder = [ordersA, ordersB].map(os => os.find(o => SIDE_ORDERS.includes(o.kind))?.kind ?? null);
-  const done = () => { s.log.push({turn, events, actions}); s.turn++; return s; };
+  const done = () => { s.log.push({turn, events, actions}); s.turn++; look(s); return s; };
   // Surrender: every man of the side still in the fight is taken; both surrendering is a mutual stand-down.
   if (sideOrder.includes('surrender')) {
     if (sideOrder[0] === 'surrender' && sideOrder[1] === 'surrender') { events.push('Both hosts laid down their arms and parted'); finish(s, null, 'stand-down', events, actions); return done(); }
@@ -548,13 +548,17 @@ function withdrawing(s, u, ctx) {
   const home = []; for (let y = 0; y < HEIGHT; y++) home.push({x: edgeX(u.side), y});
   return stepToward(s, u, ctx, ctx.field(home.filter(c => passable(s, c.x, c.y, u.side)))) ?? {unit: u.id, kind: 'hold'};
 }
-// No enemy in sight, though there are some: search the nearest woods none of ours has looked into. Nobody is told where they are.
+// No enemy in sight, though there are some: search the woods this host has not looked into lately, then the enemy's end of the field.
+// Nobody is told where they are; s.looked is only what this side has seen for itself (never sent to a client).
+const STALE = 8;
 function beatWoods(s, u, ctx) {
   if (u.fatigue >= 75) return {unit: u.id, kind: 'rest'};
-  const mine = s.units.filter(v => v.side === ctx.side && active(v)), goals = [];
-  for (let y = 0; y < HEIGHT; y++) for (let x = 0; x < WIDTH; x++) if (s.terrain[key(x, y)] === 'woods' && !mine.some(v => dist(v, {x, y}) <= 2)) goals.push({x, y});
+  const goals = [], seen = s.looked?.[ctx.side] ?? {};
+  for (let k = 0; k < s.terrain.length; k++) if (s.terrain[k] === 'woods' && !(s.turn - (seen[k] ?? -99) < STALE)) goals.push({x: k % WIDTH, y: Math.floor(k / WIDTH)});
+  if (!goals.length) for (let y = 0; y < HEIGHT; y++) if (passable(s, edgeX(1 - ctx.side), y, ctx.side)) goals.push({x: edgeX(1 - ctx.side), y});
   return (goals.length && stepToward(s, u, ctx, ctx.field(goals))) || braceOrHold(s, u, ctx);
 }
+function look(s) { s.looked ??= [{}, {}]; for (let k = 0; k < s.terrain.length; k++) if (s.terrain[k] === 'woods') for (const side of [0, 1]) if (s.units.some(u => u.side === side && active(u) && dist(u, {x: k % WIDTH, y: Math.floor(k / WIDTH)}) <= 2)) s.looked[side][k] = s.turn; }
 // The open-field plan (Rowan's rules, now with real paths round rivers, woods and walls).
 function advance(s, u, ctx) {
   // Rowan's rule, kept because it concentrates blows: engage the nearest enemy, or close with it along a real path.
