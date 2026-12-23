@@ -219,7 +219,7 @@ function assaultDeployment(s, mine) {
 export function reachable(s, id) {
   const u = s.units.find(x => x.id === id); if (!u || !active(u)) return [];
   const budget = Math.max(1, TYPES[u.type].speed - (u.fatigue >= 70 ? 1 : 0) - (s.weather === 'snow' ? 1 : 0));
-  const occupied = new Set(s.units.filter(v => onField(v) && v.id !== id).map(v => key(v.x, v.y)));
+  const occupied = new Set(s.units.filter(v => onField(v) && v.id !== id && !(v.side !== u.side && concealed(s, v))).map(v => key(v.x, v.y)));
   const found = new Map([[key(u.x, u.y), 0]]), queue = [[u.x, u.y, 0]];
   while (queue.length) {
     const [x, y, c] = queue.shift();
@@ -246,7 +246,16 @@ function lineOfSight(s, u, t) {
   for (let n = 1; n < steps; n++) { const x = Math.round(u.x + (t.x - u.x) * n / steps), y = Math.round(u.y + (t.y - u.y) * n / steps), g = s.terrain[key(x, y)]; if (g === 'woods' || WALLS.has(g) || (g === 'gate' && s.siege?.gate?.hp > 0)) return false; }
   return true;
 }
-function canAttack(s, u, t) { return onField(t) && dist(u, t) <= (ranged(u) && u.ammo === 0 ? 1 : range(s, u)) && lineOfSight(s, u, t); }
+// What the ground does for the men on it, for the rules here and for whoever draws them (docs/tactical-field-battle.md). To CONCEAL is not
+// to COVER: woods hide a formation until someone comes near or it strikes, and spoil a bowman's aim, but stop no blow hand to hand.
+// Walls, towers and slopes are solid: they shelter men whom everyone can see.
+export const GROUND_RULES = Object.freeze({woods: {passable: true, slow: true, conceals: true, solid: false, breaksFormation: true, noCharge: true}, hill: {passable: true, slow: true, conceals: false, solid: true},
+  wall: {passable: 'garrison and ladders', conceals: false, solid: true}, tower: {passable: 'garrison and ladders', conceals: false, solid: true}, ford: {passable: true, slow: true, exposed: true}, bridge: {passable: true, narrow: true, exposed: true}, rough: {passable: true, slow: true}, marsh: {passable: true, slow: true}, breach: {passable: true, slow: true, narrow: true}, river: {passable: false}, water: {passable: false}});
+const inWoods = (s, u) => s.terrain[key(u.x, u.y)] === 'woods';
+// Hidden from the other side: in the woods, no enemy within two cells (three for light horse, who scout), and no blow struck last turn.
+export const concealed = (s, u) => onField(u) && !u.routed && inWoods(s, u) && !((u.shown ?? -9) >= s.turn - 1) && !s.units.some(e => e.side !== u.side && onField(e) && dist(e, u) <= (e.type === 'lightCavalry' ? 3 : 2));
+const shapeOf = (s, u) => inWoods(s, u) && ['shieldwall', 'wedge'].includes(u.formation) ? FORMATIONS.line : formationOf(u); // no close order among trees
+function canAttack(s, u, t) { return onField(t) && !concealed(s, t) && dist(u, t) <= (ranged(u) && u.ammo === 0 ? 1 : range(s, u)) && lineOfSight(s, u, t); }
 export function attackTargets(s, id) { const u = s.units.find(v => v.id === id); return !u || !active(u) ? [] : s.units.filter(t => active(t) && t.side !== u.side && canAttack(s, u, t)).map(t => t.id); }
 function rallyTargets(s, u) { return s.units.filter(t => t.side === u.side && t.id !== u.id && onField(t) && t.routed && dist(u, t) <= 3 && t.count > t.initial * .2); }
 export function rallyOptions(s, id) { const u = s.units.find(v => v.id === id); return u && active(u) && u.commander && !u.rallyUsed ? rallyTargets(s, u).map(t => t.id) : []; }
@@ -335,6 +344,7 @@ export function resolveTurn(state, turn, ordersA, ordersB) {
     const c = freeCell(s, u.side, {x: edgeX(u.side), y: Math.floor(HEIGHT / 2)}, x => x === edgeX(u.side) || x === (u.side ? WIDTH - 2 : 1));
     if (!c) continue; u.x = c.x; u.y = c.y; u.offField = false; u.arrives = null; events.push(u.name + ' arrived to reinforce');
   }
+  const lurking = new Set(s.units.filter(u => active(u) && concealed(s, u)).map(u => u.id));
   const orders = new Map([...ordersA, ...ordersB].map(o => [o.unit, o])), moves = new Map(), rams = [];
   for (const u of s.units.filter(u => u.reserve && u.offField && u.count > 0)) {
     const o = orders.get(u.id); if (o?.kind !== 'commit') continue;
@@ -381,7 +391,9 @@ export function resolveTurn(state, turn, ordersA, ordersB) {
   for (const u of s.units.filter(active)) {
     const o = orders.get(u.id); if (o?.kind !== 'attack' && !(o?.kind === 'charge' && moved.has(u.id))) continue;
     const t = s.units.find(v => v.id === o.target); if (!active(t) || !canAttack(s, u, t)) { events.push(u.name + ' lost its target'); continue; }
-    const direction = face(t, u), front = direction[0] * combatFacing.get(t.id)[0] + direction[1] * combatFacing.get(t.id)[1], narrow = ['bridge', 'wall', 'tower', 'breach'].includes(s.terrain[key(t.x, t.y)]), flank = narrow ? 1 : front < 0 ? 1.35 : front === 0 ? 1.15 : 1;
+    // An ambush: struck from woods the enemy had not seen into, before they can turn or brace.
+    const ambush = lurking.has(u.id) && !moved.has(u.id) && !lurking.has(t.id);
+    const direction = face(t, u), front = direction[0] * combatFacing.get(t.id)[0] + direction[1] * combatFacing.get(t.id)[1], narrow = ['bridge', 'wall', 'tower', 'breach'].includes(s.terrain[key(t.x, t.y)]), flank = narrow ? 1 : front < 0 ? 1.35 : front === 0 || ambush ? 1.15 : 1;
     u.facing = face(u, t); const shot = ranged(u) && dist(u, t) > 1; if (ranged(u) && u.ammo > 0) u.ammo--;
     if (u.commander) actions.push({kind: 'participation', commander: u.commander.id, formation: u.id});
     if (t.commander) actions.push({kind: 'participation', commander: t.commander.id, formation: t.id});
@@ -391,12 +403,13 @@ export function resolveTurn(state, turn, ordersA, ordersB) {
     const cover = (ground === 'woods' && ranged(u) ? .55 : ground === 'hill' ? .85 : ground === 'marsh' ? 1.1 : ground === 'ford' ? 1.35 : ground === 'tower' ? .45 : ground === 'wall' ? (shot ? .5 : .6) : 1)
       * (from === 'ford' ? .75 : from === 'bridge' ? .9 : 1) * (from === 'hill' && ground !== 'hill' && !shot ? 1.1 : 1);
     const counter = mounted(u) && t.type === 'spearmen' && t.stance === 'brace' && front > 0 ? .42 : 1;
-    const guard = t.stance === 'brace' && front > 0 ? .65 : 1, tired = 1 - u.fatigue / 150, spirit = .5 + u.morale / 150;
+    const guard = t.stance === 'brace' && front > 0 && !ambush ? .65 : 1, thicket = mounted(u) && (from === 'woods' || ground === 'woods') ? .75 : 1, tired = 1 - u.fatigue / 150, spirit = .5 + u.morale / 150;
     const charge = o.kind === 'charge' ? (t.type === 'spearmen' && t.stance === 'brace' && front > 0 ? .65 : 1.35) : 1;
-    const shape = formationOf(u).att * (front > 0 ? (shot ? formationOf(t).missile : formationOf(t).def) : 1);
+    const shape = shapeOf(s, u).att * (front > 0 && !ambush ? (shot ? shapeOf(s, t).missile : shapeOf(s, t).def) : 1) * thicket * (ambush ? 1.2 : 1);
     const loss = Math.max(1, Math.round(u.count * .15 * TYPES[u.type].power / TYPES[t.type].armor * cover * counter * guard * tired * spirit * flank * charge * shape * commanderAura(s, u) * (1 + u.experience / 200) * (.85 + .3 * hash(s.seed + ':' + turn + ':' + u.id + ':' + t.id))));
     damage.set(t.id, (damage.get(t.id) ?? 0) + loss); u.fatigue = clamp(u.fatigue + 12, 0, 100);
-    events.push(u.name + (o.kind === 'charge' ? ' charged ' : shot ? ' loosed on ' : ' engaged ') + t.name);
+    events.push(u.name + (ambush ? ' sprang an ambush on ' : o.kind === 'charge' ? ' charged ' : shot ? ' loosed on ' : ' engaged ') + t.name);
+    u.shown = turn; if (ambush) t.morale = Math.max(0, t.morale - 6);
     if (!shot) melee.push([u, t]);
   }
   // Personal combat: when formations led by named people meet hand to hand, those people may cross blades.
@@ -497,7 +510,7 @@ export function pathField(s, side, goals) {
   return d;
 }
 function aiContext(s, side) {
-  const enemies = s.units.filter(u => u.side !== side && active(u)), fields = new Map(), used = new Set();
+  const enemies = s.units.filter(u => u.side !== side && active(u) && !concealed(s, u)), fields = new Map(), used = new Set();
   const field = goals => { const k = goals.map(g => g.x + ',' + g.y).join(';'); if (!fields.has(k)) fields.set(k, pathField(s, side, goals)); return fields.get(k); };
   const own = strength(s, side), foe = strength(s, 1 - side);
   const crossed = sd => s.units.some(u => u.side === sd && active(u) && bankOf(s, u.x, u.y) === 1 - sd);
@@ -535,10 +548,17 @@ function withdrawing(s, u, ctx) {
   const home = []; for (let y = 0; y < HEIGHT; y++) home.push({x: edgeX(u.side), y});
   return stepToward(s, u, ctx, ctx.field(home.filter(c => passable(s, c.x, c.y, u.side)))) ?? {unit: u.id, kind: 'hold'};
 }
+// No enemy in sight, though there are some: search the nearest woods none of ours has looked into. Nobody is told where they are.
+function beatWoods(s, u, ctx) {
+  if (u.fatigue >= 75) return {unit: u.id, kind: 'rest'};
+  const mine = s.units.filter(v => v.side === ctx.side && active(v)), goals = [];
+  for (let y = 0; y < HEIGHT; y++) for (let x = 0; x < WIDTH; x++) if (s.terrain[key(x, y)] === 'woods' && !mine.some(v => dist(v, {x, y}) <= 2)) goals.push({x, y});
+  return (goals.length && stepToward(s, u, ctx, ctx.field(goals))) || braceOrHold(s, u, ctx);
+}
 // The open-field plan (Rowan's rules, now with real paths round rivers, woods and walls).
 function advance(s, u, ctx) {
   // Rowan's rule, kept because it concentrates blows: engage the nearest enemy, or close with it along a real path.
-  const t = [...ctx.enemies].sort((a, b) => dist(u, a) - dist(u, b) || a.id.localeCompare(b.id))[0]; if (!t) return {unit: u.id, kind: 'hold'};
+  const t = [...ctx.enemies].sort((a, b) => dist(u, a) - dist(u, b) || a.id.localeCompare(b.id))[0]; if (!t) return beatWoods(s, u, ctx);
   if (canAttack(s, u, t)) return {unit: u.id, kind: 'attack', target: t.id};
   if (u.fatigue >= 75) return {unit: u.id, kind: 'rest'};
   if (u.type === 'spearmen' && ctx.enemies.some(e => mounted(e) && dist(e, u) <= 4)) return {unit: u.id, kind: 'brace'};
@@ -685,13 +705,13 @@ export function report(s) {
 export function tacticalView(s, side) {
   const mine = s.units.filter(u => u.side === side && onField(u));
   const near = (u, r) => mine.some(m => dist(m, u) <= r);
-  const seen = u => u.side === side || s.status === 'resolved' || (onField(u) && (near(u, 2) || (s.weather !== 'fog' && s.terrain[key(u.x, u.y)] !== 'woods')));
+  const seen = u => u.side === side || s.status === 'resolved' || (onField(u) && (near(u, 2) || (s.weather !== 'fog' && !inWoods(s, u)) || !concealed(s, u) && inWoods(s, u)));
   const units = s.units.filter(seen).map(u => {
     const v = {id: u.id, name: u.name, side: u.side, type: u.type, x: u.x, y: u.y, count: u.count, initial: u.side === side ? u.initial : undefined, routed: u.routed, withdrawn: u.withdrawn,
       offField: u.offField, reserve: u.side === side ? u.reserve : undefined, arrives: u.side === side ? u.arrives : undefined, formation: u.formation, stance: u.stance, facing: u.facing,
       morale: u.side === side ? Math.round(u.morale) : (u.morale < 35 ? 'wavering' : u.morale < 65 ? 'steady' : 'eager'), fatigue: u.side === side ? Math.round(u.fatigue) : undefined,
       ammo: u.side === side ? u.ammo : undefined, fallen: u.fallen, captured: u.captured, commander: u.commander ? publicCommander(u.commander) : null, officer: u.officer ? publicOfficer(u.officer) : null,
-      kind: u.sourceType, kit: u.kit ?? null, veteran: u.experience >= 40, standing: u.side === side ? u.standing ?? normalStanding() : undefined, mixed: u.side === side && u.mixed ? u.mixed : undefined};
+      kind: u.sourceType, kit: u.kit ?? null, veteran: u.experience >= 40, hidden: u.side === side ? concealed(s, u) : undefined, standing: u.side === side ? u.standing ?? normalStanding() : undefined, mixed: u.side === side && u.mixed ? u.mixed : undefined};
     if (u.side === side && active(u) && s.status === 'active') { v.reach = reachable(s, u.id).map(p => [p.x, p.y]); v.targets = attackTargets(s, u.id); v.rally = rallyOptions(s, u.id); v.forms = Object.keys(FORMATIONS).filter(f => FORMATIONS[f].types.includes(u.type)); v.assault = canAssaultGate(s, u); }
     return v;
   });

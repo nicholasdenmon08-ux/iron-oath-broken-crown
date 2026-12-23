@@ -505,7 +505,7 @@ async function battlefield({call, done}) {
     return h('div', {class: 'tbUnit'},
       h('div', {class: 'tbUnitHead'}, h('b', {text: u.name}), h('span', {text: TYPE_LABEL[u.type] ?? u.type})),
       h('div', {class: 'ioChips'}, chip('soldiers', u.count + (u.initial ? '/' + u.initial : ''), 'men'), chip('day', typeof u.morale === 'number' ? u.morale : u.morale, 'morale', typeof u.morale === 'number' && u.morale < 35 ? 'bad' : undefined),
-        u.fatigue !== undefined ? chip('road', u.fatigue, 'fatigue', u.fatigue > 60 ? 'warn' : undefined) : null, u.ammo ? chip('distance', u.ammo, 'volleys') : null),
+        u.fatigue !== undefined ? chip('road', u.fatigue, 'fatigue', u.fatigue > 60 ? 'warn' : undefined) : null, u.ammo ? chip('distance', u.ammo, 'volleys') : null, u.hidden ? chip('eye', 'hidden', 'unseen by the enemy') : null),
       h('p', {class: 'tbSmall', text: [FORM_LABEL[u.formation], u.kit ? TIER[u.kit.tier] : null, u.kit?.owner ? 'men of ' + u.kit.owner : null, u.veteran ? 'veterans' : null, u.routed ? 'routed' : null, u.reserve ? 'in reserve' : null, u.arrives ? 'arriving on turn ' + u.arrives : null,
         u.mixed ? 'mixed: ' + Object.entries(u.mixed).map(([k, n]) => n + ' ' + k).join(', ') : null].filter(Boolean).join(' · ')}),
       c ? commanderCard(c) : null,

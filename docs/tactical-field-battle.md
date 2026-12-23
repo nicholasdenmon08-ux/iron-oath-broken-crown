@@ -99,3 +99,21 @@ Every bucket conserves men (survivors + fallen + prisoners). Engine cost rose fr
 - NPC lords do not yet negotiate terms beyond truces, nor march between kingdoms to start campaigns; they fight where they stand.
 - No sally-out by garrisons; no mining; siege towers are not modelled (ladders and rams only).
 - Officers are named per formation but have no separate delegation UI beyond standing orders.
+
+## Woodland, concealment and cover (Sprint 141, phase 3)
+
+`GROUND_RULES` in `tactical/engine.js` is the authority for what each kind of ground does. Concealment is not cover.
+
+- **Woods conceal.** A formation there is hidden while no enemy is within two cells (three for light horse) and it struck no blow last
+  turn. Hidden formations cannot be targeted, are missing from the enemy's view, and leave no gap in the ground an enemy may enter.
+  The computer opponent is bound by the same rule and has to search.
+- **Ambush.** A hidden formation that strikes without moving first hits a fifth harder, counts as a flank attack, ignores brace and
+  shield wall, and shakes the enemy's morale. It is then seen.
+- **Woods are always passable.** They cost two moves a cell, undo shield walls and wedges while a formation stands in them, weaken
+  horse by a quarter and forbid a charge that ends in them. They do not shelter anyone in hand-to-hand fighting.
+- **Solid cover** is a wall, a tower or a slope: it shelters men whom everyone can see.
+
+**Contract for the renderer (Gravity).** Draw from the player's `tacticalView` only. `units` holds exactly what that player may see;
+`hiddenEnemy` says how many enemy formations are unseen, never where. `hidden: true` on a unit of the player's own means the enemy
+cannot see it. `terrain[y * width + x]` names the ground. The line "X sprang an ambush on Y" in `log` marks an ambush. Never draw hidden
+enemies, never infer them, and never block movement through `woods`.
