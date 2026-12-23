@@ -4,7 +4,8 @@ import {seedWorld, tick} from '../world.js';
 import {initializeStrategy} from '../strategy.js';
 import {financialSnapshot} from '../alpha-integrity.js';
 import {budgetTick, wagePlan, treasuryReserve, treasuryGoal, affordable} from '../public-finance.js';
-import {publicWorksTick} from '../public-works.js';
+import {publicWorksTick, yieldOf, isArid} from '../public-works.js';
+import {provisionsTick} from '../provisions.js';
 
 const people = (n, extra = {}) => Object.fromEntries(Array.from({length: n}, (_, i) => [`p${i}`, {id: `p${i}`, kind: 'npc', alive: true, age: 30, regionId: 'r', gold: 0, soldiers: 0, ...extra}]));
 // One kingdom with a steady weekly income and steady duties; returns the treasury after each week and the wages paid.
@@ -41,4 +42,26 @@ test('a commander\'s army pay goes to the soldiers\' households, not into the ru
   const w = initializeStrategy(seedWorld(600)), a = Object.values(w.actors).find(a => a.kind === 'npc' && a.age >= 18 && !a.accountId); a.gold = 500; a.soldiers = 40; a.army = {levy: 40};
   const gold = financialSnapshot(w).trackedTotal; tick(w, 'economic-stability-test-secret');
   const pay = w.integration.ledger.filter(t => t.reason === 'army upkeep' && t.from === 'actor:' + a.id); assert.equal(pay[0].amount, 40); assert.ok(pay.every(t => t.to === 'commons:' + a.regionId)); assert.equal(financialSnapshot(w).trackedTotal, gold);
+});
+
+test('wells and canals spare a dry kingdom part of a drought and change nothing elsewhere', () => {
+  const dry = {realm: 'Yamamah', climate: 'arid'}, green = {realm: 'Ashford', climate: 'temperate', irrigation: 80};
+  assert.ok(isArid(dry) && isArid({realm: 'Yamamah'}) && !isArid(green)); assert.equal(yieldOf(green, 45), 45); assert.equal(yieldOf(dry, 100), 100);
+  assert.ok(yieldOf(dry, 45) > 45 && yieldOf({...dry, irrigation: 80}, 45) > yieldOf(dry, 45) + 20); assert.ok(yieldOf({...dry, irrigation: 80}, 45) < 90, 'a drought still hurts');
+});
+test('canals are dug by paid crews and silt up when nobody keeps them', () => {
+  const r = {id: 'r', realm: 'Yamamah', climate: 'arid', population: 10000, foodDemand: 1000, foodSupply: 60000, treasury: 5000, tax: 5, unrest: 0, infrastructure: 60, market: {food: 1000, wood: 2000, iron: 200}}, w = {day: 0, treaties: {}, actors: {}, regions: {r}};
+  const gold = () => r.treasury + (r.demography?.purse ?? 0); for (w.day = 7; w.day <= 28; w.day += 7) publicWorksTick(w);
+  assert.equal(r.irrigation, 2); assert.equal(gold(), 5000); assert.ok(r.demography.works.crew >= 100 && r.market.wood < 2000);
+  r.treasury = 0; r.demography.purse = 0; for (; w.day <= 56; w.day += 7) publicWorksTick(w); assert.equal(r.irrigation, 1);
+});
+test('a short kingdom buys grain ahead and pays with its iron; gold and goods are conserved, and war closes the road', () => {
+  const mk = () => ({day: 7, actors: {}, treaties: {}, regions: {
+    y: {id: 'y', realm: 'Yamamah', climate: 'arid', population: 10000, foodDemand: 1000, foodSupply: 20000, grainReserve: 0, treasury: 5000, neighbors: ['a'], market: {food: 2000, wood: 1500, iron: 3000}},
+    a: {id: 'a', realm: 'Ashford', population: 10000, foodDemand: 1000, foodSupply: 200000, grainReserve: 14000, treasury: 5000, neighbors: ['y'], market: {food: 2000, wood: 1500, iron: 0}}}});
+  const sum = w => ['food', 'iron', 'gold'].map(k => Object.values(w.regions).reduce((n, r) => n + (k === 'gold' ? r.treasury : (r.market[k] ?? 0) + (k === 'food' ? r.foodSupply + r.grainReserve : 0)), 0));
+  const w = mk(), before = sum(w); provisionsTick(w); assert.deepEqual(sum(w), before);
+  assert.ok(w.regions.y.trade.bought.food > 1000 && w.regions.y.trade.sold.iron >= 50, JSON.stringify(w.regions.y.trade)); assert.ok(w.regions.y.treasury >= treasuryReserve(w.regions.y));
+  const lean = mk(); lean.regions.a.treasury = 2000; provisionsTick(lean); assert.ok(lean.regions.a.trade.bought.iron >= 25, 'a bare market is restocked even from a lean treasury'); assert.ok(lean.regions.a.treasury > 1500);
+  const war = mk(); war.treaties['a:y'] = 'war'; provisionsTick(war); assert.equal(war.regions.y.trade, undefined);
 });

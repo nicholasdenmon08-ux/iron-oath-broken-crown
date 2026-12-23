@@ -9,17 +9,25 @@ import {MARKET_TARGETS, DEFAULT_MARKET_TARGET} from './market-price.js';
 import {isAutonomousNpc, isMinor, isCaptive} from './society-common.js';
 
 // Provisional balance for Nicholas and Sid. crewMax: share of the working people a kingdom puts to building.
-export const WORKS = Object.freeze({crewMax: .05, handsPerHome: 2.5, handsPerGold: 4, roadCrew: 400, soldiersPerGold: 4, homeRoom: 1.1, startRoom: 1.15, spend: .1, hire: .02, keep: 150});
+export const WORKS = Object.freeze({crewMax: .05, handsPerHome: 2.5, handsPerGold: 4, roadCrew: 400, canalCrew: 100, soldiersPerGold: 4, homeRoom: 1.1, startRoom: 1.15, spend: .1, hire: .02, keep: 150});
 const ORDINARY = .6; // the share of the people at work when these yields were set
 // Fields cannot be worked under a siege, and are half-tended in a revolt.
 export const peace = (w, r) => w.sieges?.[r.id] ? .5 : (r.unrest ?? 0) >= 60 ? .85 : 1;
 export const labour = (w, r) => demographicCapacity(r).farmhands / ORDINARY * peace(w, r); // people-equivalents of ordinary work
+// Dry country (climate 'arid') farms its oases: a fifth of its hands keep flocks that live through a drought, and wells and
+// canals (r.irrigation, 0-80, dug and kept by its own crews) spare its fields part of what a drought or a storm would take.
+export const isArid = r => r.climate ? r.climate === 'arid' : r.realm === 'Yamamah';
+export const ARID = Object.freeze({herders: .2, flocks: 90, saved: .75, most: 80});
+export function yieldOf(r, harvest = r.weather?.harvest ?? 100) {
+  if (!isArid(r) || harvest >= 100) return harvest;
+  return ARID.herders * Math.max(harvest, ARID.flocks) + (1 - ARID.herders) * (harvest + (100 - harvest) * ARID.saved * (r.irrigation ?? 0) / 100);
+}
 export const harvestRate = r => r.realm === 'Yamamah' ? .14 : .18;
 // People work harder at what is scarce and turn to other things when the barns or the market are full, so stocks settle
 // instead of growing without end or running out for want of a few more hands.
 export function effort(stock, low, high) { return stock < low ? 1.2 : stock <= 4 * low ? 1 : stock >= high ? .4 : 1 - .6 * (stock - 4 * low) / (high - 4 * low); }
 const granaryDays = r => ((r.foodSupply ?? 0) + (r.grainReserve ?? 0)) / Math.max(1, r.foodDemand ?? 1);
-export const dailyHarvest = (w, r, harvest = r.weather?.harvest ?? 100) => Math.floor(labour(w, r) * harvestRate(r) * effort(granaryDays(r), 14, 730) * harvest / 100);
+export const dailyHarvest = (w, r, harvest = r.weather?.harvest ?? 100) => Math.floor(labour(w, r) * harvestRate(r) * effort(granaryDays(r), 14, 730) * yieldOf(r, harvest) / 100);
 export const marketEffort = (r, good) => { const t = (MARKET_TARGETS[good] ?? DEFAULT_MARKET_TARGET) * Math.max(.1, (r.population ?? 0) / 10000); return effort(r.market?.[good] ?? 0, t, 40 * t); };
 // Foresters thin a full wood freely, but take no more than grows back once half of it is gone (ecology.js: 80 years to regrow).
 export const timberCut = (w, r) => { const e = r.ecology, cap = e?.capacity?.forest ?? e?.forestCapacity ?? 0, n = crewed(w, r, 5); return e && e.forest < cap / 2 ? Math.min(n, Math.floor((w.day % 28 + 1) * cap / 29200) - Math.floor(w.day % 28 * cap / 29200)) : n; };
@@ -35,10 +43,12 @@ function plan(w, r) {
   const homes = Math.max(0, Math.min(need, Math.floor((hands - crew) / WORKS.handsPerHome), Math.floor(funds * WORKS.handsPerGold / WORKS.handsPerHome) - Math.ceil(crew / WORKS.handsPerHome), (timber - wood) * 2));
   crew += Math.ceil(homes * WORKS.handsPerHome); wood += Math.ceil(homes / 2);
   const better = roads && c.prosperous && r.treasury > treasuryReserve(r) && r.infrastructure < 80 && hands >= crew + roadHands; if (better) crew += roadHands;
+  let canals = null; if (isArid(r)) { const have = r.irrigation ?? 0, dig = Math.ceil(pop / WORKS.canalCrew), keep = Math.ceil(dig / 2), can = n => hands >= crew + n && funds >= (crew + n) / WORKS.handsPerGold && timber >= wood + Math.ceil(roadWood / 2);
+    canals = have < ARID.most && can(dig) ? 'dug' : can(keep) ? 'kept' : 'silting'; if (canals !== 'silting') { crew += canals === 'dug' ? dig : keep; wood += Math.ceil(roadWood / 2); } r.irrigation = Math.max(0, Math.min(ARID.most, have + (canals === 'dug' ? 2 : canals === 'kept' ? 0 : -1))); }
   const paid = move(w, bank, purse, Math.min(r.treasury, Math.ceil(crew / WORKS.handsPerGold)), 'public works wages'); if (wood) r.market.wood -= wood;
   d.housing += homes - Math.ceil(d.housing * (c.siege ? .005 : roads ? .0003 : .001));
   if (Number.isFinite(r.infrastructure)) r.infrastructure = Math.max(0, Math.min(100, r.infrastructure + (roads ? better || r.infrastructure < 60 ? 1 : 0 : -1)));
-  d.builders = crew; d.works = {day: w.day, crew, homes, wanted: need, wood, paid, roads: roads ? better ? 'improved' : 'kept' : 'neglected', why: roads && homes >= need ? null : c.siege ? 'the siege' : hands < roadHands ? 'too few hands' : funds < Math.ceil(roadHands / WORKS.handsPerGold) || homes < need && funds * WORKS.handsPerGold < need * WORKS.handsPerHome ? 'an empty treasury' : 'a shortage of timber'};
+  d.builders = crew; d.works = {day: w.day, crew, homes, wanted: need, wood, paid, ...(canals ? {canals} : {}), roads: roads ? better ? 'improved' : 'kept' : 'neglected', why: roads && homes >= need ? null : c.siege ? 'the siege' : hands < roadHands ? 'too few hands' : funds < Math.ceil(roadHands / WORKS.handsPerGold) || homes < need && funds * WORKS.handsPerGold < need * WORKS.handsPerHome ? 'an empty treasury' : 'a shortage of timber'};
 }
 export function publicWorksTick(w) {
   if (w.day % 7 || w.worksDay === w.day) return; w.worksDay = w.day; const rich = {};
@@ -57,7 +67,7 @@ export function publicWorksTick(w) {
 }
 export function worksReport(w, r) {
   const d = demographics(r), cap = demographicCapacity(r), pop = r.population;
-  return {workforce: {ordinary: cap.farmhands, builders: cap.builders, soldiers: d.adults - cap.workers, recruitable: cap.recruitable}, output: {food: dailyHarvest(w, r), eaten: r.foodDemand ?? 0, wood: timberCut(w, r), iron: crewed(w, r, 2)}, recruitCost: Math.round(100 / ORDINARY * harvestRate(r) * (r.weather?.harvest ?? 100) / 100 * peace(w, r)),
-    budget: r.budget ? {weekly: r.budget.weekly, surplus: r.budget.surplus} : null,
+  return {workforce: {ordinary: cap.farmhands, builders: cap.builders, soldiers: d.adults - cap.workers, recruitable: cap.recruitable}, output: {food: dailyHarvest(w, r), eaten: r.foodDemand ?? 0, wood: timberCut(w, r), iron: crewed(w, r, 2)}, recruitCost: Math.round(100 / ORDINARY * harvestRate(r) * yieldOf(r) / 100 * peace(w, r)),
+    irrigation: isArid(r) ? r.irrigation ?? 0 : null, budget: r.budget ? {weekly: r.budget.weekly, surplus: r.budget.surplus} : null, trade: r.trade ?? null,
     housing: d.housing ? {room: d.housing, free: d.housing - pop} : null, infrastructure: r.infrastructure ?? null, works: d.works ?? null, purse: d.purse ?? 0, week: d.week ?? null, treasury: r.treasury, disturbed: peace(w, r) < 1};
 }
