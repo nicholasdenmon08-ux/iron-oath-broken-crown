@@ -26,6 +26,7 @@ export const SITE_NOTES = {
   'hierarchy.js|hierarchyAction': ['relief', 'Seat relief: 10 gold to the region, unrest −3'],
   'higher-sacred.js|higherAction:relief': ['relief', 'Order relief: 10 gold from the order to the region'],
   'higher-sacred.js|higherAction:relic': ['price', 'Moonstone seal relic: 30 gold to the region'],
+  'tavern-midnight.js|buildOffer': ['fee', 'Midnight tavern leads: exploration briefing 5 gold, intrigue informants 8 gold; paid to the region treasury'],
   'hospitality.js|hospitalityTick': ['threshold', 'NPCs host gatherings with 100 gold and 60 food'],
   'hospitality.js|module': ['table', 'Gathering costs (gold, food, trust): see "service:hospitality:*"'],
   'house-legacy.js|houseLegacyTick': ['transfer', 'House legacy: NPC patriarchs fund children (10 gold) or regional stability (10 gold); thresholds 100/200/210/310'],

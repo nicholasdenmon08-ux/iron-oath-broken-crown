@@ -115,8 +115,8 @@
  },
  "counts": {
   "entries": 125,
-  "siteGroups": 85,
-  "sites": 262
+  "siteGroups": 86,
+  "sites": 264
  },
  "entries": [
   {
@@ -7454,6 +7454,25 @@
    ]
   },
   {
+   "id": "site:tavern-midnight.js|buildOffer",
+   "category": "fee",
+   "description": "Midnight tavern leads: exploration briefing 5 gold, intrigue informants 8 gold; paid to the region treasury",
+   "literals": [
+    {
+     "kind": "named",
+     "label": "fee",
+     "amount": "5",
+     "count": 1
+    },
+    {
+     "kind": "named",
+     "label": "fee",
+     "amount": "8",
+     "count": 1
+    }
+   ]
+  },
+  {
    "id": "site:weather.js|weatherRitual",
    "category": "service",
    "description": "Weather ritual: 30 gold and 5 food to the region",
@@ -7786,6 +7805,8 @@
   "succession.js|threshold|successionAction:plot||20",
   "succession.js|threshold|successionAction:sponsor||1",
   "succession.js|threshold|successionTick||5",
+  "tavern-midnight.js|named|buildOffer|fee|5",
+  "tavern-midnight.js|named|buildOffer|fee|8",
   "weather.js|credit|weatherRitual||30",
   "weather.js|debit|weatherRitual||30",
   "weather.js|threshold|weatherRitual||30",

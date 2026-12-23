@@ -53,10 +53,63 @@ test('lazy loader: tiers fall back to the diorama or the atlas; three is fetched
   assert.deepEqual(urls, [THREE_MODULE, '/vendor/three/addons/objects/Sky.js']);
 });
 
-test('no page or game module imports three or the loader yet', () => {
+// The one reviewed exception (ROWAN release review efc1f47): the flag-gated Nicholas-only settlement 3D entry.
+const THREE_GATED_ENTRY = 'settlement-3d-entry.js';
+
+test('no page or game module imports three or the loader, except the one allowlisted flag-gated settlement 3D entry', () => {
   const dir = new URL('.', root).pathname;
-  const files = readdirSync(dir).filter(f => /\.(js|html|mjs)$/.test(f) && !['three-loader.js', 'three-vendor.js', 'server.js'].includes(f));
-  for (const f of files) { const s = readFileSync(join(dir, f), 'utf8'); assert.ok(!/three-loader\.js|\/vendor\/three\//.test(s), f + ' must not load three yet'); }
+  const files = readdirSync(dir).filter(f => /\.(js|html|mjs)$/.test(f) && !['three-loader.js', 'three-vendor.js', 'server.js', THREE_GATED_ENTRY].includes(f));
+  for (const f of files) { const s = readFileSync(join(dir, f), 'utf8'); assert.ok(!/three-loader\.js|\/vendor\/three\//.test(s), f + ' must not load three'); }
+});
+
+test('positive: the allowlisted entry loads only pinned /vendor/three/ files, lazily inside its mount function (never at module load)', () => {
+  const s = readFileSync(new URL(THREE_GATED_ENTRY, root), 'utf8');
+  const lines = s.split('\n');
+  const hits = lines.filter(l => /\/vendor\/three\//.test(l));
+  assert.ok(hits.length >= 1);
+  for (const l of hits) {
+    assert.match(l, /import\(['"]\/vendor\/three\//, 'dynamic import() only: ' + l.trim());
+    const m = /\/vendor\/three\/([^'"]+)/.exec(l)[1];
+    assert.ok(Object.hasOwn(THREE_FILES, m), 'only a pinned, hash-checked file: ' + m);
+  }
+  assert.ok(!/^\s*import\s[^(]*['"]\/vendor\/three\//m.test(s) && !/^\s*import\s[^(]*three-loader/m.test(s), 'no static import of three at module load');
+});
+
+test('negative: the only importer of the entry is the Daily-life settlement view, behind the server-computed preview3d flag, and never statically', () => {
+  const dir = new URL('.', root).pathname;
+  const importers = readdirSync(dir).filter(f => /\.(js|html|mjs)$/.test(f) && f !== THREE_GATED_ENTRY && readFileSync(join(dir, f), 'utf8').includes(THREE_GATED_ENTRY));
+  // server.js only lists it as a servable client module; integration-ui.js is the sole importer.
+  assert.deepEqual(importers.sort(), ['integration-ui.js', 'server.js']);
+  const ui = readFileSync(new URL('integration-ui.js', root), 'utf8');
+  assert.ok(!/^\s*import\s[^(]*settlement-3d-entry/m.test(ui), 'never a static import');
+  const at = ui.indexOf("import('./settlement-3d-entry.js");
+  assert.ok(at > 0);
+  const guard = ui.lastIndexOf('ctx.s?.preview3d', at);
+  assert.ok(guard > 0 && at - guard < 400, 'the dynamic import sits directly under the preview3d check');
+  const srv = readFileSync(new URL('server.js', root), 'utf8');
+  assert.match(srv, /preview3d:preview3dAllowed\(process\.env,\{accountId,actorId:id\}\)/, 'the flag is computed server-side from the allowlist');
+  assert.ok(!/preview3d\s*[:=]\s*(true|1)\b/.test(srv), 'never hard-coded on');
+});
+
+test('negative: the preview gate is off by default and for every non-allowlisted caller; production without the env flag never loads 3D', async () => {
+  const {preview3dAllowed: allowed, preview3dEnabled: enabled} = await import('../preview-3d-gate.js');
+  assert.equal(enabled({}), false);
+  assert.equal(enabled({IRON_OATH_PREVIEW_3D: '1'}), false, 'flag without an allowlist is still off');
+  assert.equal(enabled({IRON_OATH_PREVIEW_3D: 'true', PREVIEW_3D_ACCOUNTS: 'a1'}), false, 'exactly 1');
+  assert.equal(allowed({}, {accountId: 'a1', actorId: 'x'}), false);
+  const on = {IRON_OATH_PREVIEW_3D: '1', PREVIEW_3D_ACCOUNTS: 'a1'};
+  assert.equal(allowed(on, {accountId: 'a1'}), true, 'positive: the allowlisted account');
+  assert.equal(allowed(on, {accountId: 'a2', actorId: 'z'}), false, 'another account');
+  assert.equal(allowed(on, {}), false, 'unauthenticated');
+});
+
+test('HTTP: with the preview flag off, the 3D preview and its assets are 404 to an unauthenticated caller and vendored three still serves only pinned files', {timeout: 120000}, async () => {
+  const srv = await startServer({IRON_OATH_PREVIEW_3D: '', PREVIEW_3D_ACTORS: '', PREVIEW_3D_ACCOUNTS: ''});
+  try {
+    for (const u of ['/preview/delmont-3d/config', '/preview/delmont-3d/models', '/preview/delmont-3d/delmont.js', '/preview/delmont-3d/model/x'])
+      assert.notEqual((await fetch(srv.base + u)).status, 200, u);
+    assert.equal((await fetch(srv.base + '/vendor/three/package.json')).status, 404);
+  } finally { await srv.stop(); }
 });
 
 test('HTTP: /vendor/three/ serves the pinned files with gzip and refuses everything else', {timeout: 120000}, async () => {
