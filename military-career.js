@@ -13,7 +13,7 @@ import {hiddenHeirs} from './heir-privacy.js';
 import {displayName} from './npc-identity.js';
 
 // Provisional balance for Nicholas and Sid.
-export const CAREER = Object.freeze({every: 28, drill: 30, veteranDays: 180, veteranBattles: 3, veteranXp: 20, officerXp: 40, command: 20, gift: 20, renown: 5, victoryXp: 10, between: 84});
+export const CAREER = Object.freeze({every: 28, drill: 30, veteranDays: 180, veteranBattles: 3, veteranXp: 20, officerXp: 40, command: 20, gift: 20, renown: 5, victoryXp: 10, between: 364});
 const need = (ok, why) => { if (!ok) throw Error(why); };
 const record = a => a.military ??= {experience: 0, victories: 0, defeats: 0, doctrine: 'balanced'};
 const fought = m => (m?.victories ?? 0) + (m?.defeats ?? 0);
