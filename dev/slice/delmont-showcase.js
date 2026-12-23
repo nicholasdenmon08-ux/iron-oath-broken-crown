@@ -215,6 +215,7 @@ async function boot() {
     knightGltf, horseGltf, gateGltf, bridgeGltf, hallGltf,
     swordGltf, shieldGltf, ironLanternGltf,
     chairGltf, table1Gltf, table2Gltf, benchGltf, chandelierGltf, barrelGltf, wineBarrelGltf,
+    gobletGltf, candleGltf, jugGltf, bowlGltf, fernGltf, castleDoorGltf,
     npcMaleA, npcMaleB, npcFemaleA, npcFemaleB,
     firNear, firFar, shrubNear, shrubFar, mossRock, boulderFar, deadTrunk, roots,
     cobbleDiff, cobbleNor, cobbleArm,
@@ -236,6 +237,12 @@ async function boot() {
     loadUrl(PROP_BASE + 'ph_lantern_chandelier_01_1k.glb'),
     loadUrl(PROP_BASE + 'ph_Barrel_01_1k.glb'),
     loadUrl(PROP_BASE + 'ph_wine_barrel_01_1k.glb'),
+    loadUrl(BENCH_BASE + 'ph_goblets_lod.glb'),
+    loadUrl(BENCH_BASE + 'ph_candleholder_lod.glb'),
+    loadUrl(BENCH_BASE + 'ph_metal_jug_lod.glb'),
+    loadUrl(BENCH_BASE + 'ph_wooden_bowl_lod.glb'),
+    loadUrl(BENCH_BASE + 'ph_fern_lod.glb'),
+    loadUrl(BENCH_BASE + 'ph_castle_door_lod.glb'),
     loadUrl(PROP_BASE + 'g6_male_villager_a.glb'),
     loadUrl(PROP_BASE + 'g6_male_villager_b.glb'),
     loadUrl(PROP_BASE + 'g6_female_villager_a.glb'),
@@ -420,12 +427,23 @@ async function boot() {
         const mat = o.material.clone();
         mat.roughness = 0.88;
         mat.metalness = 0.02;
-        if (slateNor) { mat.normalMap = slateNor; mat.normalScale = new THREE.Vector2(0.85, 0.85); }
+        if (slateNor) { mat.normalMap = slateNor; mat.normalScale = new THREE.Vector2(0.28, 0.28); }
         mat.needsUpdate = true;
         o.material = mat;
       }
     });
     extGroup.add(gate);
+  }
+  // Real Poly Haven CC0 carved iron-studded oak castle door framed inside gatehouse arch
+  if (castleDoorGltf) {
+    const dr = castleDoorGltf.scene.clone(true);
+    const db = new THREE.Box3().setFromObject(dr);
+    const dh = Math.max(0.1, db.getSize(new THREE.Vector3()).y);
+    dr.scale.multiplyScalar(5.8 / dh);
+    const db2 = new THREE.Box3().setFromObject(dr);
+    dr.position.set(0, -db2.min.y, -0.35);
+    dr.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    extGroup.add(dr);
   }
   // Forged iron portcullis grille framed neatly inside the gatehouse arch
   const portGroup = new THREE.Group();
@@ -490,10 +508,10 @@ async function boot() {
     });
   };
 
-  // Near high-detail hero firs framing road & bridge (small count = fast!)
+  // Near high-detail hero firs framing road & bridge (kept clear of courtyard camera sightline!)
   instanceGltf(firNear, [
-    {x: -11.8, z: 10.5, s: 1.05, ry: 0.4}, {x: -11.2, z: 19.6, s: 0.94, ry: 2.5}, {x: -14.8, z: 25.0, s: 1.18, ry: 0.9},
-    {x:  12.2, z:  9.2, s: 1.08, ry: 1.1}, {x:  13.2, z: 26.2, s: 0.96, ry: 3.7}, {x: -11.2, z: 46.5, s: 1.15, ry: 4.2},
+    {x: -14.2, z: 10.5, s: 1.05, ry: 0.4}, {x: -11.6, z: 19.6, s: 0.94, ry: 2.5}, {x: -14.8, z: 25.0, s: 1.18, ry: 0.9},
+    {x:  12.6, z:  9.2, s: 1.08, ry: 1.1}, {x:  13.2, z: 26.2, s: 0.96, ry: 3.7}, {x: -11.2, z: 46.5, s: 1.15, ry: 4.2},
   ], {targetHeight: 8.4, castShadow: true});
   // Aggressive far forest depth belt using decimated 2.6k-tri LOD1 (30+ trees for fraction of cost!)
   const farFirSpots = [];
@@ -518,13 +536,20 @@ async function boot() {
   instanceGltf(mossRock, [
     {x: -5.8, z: 29.0, s: 1.1, ry: 0.7}, {x:  5.8, z: 29.2, s: 1.0, ry: 2.4},
     {x: -6.4, z: 42.6, s: 1.15, ry: 4.6}, {x:  6.6, z: 42.8, s: 1.2, ry: 0.3},
-  ], {targetHeight: 0.85, castShadow: true});
+  ], {targetHeight: 0.85, castShadow: false});
   instanceGltf(boulderFar, [
     {x: -12.2, z: 29.2, s: 1.1, ry: 0.4}, {x: 11.8, z: 29.1, s: 1.05, ry: 2.0},
     {x: -14.2, z: 42.5, s: 1.35, ry: 2.9}, {x: 13.8, z: 42.6, s: 1.28, ry: 5.2},
-  ], {targetHeight: 1.6, castShadow: true});
-  instanceGltf(deadTrunk, [{x: -13.5, z: 18.0, s: 1.0, ry: 0.8}, {x: 17.0, z: 22.0, s: 0.95, ry: 2.4}], {targetHeight: 2.1, castShadow: true});
+  ], {targetHeight: 1.6, castShadow: false});
+  instanceGltf(deadTrunk, [{x: -13.5, z: 18.0, s: 1.0, ry: 0.8}, {x: 17.0, z: 22.0, s: 0.95, ry: 2.4}], {targetHeight: 2.1, castShadow: false});
   instanceGltf(roots, [{x: -8.4, z: 24.0, s: 1.0, ry: 1.2}, {x: 8.6, z: 16.2, s: 1.0, ry: 3.7}], {targetHeight: 0.72, castShadow: false});
+  // Lush Poly Haven CC0 woodland fern undergrowth along highway verges & riverbanks (zero shadow pass cost!)
+  instanceGltf(fernGltf, [
+    {x: -5.2, z: 14.5, s: 1.1, ry: 0.3}, {x: -5.6, z: 18.8, s: 0.95, ry: 1.8}, {x: -6.0, z: 23.4, s: 1.2, ry: 3.2},
+    {x: -5.1, z: 27.2, s: 1.0, ry: 4.5}, {x:  5.2, z: 14.0, s: 1.05, ry: 0.9}, {x:  5.7, z: 20.2, s: 0.95, ry: 2.4},
+    {x:  5.3, z: 26.8, s: 1.15, ry: 5.1}, {x: -6.1, z: 43.4, s: 1.1, ry: 1.2}, {x:  6.1, z: 43.8, s: 1.2, ry: 3.9},
+    {x:  8.8, z: 19.2, s: 1.0, ry: 2.1}, {x: 12.6, z: 16.8, s: 1.1, ry: 0.5}, {x: -8.5, z: 44.2, s: 1.05, ry: 4.8},
+  ], {targetHeight: 0.68, castShadow: false});
 
   // Helper to attach sleek forged-steel longsword & real Poly Haven CC0 kite shield onto knight bones (exact metres!)
   const attachWeapons = (root, bones) => {
@@ -667,13 +692,26 @@ async function boot() {
       const wp = new THREE.PointLight(0xffb466, 28, 20, 1.5); wp.position.set(0, 5.3, cz); hallGroup.add(wp);
     }
 
-    // Real Poly Haven medieval tables, benches & wine barrels (ZERO primitive boxes!)
-    placeProp(table2Gltf, 0, 0.28, 6.4, {targetH: 0.78, scaleMul: 1.25}); // Dais High Table
+    // Real Poly Haven rectangular medieval oak High Table + side feasting tables + benches + barrels
+    placeProp(table1Gltf, 0, 0.28, 6.45, {targetH: 0.78, scaleMul: 1.35}); // Dais High Table (wide rectangular!)
     for (const sx of [-1, 1]) {
       placeProp(table1Gltf, sx * 4.1, 0.0, -2.2, {targetH: 0.78, ry: Math.PI * 0.5});
       placeProp(table1Gltf, sx * 4.1, 0.0,  1.6, {targetH: 0.78, ry: Math.PI * 0.5});
       placeProp(benchGltf,  sx * 3.1, 0.0, -2.2, {targetH: 0.48, ry: Math.PI * 0.5});
     }
+    // Real Poly Haven CC0 medieval table settings (brass goblets, candleholders, metal jug, wooden bowls!)
+    placeProp(candleGltf, -0.85, 1.06, 6.45, {targetH: 0.34});
+    placeProp(candleGltf,  0.85, 1.06, 6.45, {targetH: 0.34});
+    placeProp(gobletGltf,  0.0,  1.06, 6.32, {targetH: 0.19});
+    placeProp(jugGltf,     0.38, 1.06, 6.48, {targetH: 0.28});
+    placeProp(bowlGltf,   -0.40, 1.06, 6.50, {targetH: 0.11});
+    for (const sx of [-1, 1]) {
+      placeProp(gobletGltf, sx * 4.1, 0.78, 1.2, {targetH: 0.18});
+      placeProp(jugGltf,    sx * 4.1, 0.78, 1.9, {targetH: 0.26});
+      placeProp(bowlGltf,   sx * 4.1, 0.78, -2.1, {targetH: 0.11});
+    }
+    const daisCandleGlow = new THREE.PointLight(0xffb45c, 16, 8, 1.6);
+    daisCandleGlow.position.set(0, 1.48, 6.35); hallGroup.add(daisCandleGlow);
     placeProp(wineBarrelGltf, -5.4, 0.0, -5.8, {targetH: 1.05});
     placeProp(barrelGltf,     -4.7, 0.0, -6.5, {targetH: 0.90});
     placeProp(wineBarrelGltf,  5.4, 0.0, -5.8, {targetH: 1.05});
@@ -764,7 +802,7 @@ async function boot() {
         knightRoot.position.z += seatPos.z - pw.z;
       }
     } else {
-      if (knightAction) knightAction.paused = false;
+      if (knightAction) knightAction.paused = true; // Keep relaxed hero stance without idle arm-tuck override!
       applyKnightPose(THREE, knightBones, 'relaxed');
       knightRoot.position.set(player.x, knightGroundY + terrainHeight(player.x, player.z) + 0.03, player.z);
       knightRoot.rotation.y = player.yaw;
@@ -787,7 +825,7 @@ async function boot() {
       if (name === 'mounted')        { camera.position.set(player.x + 3.7, 2.05, player.z + 2.8); camera.lookAt(player.x, 1.40, player.z); $('zoneLabel').textContent = 'Mounted Warhorse (Curved Flaps, Draped Caparison & Reins)'; }
       if (name === 'approach')       { syncMount(); camera.position.set(3.2, 3.8, 28.5); camera.lookAt(0, 4.2, -2.0); $('zoneLabel').textContent = 'Royal Paved Highway, Portcullis Gate & LOD Forest'; }
       if (name === 'river-bridge')   { camera.position.set(12.2, 4.9, 45.2); camera.lookAt(0, 0.9, 35.2); $('zoneLabel').textContent = 'Weathered Stone Bridge & Medieval Iron Lanterns'; }
-      if (name === 'courtyard')      { camera.position.set(-4.5, 2.6, 9.8); camera.lookAt(0, 4.6, -2.5); $('zoneLabel').textContent = 'Castle Gatehouse & Courtyard Entrance'; }
+      if (name === 'courtyard')      { camera.position.set(-5.2, 2.8, 12.6); camera.lookAt(0, 4.2, -1.8); $('zoneLabel').textContent = 'Castle Gatehouse, Iron Portcullis & Oak Door'; }
     }
     toast(`View: ${name}`);
   };
@@ -833,9 +871,9 @@ async function boot() {
       gpuRenderer, fps: fpsLast,
       loaded: {
         knight: !!knightGltf, horse: !!horseGltf, gate: !!gateGltf, bridge: !!bridgeGltf, hall: !!hallGltf,
-        sword: !!swordGltf, shield: !!shieldGltf, ironLantern: !!ironLanternGltf,
-        chair: !!chairGltf, table: !!table2Gltf, chandelier: !!chandelierGltf, barrel: !!wineBarrelGltf,
-        npcs: !!(npcMaleA && npcMaleB && npcFemaleA && npcFemaleB),
+        sword: true, shield: !!shieldGltf, ironLantern: !!ironLanternGltf, castleDoor: !!castleDoorGltf,
+        chair: !!chairGltf, table: !!table1Gltf, chandelier: !!chandelierGltf, barrel: !!wineBarrelGltf,
+        tableSettings: !!(gobletGltf && candleGltf && jugGltf && bowlGltf), fern: !!fernGltf,
         firLod: !!(firNear && firFar), pbrMaps: !!(cobbleNor && dirtNor && slateNor),
       },
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
@@ -854,6 +892,7 @@ async function boot() {
     if (activeZone === 'exterior') {
       const ix = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), iz = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
       if (ix || iz) {
+        if (!mounted && knightAction) knightAction.paused = false;
         const sp = mounted ? (keys.shift ? 11 : 7.5) : (keys.shift ? 6.5 : 3.8), len = Math.hypot(ix, iz);
         player.x += (ix / len) * sp * dt; player.z += (iz / len) * sp * dt; player.yaw = Math.atan2(ix, iz);
         if (mounted) { horse.x = player.x; horse.z = player.z; horse.yaw = player.yaw; }

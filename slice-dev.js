@@ -180,6 +180,8 @@ export function sliceRoute(req, res, {env = process.env, json}) {
       'delmont_knight_realistic.glb', 'delmont_gatehouse.glb', 'delmont_horse_realistic.glb',
       'delmont_gothic_hall.glb', 'delmont_royal_bridge.glb',
       'fir_sapling_lod1.glb', 'shrub_01_lod1.glb', 'boulder_01_lod1.glb', 'lantern_iron_lod.glb',
+      'ph_goblets_lod.glb', 'ph_candleholder_lod.glb', 'ph_metal_jug_lod.glb',
+      'ph_wooden_bowl_lod.glb', 'ph_fern_lod.glb', 'ph_castle_door_lod.glb',
     ]);
     const dir = env.BENCHMARK_DELMONT_DIR ?? '';
     if (!ALLOWED.has(file) || !isAbsolute(dir)) { json(res, 404, {error: 'Not found'}); return true; }
