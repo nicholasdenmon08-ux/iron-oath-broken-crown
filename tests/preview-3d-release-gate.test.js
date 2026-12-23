@@ -43,3 +43,9 @@ test('a real server refuses by default, and allows only the named player when sw
     assert.notEqual((await on.call('/preview/delmont-3d/config')).status, 200);
   } finally { await on.stop(); }
 });
+
+test('the settlement page follows the last place chosen, however the module downloads finish', () => {
+  const page = read('integration-ui.js'), body = page.slice(page.indexOf('const render = async (placeId'), page.indexOf('await mount2d(null);'));
+  assert.match(body, /const mine = \+\+choice;/);
+  for (const m of body.matchAll(/await import\([^)]*\);(.{0,40})/g)) assert.match(m[1], /if \(mine !== choice\) return;/, 'every module load is followed by the check');
+});

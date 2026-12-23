@@ -890,21 +890,24 @@ function mountTown(ctx, section, force = false) {
       await render(target);
     } catch (e) { console.warn('settlement unavailable', e); host.append(Object.assign(document.createElement('p'), {className: 'ioNote', textContent: 'The settlement view could not load: ' + e.message})); }
   };
+  // The last place chosen wins. While a module is still downloading, overlapping imports can finish in any order.
+  let choice = 0;
   const render = async (placeId, {prefer2d = false} = {}) => {
+    const mine = ++choice;
     active3d?.destroy?.()
 ; active3d = null;
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     host.querySelector('.io3dNote')?.remove();
     const mount2d = async note => {
       if (note) host.querySelector('h3')?.after(Object.assign(document.createElement('p'), {className: 'ioNote io3dNote', textContent: note}));
-      townModule ??= await import('./settlement-client.js?v=72');
+      townModule ??= await import('./settlement-client.js?v=72'); if (mine !== choice) return;
       await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
     };
     // SETTLEMENT-3D-ENTRY-78: "Walk around town" automatically enters 3D mode for Nicholas-only supported
     // Delmont locations; unsupported locations or errors retain explicit existing 2D fallback (zero dead buttons).
     if (ctx.s?.preview3d && !prefer2d && !force2d) {
       try {
-        const entryMod = await import('./settlement-3d-entry.js?v=1');
+        const entryMod = await import('./settlement-3d-entry.js?v=1'); if (mine !== choice) return;
         const decision = entryMod.resolveSettlementEntry({state: ctx.s, placeId, force2d: prefer2d || force2d, webglSupported: entryMod.detectWebGL()});
         if (decision.mode === '3d') {
           const tok = localStorage.getItem('io.token') || localStorage.getItem('token') || localStorage.getItem('ironToken') || '';

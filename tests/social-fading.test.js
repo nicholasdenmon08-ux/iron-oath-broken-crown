@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {startServer} from './support/isolated-server.mjs';
 import {seedWorld} from '../world.js';
 import {legacyTick, fadeStrangers, FADING} from '../legacy.js';
 
@@ -27,4 +31,19 @@ test('only faint, old, crowded NPC acquaintances are forgotten', () => {
   for (const x of [c, d, e, f, g, player]) { assert.ok(w.social[key(a.id, x.id)], x.id); assert.ok(Number.isFinite(a.trust[x.id])); }
   assert.equal(h.trust[i.id], 62, 'trust earned another way outlives the faded meeting');
   for (const x of crowd.slice(FADING.crowd - 50)) x.regionId = 'region-1'; meet(w, a, b, 5, old); assert.equal(fadeStrangers(w), 0, 'a small region forgets nobody');
+});
+
+test('a saved world is copied whole before anything is forgotten, and nothing fades without that copy', {timeout: 120000}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'iron-fade-')), file = join(dir, 'world.json');
+  try {
+    const w = seedWorld(1500); w.day = 100; w.social = {}; w.repairs = {earlier: {day: 1}};
+    const [a, b, c] = Object.values(w.actors).filter(x => x.kind === 'npc' && x.alive && x.regionId === 'region-0' && !x.parentIds?.length);
+    meet(w, a, b, 5, 40); meet(w, a, c, 60, 40, 'friend');
+    const copy = structuredClone(w); copy.day = 105; legacyTick(copy, 'secret'); assert.ok(copy.social[key(a.id, b.id)], 'no copy yet, so nothing fades');
+    await writeFile(file, JSON.stringify(w));
+    await (await startServer({WORLD_FILE: file})).stop();
+    const after = JSON.parse(await readFile(file, 'utf8')), done = after.repairs[FADING.repair];
+    assert.equal(done.result.faded, 1); assert.equal(after.social[key(a.id, b.id)], undefined); assert.ok(after.social[key(a.id, c.id)]);
+    const saved = JSON.parse(await readFile(done.backup, 'utf8')); assert.equal(saved.social[key(a.id, b.id)].affinity, 5); assert.equal(saved.actors[a.id].trust[b.id], 5);
+  } finally { await rm(dir, {recursive: true, force: true}); }
 });

@@ -11,7 +11,7 @@ const h = await startHarness({root: new URL('..', import.meta.url).pathname, wid
 const step = async (name, code, expect) => { let v, ok = false; try { v = await h.run(code); ok = !!expect(v); } catch (e) { v = {error: e.message}; } steps.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + size + ': ' + name + (ok ? '' : ' — ' + JSON.stringify(v).slice(0, 600))); return v; };
 const shot = n => shots && h.shot(join(shots, size + '-' + n + '.png'));
 // Open a castle from the settlement page's own pickers and return its card.
-const CARD = `const card=async id=>{await page('Daily life');let s;for(let i=0;i<60;i++){await sleep(150);s=[...document.querySelectorAll('.ioTownHost select')];if(s.length>=3)break;}s[0].value=[...s[0].options].find(o=>o.textContent==='Ashford').value;s[0].onchange();s[1].value='fortress';s[1].onchange();s[2].value=id;s[2].onchange();for(let i=0;i<80;i++){await sleep(150);const c=$q('.ioCastle');if(c){c.open=true;return c;}}throw Error('no castle card');};`;
+const CARD = `const card=async id=>{await page('Daily life');let s;for(let i=0;i<60;i++){await sleep(150);s=[...document.querySelectorAll('.ioTownHost select')];if(s.length>=3)break;}s[0].value=[...s[0].options].find(o=>o.textContent==='Ashford').value;s[0].onchange();s[1].value='fortress';s[1].onchange();s[2].value=id;s[2].onchange();for(let i=0;i<80;i++){await sleep(150);const c=$q('.ioCastle');if(c){c.open=true;return c;}}throw Error('no castle card; the page shows '+(document.querySelector('.ioTown')?.textContent??'nothing').slice(0,60));};`;
 try {
   await joinAsNewPlayer(h, 'Role Lord');
   await h.advance(10);
