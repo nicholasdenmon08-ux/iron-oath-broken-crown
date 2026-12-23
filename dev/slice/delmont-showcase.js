@@ -283,6 +283,13 @@ function makeClothTextures() {
   const bv = document.createElement('canvas'); bv.width = 256; bv.height = 512;
   const b = bv.getContext('2d'); b.fillStyle = '#808080'; b.fillRect(0, 0, 256, 512);
   for (let y = 0; y < 512; y += 2) for (let x = ((y / 2) % 2) * 2; x < 256; x += 4) { b.fillStyle = '#9a9a9a'; b.fillRect(x, y, 2, 2); }
+  // ROUND 152: raised embroidery: the fess, crescent and border stitching are lifted in the bump map so the heraldry reads as thread, not paint
+  b.fillStyle = '#b4b4b4'; b.fillRect(0, 512 * 0.58, 256, 512 * 0.13);
+  b.fillStyle = '#d0d0d0'; b.beginPath(); b.arc(W * 0.25, H * 0.215 * 0.5, 36, 0, Math.PI * 2); b.fill();
+  b.fillStyle = '#808080'; b.beginPath(); b.arc(W * 0.25 + 14.4, H * 0.215 * 0.5 - 3.6, 30.2, 0, Math.PI * 2); b.fill();
+  b.strokeStyle = '#c4c4c4'; b.lineWidth = 1.5; b.setLineDash([5, 3]);
+  for (const bx of [8, 248]) { b.beginPath(); b.moveTo(bx, 0); b.lineTo(bx, 494); b.stroke(); }
+  b.setLineDash([]);
   const bump = new T3.CanvasTexture(bv); bump.wrapS = bump.wrapT = T3.RepeatWrapping;
   return {map, bump};
 }
@@ -319,8 +326,10 @@ function buildDrapedTabard(root, bones) {
   const pos = [], uv = [], sIdx = [], sW = [], idx = [], swayMeta = [];
   const NV = 30, NU = 14;
 
+  const panels = [];
   const addPanel = (ph, side) => {
     const iUp = boneIdx(side > 0 ? 'leg_upper_L' : 'leg_upper_R'), base = pos.length / 3;
+    panels.push({base, ph, side});
     for (let r = 0; r <= NV; r++) {
       const t = r / NV, y = yTop - t * (yTop - yHem), prof = sampleProfile(y), aboveBelt = y >= yBelt;
       const tt = clamp((yBelt - y) / Math.max(0.01, yBelt - yHem), 0, 1);
@@ -334,8 +343,9 @@ function buildDrapedTabard(root, bones) {
         const waistPinch = 1 - 0.055 * Math.exp(-(((y - yBelt) / 0.045) ** 2));
         const x = side * xabs * waistPinch;
         const edgeWrap = Math.pow(clamp(xabs / Math.max(0.12, Wy), 0, 1), 2.1) * (aboveBelt ? 0.052 : 0.038);
-        const pleatAmp = aboveBelt ? (0.003 + 0.005 * ut) : (0.009 + 0.024 * tt);
-        const pleat = pleatAmp * (0.6 * Math.sin(xabs * 62 * side + ph * 0.8) + 0.4 * Math.cos(xabs * 29 - y * 5.0));
+        const pleatAmp = aboveBelt ? (0.004 + 0.006 * ut) : (0.012 + 0.036 * tt);
+        const drape = aboveBelt ? 0 : 0.016 * Math.pow(tt, 1.3) * Math.sin(xabs * 24 + ph * 1.3 + y * 3.0);
+        const pleat = pleatAmp * (0.55 * Math.sin(xabs * 62 * side + ph * 0.8) + 0.45 * Math.cos(xabs * 29 - y * 5.0)) + drape;
         const baseArmorZ = ph > 0 ? prof.zf : prof.zb;
         const skirtOut = aboveBelt ? 0.013 : (0.015 + 0.028 * Math.pow(tt, 1.05));
         const z = baseArmorZ + ph * (skirtOut + pleat - edgeWrap);
@@ -383,7 +393,7 @@ function buildDrapedTabard(root, bones) {
   geo.setIndex(idx); geo.computeVertexNormals();
   const tex = makeClothTextures();
   const mat = new T3.MeshPhysicalMaterial({
-    map: tex.map, bumpMap: tex.bump, bumpScale: 1.2, roughness: 0.95, metalness: 0.0,
+    map: tex.map, bumpMap: tex.bump, bumpScale: 1.7, roughness: 0.95, metalness: 0.0,
     sheen: 0.45, sheenRoughness: 0.88, sheenColor: new T3.Color(0xd8cdb2), side: T3.DoubleSide,
   });
   const cloth = new T3.SkinnedMesh(geo, mat);
@@ -391,6 +401,61 @@ function buildDrapedTabard(root, bones) {
   cloth.userData.sway = {basePos, swayMeta};
   cloth.position.copy(body.position); cloth.quaternion.copy(body.quaternion); cloth.scale.copy(body.scale);
   body.parent.add(cloth); cloth.updateMatrixWorld(true); cloth.bind(body.skeleton, body.bindMatrix);
+
+  // ROUND 152: real garment thickness. (1) an inner lining shell 6.5 mm under the outer wool (reversed winding, darker linen),
+  // (2) a rolled sable binding along the hems, the split-hem edges and the outer side seams. Both are skinned with the same weights
+  // and sway with the cloth (updateClothSway applies each source vertex's displacement to them).
+  const nrm = geo.attributes.normal, liningPos = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length / 3; i++) for (let k = 0; k < 3; k++) liningPos[i * 3 + k] = pos[i * 3 + k] - nrm.array[i * 3 + k] * 0.0065;
+  const lgeo = new T3.BufferGeometry();
+  lgeo.setAttribute('position', new T3.Float32BufferAttribute(Float32Array.from(liningPos), 3));
+  lgeo.setAttribute('uv', new T3.Float32BufferAttribute(uv, 2));
+  lgeo.setAttribute('skinIndex', new T3.Uint16BufferAttribute(sIdx, 4)); lgeo.setAttribute('skinWeight', new T3.Float32BufferAttribute(sW, 4));
+  const rev = []; for (let i = 0; i < idx.length; i += 3) rev.push(idx[i], idx[i + 2], idx[i + 1]);
+  lgeo.setIndex(rev); lgeo.computeVertexNormals();
+  const lining = new T3.SkinnedMesh(lgeo, new T3.MeshStandardMaterial({color: 0x8d836c, roughness: 0.97, metalness: 0, side: T3.DoubleSide}));
+  lining.name = 'tabard_lining'; lining.receiveShadow = true; lining.frustumCulled = false;
+  lining.position.copy(body.position); lining.quaternion.copy(body.quaternion); lining.scale.copy(body.scale);
+  body.parent.add(lining); lining.updateMatrixWorld(true); lining.bind(body.skeleton, body.bindMatrix);
+
+  const tPos = [], tIdx = [], tSi = [], tSw = [], tSrc = [], RING = 6, TR = 0.0075;
+  const tubeAlong = (line, ph) => {
+    const base = tPos.length / 3;
+    for (let i = 0; i < line.length; i++) {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], c = line[i];
+      const tan = new T3.Vector3(pos[b * 3] - pos[a * 3], pos[b * 3 + 1] - pos[a * 3 + 1], pos[b * 3 + 2] - pos[a * 3 + 2]).normalize();
+      const sv = new T3.Vector3().crossVectors(tan, new T3.Vector3(0, 0, ph || 1)).normalize(), nv = new T3.Vector3().crossVectors(sv, tan).normalize();
+      for (let k = 0; k < RING; k++) {
+        const th = (k / RING) * Math.PI * 2, cx = Math.cos(th) * TR, cy = Math.sin(th) * TR;
+        tPos.push(pos[c * 3] + sv.x * cx + nv.x * cy, pos[c * 3 + 1] + sv.y * cx + nv.y * cy, pos[c * 3 + 2] + sv.z * cx + nv.z * cy);
+        tSi.push(sIdx[c * 4], sIdx[c * 4 + 1], sIdx[c * 4 + 2], sIdx[c * 4 + 3]); tSw.push(sW[c * 4], sW[c * 4 + 1], sW[c * 4 + 2], sW[c * 4 + 3]); tSrc.push(c);
+      }
+    }
+    for (let i = 0; i < line.length - 1; i++) for (let k = 0; k < RING; k++) {
+      const a = base + i * RING + k, b = base + i * RING + (k + 1) % RING, d = a + RING, e = b + RING;
+      tIdx.push(a, d, b, b, d, e);
+    }
+  };
+  const rHip = Math.max(0, Math.floor(((yTop - yHip) / (yTop - yHem)) * NV));
+  for (const pn of panels) {
+    const at = (r, c) => pn.base + r * (NU + 1) + c, hem = [], slit = [], side = [];
+    for (let c = 0; c <= NU; c++) hem.push(at(NV, c));
+    for (let r = rHip; r <= NV; r++) { slit.push(at(r, 0)); }
+    for (let r = 0; r <= NV; r++) side.push(at(r, NU));
+    tubeAlong(hem, pn.ph); tubeAlong(slit, pn.ph); tubeAlong(side, pn.ph);
+  }
+  const tgeo = new T3.BufferGeometry();
+  tgeo.setAttribute('position', new T3.Float32BufferAttribute(tPos, 3));
+  tgeo.setAttribute('skinIndex', new T3.Uint16BufferAttribute(tSi, 4)); tgeo.setAttribute('skinWeight', new T3.Float32BufferAttribute(tSw, 4));
+  tgeo.setIndex(tIdx); tgeo.computeVertexNormals();
+  const binding = new T3.SkinnedMesh(tgeo, new T3.MeshStandardMaterial({color: 0x1d1c20, roughness: 0.86, metalness: 0.02}));
+  binding.name = 'tabard_binding'; binding.castShadow = true; binding.frustumCulled = false;
+  binding.position.copy(body.position); binding.quaternion.copy(body.quaternion); binding.scale.copy(body.scale);
+  body.parent.add(binding); binding.updateMatrixWorld(true); binding.bind(body.skeleton, body.bindMatrix);
+  cloth.userData.extras = [
+    {mesh: lining, basePos: Float32Array.from(liningPos), src: null},
+    {mesh: binding, basePos: Float32Array.from(tPos), src: Uint32Array.from(tSrc)},
+  ];
 
   // Leather belt cleared completely outside center cloth pleats (+0.048m)
   const profBelt = sampleProfile(yBelt);
@@ -420,20 +485,32 @@ function buildDrapedTabard(root, bones) {
     const bk = new T3.Mesh(new T3.BoxGeometry(0.050, 0.054, 0.018), new T3.MeshStandardMaterial({color: 0xc29b48, metalness: 0.78, roughness: 0.36}));
     mountOnBone(root, bones.torso.bone, bk, new T3.Vector3(0, yBelt, rzFront + 0.006), new T3.Quaternion(), 1);
   }
-  return {cloth, belt, yTop, yBelt, yHem};
+  return {cloth, belt, lining, binding, yTop, yBelt, yHem};
 }
 
 function updateClothSway(cloth, t, motionAmp = 0.004) {
   if (!cloth?.userData?.sway) return;
   const {basePos, swayMeta} = cloth.userData.sway;
   const attr = cloth.geometry.attributes.position, arr = attr.array;
-  for (let i = 0, n = swayMeta.length / 3; i < n; i++) {
-    const tt = swayMeta[i * 3]; if (tt <= 0.02) continue;
-    const ph = swayMeta[i * 3 + 1], x = swayMeta[i * 3 + 2], w = tt * tt * motionAmp;
-    arr[i * 3 + 2] = basePos[i * 3 + 2] + Math.sin(t * 3.4 + x * 14.0 + ph) * w;
-    arr[i * 3] = basePos[i * 3] + Math.cos(t * 2.6 + tt * 4.0) * (w * 0.45);
+  const n = swayMeta.length / 3, dzA = (cloth.userData.dz ??= new Float32Array(n)), dxA = (cloth.userData.dx ??= new Float32Array(n));
+  for (let i = 0; i < n; i++) {
+    const tt = swayMeta[i * 3]; let dz = 0, dx = 0;
+    if (tt > 0.02) {
+      const ph = swayMeta[i * 3 + 1], x = swayMeta[i * 3 + 2], w = tt * tt * motionAmp;
+      dz = Math.sin(t * 3.4 + x * 14.0 + ph) * w; dx = Math.cos(t * 2.6 + tt * 4.0) * (w * 0.45);
+    }
+    dzA[i] = dz; dxA[i] = dx;
+    arr[i * 3 + 2] = basePos[i * 3 + 2] + dz; arr[i * 3] = basePos[i * 3] + dx;
   }
   attr.needsUpdate = true;
+  for (const ex of cloth.userData.extras ?? []) {
+    const ea = ex.mesh.geometry.attributes.position, earr = ea.array, cnt = earr.length / 3;
+    for (let j = 0; j < cnt; j++) {
+      const si = ex.src ? ex.src[j] : j;
+      earr[j * 3] = ex.basePos[j * 3] + dxA[si]; earr[j * 3 + 2] = ex.basePos[j * 3 + 2] + dzA[si];
+    }
+    ea.needsUpdate = true;
+  }
 }
 
 function mountOnBone(root, bone, obj, posRoot, quatRoot, scale = 1) {
