@@ -279,6 +279,8 @@ async function createInstance(host, ctx) {
       else if (t?.reason) head.append(el('p', {className: 'ioNote', textContent: t.reason}));
     }
     if (!travelling && v.present && !insideView && ex?.party?.officers.length) head.append(partyCard(ex.party));
+    if (ex?.lodging?.briefing) head.append(briefingCard(ex.lodging.briefing));
+    if ((travelling || v.present && !insideView) && ex?.lodging && (ex.lodging.stay || ex.lodging.options.length)) head.append(lodgingCard(ex.lodging));
     if ((travelling || v.present && !insideView) && ex?.retinue && (ex.retinue.people.length || ex.retinue.away.length || ex.retinue.reports.length)) head.append(retinueCard(ex.retinue, ex, travelling));
     const enc = ex?.encounter;
     if (enc?.road) { // lane #12: stopped on the road mid-journey; the server lists the choices
@@ -444,6 +446,33 @@ async function createInstance(host, ctx) {
       const why = o.why ?? (!o.assigned && party.officers.filter(x => x.assigned).length >= party.max ? 'You have already asked ' + party.max : null);
       if (why) { row.append(el('p', {className: 'ioWhy', textContent: (o.assigned ? 'Asked, but will stay behind for now. ' : '') + why + '.'})); if (!o.assigned) { b.disabled = true; b.dataset.ioLocked = '1'; b.setAttribute('aria-disabled', 'true'); } }
     }
+    return box;
+  }
+  // What happened while the player was away (lodging.js briefing): only recorded events.
+  function briefingCard(b) {
+    const box = el('div', {className: 'ioBriefingAway ioCard', role: 'region', ariaLabel: 'While you were away'}), sign = n => (n > 0 ? '+' : '') + Math.round(n);
+    box.append(el('h4', {textContent: 'While you were away: day ' + b.fromDay + ' to day ' + b.toDay}), el('p', {className: 'ioNote', textContent: 'Gold ' + sign(b.change.gold) + ', food ' + sign(b.change.food) + ', health ' + sign(b.change.health) + '.'}));
+    if (b.lines.length) { const ul = el('ul'); for (const l of b.lines) ul.append(el('li', {textContent: 'Day ' + l.day + ': ' + l.text})); box.append(ul); } else box.append(el('p', {className: 'ioNote', textContent: 'Nothing else of note happened to you or your people.'}));
+    actionButton(box, 'Put this account away', () => api('/lodging', {action: 'read'})); return box;
+  }
+  // Retire for the night (lodging.js). The server lists only beds that are really open here, with their price and rest.
+  let lodgingPick = {nights: 1, free: new Set()};
+  function lodgingCard(L) {
+    const box = el('details', {className: 'ioLodging ioCard'}), send = b => () => api('/lodging', b), P = lodgingPick, night = n => n + (n === 1 ? ' night' : ' nights');
+    box.open = root.dataset.ioLodgingOpen === '1'; box.ontoggle = () => { root.dataset.ioLodgingOpen = box.open ? '1' : ''; }; box.style.scrollMarginTop = '8rem';
+    const head = el('summary', {textContent: L.stay ? 'Resting: ' + L.stay.label : 'Retire for the night'}); head.style.cssText = 'min-height:44px;display:flex;align-items:center;cursor:pointer'; box.append(head);
+    const line = t => box.append(el('p', {className: 'ioNote', textContent: t}));
+    if (L.stay) { line('Slept ' + night(L.stay.slept) + ' of ' + L.stay.nights + '.' + (L.stay.price ? ' ' + L.stay.price + ' gold a night for each sleeper, paid as each night passes.' : '')); line(L.safety); actionButton(box, 'Rise and take up your day', send({action: 'rise'})); return box; }
+    line(L.safety);
+    const l = el('label', {textContent: 'Stay for up to '}), s = el('select'); s.style.minHeight = '44px'; for (let n = 1; n <= L.maxNights; n++) s.append(el('option', {value: String(n), textContent: night(n)})); s.value = String(P.nights); s.onchange = () => { P.nights = Number(s.value); }; l.append(s); box.append(l);
+    if (L.companions.length) { line('Your companions sleep where you do. You may also give them leave to look for a mission here while you rest; they decide for themselves:');
+      for (const c of L.companions) { const w = el('label'), i = el('input', {type: 'checkbox', checked: P.free.has(c.id)}); w.style.cssText = 'display:flex;gap:.5rem;align-items:center;min-height:44px'; i.onchange = () => { i.checked ? P.free.add(c.id) : P.free.delete(c.id); }; w.append(i, c.name); box.append(w); } }
+    for (const o of L.options) { const row = el('div', {className: 'ioTripOffer'}); box.append(row);
+      const b = actionButton(row, 'Retire: ' + o.label, () => api('/lodging', {action: 'retire', lodging: o.key, nights: P.nights, free: L.companions.map(c => c.id).filter(x => P.free.has(x))}));
+      row.append(el('p', {className: 'ioNote', textContent: (o.price ? o.price + ' gold a night each' : o.food ? o.food + ' food a night each' : 'Free') + '. Health +' + o.health + ' a night' + (o.trade ? ', and practice as a ' + o.trade : '') + '.' + (o.note ? ' ' + o.note + '.' : '')}));
+      if (o.why) { b.disabled = true; b.dataset.ioLocked = '1'; b.setAttribute('aria-disabled', 'true'); row.append(el('p', {className: 'ioWhy', textContent: o.why + '.'})); }
+      if (o.mayAsk) actionButton(row, 'Ask for hospitality', send({action: 'ask'})); }
+    if (L.mayInvite) { const g = view.people.filter(p => p.id !== ctx.state?.actor?.id && (p.age ?? 0) >= 18); if (g.length) { const w = el('label', {textContent: 'Offer a guest a bed here for a week: '}), q = el('select'); q.style.cssText = 'min-height:44px;max-width:100%'; for (const p of g) q.append(el('option', {value: p.id, textContent: p.name})); w.append(q); box.append(w); actionButton(box, 'Invite this guest', () => api('/lodging', {action: 'invite', guest: q.value})); } }
     return box;
   }
   // Missions and orders for your people (retinue.js). The server decides who can go, who agrees and what is paid.

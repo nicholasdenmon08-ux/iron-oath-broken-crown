@@ -26,7 +26,7 @@ test('P0: no new endpoint: the only routes used by the exit are the ones the "Le
 });
 
 test('cache keys: the module that imports settlement-client names its new version', () => {
-  assert.match(read('integration-ui.js'), /settlement-client\.js\?v=6[2-9]/);
+  assert.match(read('integration-ui.js'), /settlement-client\.js\?v=(6[2-9]|7\d)/);
 });
 
 import {refitToStage, syncLoopToStage, drawProblem, cameraRig} from '../game-engine.js';

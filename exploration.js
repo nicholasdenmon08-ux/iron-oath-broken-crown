@@ -260,6 +260,7 @@ export function venueAction(w,id,action){
  const a=w.actors[id],e=w.exploration,p=w.geography?.places[e?.locations[id]];
  if(!a?.alive||!p||p.region!==a.regionId)throw Error('Venue unavailable');
  const why=localBlock(w,id);if(why)throw Error(why);
+ if(action==='lodging'&&w.lodging?.stays?.[id])throw Error('You have already retired for the night');
  const rules={meal:['tavern',3,2,'You have eaten twice already today'],lodging:['tavern',5,1,'You already have a room for tonight'],research:['library',2,1,'You have studied here today: more learning needs another day']};
  // A monastery keeps a guest house (meals and beds for an offering) and a scriptorium (study) instead of an inn.
  const abbey=p.type==='religious',ALMS={meal:2,lodging:3,research:2};

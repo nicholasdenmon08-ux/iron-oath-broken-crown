@@ -701,6 +701,24 @@
       },
       "test": "tests/retinue.test.js 10/10; 86 related test files run without node_modules: 633 pass, 5 fail, 1 skip, all 5 on absent maplibre/three/phaser packages (maplibre passes with the package linked; the other 4 also fail on base 4e76c4e); browser playthrough desktop and phone pass",
       "scope": "RETINUE-115: detached, solo, shared and heir-led missions, waiting and rendezvous orders, reunion remittance (provisional 5%)"
+    },
+    {
+      "files": [
+        "lodging.js",
+        "world.js",
+        "server.js",
+        "travel-scene.js",
+        "settlement-client.js",
+        "scripts/lodging-playtest.mjs"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "tests/lodging.test.js 7/7; related regression 839 pass, 6 fail, 1 skip (all 6 need maplibre/three/phaser packages absent here); browser desktop and phone pass",
+      "scope": "SANCTUARY-116: Retire for the Night, hospitality invitations, nightly charges, companion leave, return briefing; Right of Absence unchanged. Prices and recovery provisional"
     }
   ],
   "remaining": [
