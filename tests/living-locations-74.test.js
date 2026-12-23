@@ -165,8 +165,9 @@ test('location-specific trade, recruitment, mission & gated intrigue reuse exist
   assert.equal(JSON.stringify(afterHide).includes('"' + target + '"'), false);
 });
 
-test('Delmont vertical slice integrates data-driven multi-location sites (tavern, stable, abandoned watch-ruin)', () => {
-  assert.equal(SLICE_LOCATIONS.length, 3);
+test('Delmont vertical slice integrates data-driven multi-location sites (tavern, great_hall, smithy, stable, abandoned watch-ruin)', () => {
+  assert.equal(SLICE_LOCATIONS.length, 5);
+  assert.deepEqual(SLICE_LOCATIONS.map(l => l.kind), ['tavern', 'great_hall', 'smithy', 'stable', 'abandoned']);
   // At 22:00: stables closed (06:00–20:00), abandoned watch-ruin open for solo exploration
   const st = createSliceState({hour: 22});
   st.player.x = ANCHORS.stableDoor.x; st.player.z = ANCHORS.stableDoor.z;

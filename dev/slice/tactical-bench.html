@@ -5,17 +5,32 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tactical 3D Formations Benchmark (dev only, PROVISIONAL)</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#120f0c;color:#efe5ce;font:13.5px/1.4 system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#101720;color:#e6ecf2;font:13.5px/1.4 system-ui,-apple-system,sans-serif}
+body[data-grade="neutral"]{background:#120f0c;color:#efe5ce}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block}
-.tbHud{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 12px;background:rgba(20,16,12,.92);border-bottom:1px solid #8a6c3c}
-.tbHud strong{color:#e6c47a;font-family:Georgia,serif}
-.tbControls{position:fixed;left:12px;bottom:14px;z-index:20;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:rgba(22,18,14,.9);border:1px solid #6b5532;border-radius:8px;padding:10px 12px;max-width:calc(100vw - 24px)}
-.tbControls button,.tbControls select{min-height:44px;padding:6px 12px;border-radius:6px;border:1px solid #8a6c3c;background:#241d16;color:#f5ead2;font-weight:600;cursor:pointer}
+.tbVignette{position:fixed;inset:0;z-index:10;pointer-events:none;background:radial-gradient(ellipse at center,rgba(12,18,26,0) 48%,rgba(10,16,24,var(--tb-vig,0.34)) 100%);transition:opacity .25s}
+body[data-grade="neutral"] .tbVignette{opacity:0}
+body[data-grade="reduced"] .tbVignette{--tb-vig:0.12}
+.tbHud{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 12px;background:rgba(13,19,27,.90);border-bottom:1px solid #6e7e8f;backdrop-filter:blur(4px)}
+body[data-grade="neutral"] .tbHud{background:rgba(20,16,12,.92);border-bottom:1px solid #8a6c3c}
+.tbHud strong{color:#cba964;font-family:Georgia,serif;letter-spacing:.03em}
+body[data-grade="neutral"] .tbHud strong{color:#e6c47a}
+.tbBadge{padding:2px 8px;border-radius:4px;background:#82282a;color:#f5ede8;font:600 11px system-ui;letter-spacing:.08em;text-transform:uppercase}
+body[data-grade="neutral"] .tbBadge{background:#6b4f2a}
+.tbControls{position:fixed;left:12px;bottom:14px;z-index:20;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:rgba(13,19,27,.90);border:1px solid #6e7e8f;border-radius:8px;padding:10px 12px;max-width:calc(100vw - 24px);backdrop-filter:blur(4px)}
+body[data-grade="neutral"] .tbControls{background:rgba(22,18,14,.9);border:1px solid #6b5532}
+.tbControls button,.tbControls select{min-height:44px;padding:6px 12px;border-radius:6px;border:1px solid #6e7e8f;background:#1a2430;color:#e6ecf2;font-weight:600;cursor:pointer}
+.tbControls button:hover,.tbControls select:hover{border-color:#cba964}
+.tbControls button.tbAccent{border-color:#cba964;background:#26201a;color:#f0dfba}
+.tbControls button.tbDanger{border-color:#9e3c3c;background:#4a1d1f;color:#f5e8e6}
+body[data-grade="neutral"] .tbControls button,body[data-grade="neutral"] .tbControls select{border:1px solid #8a6c3c;background:#241d16;color:#f5ead2}
 </style>
 </head>
-<body>
+<body data-grade="film">
 <canvas id="view" aria-label="Tactical 3D formations benchmark"></canvas>
+<div class="tbVignette" aria-hidden="true"></div>
 <header class="tbHud">
+  <span class="tbBadge" id="gradeBadge">Steel-Blue Film</span>
   <strong>PROVISIONAL &middot; Tactical 3D Formations Benchmark (Dev Only)</strong>
   <span id="counts">Loading formations&hellip;</span>
   <span id="perf"></span>
@@ -24,8 +39,9 @@
   <label>Tier: <select id="tier"><option value="high">High</option><option value="standard" selected>Standard</option><option value="mobile">Mobile</option></select></label>
   <label>Scale: <select id="scale"><option value="25">25 troops</option><option value="100" selected>100 troops</option><option value="500">500 troops</option><option value="1000">1000 troops</option></select></label>
   <label>Strength: <input id="strength" type="range" min="10" max="100" value="100" step="15"> <span id="pct">100%</span></label>
-  <button type="button" id="advanceBtn">Step Formation Advance</button>
-  <button type="button" id="volleyBtn">Benchmark: Archer Volley + Cavalry Charge (AV)</button>
+  <button type="button" id="advanceBtn" class="tbAccent">Step Formation Advance</button>
+  <button type="button" id="volleyBtn" class="tbDanger">Benchmark: Archer Volley + Cavalry Charge (AV)</button>
+  <button type="button" id="gradeBtn" class="tbAccent" aria-pressed="true">Film Grade: Steel-Blue</button>
   <label>Music <input id="volMusic" type="range" min="0" max="100" value="70"></label>
   <label>SFX <input id="volSfx" type="range" min="0" max="100" value="85"></label>
   <label>Voice <input id="volVoice" type="range" min="0" max="100" value="90"></label>

@@ -104,6 +104,10 @@ const FILES = Object.freeze({
   '/dev/slice/tactical-bench.html': ['dev/slice/tactical-bench.html', 'text/html; charset=utf-8'], '/dev/slice/tactical-bench.js': ['dev/slice/tactical-bench.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/tactical-formations.js': ['dev/slice/tactical-formations.js', 'text/javascript; charset=utf-8'], '/dev/slice/tactical-combat-fx.js': ['dev/slice/tactical-combat-fx.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/tactical-crowd-bench.js': ['dev/slice/tactical-crowd-bench.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/tactical-film-grade.js': ['dev/slice/tactical-film-grade.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/character-appearance.js': ['dev/slice/character-appearance.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/living-scene-adapter.js': ['dev/slice/living-scene-adapter.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/personal-combat-fx.js': ['dev/slice/personal-combat-fx.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/tactical-audio.js': ['dev/slice/tactical-audio.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/tactical-audio-manifest.json': ['dev/slice/tactical-audio-manifest.json', 'application/json; charset=utf-8'],
 });

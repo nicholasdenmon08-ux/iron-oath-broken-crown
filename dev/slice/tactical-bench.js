@@ -5,6 +5,7 @@ import {syncTacticalViewToFormations} from './tactical-formations.js';
 import {buildTurnReplayTimeline} from './tactical-combat-fx.js';
 import {benchmarkCrowdScales} from './tactical-crowd-bench.js';
 import {createAudioMixerState, createBrowserBattleAudio, planBattleAudioEvents} from './tactical-audio.js';
+import {applyFilmGrade, gradePaletteFor, initialGradeMode, isArmorMaterial} from './tactical-film-grade.js';
 
 const $ = id => document.getElementById(id);
 let stepTick = 0;
@@ -38,17 +39,46 @@ async function boot() {
   renderer.setSize(innerWidth, innerHeight);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x88a4be);
+  scene.background = new THREE.Color(0x364758);
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 300);
   camera.position.set(25, 34, 72);
   camera.lookAt(25, 0, 45);
-  scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x4b4234, 0.9));
-  const sun = new THREE.DirectionalLight(0xfff1d6, 1.35);
+  const hemi = new THREE.HemisphereLight(0x7d97b5, 0x1d2530, 0.85);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xd4e1f0, 1.12);
   sun.position.set(40, 60, 40); scene.add(sun);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), new THREE.MeshStandardMaterial({color: 0x4f6140, roughness: 0.95}));
+  const rim = new THREE.DirectionalLight(0x698db5, 0.65);
+  rim.position.set(-45, 28, -30); scene.add(rim);
+  const groundMat = new THREE.MeshStandardMaterial({color: 0x3c463e, roughness: 0.94, metalness: 0.04});
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), groundMat);
   ground.rotation.x = -Math.PI / 2; ground.position.set(40, 0, 45); scene.add(ground);
 
+  // TACTICAL-FILM-GRADE-102: warm fire accents (siege braziers) & low-cost atmospheric mist planes
+  const fireLights = [];
+  const fireGroup = new THREE.Group(); scene.add(fireGroup);
+  const brazierCoords = [[42, 40], [36, 48], [18, 22]];
+  const flameGeo = new THREE.ConeGeometry(0.45, 1.3, 6);
+  const flameMat = new THREE.MeshBasicMaterial({color: 0xff8a30});
+  const bowlGeo = new THREE.CylinderGeometry(0.55, 0.35, 0.6, 8);
+  const bowlMat = new THREE.MeshStandardMaterial({color: 0x2a2f36, metalness: 0.72, roughness: 0.45});
+  for (const [fx, fz] of brazierCoords) {
+    const bowl = new THREE.Mesh(bowlGeo, bowlMat); bowl.position.set(fx, 0.3, fz); fireGroup.add(bowl);
+    const flame = new THREE.Mesh(flameGeo, flameMat); flame.position.set(fx, 1.15, fz); fireGroup.add(flame);
+    const fl = new THREE.PointLight(0xe87a30, 18, 36, 1.6); fl.position.set(fx, 2.2, fz);
+    scene.add(fl); fireLights.push(fl);
+  }
+  const mistGroup = new THREE.Group(); scene.add(mistGroup);
+  const mistGeo = new THREE.PlaneGeometry(70, 18);
+  const mistCoords = [[12, 5, 14], [38, 6, 20], [58, 5, 34], [22, 4, 30], [48, 6, 48], [10, 5, 56], [36, 5, 62], [60, 6, 62], [28, 7, 10]];
+  for (const [mx, my, mz] of mistCoords) {
+    const mat = new THREE.MeshBasicMaterial({color: 0x6f849a, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide});
+    const m = new THREE.Mesh(mistGeo, mat); m.position.set(mx, my, mz); mistGroup.add(m);
+  }
+
+  let gradeMode = initialGradeMode(location.search);
+  const armorMaterials = [];
   const root = new THREE.Group(); scene.add(root);
+  const ringGroup = new THREE.Group(); scene.add(ringGroup);
   // Single instanced draw call for all pooled parabolic arrows (zero per-frame mesh allocation)
   const arrowGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.95, 5);
   arrowGeo.rotateX(Math.PI / 2);
@@ -67,6 +97,19 @@ async function boot() {
     return cache.get(id);
   };
 
+  function refreshGrade() {
+    const tier = $('tier').value;
+    const p = applyFilmGrade(gradeMode, {THREE, scene, renderer, groundMat, hemi, sun, rim, fireLights, mistGroup, armorMaterials}, {reducedIntensity: mixer.reducedIntensity, tier});
+    fireGroup.visible = p.fireIntensity > 0;
+    document.body.dataset.grade = p.mode;
+    if ($('gradeBadge')) $('gradeBadge').textContent = p.label;
+    if ($('gradeBtn')) {
+      $('gradeBtn').textContent = 'Film Grade: ' + (gradeMode === 'neutral' ? 'Neutral' : 'Steel-Blue');
+      $('gradeBtn').setAttribute('aria-pressed', String(gradeMode !== 'neutral'));
+    }
+    return p;
+  }
+
   async function rebuild() {
     const tier = $('tier').value;
     const scaleTotal = Number($('scale')?.value ?? 100);
@@ -78,11 +121,31 @@ async function boot() {
     $('perf').textContent = `Instanced VAT: ${crowdReport.instancedBakedVat.drawCalls} draw calls vs Skinned: ${crowdReport.skinnedPerSoldier.drawCalls} · Est tris: ${crowdReport.instancedBakedVat.estimatedTris.toLocaleString()}`;
 
     root.clear();
+    ringGroup.clear();
+    armorMaterials.length = 0;
+    const pal = gradePaletteFor(gradeMode, mixer.reducedIntensity);
     for (const f of plan.formations) {
+      // Crisp readable tactical base ring (never obscured by environment grade)
+      const isSiege = f.type === 'engineer', isSelected = f.unitId === 'u2';
+      const ringGeo = new THREE.RingGeometry(isSelected ? 4.8 : 4.2, isSelected ? 5.4 : 4.65, 32);
+      const ringCol = isSelected ? pal.selectionOutline : isSiege ? pal.siegeRing : pal.allyRing;
+      const ringMat = new THREE.MeshBasicMaterial({color: ringCol, transparent: true, opacity: isSelected ? 0.92 : 0.68, side: THREE.DoubleSide});
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      const avgX = f.soldiers.reduce((a, s) => a + s.x, 0) / Math.max(1, f.soldiers.length);
+      const avgZ = f.soldiers.reduce((a, s) => a + s.z, 0) / Math.max(1, f.soldiers.length);
+      ring.position.set(avgX, 0.06, avgZ);
+      ringGroup.add(ring);
+
       for (const s of f.soldiers) {
         const g = await getGltf(s.modelId);
         if (g) {
           const m = cloneSkeleton(g.scene);
+          m.traverse(obj => {
+            if (obj.isMesh && obj.material && isArmorMaterial(obj.name, obj.material.name)) {
+              armorMaterials.push(obj.material);
+            }
+          });
           m.position.set(s.x, s.mountModelId ? 1.15 : 0, s.z);
           m.rotation.y = s.yaw;
           root.add(m);
@@ -105,6 +168,7 @@ async function boot() {
         }
       }
     }
+    refreshGrade();
   }
 
   const mixer = createAudioMixerState();
@@ -117,7 +181,13 @@ async function boot() {
   if ($('volSfx')) $('volSfx').oninput = e => { mixer.effectsVolume = Number(e.target.value) / 100; };
   if ($('volVoice')) $('volVoice').oninput = e => { mixer.voiceVolume = Number(e.target.value) / 100; };
   if ($('muteBtn')) $('muteBtn').onclick = () => { mixer.muted = !mixer.muted; audio.syncMute(); $('muteBtn').textContent = 'Mute: ' + (mixer.muted ? 'On' : 'Off'); };
-  if ($('reducedBtn')) $('reducedBtn').onclick = () => { mixer.reducedIntensity = !mixer.reducedIntensity; $('reducedBtn').textContent = 'Reduced Intensity: ' + (mixer.reducedIntensity ? 'On' : 'Off'); };
+  if ($('reducedBtn')) $('reducedBtn').onclick = () => { mixer.reducedIntensity = !mixer.reducedIntensity; $('reducedBtn').textContent = 'Reduced Intensity: ' + (mixer.reducedIntensity ? 'On' : 'Off'); refreshGrade(); };
+  if ($('gradeBtn')) $('gradeBtn').onclick = () => { gradeMode = gradeMode === 'neutral' ? 'film' : 'neutral'; rebuild(); };
+  globalThis.__tbDebug = {
+    setGrade: mode => { gradeMode = mode; return rebuild(); },
+    getGrade: () => gradeMode,
+    getStats: () => ({tier: $('tier').value, grade: gradeMode, reduced: mixer.reducedIntensity, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fireLights: fireLights.length, mistVisible: mistGroup.children.filter(m => m.visible).length, armorMats: armorMaterials.length}),
+  };
 
   $('tier').onchange = rebuild;
   if ($('scale')) $('scale').onchange = rebuild;
@@ -142,6 +212,10 @@ async function boot() {
 
   const loop = () => {
     requestAnimationFrame(loop);
+    if (gradeMode !== 'neutral' && !mixer.reducedIntensity) {
+      const pulse = 1 + Math.sin(performance.now() * 0.009) * 0.12 + Math.cos(performance.now() * 0.023) * 0.05;
+      fireLights.forEach((fl, i) => { fl.intensity = (18 * (i % 2 === 0 ? 1 : 0.85)) * pulse; });
+    }
     if (activeReplay?._pool) {
       const elapsed = performance.now() - replayStartMs;
       const flying = activeReplay._pool.step(elapsed);

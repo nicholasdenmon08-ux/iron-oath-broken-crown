@@ -29,8 +29,8 @@ export const MODELS = Object.freeze({
   cart: 'slice:quaternius-village:cart',
 });
 
-export const SPEEDS = Object.freeze({foot: 4.2, mounted: 8.6, companion: 4.5});
-export const INTERACT_RADIUS = Object.freeze({mount: 3.4, tavernDoor: 3.8, npc: 3.2, exitDoor: 3.0});
+export const SPEEDS = Object.freeze({foot: 4.2, sprint: 7.2, mounted: 8.6, gallop: 12.2, companion: 4.5});
+export const INTERACT_RADIUS = Object.freeze({mount: 3.4, tavernDoor: 3.8, hallDoor: 3.8, smithyDoor: 3.6, npc: 3.2, exitDoor: 3.0});
 export const TAVERN_HOURS = Object.freeze({open: 6, close: 23, label: '06:00\u201323:00'});
 export const isTavernOpenHour = h => Number.isFinite(h) && h >= TAVERN_HOURS.open && h < TAVERN_HOURS.close;
 
@@ -43,9 +43,19 @@ export const ANCHORS = Object.freeze({
   gateLineZ: 10,
   gateHalfWidth: 3.1,
   tavernDoor: {x: 11.5, z: -2.5},
+  greatHallDoor: {x: 0, z: -13.2},
+  smithyDoor: {x: -11.5, z: -3.5},
   stableDoor: {x: -9.5, z: 22},
   watchRuin: {x: 11.5, z: 24},
   courtyardReturn: {x: 8.5, z: -2.5},
+  hallReturn: {x: 0, z: -10.5},
+  hallSpawn: {x: 0, z: 4.8},
+  hallExit: {x: 0, z: 6.0},
+  hallNpcSpots: [
+    {x: -2.2, z: -2.5},
+    {x: 2.2, z: -2.5},
+    {x: 0, z: -3.8},
+  ],
   tavernSpawn: {x: 0, z: 4.5},
   tavernExit: {x: 0, z: 5.8},
   tavernNpcSpots: [
@@ -58,6 +68,8 @@ export const ANCHORS = Object.freeze({
 // Data-driven Delmont vertical slice enterable sites (LIVING-LOCATIONS-74)
 export const SLICE_LOCATIONS = Object.freeze([
   {id: 'delmont-tavern', kind: 'tavern', name: 'Delmont Tavern', anchor: ANCHORS.tavernDoor, radius: INTERACT_RADIUS.tavernDoor, hours: {open: 6, close: 23, label: '06:00\u201323:00'}},
+  {id: 'civic:keep', kind: 'great_hall', name: 'Castle Delmont Great Hall', anchor: ANCHORS.greatHallDoor, radius: INTERACT_RADIUS.hallDoor, hours: {open: 6, close: 22, label: '06:00\u201322:00'}},
+  {id: 'delmont-smithy', kind: 'smithy', name: 'Castle Smithy & Armourer', anchor: ANCHORS.smithyDoor, radius: INTERACT_RADIUS.smithyDoor, hours: {open: 7, close: 19, label: '07:00\u201319:00'}},
   {id: 'civic:stable', kind: 'stable', name: 'Castle Delmont Stables', anchor: ANCHORS.stableDoor, radius: 3.6, hours: {open: 6, close: 20, label: '06:00\u201320:00'}},
   {id: 'delmont-watch-ruin', kind: 'abandoned', name: 'Abandoned Watch-Ruin', anchor: ANCHORS.watchRuin, radius: 3.8, hours: null},
 ]);
@@ -74,6 +86,7 @@ export const EXTERIOR_COLLIDERS = Object.freeze([
 export const BOUNDS = Object.freeze({
   exterior: {minX: -22, maxX: 22, minZ: -15, maxZ: 36},
   tavern: {minX: -6.2, maxX: 6.2, minZ: -5.2, maxZ: 6.2},
+  great_hall: {minX: -7.2, maxX: 7.2, minZ: -6.2, maxZ: 6.6},
 });
 
 export function createSliceState({hour = 12} = {}) {
@@ -126,7 +139,9 @@ export function stepMovement(st, input, dt) {
   const ix = (input?.right ? 1 : 0) - (input?.left ? 1 : 0) + (input?.dx ?? 0);
   const iz = (input?.back ? 1 : 0) - (input?.forward ? 1 : 0) + (input?.dz ?? 0);
   const mag = Math.hypot(ix, iz);
-  const speed = st.horse.mounted ? SPEEDS.mounted : SPEEDS.foot;
+  const speed = st.horse.mounted
+    ? (input?.sprint ? SPEEDS.gallop : SPEEDS.mounted)
+    : (input?.sprint ? SPEEDS.sprint : SPEEDS.foot);
   const b = BOUNDS[st.zone] ?? BOUNDS.exterior;
   const colliders = st.zone === 'exterior' ? EXTERIOR_COLLIDERS : [];
   const radius = st.horse.mounted ? 0.85 : 0.55;
@@ -220,6 +235,40 @@ export function enterTavern(st) {
   return {ok: true, zone: 'tavern'};
 }
 
+export function enterGreatHall(st) {
+  if (st.zone !== 'exterior') return {ok: false, reason: 'Return to the courtyard first.'};
+  if (dist2D(st.player, ANCHORS.greatHallDoor) > INTERACT_RADIUS.hallDoor) {
+    return {ok: false, reason: 'Approach the Great Hall doors across the courtyard first.'};
+  }
+  if (st.horse.mounted) {
+    st.horse.mounted = false;
+    st.horse.x = ANCHORS.greatHallDoor.x - 2.6;
+    st.horse.z = ANCHORS.greatHallDoor.z + 2.4;
+  }
+  st.zone = 'great_hall';
+  st.player.x = ANCHORS.hallSpawn.x;
+  st.player.z = ANCHORS.hallSpawn.z;
+  st.player.yaw = Math.PI;
+  if (st.companion) {
+    st.companion.x = st.player.x + 1.2;
+    st.companion.z = st.player.z + 0.6;
+  }
+  return {ok: true, zone: 'great_hall'};
+}
+
+export function exitGreatHall(st) {
+  if (st.zone !== 'great_hall') return {ok: false, reason: 'Not inside the Great Hall.'};
+  st.zone = 'exterior';
+  st.player.x = ANCHORS.hallReturn.x;
+  st.player.z = ANCHORS.hallReturn.z;
+  st.player.yaw = 0;
+  if (st.companion) {
+    st.companion.x = ANCHORS.hallReturn.x + 1.4;
+    st.companion.z = ANCHORS.hallReturn.z + 0.5;
+  }
+  return {ok: true, zone: 'exterior'};
+}
+
 export function exitTavern(st) {
   if (st.zone !== 'tavern') return {ok: false, reason: 'Not inside the tavern.'};
   st.zone = 'exterior';
@@ -258,12 +307,13 @@ export function nearbyInteraction(st) {
       }
       return {kind: 'enter-tavern', label: 'Enter Delmont Tavern'};
     }
-    // Check other data-driven Delmont vertical slice locations (stables, abandoned watch-ruin)
+    // Check other data-driven Delmont vertical slice locations (great hall, smithy, stables, abandoned watch-ruin)
     for (const loc of SLICE_LOCATIONS) {
       if (loc.kind === 'tavern') continue;
       if (dist2D(st.player, loc.anchor) <= loc.radius) {
         const open = !loc.hours || (Number.isFinite(st.hour) && st.hour >= loc.hours.open && st.hour < loc.hours.close);
         if (!open) return {kind: 'location-closed', location: loc, label: `${loc.name} Closed (Open ${loc.hours.label})`, reason: `${loc.name} is closed (open ${loc.hours.label}).`};
+        if (loc.kind === 'great_hall') return {kind: 'enter-hall', location: loc, label: 'Enter Castle Delmont Great Hall'};
         return {kind: 'inspect-location', location: loc, label: loc.kind === 'abandoned' ? `Explore ${loc.name}` : `Visit ${loc.name}`};
       }
     }
@@ -272,6 +322,12 @@ export function nearbyInteraction(st) {
       return {kind: 'mount-horse', label: 'Mount Horse'};
     }
     return null;
+  }
+  if (st.zone === 'great_hall') {
+    if (dist2D(st.player, ANCHORS.hallExit) <= INTERACT_RADIUS.exitDoor) {
+      return {kind: 'exit-hall', label: 'Return to Courtyard'};
+    }
+    return {kind: 'hall-household', label: 'Speak with Castle Household'};
   }
   // Inside tavern: check NPCs first, then exit door
   let best = null, bestD = Infinity;
