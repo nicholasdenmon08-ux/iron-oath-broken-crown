@@ -5,7 +5,7 @@ import {apprenticeshipConflict,mentorHasRoom,noteApprenticeship} from './apprent
 const eligible=(w,a)=>a?.alive&&a.age>=18&&!w.warLedger?.captives?.[a.id];
 const active=(a,p)=>a.professions?.[p]?.active;
 export function advancement(w){return w.advancement??={guilds:{},apprentices:{},offers:{},jobs:{},wills:{},plans:{},chronicles:{},serial:0,lastDay:-1};}
-function record(w,id,event,detail={}){const s=advancement(w),h=s.chronicles[id]??=[];h.push({day:w.day,event,...detail});if(h.length>200)h.shift();}
+function record(w,id,event,detail={}){const s=advancement(w),h=s.chronicles[id]??=[],last=h.at(-1);if(event==='plan obstacle'&&last?.event===event&&last.reason===detail.reason){last.day=w.day;last.times=(last.times??1)+1;return;}h.push({day:w.day,event,...detail});if(h.length>200)h.shift();}
 export function advancementAction(w,id,b){const s=advancement(w),a=w.actors[id],t=w.actors[b.other],p=b.profession;if(!eligible(w,a))throw Error('available adult required');switch(b.action){
 case 'guild':{if(!active(a,p)||!Object.hasOwn(professions,p)||a.gold<5)throw Error('guild unavailable');const key=a.regionId+':'+p,g=s.guilds[key]??={region:a.regionId,profession:p,members:{},treasury:0};if(g.members[id])throw Error('already member');a.gold-=5;g.treasury+=5;g.members[id]={joined:w.day};break;}
 case 'apprentice':{if(!eligible(w,t)||t.id===id||t.regionId!==a.regionId||!active(a,p)||!active(t,p)||t.professions[p].level<=a.professions[p].level||s.apprentices[id]||apprenticeshipConflict(w,id,p)||!mentorHasRoom(w,t,p))throw Error('mentor unavailable');s.apprentices[id]={mentor:t.id,profession:p,status:'pending'};noteApprenticeship(w,'advancement',id,s.apprentices[id]);break;}

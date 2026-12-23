@@ -1,3 +1,4 @@
+import {retentionTick} from './retention.js';
 import {startTrust} from './trust-store.js';
 import {careerEligible,careerCredit} from './professions.js';
 import {faithEligible} from './faith.js';
@@ -35,7 +36,7 @@ function settle(w,m,result){const a=w.actors[m.assignment.actorId],r=w.regions[m
 export function abandon(w,missionId,actorId){const m=w.missions[missionId];require(m?.status==='active'&&m.assignment.actorId===actorId,'not your active mission');settle(w,m,'abandoned')}
 export function failMission(w,missionId){const m=w.missions[missionId];require(m?.status==='active','not an active mission');settle(w,m,'failure')}
 function roll(seed){return createHash('sha256').update(seed).digest().readUInt32BE(0)/2**32}
-export function advance(w,day,secret){require(integer(day)&&day===w.day+1&&typeof secret==='string'&&secret.length>=16,'invalid tick');w.day=day;for(const a of Object.values(w.actors))a.blessings=a.blessings.filter(b=>b.expires>day);const unrestNoted=new Set();for(const m of Object.values(w.missions)){
+export function advance(w,day,secret){require(integer(day)&&day===w.day+1&&typeof secret==='string'&&secret.length>=16,'invalid tick');w.day=day;retentionTick(w);for(const a of Object.values(w.actors))a.blessings=a.blessings.filter(b=>b.expires>day);const unrestNoted=new Set();for(const m of Object.values(w.missions)){
  if(m.status==='available'&&day>=m.expires){m.status='expired';w.actors[m.issuerId].gold+=m.escrow;m.escrow=0;if(m.targetId&&!m.responses[m.targetId]&&w.actors[m.targetId]){trust(w.actors[m.targetId],m,-penalty[m.obligation]);log(w,m,m.targetId,'ignored');}const r=w.regions[m.regionId];/* an ignored crisis raises unrest once per region per day: it used to add 5 per expired mission, so a day on which many personal offers lapsed together (offers scale with the NPC count) pushed a region from 60 to 97 */if(['military','governance','survival'].includes(m.category)&&!unrestNoted.has(m.regionId)){unrestNoted.add(m.regionId);r.unrest=clamp(r.unrest+5,0,100);}log(w,m,null,'expired');}
  if(m.status==='active'&&day>=m.assignment.due){const a=w.actors[m.assignment.actorId];const help=Math.min(12,4*(m.assignment.party??[]).filter(x=>w.actors[x]?.alive&&!w.warLedger?.captives?.[x]).length);const strength=help+Math.min(40,30*m.assignment.soldiers/Math.max(1,m.cost.soldiers));const score=a.skill+equipmentBonus(a,m.skill??m.developmentSkill??(m.category==='childhood'?'horsemanship':'scholarship'))+strength+roll(`${secret}:${m.id}:${day}`)*40-m.difficulty+contextualScore(m,a,w.regions[m.regionId],secret,day);wear(a);settle(w,m,!a.alive?'failure':score>=25?'success':score>=0?'partial':'failure');}
  }}
