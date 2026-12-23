@@ -35,7 +35,7 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
   };
   let server = await startServer();
   const cport = await freePort(), profile = mkdtempSync(join(tmpdir(), 'iron-audit-chrome-'));
-  const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=' + cport, '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', ...(gpu ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), 'about:blank'], {stdio: 'ignore'});
+  const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=' + cport, '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...(gpu ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), 'about:blank'], {stdio: 'ignore'});
   const reap = () => { try { chrome.kill('SIGKILL'); } catch {} try { server.kill(); } catch {} };
   process.on('exit', reap); for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { reap(); process.exit(130); });
   let target;
@@ -68,8 +68,8 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
   const more = async () => {
     const v = await (await fetch(`http://127.0.0.1:${cport}/json/version`)).json(), b = new WebSocket(v.webSocketDebuggerUrl); await new Promise((r, j) => { b.onopen = r; b.onerror = j; }); others.push(b);
     let n = 0; const ask = (method, params) => new Promise((r, j) => { const id = ++n; b.addEventListener('message', function f(e) { const m = JSON.parse(e.data); if (m.id !== id) return; b.removeEventListener('message', f); m.error ? j(Error(m.error.message)) : r(m.result); }); b.send(JSON.stringify({id, method, params})); });
-    const {browserContextId} = await ask('Target.createBrowserContext', {}), {targetId} = await ask('Target.createTarget', {url: 'about:blank', browserContextId, width, height});
-    const page = await connect(`ws://127.0.0.1:${cport}/devtools/page/${targetId}`); others.push(page.ws); return {...page, base, close: () => ask('Target.closeTarget', {targetId})};
+    const {browserContextId} = await ask('Target.createBrowserContext', {}), {targetId} = await ask('Target.createTarget', {url: 'about:blank', browserContextId, width, height, newWindow: true});
+    const page = await connect(`ws://127.0.0.1:${cport}/devtools/page/${targetId}`); others.push(page.ws); for (const x of [send, page.send]) await x('Emulation.setFocusEmulationEnabled', {enabled: true}); return {...page, base, close: () => ask('Target.closeTarget', {targetId})};
   };
   const advance = async days => (await fetch(base + '/operator/alpha/advance', {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + operator}, body: JSON.stringify({days})})).json();
   // Event listeners registered on an element (addEventListener and on* properties), via DevTools.
