@@ -53,9 +53,11 @@ test('lazy loader: tiers fall back to the diorama or the atlas; three is fetched
   assert.deepEqual(urls, [THREE_MODULE, '/vendor/three/addons/objects/Sky.js']);
 });
 
-test('no page or game module imports three or the loader yet', () => {
+// One exception, released behind a server gate that is off by default: settlement-3d-entry.js (tests/preview-3d-release-gate.test.js
+// holds it there). Nothing else may load three, and nothing may import that entry except the one guarded call.
+test('no page or game module imports three or the loader, except the gated settlement entry', () => {
   const dir = new URL('.', root).pathname;
-  const files = readdirSync(dir).filter(f => /\.(js|html|mjs)$/.test(f) && !['three-loader.js', 'three-vendor.js', 'server.js'].includes(f));
+  const files = readdirSync(dir).filter(f => /\.(js|html|mjs)$/.test(f) && !['three-loader.js', 'three-vendor.js', 'server.js', 'settlement-3d-entry.js'].includes(f));
   for (const f of files) { const s = readFileSync(join(dir, f), 'utf8'); assert.ok(!/three-loader\.js|\/vendor\/three\//.test(s), f + ' must not load three yet'); }
 });
 

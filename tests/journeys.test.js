@@ -152,3 +152,12 @@ test('HTTP journey: gatherings build a partner\'s trust; low-trust proposals are
     assert.ok(s.actionJournal.some(e => e.label === 'Hospitality' && e.effects.includes('Gold -22')));
   } finally { await srv.stop(); }
 });
+
+test('every ID prompt offers only what fits it, by name, and an empty list rather than everything', () => {
+  const s = {actor: {id: 'me'}, region: {id: 'r0'}, destinations: [{id: 'r1', name: 'Redvale'}], family: [], localContacts: [{id: 'n1', name: 'Ann'}, {id: 'n2', name: 'Bo'}], network: {agents: [{id: 'n2', owner: 'me'}], buildings: [{id: 'b1', owner: 'me', kind: 'stable'}]}, companions: {pets: [{id: 'p1', name: 'Ash', alive: true, species: 'dog'}]}, institutions: [{id: 'g1', name: 'Guild'}]};
+  assert.deepEqual(idChoices('Agent ID', s), [{value: 'n1', label: 'Ann'}], 'people here, not my own agents, and no hint of who serves whom');
+  assert.deepEqual(idChoices('Neighboring destination ID', s), [{value: 'r1', label: 'Redvale'}]);
+  assert.deepEqual(idChoices('Building ID', s), [{value: 'b1', label: 'stable'}]); assert.deepEqual(idChoices('Partner animal ID', s), [{value: 'p1', label: 'Ash'}]); assert.deepEqual(idChoices('Your unicorn ID', s), []);
+  assert.deepEqual(idChoices('Adjudicated conspiracy ID', s), []);
+  for (const label of ['Agent ID', 'Character ID', 'Property ID', 'Business ID', 'Institution ID', 'Region ID', 'Heir ID']) assert.ok(Array.isArray(idChoices(label, s)), label);
+});

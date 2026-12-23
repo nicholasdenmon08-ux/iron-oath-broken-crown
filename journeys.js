@@ -175,13 +175,18 @@ export function idChoices(message, s) {
   const m = String(message);
   if (!/\bIDs?\b/.test(m)) return null;
   const contacts = [...(s.family ?? []), ...(s.localContacts ?? [])].filter((x, i, a) => x?.id && a.findIndex(y => y.id === x.id) === i);
-  if (/Property|Building/i.test(m)) return (s.properties ?? []).filter(p => p.owner === s.actor.id).map(p => ({value: p.id, label: words(p.kind ?? 'property') + (p.place ? ' at ' + p.place : '')}));
+  // Every ID prompt gets its own eligible list; an empty one says so. Nothing here may reveal who is secretly an agent.
+  const people = contacts.slice(0, 40).map(c => ({value: c.id, label: c.name})), person = id => contacts.find(c => c.id === id)?.name ?? 'someone';
+  if (/conspiracy/i.test(m)) return (s.succession?.plots ?? []).filter(p => p.exposedBy === s.actor.id && p.status !== 'exposed').map(p => ({value: p.id, label: 'Conspiracy of ' + person(p.leader) + ' (' + words(p.status) + ')'}));
+  if (/Agent/i.test(m)) { const mine = new Set((s.network?.agents ?? []).map(a => a.id)); return people.filter(p => !mine.has(p.value)); }
+  if (/unicorn|animal/i.test(m)) return (s.companions?.pets ?? []).filter(p => p.alive && (!/unicorn/i.test(m) || p.species === 'unicorn')).map(p => ({value: p.id, label: p.name}));
+  if (/Building/i.test(m)) return (s.network?.buildings ?? []).filter(b => b.owner === s.actor.id).map(b => ({value: b.id, label: words(b.kind)}));
+  if (/destination/i.test(m)) return (s.destinations ?? []).filter(r => r.id !== s.region?.id).map(r => ({value: r.id, label: r.name}));
+  if (/Property/i.test(m)) return (s.properties ?? []).filter(p => p.owner === s.actor.id).map(p => ({value: p.id, label: words(p.kind ?? 'property') + (p.place ? ' at ' + p.place : '')}));
   if (/Business/i.test(m)) return (s.enterprises?.records ?? s.enterprises ?? []).filter?.(e => e?.id).map(e => ({value: e.id, label: e.name ?? words(e.kind ?? 'business')})) ?? [];
   if (/Institution/i.test(m)) return (s.institutions ?? []).map(i => ({value: i.id, label: i.name}));
   if (/Region/i.test(m)) return [s.region, ...(s.destinations ?? [])].filter(Boolean).map(r => ({value: r.id, label: r.name}));
-  if (/unicorn/i.test(m)) return (s.companions?.pets ?? []).filter(p => p.alive).map(p => ({value: p.id, label: p.name}));
-  if (/conspiracy|Agent/i.test(m)) return null;
-  return contacts.slice(0, 40).map(c => ({value: c.id, label: c.name}));
+  return people;
 }
 
 export function installIdPrompt(getState, nativePrompt = globalThis.prompt?.bind(globalThis)) {
@@ -269,6 +274,7 @@ export function explainRefusal(route, body, message, s) {
   const m = String(message ?? ''), a = s?.actor ?? {}, gold = a.gold ?? 0;
   const need = list => list.filter(Boolean).join(' ');
   switch (m) {
+    case 'invalid double offer': return 'A double offer works only on someone here who already serves another as an agent, is not already turned and has no offer waiting. It costs 15 gold' + (gold < 15 ? ' (you have ' + gold + ')' : '') + '.';
     case 'property unavailable': return need(['You can buy property only at a village, holding or site in the region you are in, if nobody else owns it.',
       PRICE[body?.kind] && gold < PRICE[body.kind] ? 'A ' + body.kind + ' costs ' + PRICE[body.kind] + ' gold; you have ' + gold + '.' : '',
       'Use \u201cBuy a home here\u201d on a nearby settlement in the atlas, or the property list on the Campaigns page.']);
