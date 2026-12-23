@@ -732,6 +732,7 @@ export function buildTerritoryOutline(borders, {realmIndex = null, regionId = nu
   if (!borders?.features?.length || (realmIndex == null && !regionId)) return {type: 'FeatureCollection', features: []};
   const features = borders.features.filter(f => {
     const p = f.properties ?? {};
+    if (p.kind === 'province') return false;
     if (regionId && Array.isArray(p.regions) && p.regions.includes(regionId)) return true;
     if (realmIndex != null && p.kind === 'realm' && Array.isArray(p.realms) && p.realms.includes(realmIndex)) return true;
     return false;
@@ -887,8 +888,8 @@ const ATLAS_CSS = `
 .ioPolStates{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:6px;padding-top:5px;border-top:1px solid #3a3022;font-size:10.5px;color:#d6c49d}
 .ioPolSel{margin-top:5px;padding-top:5px;border-top:1px solid #3a3022;font-size:11px;color:#ffe7a6}
 @media (max-width:600px){
-  .ioViewModes{left:50%!important;right:auto!important;top:12px!important;transform:translateX(-50%)}
-  .ioViewModes button{min-height:40px!important;padding:6px 11px!important;font-size:12px!important}
+  .ioViewModes{left:auto!important;right:10px!important;top:54px!important;transform:none}
+  .ioViewModes button{min-height:38px!important;padding:4px 10px!important;font-size:11.5px!important}
   .ioPolKey{left:62px;right:62px;bottom:14px;max-width:none;padding:6px 8px;font-size:10.5px}
   .ioPolSwatches{grid-template-columns:1fr 1fr 1fr;gap:2px 6px}
   .ioPolBox{width:11px;height:11px}
@@ -1207,7 +1208,8 @@ export async function mountAtlas(ctx) {
     const modeLabel = viewMode === 'house' ? 'House &amp; Lordship View' : 'Political Sovereignty';
     const swatches = rows.slice(0, 6).map(r => `<div class="ioPolSwatch" title="${esc(r.name)} (${esc(r.pattern)}) — ${esc(r.ownerLabel)}"><span class="ioPolBox pat-${esc(r.pattern)}" style="background-color:${esc(r.color)}"></span><span>${esc(r.name)}</span></div>`).join('');
     const sel = selectedTerritory?.label ? `<div class="ioPolSel">Selected: <strong>${esc(selectedTerritory.label)}</strong>${selectedTerritory.ruler ? ' · ' + esc(selectedTerritory.ruler) : ''}${selectedTerritory.status && selectedTerritory.status !== 'lawful' ? ' · ' + esc(selectedTerritory.status) : ''}</div>` : '';
-    box.innerHTML = `<div class="ioPolKeyTitle"><span>${modeLabel}</span><span>${rows.length} realms</span></div>` +
+    const realmCount = political?.realms?.length ?? rows.length;
+    box.innerHTML = `<div class="ioPolKeyTitle"><span>${modeLabel}</span><span>${realmCount} realms</span></div>` +
       `<div class="ioPolSwatches">${swatches}</div>` +
       `<div class="ioPolStates"><span class="ioPolSwatch"><span class="ioPolBox" style="background:#5b6770"></span>Lawful</span><span class="ioPolSwatch"><span class="ioPolBox pat-contested"></span>Contested</span><span class="ioPolSwatch"><span class="ioPolBox pat-occupied"></span>Occupied</span></div>` + sel;
   }
@@ -1251,7 +1253,7 @@ export async function mountAtlas(ctx) {
     political = p;
     map.getSource('borders')?.setData(p.borders);
     const contestedRegions = new Set([...(p.contested ?? []).map(c => c.region), ...(p.occupied ?? []).map(o => o.region)]);
-    const contestedLines = {type: 'FeatureCollection', features: (p.borders?.features ?? []).filter(f => (f.properties?.regions ?? []).some(r => contestedRegions.has(r)))};
+    const contestedLines = {type: 'FeatureCollection', features: (p.borders?.features ?? []).filter(f => f.properties?.kind !== 'province' && (f.properties?.regions ?? []).some(r => contestedRegions.has(r)))};
     putSrc('io-contested-borders', contestedLines);
     const url = tintImage(p, viewMode === 'terrain' ? 'political' : viewMode, live?.houses ?? []);
     if (map.getSource('realmTint')) map.getSource('realmTint').updateImage({url, coordinates: ATLAS_EXTENT});

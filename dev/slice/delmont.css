@@ -28,8 +28,12 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 .dlStatus{position:fixed;left:50%;transform:translateX(-50%);bottom:76px;z-index:22;max-width:min(480px,calc(100vw - 24px));padding:8px 14px;border-radius:8px;background:rgba(13,19,27,.96);border:1px solid #cba964;color:#f3e7cc;font-size:13px;text-align:center}
 .dlStatus[hidden]{display:none!important}
 @media (max-width:899px){
-  .dlObjectives{top:auto;bottom:142px;left:10px;width:210px;padding:8px 10px}
-  .dlObjectives ul{font-size:11.5px}
-  .dlActions{gap:4px}
-  .dlBtn{padding:6px 9px;font-size:12px}
+  .dlObjectives{top:auto;bottom:auto;top:116px;left:8px;right:8px;width:auto;max-width:none;max-height:74px;overflow-y:auto;padding:6px 10px}
+  .dlObjectives h2{font-size:11px;margin-bottom:3px}
+  .dlObjectives ul{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:10.5px}
+  .dlBar{left:8px;right:8px;bottom:8px;gap:6px;align-items:flex-end}
+  .dlPad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px)}
+  .dlPad button{min-height:44px;min-width:44px}
+  .dlActions{gap:4px;max-width:58%}
+  .dlBtn{min-height:40px;padding:6px 8px;font-size:11.5px}
 }
