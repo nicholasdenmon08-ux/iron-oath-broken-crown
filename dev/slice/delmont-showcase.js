@@ -57,7 +57,21 @@ function roadSurfaceAt(x, z) {
 function terrainHeight(x, z) {
   // Lower terrain slightly under Castle Delmont footprint (z <= 0.6) so pilot10 courtyard cobbles & keep floors sit cleanly!
   if (z <= 0.6 && z >= -55 && Math.abs(x) <= 53) return -0.24;
-  if (z > 30.2 && z < 41.8) return -1.55;
+  const rb = riverBounds(x);
+  if (z > rb[0] - 3.2 && z < rb[1] + 3.2) {
+    // ROUND 154: irregular banks: a meandering channel (straight under the bridge) with a graded slope instead of a vertical trench wall
+    const inside = Math.min(z - rb[0], rb[1] - z), sl = Math.min(1, Math.max(0, (inside + 0.7) / 2.8)), s = sl * sl * (3 - 2 * sl);
+    return landHeight(x, z) * (1 - s) + -1.55 * s;
+  }
+  return landHeight(x, z);
+}
+function riverBounds(x) {
+  const calm = Math.min(1, Math.max(0, (Math.abs(x) - 5.0) / 9.0));
+  const a = calm * (2.1 * Math.sin(x * 0.11 + 0.7) + 1.2 * Math.sin(x * 0.27 + 2.1) + 0.6 * Math.sin(x * 0.63));
+  const b = calm * (1.8 * Math.sin(x * 0.09 + 2.4) + 1.1 * Math.sin(x * 0.31 + 0.3) + 0.5 * Math.sin(x * 0.71 + 1.0));
+  return [30.2 + a, 41.8 + b];
+}
+function landHeight(x, z) {
   const roadFade = Math.min(1, Math.max(0, Math.abs(x) - 4.8) / 9.0);
   const castleFlat = z < 9.5 ? Math.max(0, Math.min(1, (Math.abs(x) - 22) / 14)) : 1.0;
   const riverFade = Math.min(1, Math.max(0, Math.abs(z - 36) - 6.0) / 5.5);
@@ -544,6 +558,8 @@ async function boot() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = MOODS[0].exp;
 
+  renderer.localClippingEnabled = true;
+  const RIVER_CLIP = [new THREE.Plane(new THREE.Vector3(1, 0, 0), -119.5), new THREE.Plane(new THREE.Vector3(-1, 0, 0), -119.5), new THREE.Plane(new THREE.Vector3(0, 0, -1), 26.05), new THREE.Plane(new THREE.Vector3(0, 0, 1), -45.95)];
   const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
   const gpuRenderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
 
@@ -688,10 +704,25 @@ async function boot() {
     geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, meadowMat); m.position.set(0, 0, centerZ); m.receiveShadow = true; extGroup.add(m);
   };
-  makeBank(-14.8, 90);
-  makeBank(86.8, 90);
-  const riverBed = new THREE.Mesh(new THREE.PlaneGeometry(240, 16), new THREE.MeshStandardMaterial({color: 0x131d25, roughness: 0.96}));
-  riverBed.rotation.x = -Math.PI / 2; riverBed.position.set(0, -1.58, 36); extGroup.add(riverBed);
+  makeBank(-16.9, 86);   // z -59.9 .. 26.1
+  makeBank(89.0, 86);    // z 46.0 .. 132
+  // ROUND 154: high-resolution river strip (z 26..46): sculpted channel + banks, bed and bank share one mesh; wet mud / gravel tinted per vertex
+  const RIVER_WL = -0.32;
+  const riverStrip = (() => {
+    const W = 240, D = 20, sx = 240, sz = 80, geo = new THREE.PlaneGeometry(W, D, sx, sz);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color(), grass = new THREE.Color(0xffffff), mud = new THREE.Color(0x6a5a44), gravel = new THREE.Color(0x77736a), bed = new THREE.Color(0x4d5047);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i) + 36, h = terrainHeight(x, z); pos.setY(i, h);
+      const wet = Math.min(1, Math.max(0, (RIVER_WL + 0.55 - h) / 0.75)), shore = Math.min(1, Math.max(0, 1 - Math.abs(h - RIVER_WL) / 0.5));
+      const noise = 0.5 + 0.5 * Math.sin(x * 1.7 + z * 2.3) * Math.sin(x * 0.6 - z * 1.1);
+      c.copy(grass).lerp(mud, shore * 0.85).lerp(wet > 0.6 ? bed : gravel, wet * (0.55 + 0.35 * noise));
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+    const mat = meadowMat.clone(); mat.vertexColors = true; mat.color.setHex(0x8a9a72);
+    const m = new THREE.Mesh(geo, mat); m.position.set(0, 0, 36); m.receiveShadow = true; extGroup.add(m); return m;
+  })();
 
   for (const [z, len] of [[15.5, 29], [64.5, 44]]) {
     const hwy = new THREE.Mesh(new THREE.PlaneGeometry(7.2, len), highwayMat);
@@ -729,17 +760,57 @@ async function boot() {
     lane.receiveShadow = true; extGroup.add(lane);
   })();
 
-  // Animated GLSL river & drifting mist
-  const waterUniforms = {uTime: {value: 0}, uDeep: {value: new THREE.Color(0x0f2236)}, uSky: {value: new THREE.Color(MOODS[0].horizon)}};
-  const river = new THREE.Mesh(
-    new THREE.PlaneGeometry(220, 12.6, 48, 8),
-    new THREE.ShaderMaterial({
-      uniforms: waterUniforms, transparent: true,
-      vertexShader: 'uniform float uTime; varying vec2 vUv; void main(){ vUv=uv; vec3 p=position; p.z += sin(p.x*0.35+uTime*1.8)*0.07 + cos(p.y*0.6+uTime*1.2)*0.04; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0); }',
-      fragmentShader: 'uniform float uTime; uniform vec3 uDeep, uSky; varying vec2 vUv; void main(){ float r = 0.5+0.5*sin(vUv.x*46.0+uTime*2.4+sin(vUv.y*12.0)*2.0); vec3 col = mix(uDeep, uSky*0.9, 0.25 + 0.36*pow(r,3.0)); gl_FragColor = vec4(col, 0.90); }',
-    }),
-  );
-  river.rotation.x = -Math.PI / 2; river.position.set(0, -0.32, 36); extGroup.add(river);
+  // Animated GLSL river: depth-coloured (shallows tint toward the banks, deep water steel-blue), flowing along +x, ripple normals, Fresnel sky
+  // reflection, shoreline foam, and stretched lantern reflections from the bridge lamps (uLamp). Edges follow the sculpted terrain via aDepth.
+  const waterUniforms = {uTime: {value: 0}, uDeep: {value: new THREE.Color(0x0f2236)}, uSky: {value: new THREE.Color(MOODS[0].horizon)}, uNight: {value: 1}, uSunDir: {value: new THREE.Vector3(-0.5, 0.7, -0.5).normalize()}, uSunCol: {value: new THREE.Color(0x99bde6)},
+    uLamp: {value: [new THREE.Vector3(-3.75, 1.4, 29), new THREE.Vector3(3.75, 1.4, 29), new THREE.Vector3(-3.75, 1.4, 43), new THREE.Vector3(3.75, 1.4, 43)]}, uLampI: {value: 1}};
+  const river = (() => {
+    const geo = new THREE.PlaneGeometry(220, 20, 220, 40); geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, dep = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i) + 36; dep[i] = RIVER_WL - terrainHeight(x, z); pos.setY(i, 0); }
+    geo.setAttribute('aDepth', new THREE.BufferAttribute(dep, 1));
+    const mat = new THREE.ShaderMaterial({
+      uniforms: waterUniforms, transparent: true, depthWrite: false,
+      vertexShader: 'uniform float uTime; attribute float aDepth; varying float vDepth; varying vec3 vW; void main(){ vDepth=aDepth; vec3 p=position; p.y += (sin(p.x*0.35+uTime*1.6)*0.025 + cos(p.z*0.6+uTime*1.1)*0.015) * smoothstep(0.1,0.6,aDepth); vec4 w=modelMatrix*vec4(p,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+      fragmentShader: 'uniform float uTime, uNight, uLampI; uniform vec3 uDeep, uSky, uSunDir, uSunCol; uniform vec3 uLamp[4]; varying float vDepth; varying vec3 vW;' +
+        'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}' +
+        'float rip(vec2 p){ return n(p*1.7+vec2(uTime*1.1,0.))*0.55 + n(p*4.1-vec2(uTime*1.9,uTime*0.4))*0.3 + n(p*9.0+vec2(uTime*2.6,-uTime*0.7))*0.15; }' +
+        'void main(){ float d=clamp(vDepth,0.,1.6); float a=smoothstep(0.0,0.10,vDepth); if(a<=0.001) discard;' +
+        ' vec2 q=vW.xz; float e=0.05; float r0=rip(q), rx=rip(q+vec2(e,0.))-r0, rz=rip(q+vec2(0.,e))-r0; vec3 N=normalize(vec3(-rx*11.,1.,-rz*11.));' +
+        ' vec3 V=normalize(cameraPosition-vW); float fr=pow(1.-max(dot(N,V),0.),3.); ' +
+        ' vec3 shallow=mix(vec3(.17,.17,.10),vec3(.05,.17,.20),smoothstep(0.,.45,d)); vec3 col=mix(shallow,uDeep*.8,smoothstep(.25,1.25,d));' +
+        ' col=mix(col,uSky*.9,fr*.55+.06*r0); { vec3 Rs=reflect(-V,N); col+=uSunCol*pow(max(dot(Rs,uSunDir),0.),140.)*1.1 + uSunCol*pow(max(dot(Rs,uSunDir),0.),14.)*.07; }' +
+        ' float foam=(1.-smoothstep(0.,.22,vDepth))*(0.45+0.55*n(q*7.+vec2(uTime*.8,0.))); col+=vec3(.55,.6,.62)*foam*.55;' +
+        ' float pf=0.; for(int i=0;i<4;i++){ vec2 c=vec2((i<2?-4.25:4.25),(mod(float(i),2.)<1.?31.2:40.8)); vec2 dd=(vW.xz-c)*vec2(1.,1.5); pf+=smoothstep(1.2,0.,length(dd))*.7 + smoothstep(3.,0.,dd.x)*step(0.,dd.x)*smoothstep(.9,0.,abs(dd.y))*(.4+.4*n(vW.xz*5.-vec2(uTime*2.,0.))); }' +
+        ' col+=vec3(.7,.74,.76)*clamp(pf,0.,1.)*.5;' +
+        ' vec3 R=reflect(-V,N); float sp=0.; for(int i=0;i<4;i++){ vec3 L=normalize(uLamp[i]-vW); float s1=max(dot(R,L),0.); sp+=pow(s1,70.)*.9+pow(s1,10.)*.12; }' +
+        ' col+=vec3(1.,.62,.28)*sp*uLampI*uNight;' +
+        ' gl_FragColor=vec4(col,a*mix(.82,.95,smoothstep(.2,1.,d))); }',
+    });
+    const m = new THREE.Mesh(geo, mat); m.position.set(0, RIVER_WL, 36); m.renderOrder = 2; extGroup.add(m); return m;
+  })();
+  // reeds and bank rocks: instanced along the actual shoreline (where terrain crosses the water level)
+  (() => {
+    const reedGeo = new THREE.ConeGeometry(0.022, 1.0, 3); reedGeo.translate(0, 0.5, 0);
+    const reedMat = new THREE.MeshStandardMaterial({color: 0x6d7a45, roughness: 0.9, side: THREE.DoubleSide});
+    const N = 1100, reeds = new THREE.InstancedMesh(reedGeo, reedMat, N), d = new THREE.Object3D(), col = new THREE.Color();
+    let n = 0; const rockPts = [];
+    for (let i = 0; i < 4000 && n < N; i++) {
+      const x = -105 + ((i * 0.6180339) % 1) * 210, zr = 24.5 + ((i * 0.7548776 + 0.21) % 1) * 23;
+      const hgt = terrainHeight(x, zr); if (Math.abs(x) < 4.2 && zr > 28 && zr < 44) continue;
+      if (hgt > RIVER_WL - 0.12 && hgt < RIVER_WL + 0.38) {
+        const base = hgt;
+        for (let k = 0; k < 3 && n < N; k++, n++) {
+          d.position.set(x + (k - 1) * 0.07, base - 0.05, zr + ((k * 37) % 5) * 0.03); d.rotation.set((((i + k) % 7) - 3) * 0.04, (i * 1.3 + k) % 6.28, (((i * 3 + k) % 7) - 3) * 0.05);
+          d.scale.set(1, 0.45 + ((i * 29 + k * 11) % 10) * 0.05, 1); d.updateMatrix(); reeds.setMatrixAt(n, d.matrix);
+          col.setHSL(0.20 + ((i + k) % 5) * 0.012, 0.35, 0.28 + ((i * 7 + k) % 6) * 0.02); reeds.setColorAt(n, col);
+        }
+        if (i % 9 === 0) rockPts.push({x, y: base - 0.03, z: zr});
+      }
+    }
+    reeds.count = n; reeds.instanceMatrix.needsUpdate = true; if (reeds.instanceColor) reeds.instanceColor.needsUpdate = true; extGroup.add(reeds);
+    globalThis.__riverRockPts = rockPts;
+  })();
 
   const mistCv = document.createElement('canvas'); mistCv.width = 256; mistCv.height = 128;
   const mctx = mistCv.getContext('2d'), mg = mctx.createRadialGradient(128, 64, 10, 128, 64, 124);
@@ -755,6 +826,7 @@ async function boot() {
   // --- GENERIC GLTF INSTANCER (Phase 8 draw-call batching for vegetation, lanterns, chairs, tables, settings!) ---
   const instanceGltfTo = (parent, gltf, placements, {targetHeight = null, scaleMul = 1, castShadow = false, useTerrain = false} = {}) => {
     if (!gltf || !placements.length) return;
+    if (useTerrain) { placements = placements.filter(p => terrainHeight(p.x, p.z) > -0.25); if (!placements.length) return; }   // ROUND 154: nothing planted in the river bed
     const src = gltf.scene; src.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(src);
     const sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
@@ -774,6 +846,9 @@ async function boot() {
       inst.instanceMatrix.needsUpdate = true; parent.add(inst);
     });
   };
+
+  // river-edge boulders (positions come from the shoreline scan in the river block)
+  if (boulderFar) instanceGltfTo(extGroup, boulderFar, (globalThis.__riverRockPts ?? []).map((p, i) => ({x: p.x, y: p.y, z: p.z, ry: i * 1.7, s: 0.55 + (i % 5) * 0.18})), {targetHeight: 0.6, castShadow: false});
 
   const flickerLights = [];
   let smithyFx = null;
@@ -852,6 +927,7 @@ async function boot() {
       // Hide pilot10's flat exterior grass/approach apron south of the gatehouse so our sculpted terrain, river & cobblestone highway show cleanly!
       const mb = new THREE.Box3().setFromObject(o);
       if (mb.max.z > 4.5 && mb.max.y < 0.35) { o.visible = false; return; }
+      if (o.name === 'ground_outer' || o.name === 'approach_road') { o.material = o.material.clone(); o.material.clippingPlanes = RIVER_CLIP; o.material.clipIntersection = true; }   // ROUND 154: pilot10's ground sheet covered the river trench; cut the river corridor out of it
       o.castShadow = true; o.receiveShadow = true;
       const mn = o.material?.name ?? '';
       if (mn === 'stone') o.material = weatheredStoneMat;
@@ -1197,6 +1273,7 @@ async function boot() {
       // Hide pilot10's flat exterior grass/approach apron south of the gatehouse so our sculpted terrain, river & cobblestone highway show cleanly!
       const mb = new THREE.Box3().setFromObject(o);
       if (mb.max.z > 4.5 && mb.max.y < 0.35) { o.visible = false; return; }
+      if (o.name === 'ground_outer' || o.name === 'approach_road') { o.material = o.material.clone(); o.material.clippingPlanes = RIVER_CLIP; o.material.clipIntersection = true; }   // ROUND 154: pilot10's ground sheet covered the river trench; cut the river corridor out of it
       o.castShadow = true; o.receiveShadow = true;
       if (/StoneWall|StoneTrim/i.test(o.name)) o.material = hallStoneMat;
       if (/SlateFloor/i.test(o.name) && o.material) { const fm = o.material.clone(); fm.roughness = 0.86; fm.metalness = 0.02; o.material = fm; }
@@ -1474,7 +1551,7 @@ async function boot() {
   // --- LIGHTING MOOD ---
   const applyMood = idx => {
     const m = MOODS[idx % MOODS.length]; moodIdx = idx % MOODS.length;
-    skyUniforms.uZenith.value.setHex(m.zenith); skyUniforms.uHorizon.value.setHex(m.horizon); waterUniforms.uSky.value.setHex(m.horizon);
+    skyUniforms.uZenith.value.setHex(m.zenith); skyUniforms.uHorizon.value.setHex(m.horizon); waterUniforms.uSky.value.setHex(m.horizon); waterUniforms.uNight.value = Math.min(1, m.fireMult / 1.2); waterUniforms.uSunDir.value.set(...m.sunPos).normalize(); waterUniforms.uSunCol.value.setHex(m.sun);
     scene.background.setHex(m.fog); scene.fog.color.setHex(m.fog); scene.fog.density = m.fogDensity;
     hemi.color.setHex(m.hemiSky); hemi.groundColor.setHex(m.hemiGround); hemi.intensity = m.hemiInt;
     sun.color.setHex(m.sun); sun.intensity = m.sunInt; sun.position.set(...m.sunPos);
@@ -1670,7 +1747,7 @@ async function boot() {
     setPreset, setMood: i => applyMood(i), setMounted: v => { mounted = !!v; mountBlend = 1; mountAnim = null; syncMount(); }, openInteraction,
     toggleMount, press: (k, on) => { keys[k] = !!on; if (on) activeCam = 'free'; },
     setManual: v => { manualStep = !!v; }, setCamRig: f => { camRig = f; }, stepSim: (dt = 1 / 30) => { simT += dt; tick(dt, simT); },
-    bridgeDeck: () => bridgeDeck, gaitState: () => ({mode: horseGait.mode, amp: +horseGait.amp.toFixed(2), phase: +horseGait.phase.toFixed(2), mounted, mountBlend: +mountBlend.toFixed(2), anim: !!mountAnim, yaw: +horse.yaw.toFixed(2), x: +horse.x.toFixed(2), z: +horse.z.toFixed(2)}),
+    scene, terrainHeight, riverBounds, riverMesh: () => river, bridgeDeck: () => bridgeDeck, gaitState: () => ({mode: horseGait.mode, amp: +horseGait.amp.toFixed(2), phase: +horseGait.phase.toFixed(2), mounted, mountBlend: +mountBlend.toFixed(2), anim: !!mountAnim, yaw: +horse.yaw.toFixed(2), x: +horse.x.toFixed(2), z: +horse.z.toFixed(2)}),
     getStats: () => ({
       activeCam, activeZone, mounted, mood: MOODS[moodIdx].id, signedIn: authState.signedIn,
       roadSurface: roadSurfaceAt(player.x, player.z),
