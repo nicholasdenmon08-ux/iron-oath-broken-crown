@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "provisional": true,
+  "status": "awaiting-merlin-acquisition",
+  "policy": {
+    "allowedLicences": ["CC0-1.0", "CC-BY-4.0", "MIT"],
+    "paidGenerationForbidden": true,
+    "masterFormat": "wav-48khz-16bit-normalized",
+    "browserFormats": ["ogg-opus", "m4a-aac"],
+    "minVariationsPerImpact": 3,
+    "committedBinaries": false
+  },
+  "categories": [
+    {"id": "bow_draw_release", "bus": "sfx", "loop": false, "minVariations": 3, "layerMode": "volley-layer", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "arrow_volley_flight", "bus": "sfx", "loop": false, "minVariations": 3, "layerMode": "volley-layer", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "arrow_shield_impact", "bus": "sfx", "loop": false, "minVariations": 4, "layerMode": "volley-layer", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "shield_collision", "bus": "sfx", "loop": false, "minVariations": 3, "layerMode": "formation-bed", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "sword_clash", "bus": "sfx", "loop": false, "minVariations": 4, "layerMode": "formation-bed", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "pike_lance_impact", "bus": "sfx", "loop": false, "minVariations": 3, "layerMode": "formation-bed", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "marching_boots_bed", "bus": "sfx", "loop": true, "minVariations": 2, "layerMode": "crowd-bed", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "armor_movement_bed", "bus": "sfx", "loop": true, "minVariations": 2, "layerMode": "crowd-bed", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "horse_hoofbeats_bed", "bus": "sfx", "loop": true, "minVariations": 2, "layerMode": "crowd-bed", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "cavalry_charge_thunder", "bus": "sfx", "loop": false, "minVariations": 3, "layerMode": "formation-bed", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "siege_machinery", "bus": "sfx", "loop": false, "minVariations": 3, "layerMode": "formation-bed", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "banners_wind_ambience", "bus": "ambience", "loop": true, "minVariations": 2, "layerMode": "ambient-bed", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "rally_voice_call", "bus": "voice", "loop": false, "minVariations": 3, "layerMode": "commander-cue", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "rout_voice_cry", "bus": "voice", "loop": false, "minVariations": 3, "layerMode": "crowd-bed", "status": "pending-merlin", "source": null, "licence": null, "sha256": null},
+    {"id": "ability_heroic_cue", "bus": "voice", "loop": false, "minVariations": 2, "layerMode": "commander-cue", "status": "pending-merlin", "source": null, "licence": null, "sha256": null}
+  ]
+}

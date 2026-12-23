@@ -97,6 +97,15 @@ const FILES = Object.freeze({
   // pilot #10 (Castle Delmont map-to-ground): the castle page, behind the same switch
   '/dev/slice/castle.html': ['dev/slice/castle.html', 'text/html; charset=utf-8'], '/dev/slice/castle.js': ['dev/slice/castle.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/castle-core.js': ['dev/slice/castle-core.js', 'text/javascript; charset=utf-8'],
+  // DELMONT-PLAYABLE-70: isolated playable Delmont vertical slice prototype (dev only, PROVISIONAL)
+  '/dev/slice/delmont.html': ['dev/slice/delmont.html', 'text/html; charset=utf-8'], '/dev/slice/delmont.js': ['dev/slice/delmont.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/delmont-core.js': ['dev/slice/delmont-core.js', 'text/javascript; charset=utf-8'], '/dev/slice/delmont.css': ['dev/slice/delmont.css', 'text/css; charset=utf-8'],
+  // TACTICAL-FORMATIONS-80 / 81 / 82 / 84: private tactical 3D + audio benchmark (dev only, PROVISIONAL)
+  '/dev/slice/tactical-bench.html': ['dev/slice/tactical-bench.html', 'text/html; charset=utf-8'], '/dev/slice/tactical-bench.js': ['dev/slice/tactical-bench.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/tactical-formations.js': ['dev/slice/tactical-formations.js', 'text/javascript; charset=utf-8'], '/dev/slice/tactical-combat-fx.js': ['dev/slice/tactical-combat-fx.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/tactical-crowd-bench.js': ['dev/slice/tactical-crowd-bench.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/tactical-audio.js': ['dev/slice/tactical-audio.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/tactical-audio-manifest.json': ['dev/slice/tactical-audio-manifest.json', 'application/json; charset=utf-8'],
 });
 // ---------- pilot #10: one PROCEDURAL model of our own (licence 'own', as model3d-gate LIVE_LICENCES), dev only ----------
 // The record (dev/slice/pilot10.json) binds the file to its sha256, byte length, triangle and texture figures (checked

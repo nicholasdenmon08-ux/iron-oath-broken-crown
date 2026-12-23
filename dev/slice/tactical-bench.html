@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tactical 3D Formations Benchmark (dev only, PROVISIONAL)</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#120f0c;color:#efe5ce;font:13.5px/1.4 system-ui,-apple-system,sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+.tbHud{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 12px;background:rgba(20,16,12,.92);border-bottom:1px solid #8a6c3c}
+.tbHud strong{color:#e6c47a;font-family:Georgia,serif}
+.tbControls{position:fixed;left:12px;bottom:14px;z-index:20;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:rgba(22,18,14,.9);border:1px solid #6b5532;border-radius:8px;padding:10px 12px;max-width:calc(100vw - 24px)}
+.tbControls button,.tbControls select{min-height:44px;padding:6px 12px;border-radius:6px;border:1px solid #8a6c3c;background:#241d16;color:#f5ead2;font-weight:600;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Tactical 3D formations benchmark"></canvas>
+<header class="tbHud">
+  <strong>PROVISIONAL &middot; Tactical 3D Formations Benchmark (Dev Only)</strong>
+  <span id="counts">Loading formations&hellip;</span>
+  <span id="perf"></span>
+</header>
+<div class="tbControls">
+  <label>Tier: <select id="tier"><option value="high">High</option><option value="standard" selected>Standard</option><option value="mobile">Mobile</option></select></label>
+  <label>Scale: <select id="scale"><option value="25">25 troops</option><option value="100" selected>100 troops</option><option value="500">500 troops</option><option value="1000">1000 troops</option></select></label>
+  <label>Strength: <input id="strength" type="range" min="10" max="100" value="100" step="15"> <span id="pct">100%</span></label>
+  <button type="button" id="advanceBtn">Step Formation Advance</button>
+  <button type="button" id="volleyBtn">Benchmark: Archer Volley + Cavalry Charge (AV)</button>
+  <label>Music <input id="volMusic" type="range" min="0" max="100" value="70"></label>
+  <label>SFX <input id="volSfx" type="range" min="0" max="100" value="85"></label>
+  <label>Voice <input id="volVoice" type="range" min="0" max="100" value="90"></label>
+  <button type="button" id="muteBtn">Mute: Off</button>
+  <button type="button" id="reducedBtn">Reduced Intensity: Off</button>
+</div>
+<script type="module" src="./tactical-bench.js"></script>
+</body>
+</html>

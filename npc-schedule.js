@@ -18,6 +18,10 @@ import {settlementProfile} from './settlement-profile.js';
 
 export const NPC_SCHEDULE_VERSION = 1;
 export const GAME_DAY_MS = 3600000; // world-clock.js DAY_MS: one game day per real hour
+export const TAVERN_HOURS = Object.freeze({open: 6, close: 23}); // open 06:00–22:59, closed 23:00–05:59
+export const LATE_NIGHT_HOURS = Object.freeze({start: 21, end: 23}); // late-night patron & midnight story window (21:00–22:59)
+export const isTavernOpen = hour => Number.isFinite(hour) && hour >= TAVERN_HOURS.open && hour < TAVERN_HOURS.close;
+export const isLateNightTavern = hour => Number.isFinite(hour) && hour >= LATE_NIGHT_HOURS.start && hour < LATE_NIGHT_HOURS.end;
 const hash = s => createHash('sha1').update(String(s)).digest().readUInt32BE(0) / 2 ** 32;
 
 // The hour of the current game day, from the persisted clock (w.clock.nextTickAt). A day lasts one real hour,
@@ -85,6 +89,88 @@ const AMBITION = {
 };
 const OUTDOOR = new Set(['market', 'fields', 'harbour', 'stable', 'street', 'gate']);
 const workplace = (calling, has) => (WORK[calling] ?? []).find(([k]) => k === 'home' || k === 'fields' || has(k)) ?? null;
+const isIll = a => !a || (a.health ?? 100) < 35 || a.injured === true || (a.wounds ?? 0) > 2;
+
+// Authoritative innkeeper / duty substitute selection (TAVERN-KEEPER-72):
+// Picks deterministically from the settlement's existing, listed, living adult resident NPCs (privacy-filtered by
+// settlementView: never minors, never concealed heirs, never fabricated duplicates). Prefers residents without
+// a conflicting guild/office/lord duty or active apprenticeship so existing craftsmen/clergy/guards keep their posts.
+export function selectTavernKeeper(w, place, people, {workOf = new Map(), mentorOf = new Map(), tavernId = null} = {}) {
+  const roster = [];
+  for (const p of people) {
+    const a = w.actors[p.id];
+    if (!a || !a.alive || p.kind !== 'npc' || (a.age ?? 0) < 18) continue;
+    const wk = workOf.get(p.id);
+    const hasExclusiveWork = !!(wk?.place && wk.place !== 'tavern' && wk.place !== 'home') || !!p.duty || mentorOf.has(p.id) || (a.rank ?? 0) >= 3;
+    // Prefer idle/uncalled residents first, then other present idle adults, so craftsmen, clergy, guards,
+    // merchants, officers, and apprentices keep their scheduled posts whenever someone else can tend the bar.
+    const tier = !hasExclusiveWork ? (p.resident ? 0 : 1) : (!p.duty && !mentorOf.has(p.id) && (a.rank ?? 0) < 3 ? (p.resident ? 2 : 3) : 4);
+    const available = !!p.present && !isIll(a) && !(p.duty?.onDuty && p.duty.town !== place.id) && (!p.venue || p.venue === tavernId);
+    if (!p.resident && !p.present) continue;
+    roster.push({p, a, tier, available, key: hash(place.id + ':tavern-keeper:' + p.id)});
+  }
+  roster.sort((x, y) => x.tier - y.tier || x.key - y.key);
+  if (!roster.length) return null;
+  const primary = roster[0];
+  if (primary.available) {
+    return {id: primary.p.id, name: primary.p.name, primary: true, substitute: false, primaryId: primary.p.id, primaryName: primary.p.name, role: 'Innkeeper', activity: 'tending the bar and hearth'};
+  }
+  const sub = roster.find(x => x.available);
+  if (!sub) return null;
+  return {
+    id: sub.p.id, name: sub.p.name, primary: false, substitute: true,
+    primaryId: primary.p.id, primaryName: primary.p.name,
+    role: 'Duty Substitute Innkeeper',
+    activity: 'tending the inn while ' + primary.p.name + ' is away',
+  };
+}
+
+// Occasional late-night tavern patrons (TAVERN-MIDNIGHT-73):
+// Active during LATE_NIGHT_HOURS (21:00–22:59) while the tavern is open with a keeper on duty.
+// Deterministic per settlement + day so NOT every tavern is crowded every night (~40% quiet nights in calm
+// villages; 1–2 existing listed adult NPCs on active nights, mapped to traveler / mercenary / storyteller / contact).
+const LATE_ARCHETYPE_LABEL = Object.freeze({
+  traveler: {role: 'Late-Night Traveler', activity: 'warming by the hearth between roads'},
+  mercenary: {role: 'Hired Blade', activity: 'nursing ale in the corner over contracts'},
+  storyteller: {role: 'Midnight Storyteller', activity: 'recounting chronicles by candlelight'},
+  contact: {role: 'Discreet Contact', activity: 'keeping quiet counsel near the back booth'},
+});
+export function lateNightArchetype(a, wk) {
+  const c = wk?.calling ?? active(a)[0] ?? '';
+  if (['soldier', 'swordsman'].includes(c)) return 'mercenary';
+  if (['merchant', 'explorer', 'sailor'].includes(c)) return 'traveler';
+  if (['spy', 'assassin', 'diplomat', 'household'].includes(c) || (a?.personality?.discretion ?? 0) >= 65) return 'contact';
+  if (['scholar', 'clergy', 'seer'].includes(c) || (a?.age ?? 0) >= 48 || (a?.renown ?? 0) >= 15) return 'storyteller';
+  const order = ['storyteller', 'traveler', 'mercenary', 'contact'];
+  return order[Math.floor(hash('archetype:' + a.id) * order.length)];
+}
+export function selectLateNightPatrons(w, place, people, {keeperId = null, workOf = new Map(), day = w.day ?? 0} = {}) {
+  const region = w.regions?.[place.region] ?? {};
+  const unrest = region.unrest ?? 0;
+  const war = Object.entries(w.treaties ?? {}).some(([k, v]) => v === 'war' && k.split(':').includes(place.region)) || !!w.sieges?.[place.region];
+  // Calm villages have quiet nights (~40% empty); cities/restless/war regions draw occasional visitors (still <= 2).
+  const quietThreshold = place.type === 'city' ? 0.22 : (war || unrest >= 50 ? 0.25 : 0.42);
+  const nightRoll = hash(place.id + ':late-night:' + day);
+  if (nightRoll < quietThreshold) return [];
+  const desired = nightRoll > (place.type === 'city' || war ? 0.62 : 0.78) ? 2 : 1;
+  const pool = [];
+  for (const p of people) {
+    const a = w.actors[p.id];
+    if (!a || !a.alive || p.kind !== 'npc' || !p.present || p.id === keeperId || (a.age ?? 0) < 18 || isIll(a)) continue;
+    pool.push({p, a, key: hash(place.id + ':ln-patron:' + day + ':' + p.id)});
+  }
+  pool.sort((x, y) => x.key - y.key);
+  const picked = [], usedTypes = new Set();
+  for (const item of pool) {
+    if (picked.length >= desired) break;
+    const archetype = lateNightArchetype(item.a, workOf.get(item.p.id));
+    if (usedTypes.has(archetype) && pool.length > desired + 1) continue;
+    usedTypes.add(archetype);
+    const meta = LATE_ARCHETYPE_LABEL[archetype];
+    picked.push({id: item.p.id, name: item.p.name, archetype, role: meta.role, activity: meta.activity});
+  }
+  return picked;
+}
 
 // Build the per-town context once (apprenticeships, listed people) and schedule every listed person in it.
 export function townSchedules(w, place, people, {hour = hourOf(w)} = {}) {
@@ -110,6 +196,11 @@ export function townSchedules(w, place, people, {hour = hourOf(w)} = {}) {
     if (!place_ && job) { place_ = job.employer?.type === 'household' ? 'home' : has('hall') ? 'hall' : 'market'; label = place_ === 'home' ? 'in service at a household' : 'at work for ' + (job.employer?.type === 'institution' ? 'an institution' : 'an employer'); calling = job.profession ?? null; }
     workOf.set(p.id, {place: place_, label, calling, job: !!job});
   }
+  const tavernOpen = has('tavern') && isTavernOpen(hour);
+  const keeper = has('tavern') ? selectTavernKeeper(w, place, people, {workOf, mentorOf, tavernId: B.tavern.id}) : null;
+  const lateNightActive = tavernOpen && !!keeper && isLateNightTavern(hour);
+  const lateNightList = lateNightActive ? selectLateNightPatrons(w, place, people, {keeperId: keeper.id, workOf, day}) : [];
+  const lateNightById = new Map(lateNightList.map(x => [x.id, x]));
   for (const p of people) {
     const a = w.actors[p.id], home = homeOf(w, a ?? {id: p.id}, B.houses);
     if (!a || p.kind !== 'npc') { out[p.id] = null; continue; } // players and canonical figures live their own lives
@@ -121,8 +212,19 @@ export function townSchedules(w, place, people, {hour = hourOf(w)} = {}) {
       out[p.id] = {phase, hour, activity, at: b?.kind ?? at, building: b?.id ?? null, buildingName: b?.name ?? null, indoors: !!b && !OUTDOOR.has(b.kind), with: with_.filter(Boolean), ...extra}; };
     // A real recorded location beats any routine (the tavern they are sitting in).
     if (p.venue) { const v = w.geography.places[p.venue]; if (v?.type === 'tavern' || v?.type === 'library') { set(v.type, v.type === 'tavern' ? 'at the inn' : 'reading in the library'); continue; } }
-    const ill = (a.health ?? 100) < 35 || a.injured === true || (a.wounds ?? 0) > 2;
+    const ill = isIll(a);
     if (ill) { set('home', 'resting at home to recover'); continue; }
+    // Authoritative tavern keeper / duty substitute during operating hours (06:00–22:59).
+    if (tavernOpen && keeper && p.id === keeper.id) {
+      set('tavern', keeper.activity, {calling: 'innkeeper', role: keeper.role, tavernDuty: keeper.substitute ? 'substitute' : 'keeper'});
+      continue;
+    }
+    // Occasional late-night patrons (21:00–22:59): travelers, mercenaries, storytellers, discreet contacts.
+    const ln = lateNightById.get(p.id);
+    if (ln) {
+      set('tavern', ln.activity, {calling: ln.archetype, role: ln.role, lateNight: true});
+      continue;
+    }
     // A duty in this town (household service, an office, the lord's court: settlement-view.js dutyOf) fills its hours.
     if (p.duty?.onDuty && p.duty.town === place.id && building(p.duty.at)) { set(p.duty.at, p.duty.activity, {calling: p.duty.calling, role: p.duty.role}); continue; }
     const martial = MARTIAL.has(wk.calling), nightWatch = martial && hash(p.id + ':watch:' + Math.floor(day / 7)) < .34;
@@ -179,5 +281,19 @@ export function townSchedules(w, place, people, {hour = hourOf(w)} = {}) {
     if (a.spouse && named(a.spouse)) with_.push(named(a.spouse));
     set('home', 'at home for the evening');
   }
-  return {hour, phase, label: PHASE_LABEL[phase], holyDay, schedules: out, buildings: B};
+  const tavern = has('tavern') ? {
+    id: B.tavern.id,
+    name: B.tavern.name,
+    open: tavernOpen && !!keeper,
+    scheduledOpen: tavernOpen,
+    hours: TAVERN_HOURS,
+    hoursLabel: '06:00\u201323:00',
+    status: tavernOpen && keeper ? 'open' : (tavernOpen ? 'unattended' : 'closed'),
+    closedReason: !tavernOpen
+      ? B.tavern.name + ' is closed for the night (open 06:00\u201323:00; reopens at 06:00).'
+      : (!keeper ? B.tavern.name + ' is temporarily closed: no adult resident is available to tend the hearth.' : null),
+    keeper: keeper ? {id: keeper.id, name: keeper.name, role: keeper.role, substitute: keeper.substitute, onDuty: tavernOpen} : null,
+    lateNightPatrons: lateNightList,
+  } : null;
+  return {hour, phase, label: PHASE_LABEL[phase], holyDay, schedules: out, buildings: B, tavern};
 }
