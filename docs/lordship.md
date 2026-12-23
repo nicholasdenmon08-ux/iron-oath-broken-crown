@@ -16,14 +16,14 @@ and are used here.
 **Renderer contract (Gravity).** The settlement response has `works`: `{kind, title, place, week, weeks, status, why}` with status
 `building`, `waiting` or `done`. Draw a site or a finished bridge from this list only.
 
-## Proposed, not active: works and travel
+## Works and travel (approved by Nicholas, 2026-12-23; GAMEPLAY-DECISIONS-150)
 
-Works raise the kingdom's road condition (`infrastructure`) and nothing else. Routes, road classes and travel days are untouched, and a
-test holds them so. Proposal for Rowan and Nicholas: a finished `road` could raise one local leg from trail to track (18 to 34 km a
-day), and a finished `bridge` could remove a river delay at that place, while the work is maintained. It would need approval of the
-geography, a check of every route's days before and after, and a rule for decay.
+A finished **road** makes trail legs that touch its village as fast as a cart track (18 to 34 km a day, before pace and weather). A
+finished **bridge** removes ford delays on legs that touch its village. Both lapse while the kingdom's road condition is under 45 and
+return when it is repaired. No route, road class, drawn line or place changes, so only the time differs, and only for journeys planned
+afterwards. **For Gravity:** `improvedNodes(w)` in `travel-network.js` gives the villages whose works are in force, if they should be drawn.
 
-Limits: no separate castle guard is recruited (patrols are paid, not enlisted); feuds between vassals are not yet petitions; numbers
+Limits: no separate castle guard is recruited (patrols are paid, not enlisted); numbers
 are provisional balance for Nicholas and Sid.
 
 ## Feuds

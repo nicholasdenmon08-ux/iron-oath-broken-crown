@@ -65,15 +65,28 @@ export function nodeFor(w, placeId) {
 }
 
 function hostile(w, a, b) { return a !== b && w.treaties?.[[a, b].sort().join(':')] === 'war'; }
-function legTime(w, e, mode, notes) {
+// Lords' works that shorten travel (approved by Nicholas, 2026-12-23): a finished road makes the trails at its village as fast as a
+// cart track, and a finished bridge ends the ford delays there. Both lapse while the kingdom's roads are in disrepair. The network and
+// the map are never altered: only the time a leg takes, for journeys planned from then on.
+export const WORKS_TRAVEL = Object.freeze({upkeep: 45});
+export function improvedNodes(w) {
+  const road = new Set(), bridge = new Set();
+  for (const x of Object.values(w.lordship?.projects ?? {})) {
+    if (x.status !== 'done' || (x.kind !== 'road' && x.kind !== 'bridge') || (w.regions[x.region]?.infrastructure ?? 0) < WORKS_TRAVEL.upkeep) continue;
+    const node = nodeFor(w, x.place); if (node) (x.kind === 'road' ? road : bridge).add(node);
+  }
+  return {road, bridge};
+}
+function legTime(w, e, mode, notes, works) {
   const t = transport(w), region = w.regions[t.byId.get(e.a)?.region] ?? {}, weather = region.weather ?? {};
   const season = weather.season, condition = weather.condition ?? weather;
-  let days = e.length / (SPEED[e.cls] * PACE[mode]);
+  const cls = e.cls === 'trail' && (works.road.has(e.a) || works.road.has(e.b)) ? 'track' : e.cls, bridged = works.bridge.has(e.a) || works.bridge.has(e.b);
+  let days = e.length / (SPEED[cls] * PACE[mode]);
   if (e.maxElevation > 1500) days *= 1.25;
   days *= 100 / Math.max(25, weather.travel ?? 100);
   let delay = 0;
   for (const c of e.cross ?? []) {
-    if (c.kind === 'ford') { delay += .1; if ((season === 'spring' || condition === 'rain' || condition === 'storm') && c.w >= 1.2) { delay += 1; notes.swollen.push({...c, region: region.name}); } }
+    if (c.kind === 'ford' && !bridged) { delay += .1; if ((season === 'spring' || condition === 'rain' || condition === 'storm') && c.w >= 1.2) { delay += 1; notes.swollen.push({...c, region: region.name}); } }
     if (c.kind === 'ferry') { delay += .25; notes.ferries++; }
   }
   if (e.maxElevation > 1500 && (e.cls === 'highway' || e.cls === 'road' || e.cls === 'trail')) {
@@ -90,14 +103,14 @@ export function planRoute(w, fromPlace, toPlace, {mode = 'foot', party = 1} = {}
   const t = transport(w), start = nodeFor(w, fromPlace), goal = nodeFor(w, toPlace);
   if (!start || !goal) return null;
   const dist = new Map([[start, 0]]), prev = new Map(), done = new Set(), heap = [[0, start]];
-  const scratch = () => ({swollen: [], snowbound: [], passes: [], ferries: 0});
+  const scratch = () => ({swollen: [], snowbound: [], passes: [], ferries: 0}), works = improvedNodes(w);
   while (heap.length) {
     let bi = 0; for (let i = 1; i < heap.length; i++) if (heap[i][0] < heap[bi][0]) bi = i;
     const [d, n] = heap[bi]; heap[bi] = heap[heap.length - 1]; heap.pop();
     if (done.has(n)) continue; done.add(n); if (n === goal) break;
     for (const s of t.adj.get(n) ?? []) {
       if (done.has(s.to)) continue;
-      const nd = d + legTime(w, s.e, mode, scratch());
+      const nd = d + legTime(w, s.e, mode, scratch(), works);
       if (nd < (dist.get(s.to) ?? Infinity)) { dist.set(s.to, nd); prev.set(s.to, s); heap.push([nd, s.to]); }
     }
   }
@@ -107,10 +120,10 @@ export function planRoute(w, fromPlace, toPlace, {mode = 'foot', party = 1} = {}
 }
 
 function summarise(w, start, goal, steps, mode, party) {
-  const t = transport(w), notes = {swollen: [], snowbound: [], passes: [], ferries: 0};
+  const t = transport(w), notes = {swollen: [], snowbound: [], passes: [], ferries: 0}, works = improvedNodes(w);
   let time = SETTING_OUT, length = 0; const classes = {}, crossings = {bridge: 0, ford: 0, ferry: 0}, regions = [];
   for (const s of steps) {
-    time += legTime(w, s.e, mode, notes); length += s.e.length; classes[s.e.cls] = (classes[s.e.cls] ?? 0) + s.e.length;
+    time += legTime(w, s.e, mode, notes, works); length += s.e.length; classes[s.e.cls] = (classes[s.e.cls] ?? 0) + s.e.length;
     for (const c of s.e.cross ?? []) crossings[c.kind]++;
     for (const id of [s.e.a, s.e.b]) { const r = t.byId.get(id)?.region; if (r && !regions.includes(r)) regions.push(r); }
   }

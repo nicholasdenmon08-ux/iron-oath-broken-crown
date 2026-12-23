@@ -5,7 +5,7 @@ import {seedWorld, tick} from '../world.js';
 import {addActor} from '../engine.js';
 import {financialSnapshot, auditWorld} from '../alpha-integrity.js';
 import {lordshipTick, lordshipAction, lordshipView, projectBlock, worksAt, PROJECTS, LORDSHIP} from '../lordship.js';
-import {travelPlan} from '../exploration.js';
+import {planRoute, transport, WORKS_TRAVEL} from '../travel-network.js';
 const secret = 'lordship-test-secret-123', gold = w => financialSnapshot(w).trackedTotal;
 const base = seedWorld(600); tick(base, secret);
 // A player rules region-1. Active by default: their account was seen on the world's present day.
@@ -31,9 +31,13 @@ test('a bridge needs a river, a lord needs the right and the gold, and an unpaid
   run(w, 7 * LORDSHIP.stalledWeeks); assert.equal(w.lordship.projects[work].status, 'abandoned'); assert.equal(w.regions[other.region].treasury, 0);
 });
 
-test('works never change the map or the days a journey takes', () => {
-  const w = calm(realm()), a = spot(w, p => p.type === 'village').id, b = spot(w, p => p.type === 'city').id, plan = () => { const p = travelPlan(w, 'lord', b, {mode: 'foot'}); return [p?.ok, p?.days, p?.length]; }, map = JSON.stringify(w.geography.places); const was = plan();
-  lordshipAction(w, 'lord', {action: 'build', kind: 'road', place: a}); run(w, 70); assert.deepEqual(plan(), was); assert.equal(JSON.stringify(w.geography.places), map);
+test('a finished road or bridge shortens the road at that village, never lengthens one, and lapses in disrepair', () => {
+  const w = calm(realm()), map = JSON.stringify(w.geography.places), t = transport(w), villages = Object.values(w.geography.places).filter(p => p.region === 'region-1' && p.type === 'village');
+  const village = villages.find(p => (t.adj.get(p.id) ?? []).some(s => s.e.cls === 'trail')), leg = t.adj.get(village.id).find(s => s.e.cls === 'trail'), city = spot(w, p => p.type === 'city').id;
+  const time = (a, b) => planRoute(w, a, b).time, near = time(village.id, leg.to), far = time(village.id, city);
+  lordshipAction(w, 'lord', {action: 'build', kind: 'road', place: village.id}); run(w, 7); assert.equal(time(village.id, leg.to), near, 'nothing until it is finished'); run(w, 63);
+  assert.equal(Object.values(w.lordship.projects)[0].status, 'done'); R(w).infrastructure = 60; assert.ok(time(village.id, leg.to) < near); assert.ok(time(village.id, city) <= far);
+  R(w).infrastructure = WORKS_TRAVEL.upkeep - 1; assert.equal(time(village.id, leg.to), near, 'lapses until repaired'); assert.equal(JSON.stringify(w.geography.places), map);
 });
 
 test('the budget pays patrols only under a real captain, repairs real walls, and never spends the reserve', () => {
