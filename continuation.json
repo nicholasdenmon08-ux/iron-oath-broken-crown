@@ -1137,7 +1137,7 @@
     "saves made before trust-store.js: scores already built up from 0 in a.trust carry no starting point, so those pairs still read low until a later change on the shared scale; not migrated because old values cannot be told apart safely",
     "economy: after three years treasuries hold 2254-4854 and institutions 6979; not yet measured over ten years on this code"
   ],
-  "current": "2026-12-23 ~11:15: castle guards (741e553) and Royal Council delegation committed. Verified: npm tests 1343, 1342 pass, 0 fail, 1 skip; council journey 10/10 and realm journey 19/19 desktop and phone. Test copies need their own node_modules (three 0.187.0, maplibre style-spec); this worktree has none. Next: extended directive phases 3-10 (estate staffing first).",
+  "current": "2026-12-23 ~13:00: worksite crews (c670f45), military careers (94d3cb9), skimming and audits (6976cfb). Verified at 6976cfb: npm tests 1350, 1349 pass, 0 fail, 1 skip; council journey 14/14 desktop and phone. Running: 3-year simulation with all new systems. Open: political factions and correspondence, adventurer, combat depth, professions, end-to-end journeys (extended directive phases 5-10).",
   "overnight": {
     "started": "2026-12-20T04:50Z",
     "mandate": "Age of Living Kingdoms overnight mandate (9 priorities)",
