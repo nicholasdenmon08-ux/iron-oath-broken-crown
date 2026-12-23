@@ -49,7 +49,7 @@ const sideOf = (war, region) => war.attacker === region ? 'attacker' : war.defen
 const speaks = (w, war, id) => war.rulers.attacker === id ? 'attacker' : war.rulers.defender === id ? 'defender' : null;
 
 // One line in the war's own history and, for what the world would talk about, in the public chronicle.
-function tell(w, type, actor, data = {}, open = true) {
+export function tell(w, type, actor, data = {}, open = true) {
   const s = wars(w), a = w.actors[actor]; s.history.push({day: w.day, type, actor, ...data}); if (s.history.length > 400) s.history.shift();
   if (open) { w.chronicles ??= {known: {}, events: [], serial: 0}; w.chronicles.serial ??= w.chronicles.events.length; w.chronicles.events.push({id: ++w.chronicles.serial, day: w.day, type, actor: a?.id ?? null, name: a?.name ?? 'The crown', related: [], ...data}); }
 }
@@ -92,7 +92,7 @@ export function declare(w, id, {from, to, cause} = {}) {
   notice(w, war.rulers.defender, w.actors[id].name + ' has declared war on ' + w.regions[to].name + ', ' + CAUSES[chosen].label + '.');
   return war;
 }
-function betray(w, by, against, what) {
+export function betray(w, by, against, what) {
   const s = wars(w), id = w.regions[by].owner; s.breaches.push({by, against, ruler: id, day: w.day, what}); if (s.breaches.length > 100) s.breaches.shift();
   for (const r of kingdoms(w)) if (r.owner !== id) adjustTrust(w, r.owner, id, r.id === against ? -2 * WAR.betrayal : -WAR.betrayal);
   strain(w, id, 15); grieve(w, against, by, 60, 'betrayal'); tell(w, 'oath-broken', id, {from: by, to: against, what});

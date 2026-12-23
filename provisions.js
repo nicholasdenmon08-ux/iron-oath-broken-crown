@@ -1,4 +1,5 @@
 // Public grain is distinct from household food and commercial market inventory.
+import {accordBetween} from './accords.js';
 import {releaseGranary,MARKET_FOOD_TARGET,treasuryReserve,treasuryGoal} from './public-finance.js';
 import {MARKET_TARGETS,marketQuote} from './market-price.js';
 import {isArid} from './public-works.js';
@@ -44,6 +45,7 @@ export function provisionsTick(w){
 // harvest fails more often); spare: days a seller keeps for itself; share: part of the balance above the reserve spent in a week.
 export const TRADE=Object.freeze({store:30,dryStore:60,spare:60,share:1/8,goods:1/20,load:200,full:2});
 const mayTrade=(w,r,q)=>q!==r&&!!r.neighbors?.includes(q.id)&&!(q.enemyStrength>0)&&!(r.enemyStrength>0)&&!w.sieges?.[r.id]&&!w.sieges?.[q.id]&&w.treaties?.[[r.id,q.id].sort().join(':')]!=='war';
+const agreed=(w,r,q)=>accordBetween(w,r.id,q.id,'trade')?1:0; // a trade agreement: served first, with twice the wagons (accords.js)
 const book=(r,q,good,n,cost)=>{const x=r.trade??={},y=q.trade??={};(x.bought??={})[good]=(x.bought[good]??0)+n;x.paid=(x.paid??0)+cost;(y.sold??={})[good]=(y.sold[good]??0)+n;y.earned=(y.earned??0)+cost;};
 const purseOf=r=>Math.max(0,r.treasury-treasuryReserve(r));
 // Weekly: a kingdom short of iron or timber buys from the neighbour best supplied with it, at the seller's market price: freely when its market is nearly bare, otherwise only from a sound treasury. This is
@@ -52,8 +54,8 @@ function caravans(w,regions){
  for(const good of ['iron','wood'])for(const r of regions){
  if(!r.market||!Number.isFinite(r.treasury))continue;const scale=Math.max(.1,(r.population??0)/10000),want=TRADE.full*MARKET_TARGETS[good]*scale-(r.market[good]??0);if(want<10)continue;
  const extra=q=>(q.market?.[good]??0)-TRADE.full*MARKET_TARGETS[good]*Math.max(.1,(q.population??0)/10000);
- const q=regions.filter(q=>q.market&&mayTrade(w,r,q)&&extra(q)>=10).sort((a,b)=>extra(b)-extra(a)||a.id.localeCompare(b.id))[0];if(!q)continue;
- let n=Math.floor(Math.min(want,extra(q),TRADE.load*scale));const short=(r.market[good]??0)<MARKET_TARGETS[good]*scale;
+ const q=regions.filter(q=>q.market&&mayTrade(w,r,q)&&extra(q)>=10).sort((a,b)=>agreed(w,r,b)-agreed(w,r,a)||extra(b)-extra(a)||a.id.localeCompare(b.id))[0];if(!q)continue;
+ let n=Math.floor(Math.min(want,extra(q),TRADE.load*scale*(1+agreed(w,r,q))));const short=(r.market[good]??0)<MARKET_TARGETS[good]*scale;
  // A bare market is the dearest of all: merchants then sell to this treasury at ten times the price, so shortage is met early.
  const budget=Math.floor(short?Math.max(0,r.treasury-treasuryGoal(r)/4)*TRADE.share:Math.max(0,r.treasury-treasuryGoal(r)/2)*TRADE.goods);
  let cost=marketQuote(q,good,n);while(n>0&&cost>budget){n=Math.floor(n/2);cost=marketQuote(q,good,n);}if(n<1||cost<1)continue;

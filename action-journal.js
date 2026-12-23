@@ -13,7 +13,7 @@ const LABELS = {
   '/faith': 'Faith', '/sacred': 'Sacred life', '/institution': 'Institution', '/livelihood': 'Contract',
   '/economy': 'Commerce', '/enterprise': 'Enterprise', '/hospitality': 'Hospitality', '/household': 'Household',
   '/dynastic': 'Family', '/succession': 'Succession', '/politics': 'Politics', '/court': 'Court', '/governance': 'Governance',
-  '/diplomacy/respond': 'Diplomacy', '/war': 'War', '/realm-war': 'War', '/lordship': 'Lordship', '/network': 'Intelligence', '/military-command': 'Command',
+  '/diplomacy/respond': 'Diplomacy', '/war': 'War', '/realm-war': 'War', '/lordship': 'Lordship', '/accord': 'Diplomacy', '/network': 'Intelligence', '/military-command': 'Command',
   '/levy': 'Levy', '/personal-travel': 'Travel', '/naval': 'Fleet', '/fleet': 'Fleet', '/character/create': 'Descendant',
   '/family/grant': 'Family grant', '/population-policy': 'Population policy', '/weather-ritual': 'Weather rite',
   '/heal': 'Healing', '/equip': 'Equipment', '/estate/tax': 'Estate tax', '/region/tax': 'Regional tax', '/rebellion': 'Rebellion',
