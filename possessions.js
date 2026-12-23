@@ -5,6 +5,9 @@ export const craftCatalog={dueling_blade:['swordsman','combat','iron'],heraldic_
 for(const [type,[profession,slot]] of Object.entries(craftCatalog))itemTypes[type]={slot,profession,bonus:5};
 export function professionEquipmentBonus(a,p){return Object.values(a.equipment??{}).reduce((n,id)=>{const i=a.items?.[id];return n+(i?.durability>0&&itemTypes[i.type]?.profession===p?Math.min(10,Math.floor((i.quality??50)/10)):0)},0);}
 export function grantItem(a,type){if(!Object.hasOwn(itemTypes,type))throw Error('unknown item');a.items??={};const id=randomUUID();a.items[id]={id,type,durability:100,quality:50,rarity:'common',history:[{owner:a.id??null,event:'earned'}]};return id;}
+// An item remembers what it was carried through (docs/military-career.md). Words only, never other people's names.
+export function markDeed(a,day,deed){for(const id of Object.values(a.equipment??{})){const i=a.items?.[id];if(!i||!(i.durability>0))continue;(i.history??=[]).push({owner:a.id,event:'carried',day,deed});if(i.history.length>20)i.history.splice(1,1);}}
+export function provenance(item){return (item?.history??[]).flatMap(h=>h.event==='inherited'?['Passed down as an inheritance']:h.event==='carried'&&h.deed?['Carried when its bearer '+h.deed+' (day '+h.day+')']:[]);}
 export function migrateItems(a){if(a.items)return;a.items={};for(const type of Object.keys(itemTypes))for(let i=0;i<(a.inventory?.[type]??0);i++)grantItem(a,type);}
 export function equip(a,id){migrateItems(a);const item=a.items[id];if(!a.alive||!item||item.durability<=0||itemTypes[item.type]?.profession&&!a.professions?.[itemTypes[item.type].profession]?.active)throw Error('item unavailable');a.equipment??={};a.equipment[itemTypes[item.type].slot]=id;}
 export function equipmentBonus(a,skill){return Object.values(a.equipment??{}).reduce((sum,id)=>{const item=a.items?.[id],t=item&&itemTypes[item.type];return sum+(t?.skill===skill&&item.durability>0?t.bonus:0)},0);}

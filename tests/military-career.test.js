@@ -38,3 +38,11 @@ test('a year of the world makes soldiers of its guards without breaking it', () 
   const w = structuredClone(base), total = gold(w); for (let i = 0; i < 200; i++) tick(w, SECRET);
   assert.ok(Object.values(w.actors).some(a => (a.military?.served ?? 0) >= 112)); assert.equal(gold(w), total); assert.deepEqual(auditWorld(w).issues, []);
 });
+
+test('gear carried through a won war remembers it, and keeps that when it is inherited', async () => {
+  const {grantItem, equip, markDeed, provenance, inheritItems} = await import('../possessions.js'), {gearView} = await import('../gear-view.js');
+  const a = {id: 'a', alive: true}, b = {id: 'b', alive: true}, blade = grantItem(a, 'riding_gear'), idle = grantItem(a, 'book'); equip(a, blade);
+  markDeed(a, 40, 'won the war of Ashford and Redvale'); assert.deepEqual(provenance(a.items[idle]), []);
+  for (let day = 41; day < 80; day++) markDeed(a, day, 'won another'); assert.equal(a.items[blade].history.length, 20); assert.equal(a.items[blade].history[0].event, 'earned');
+  inheritItems(a, b); const shown = gearView(b).items.find(i => i.id === blade).provenance; assert.equal(shown.at(-1), 'Passed down as an inheritance'); assert.match(shown[0], /Carried when its bearer won/); assert.ok(!shown.join().includes(' a '));
+});

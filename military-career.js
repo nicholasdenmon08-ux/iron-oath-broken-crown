@@ -3,6 +3,7 @@
 //  - Guards, captains of the guard and paid soldiers gain service; drill alone never takes anyone past `drill` experience.
 //  - A captain whose side wins a war earns renown and experience.
 //  - Only the ruler of the kingdom confers knighthood, on someone who has earned it, with a gift from the ruler's own purse.
+import {markDeed} from './possessions.js';
 import {transferGold} from './integration.js';
 import {currentEmployment} from './employment.js';
 import {HOUSEHOLD} from './public-finance.js';
@@ -45,7 +46,7 @@ function victories(w) {
   for (const war of Object.values(w.realmWars?.records ?? {})) {
     if (war.status !== 'ended' || war.honoured) continue; war.honoured = true; const t = war.terms; if (!t) continue;
     const other = t.by === 'attacker' ? 'defender' : 'attacker', side = (t.cede?.length || t.reparations > 0) ? t.by : (t.restore?.length || t.reparations < 0) ? other : null, c = side && w.actors[war.captains?.[side]]; if (!c?.alive) continue;
-    const m = record(c); m.experience = Math.min(100, (m.experience ?? 0) + CAREER.victoryXp); c.renown = (c.renown ?? 0) + CAREER.renown; (m.deeds ??= []).push({day: w.day, deed: 'won the war of ' + w.regions[war.attacker].name + ' and ' + w.regions[war.defender].name}); if (m.deeds.length > 20) m.deeds.shift();
+    const m = record(c); m.experience = Math.min(100, (m.experience ?? 0) + CAREER.victoryXp); c.renown = (c.renown ?? 0) + CAREER.renown; const deed = 'won the war of ' + w.regions[war.attacker].name + ' and ' + w.regions[war.defender].name; (m.deeds ??= []).push({day: w.day, deed}); markDeed(c, w.day, deed); if (m.deeds.length > 20) m.deeds.shift();
   }
 }
 export function militaryCareerTick(w) {
