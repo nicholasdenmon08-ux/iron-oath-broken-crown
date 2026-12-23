@@ -281,6 +281,7 @@ async function createInstance(host, ctx) {
     if (!travelling && v.present && !insideView && ex?.party?.officers.length) head.append(partyCard(ex.party));
     if (ex?.lodging?.briefing) head.append(briefingCard(ex.lodging.briefing));
     if ((travelling || v.present && !insideView) && ex?.lodging && (ex.lodging.stay || ex.lodging.options.length)) head.append(lodgingCard(ex.lodging));
+    if (!insideView && view.stewardship?.length) head.append(stewardshipCard(view.stewardship));
     if (!travelling && !insideView && view.castle && (view.castle.household.length || view.castle.canManage)) head.append(castleCard(view.castle));
     if ((travelling || v.present && !insideView) && ex?.retinue && (ex.retinue.people.length || ex.retinue.away.length || ex.retinue.reports.length)) head.append(retinueCard(ex.retinue, ex, travelling));
     const enc = ex?.encounter;
@@ -474,6 +475,29 @@ async function createInstance(host, ctx) {
       if (o.why) { b.disabled = true; b.dataset.ioLocked = '1'; b.setAttribute('aria-disabled', 'true'); row.append(el('p', {className: 'ioWhy', textContent: o.why + '.'})); }
       if (o.mayAsk) actionButton(row, 'Ask for hospitality', send({action: 'ask'})); }
     if (L.mayInvite) { const g = view.people.filter(p => p.id !== ctx.state?.actor?.id && (p.age ?? 0) >= 18); if (g.length) { const w = el('label', {textContent: 'Offer a guest a bed here for a week: '}), q = el('select'); q.style.cssText = 'min-height:44px;max-width:100%'; for (const p of g) q.append(el('option', {value: p.id, textContent: p.name})); w.append(q); box.append(w); actionButton(box, 'Invite this guest', () => api('/lodging', {action: 'invite', guest: q.value})); } }
+    return box;
+  }
+  // The kingdom's people and work, for its ruler and appointed stewards (population.js, public-works.js). Read only.
+  function stewardshipCard(list) {
+    const box = el('details', {className: 'ioStewardship ioCard'}), n = x => Math.round(x).toLocaleString('en-GB'), sign = x => (x > 0 ? '+' : '') + n(x), plural = (x, one, many) => n(x) + ' ' + (x === 1 ? one : many);
+    box.open = root.dataset.ioStewardOpen === '1'; box.ontoggle = () => { root.dataset.ioStewardOpen = box.open ? '1' : ''; }; box.style.scrollMarginTop = '8rem';
+    const head = el('summary', {textContent: 'People and work of ' + list.map(s => s.name).join(', ')}); head.style.cssText = 'min-height:44px;display:flex;align-items:center;cursor:pointer'; box.append(head);
+    for (const s of list) { const R = s.report; box.append(el('h4', {textContent: s.name + (R ? ': ' + R.state : '')}));
+      if (!R) { box.append(el('p', {className: 'ioNote', textContent: 'No report has reached you yet. Go there, or appoint a steward to write to you.'})); continue; }
+      if (!s.live) box.append(el('p', {className: 'ioNote', textContent: 'As last reported on day ' + R.day + '.'}));
+      const dl = el('dl', {className: 'ioBriefGrid'}), row = (k, v) => v && dl.append(el('dt', {textContent: k}), el('dd', {textContent: v})), p = R.people, W = R.workforce;
+      row('People', n(p.counted) + ' in ' + n(p.households) + ' households: ' + n(p.children) + ' children, ' + n(p.adults) + ' adults, ' + n(p.elders) + ' old');
+      if (R.month) row('Last month', plural(R.month.births, 'birth', 'births') + ', ' + plural(R.month.deaths, 'death', 'deaths') + ', ' + n(R.month.arrived) + ' came, ' + n(R.month.left) + ' left' + (R.month.fallen ? ', ' + n(R.month.fallen) + ' fell in war' : ''));
+      if (R.year?.change != null) row('Past year', sign(R.year.change) + ' people');
+      if (W) { row('At work', n(W.ordinary) + ' in fields, woods and workshops, ' + n(W.builders) + ' building' + (R.disturbed ? '. War or revolt keeps many from it' : ''));
+        row('Under arms', n(W.soldiers) + '. ' + n(W.recruitable) + ' more could be raised; each 100 taken costs about ' + n(R.recruitCost) + ' food a day'); }
+      row('Food', n(R.food.days) + ' days in store' + (R.output ? '. Harvest ' + n(R.output.food) + ' a day, eaten ' + n(R.output.eaten) : '') + (R.food.secure ? '' : '. Not secure'));
+      if (R.housing) row('Homes', 'Room for ' + n(R.housing.room) + (R.housing.free >= 0 ? ', ' + n(R.housing.free) + ' free' : ', ' + n(-R.housing.free) + ' too few'));
+      if (R.works) row('Building', plural(R.works.homes, 'place', 'places') + ' in new homes last month; roads ' + R.works.roads + ' (' + n(R.infrastructure) + ' of 100)' + (R.works.why ? '. Held back by ' + R.works.why : ''));
+      if (R.week) row('Common purse', n(R.purse) + ' gold. Last week ' + n(R.week.taxed) + ' paid in tax at ' + R.tax + '%');
+      if (s.largest.length) row('Largest', s.largest.map(x => x.name + ' ' + n(x.population)).join(', '));
+      if (s.growing.length) row('Growing', s.growing.map(x => x.name + ' ' + sign(x.change)).join(', ')); if (s.shrinking.length) row('Shrinking', s.shrinking.map(x => x.name + ' ' + sign(x.change)).join(', '));
+      box.append(dl); }
     return box;
   }
   // The household that runs this castle (castles.js): who they are, a word with them, and orders if this land answers to you.

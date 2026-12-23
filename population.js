@@ -4,6 +4,7 @@
 // Named characters are people of their own, never part of these numbers; soldiers are, as adults away from work.
 // Cost depends on the number of settlements, not on the number of people: a million cost the same as ten thousand.
 import {demographics, demographicCapacity, households, conditions} from './demography.js';
+import {worksReport} from './public-works.js';
 
 export const TYPE_WEIGHT = Object.freeze({city: 40, fiefdom: 6, village: 4, fortress: 3, religious: 2});
 const CAPITAL = /-p0-c0-f0-city$/; // settlement-profile.js
@@ -67,7 +68,7 @@ export function populationReport(w, r) {
   const d = demographics(r), c = conditions(w, r), h = d.history ?? [], year = h.slice(-13), before = h.length > 13 ? h[h.length - 14].population : null;
   return {day: w.day, people: peopleAccount(w, r), state: c.state, food: {supply: Math.floor(r.foodSupply ?? 0), reserve: Math.floor(r.grainReserve ?? 0), demand: r.foodDemand ?? 0, days: c.days, secure: !c.shortage && c.days >= 14},
     month: h.at(-1) ?? null, year: year.length ? {months: year.length, births: sum(year, 'births'), deaths: sum(year, 'deaths'), marriages: sum(year, 'marriages'), arrived: sum(year, 'arrived'), left: sum(year, 'left'), fallen: sum(year, 'fallen'), change: before === null ? null : r.population - before} : null,
-    trend: h.map(x => [x.day, x.population]), causes: {...(d.causes ?? {hunger: 0, sickness: 0, war: 0})}, tax: r.tax ?? 0, unrest: r.unrest ?? 0};
+    trend: h.map(x => [x.day, x.population]), causes: {...(d.causes ?? {hunger: 0, sickness: 0, war: 0})}, tax: r.tax ?? 0, unrest: r.unrest ?? 0, ...worksReport(w, r)};
 }
 function authority(w, id, r) {
   const a = w.actors[id]; if (!a?.alive || !(a.age >= 18)) return null; if (r.owner === id) return 'ruler';

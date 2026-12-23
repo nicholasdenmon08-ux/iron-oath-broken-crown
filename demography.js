@@ -40,7 +40,7 @@ export function demographicTick(w){if(w.day%28)return;for(const r of Object.valu
  // a dated record for rulers and stewards: two years of months
  const fell=d.militaryDeaths??0;(d.history??=[]).push({day:w.day,population:r.population,births,deaths,marriages,fallen:fell-(d.fallenSeen??0),arrived:0,left:0,state:c.state,foodDays:c.days,mobilized:r.mobilizedPopulation??0});d.fallenSeen=fell;if(d.history.length>26)d.history.shift();
 }}
-export function demographicCapacity(r){const d=demographics(r);const mobilized=Math.min(d.adults,Math.max(0,r.mobilizedPopulation??0));return {workers:d.adults-mobilized,recruitable:Math.max(0,Math.floor(d.adults*.2)-mobilized),dependents:d.children+d.elders};}
+export function demographicCapacity(r){const d=demographics(r);const mobilized=Math.min(d.adults,Math.max(0,r.mobilizedPopulation??0));const workers=d.adults-mobilized,builders=Math.min(workers,Math.max(0,d.builders??0));return {workers,builders,farmhands:workers-builders,recruitable:Math.max(0,Math.floor(d.adults*.2)-mobilized),dependents:d.children+d.elders};}
 // Households of the uncounted many: every couple keeps one, and three single adults or old people share one.
 export function households(r){const d=demographics(r),m=d.married??2*Math.floor(d.adults*.36);return Math.floor(m/2)+Math.ceil((d.adults-m+d.elders)/3);}
 
@@ -55,11 +55,12 @@ export function migrationTick(w){
  // People may leave for another kingdom unless the two are at war; nobody walks into hunger, revolt, siege or a town with no roof for them.
  const open=(r.neighbors??[]).map(id=>w.regions[id]).filter(t=>t&&border(w,r,t)&&t.foodSupply>=t.foodDemand*3&&(t.unrest??0)<40&&!w.sieges?.[t.id]&&(t.demography?.housing??Infinity)>t.population&&worth.get(t.id)-worth.get(r.id)>=(driven?.5:1.5));
  open.sort((a,b)=>worth.get(b.id)-worth.get(a.id)||a.id.localeCompare(b.id));
- const t=open[0];if(!t)continue;
- const room=(t.demography?.housing??Infinity)-t.population,adults=Math.min(Math.floor(Math.max(0,d.adults-(r.mobilizedPopulation??0))*(driven?.005:.001)),Math.floor(room/1.7));if(adults<1)continue;
- moves.push({from:r,to:t,adults,children:Math.min(d.children,Math.floor(adults*.5)),elders:Math.min(d.elders,Math.floor(adults*.1))});
+ // They spread over the three best places to go, most to the best, rather than all taking one road.
+ const free=Math.floor(Math.max(0,d.adults-(r.mobilizedPopulation??0))*(driven?.005:.001));
+ for(const [i,t] of open.slice(0,3).entries()){const room=(t.demography?.housing??Infinity)-t.population,adults=Math.min(Math.floor(free*(open.length===1?1:[.5,.3,.2][i])),Math.floor(room/5));if(adults<1)continue;
+ moves.push({from:r,to:t,adults,children:Math.floor(Math.min(d.children,free*.5)*adults/free),elders:Math.floor(Math.min(d.elders,free*.1)*adults/free)});}
  }
- for(const m of moves){const a=demographics(m.from),b=demographics(m.to),couples=share(m.adults,a.married??0,a.adults),pairs=couples-couples%2;for(const k of ['adults','children','elders']){a[k]-=m[k];b[k]+=m[k];}a.married=(a.married??0)-pairs;b.married=(b.married??0)+pairs;const n=m.adults+m.children+m.elders;a.emigrants=(a.emigrants??0)+n;b.immigrants=(b.immigrants??0)+n;const x=a.history?.at(-1),y=b.history?.at(-1);if(x)x.left+=n;if(y)y.arrived+=n;}
+ for(const m of moves){const a=demographics(m.from),b=demographics(m.to),couples=share(m.adults,a.married??0,a.adults),pairs=couples-couples%2;for(const k of ['adults','children','elders']){a[k]-=m[k];b[k]+=m[k];}a.married=(a.married??0)-pairs;b.married=(b.married??0)+pairs;const n=m.adults+m.children+m.elders,carried=Math.floor((a.purse??0)*n/Math.max(1,m.from.population));if(carried>0){a.purse-=carried;b.purse=(b.purse??0)+carried;}a.emigrants=(a.emigrants??0)+n;b.immigrants=(b.immigrants??0)+n;const x=a.history?.at(-1),y=b.history?.at(-1);if(x)x.left+=n;if(y)y.arrived+=n;}
  for(const r of regions){const d=demographics(r);settle(r,d);const h=d.history?.at(-1);if(h?.day===w.day)h.population=r.population;}
 }
 // Soldiers are counted among the adults of the kingdom that raised them. When their commander is gone, whoever is left goes home.
