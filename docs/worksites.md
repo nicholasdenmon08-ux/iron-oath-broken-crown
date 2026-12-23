@@ -13,3 +13,10 @@ buildings the yield is what it was.
 - **Actions:** `POST /property` `{action:'hire'|'release', property, worker}`, `{action:'repair', property}`.
 
 Not covered: crowns and other non-player owners do not yet run worksites; no migration or unemployment effects.
+
+## Standing orders
+
+`{action:'orders', property, hands, repair, budget}` leaves the foreman in charge: before each week's work they hire up to
+`hands`, repair at 70 or below if asked, and production carries on while the owner is travelling or in another kingdom. Wages
+and timber count against `budget` (at most 2000); when it is spent the orders end and the owner is told. `budget: 0` ends them.
+State: `crew.orders`.

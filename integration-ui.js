@@ -534,6 +534,9 @@ function worksiteControls(ctx, section) {
         if (crew.hands.length < crew.most && crew.candidates.length) { const who = c.select(row, crew.candidates.map(x => [x.id, x.name])); c.button(row, 'Hire a hand', () => api('/property', {action: 'hire', property: prop.id, worker: who.value})); }
         for (const h of crew.hands) c.button(row, `Let ${h.name} go`, send({action: 'release', worker: h.id}));
         if (crew.repair < 100) c.button(row, `Repair (${crew.repairWood} timber)`, send({action: 'repair'}));
+        const o = crew.orders;
+        if (o) { c.note(row, `Standing orders: ${o.hands} hands${o.repair ? ' and repairs' : ''}, ${o.spent} of ${o.budget}g spent. The foreman works on while you are away.`); c.button(row, 'End standing orders', send({action: 'orders', budget: 0})); }
+        else { const most = c.select(row, [[200, 'Up to 200g'], [500, 'Up to 500g'], [50, 'Up to 50g']]); c.button(row, 'Leave the foreman in charge', () => api('/property', {action: 'orders', property: prop.id, hands: crew.most, repair: true, budget: Number(most.value)})); }
       }
       c.button(row, 'Close worksite', () => api('/property', {action: 'close', property: prop.id}));
     } else {

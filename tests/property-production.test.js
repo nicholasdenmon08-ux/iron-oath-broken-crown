@@ -18,3 +18,10 @@ test('hired hands raise output and are paid, and nobody holds two jobs',async()=
  a.gold=2;week();assert.equal(p.production.hands.length,0,'unpaid hands leave');a.gold=1;assert.match(week().why,/wages/);});
 test('a capable foreman yields more, worn buildings yield less until repaired with timber',async()=>{const t=await real(),{w,a,f,r,P,week,p}=t,plain=week().output;f.stewardship=90;const good=week().output;assert.ok(good>plain);
  p.repair=40;assert.ok(week().output<good);const total=t.total(),wood=r.market.wood;P.propertyProductionAction(w,a.id,{action:'repair',property:'p'});assert.equal(p.repair,70);assert.equal(r.market.wood,wood-5);assert.equal(t.total(),total);assert.equal(week().output,good);});
+
+test('standing orders keep the place running while the owner travels, within the budget and no further',async()=>{const t=await real(),{w,a,P,view,week,p}=t,order=b=>P.propertyProductionAction(w,a.id,{action:'orders',property:'p',...b});
+ assert.throws(()=>order({hands:9,budget:50}),/invalid/);assert.throws(()=>order({hands:1,budget:5000}),/invalid/);assert.throws(()=>P.propertyProductionAction(w,'npc-1-1',{action:'orders',property:'p',hands:1,budget:50}),/unavailable/);
+ (w.travel??={})[a.id]={to:'region-2'};assert.match(week().why,/away/);delete w.travel[a.id];
+ p.repair=60;order({hands:2,repair:true,budget:200});w.travel[a.id]={to:'region-2'};const total=t.total(),gold=a.gold,first=week();assert.ok(first.output>0&&first.wages>2);assert.equal(p.repair,90);assert.equal(t.total(),total);
+ let weeks=0;while(p.production.orders&&weeks++<60)week();assert.ok(!p.production.orders,'the orders end');assert.ok(gold-a.gold<=200,'spent '+(gold-a.gold));assert.ok((w.notices??[]).some(n=>n.actor===a.id&&/foreman/.test(n.text)));assert.match(week().why,/away/);
+ delete w.travel[a.id];order({hands:1,budget:50});order({budget:0});assert.equal(view().orders,null);});
