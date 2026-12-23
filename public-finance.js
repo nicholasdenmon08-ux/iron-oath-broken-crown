@@ -4,10 +4,32 @@
 // The treasury a region should keep for public duties (the same level fiscal.js levies towards).
 export function treasuryReserve(r){return Math.max(300,Math.ceil((Number.isFinite(r?.population)?r.population:0)/20));}
 
+// A kingdom lives on what it earns. Each week it counts what came in and what its duties cost (works, soldiers, offices,
+// grain, estates) and shares out as wages what is left, smoothed over about a month; the balance itself is not income.
+// Below the goal a part of the surplus is saved; above it the excess is slowly paid out. When duties cost more than
+// comes in there are no wages and the balance falls: a deficit is felt, never papered over. Provisional balance for Nicholas and Sid.
+export const BUDGET=Object.freeze({goal:10,smooth:.25,save:.5,release:1/26,start:1/5});
+export const treasuryGoal=r=>BUDGET.goal*treasuryReserve(r);
+export function budgetTick(w,day=w.day){
+ for(const r of Object.values(w.regions)){
+  if(!Number.isFinite(r.treasury))continue;
+  if(!r.budget){r.budget={day,opening:r.treasury,wages:0,surplus:null,weekly:Math.floor(Math.max(0,r.treasury-treasuryReserve(r))*BUDGET.start)};continue;}
+  const b=r.budget,goal=treasuryGoal(r);if(day%7||b.day===day)continue;
+  const net=(r.treasury-b.opening+b.wages)*7/Math.max(1,day-b.day);
+  b.surplus=Math.round(b.surplus===null?net:b.surplus+(net-b.surplus)*BUDGET.smooth);
+  b.weekly=Math.max(0,Math.floor(b.surplus*(1-BUDGET.save*Math.max(0,1-r.treasury/goal))+Math.max(0,r.treasury-goal)*BUDGET.release));
+  b.last={surplus:Math.round(net),wages:b.wages};b.day=day;b.opening=r.treasury;b.wages=0;
+ }
+}
+
+// What the treasury can afford of its other standing payments (professional pay, estate revenue): all of it while it holds half
+// its goal, then less in step with the balance. These grew with every year of mastery and took no account of the kingdom's means.
+export const affordable=(r,n)=>{if(!r?.budget||!(n>0))return n;const half=treasuryGoal(r)/2;return r.treasury>=half?n:Math.min(n,Math.max(1,Math.round(n*r.treasury/half)));};
+
 // Daily subsistence wage (at most 3 gold a person) paid from the region's treasury.
 // Before: every resident drew min(treasury,3) in actor order, so the treasury emptied within the day and
-// whoever came last in w.actors went unpaid. Now the day's pool is one seventh of the treasury above its
-// reserve (weekly inflows are spread over the week), shared equally; leftover single coins rotate daily.
+// whoever came last in w.actors went unpaid. Now the day's pool is one seventh of the week's wage budget
+// (budgetTick; without one, of the treasury above its reserve), never below the reserve, shared equally; leftover single coins rotate daily.
 // Returns wageFor(actor) for the same actors, in the same order, that the tick loop pays.
 export const eligibleForWage=(w,a)=>a.alive&&(a.kind==='npc'||a.kind==='player')&&!!w.regions[a.regionId];
 export function wagePlan(w,day=w.day){
@@ -15,7 +37,8 @@ export function wagePlan(w,day=w.day){
  const plan={};
  for(const r of Object.values(w.regions)){
   const n=count[r.id]??0;if(!n||!Number.isFinite(r.treasury))continue;
-  const pool=Math.min(3*n,Math.max(0,Math.floor((r.treasury-treasuryReserve(r))/7)));
+  const spare=Math.max(0,r.treasury-treasuryReserve(r)),week=r.budget?.weekly;
+  const pool=Math.min(3*n,week===undefined?Math.floor(spare/7):Math.min(spare,Math.floor(week/7)+(day%7<week%7?1:0)));
   const per=Math.floor(pool/n),extra=pool-per*n;
   plan[r.id]={per,extra,start:extra?(day*7919)%n:0,n,seen:0,pool};
  }

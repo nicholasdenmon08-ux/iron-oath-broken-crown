@@ -9,7 +9,7 @@ import {MARKET_TARGETS, DEFAULT_MARKET_TARGET} from './market-price.js';
 import {isAutonomousNpc, isMinor, isCaptive} from './society-common.js';
 
 // Provisional balance for Nicholas and Sid. crewMax: share of the working people a kingdom puts to building.
-export const WORKS = Object.freeze({crewMax: .05, handsPerHome: 2.5, handsPerGold: 4, roadCrew: 400, homeRoom: 1.1, startRoom: 1.15, spend: .1, hire: .02, keep: 150});
+export const WORKS = Object.freeze({crewMax: .05, handsPerHome: 2.5, handsPerGold: 4, roadCrew: 400, soldiersPerGold: 4, homeRoom: 1.1, startRoom: 1.15, spend: .1, hire: .02, keep: 150});
 const ORDINARY = .6; // the share of the people at work when these yields were set
 // Fields cannot be worked under a siege, and are half-tended in a revolt.
 export const peace = (w, r) => w.sieges?.[r.id] ? .5 : (r.unrest ?? 0) >= 60 ? .85 : 1;
@@ -43,17 +43,21 @@ function plan(w, r) {
 export function publicWorksTick(w) {
   if (w.day % 7 || w.worksDay === w.day) return; w.worksDay = w.day; const rich = {};
   for (const a of Object.values(w.actors)) if (isAutonomousNpc(a) && a.alive && a.gold > WORKS.keep + 50 && !isMinor(w, a) && !isCaptive(w, a.id)) (rich[a.regionId] ??= []).push(a);
+  // Commanders of flesh and blood pay their own men (world.js). A crown's standing levy is kept by the kingdom that raised it.
+  const paidByOthers = {}; for (const a of Object.values(w.actors)) if (a.alive && ['npc', 'player'].includes(a.kind)) for (const [id, n] of Object.entries(a.recruitOrigins ?? {})) paidByOthers[id] = (paidByOthers[id] ?? 0) + n;
   for (const r of Object.values(w.regions)) {
     const d = demographics(r), purse = 'commons:' + r.id, bank = 'region:' + r.id; d.purse ??= 0;
     // Landowners and masters hire the working people. Heavy taxes and disorder leave fewer willing to.
     const tax = r.tax ?? 0; let budget = Math.floor(labour(w, r) / 160 * Math.max(0, 1 - Math.max(0, tax - 8) / 20) * ((r.unrest ?? 0) >= 60 ? .5 : 1)), hired = 0;
     for (const a of (rich[r.id] ?? []).sort((x, y) => y.gold - x.gold || (x.id < y.id ? -1 : 1))) { if (hired >= budget) break; hired += move(w, 'actor:' + a.id, purse, Math.min(budget - hired, Math.floor((a.gold - WORKS.keep) * WORKS.hire)), 'hired labour'); }
-    const taxed = move(w, purse, bank, Math.floor(d.purse * tax / 100), 'tax on the common people'), spent = move(w, purse, bank, Math.min(Math.floor(d.purse * WORKS.spend), wanted(r, 80)), 'market purchases by the people');
-    d.week = {day: w.day, hired, taxed, spent}; if (w.day % 28 === 0) plan(w, r);
+    const taxed = move(w, purse, bank, Math.floor(d.purse * tax / 100), 'tax on the common people'), spent = move(w, purse, bank, Math.min(Math.floor(d.purse * WORKS.spend), wanted(r, 1000)), 'market purchases by the people');
+    const levy = Math.max(0, (r.mobilizedPopulation ?? 0) - (paidByOthers[r.id] ?? 0)), owed = Math.ceil(levy / WORKS.soldiersPerGold), mustered = move(w, bank, purse, Math.min(r.treasury, owed), 'pay of the levy');
+    d.week = {day: w.day, hired, taxed, spent, ...(owed ? {levy, mustered, unpaid: owed - mustered} : {})}; if (w.day % 28 === 0) plan(w, r);
   }
 }
 export function worksReport(w, r) {
   const d = demographics(r), cap = demographicCapacity(r), pop = r.population;
   return {workforce: {ordinary: cap.farmhands, builders: cap.builders, soldiers: d.adults - cap.workers, recruitable: cap.recruitable}, output: {food: dailyHarvest(w, r), eaten: r.foodDemand ?? 0, wood: timberCut(w, r), iron: crewed(w, r, 2)}, recruitCost: Math.round(100 / ORDINARY * harvestRate(r) * (r.weather?.harvest ?? 100) / 100 * peace(w, r)),
+    budget: r.budget ? {weekly: r.budget.weekly, surplus: r.budget.surplus} : null,
     housing: d.housing ? {room: d.housing, free: d.housing - pop} : null, infrastructure: r.infrastructure ?? null, works: d.works ?? null, purse: d.purse ?? 0, week: d.week ?? null, treasury: r.treasury, disturbed: peace(w, r) < 1};
 }
