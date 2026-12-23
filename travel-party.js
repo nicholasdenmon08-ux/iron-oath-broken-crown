@@ -10,13 +10,14 @@ import {isAutonomousNpc, isMinor} from './society-common.js';
 import {displayName, figureHint} from './npc-identity.js';
 import {currentEmployment} from './employment.js';
 import {residenceOf} from './settlement-view.js';
+import {missionOf} from './engine.js';
 
 export const MAX_COMPANIONS = 4; // five against five
 export const MIN_HEALTH = 50;
 const DISLOYAL = 30; // at or below this an officer may defect (battle-command.js): they will not ride out for their lord either
 
-const officersOf = (w, id) => { const hidden = hiddenHeirs(w, id); return Object.values(w.battleCommand?.officers ?? {}).filter(o => o.lord === id && o.status === 'active' && w.actors[o.officer]?.alive && !hidden.has(o.officer)).sort((a, b) => a.officer.localeCompare(b.officer)); };
-const recordedTown = (w, id) => { const at = w.exploration?.locations?.[id]; return at && w.geography?.places?.[at]?.region === w.actors[id].regionId ? localTown(w, at) : null; };
+export const officersOf = (w, id) => { const hidden = hiddenHeirs(w, id); return Object.values(w.battleCommand?.officers ?? {}).filter(o => o.lord === id && o.status === 'active' && w.actors[o.officer]?.alive && !hidden.has(o.officer)).sort((a, b) => a.officer.localeCompare(b.officer)); };
+export const recordedTown = (w, id) => { const at = w.exploration?.locations?.[id]; return at && w.geography?.places?.[at]?.region === w.actors[id].regionId ? localTown(w, at) : null; };
 // In the same place: the same kingdom, and the same settlement when the game has recorded one for the officer.
 export function together(w, id, other) {
   const a = w.actors[id], x = w.actors[other];
@@ -26,24 +27,32 @@ export function together(w, id, other) {
 export const travelsWith = (w, id, other) => w.exploration?.journeys?.[other]?.with === id;
 export const partyOf = (w, id) => Object.entries(w.exploration?.journeys ?? {}).filter(([, j]) => j.with === id).map(([k]) => k).sort();
 
+// A duty that already holds this person, whoever is asking, or null.
+export function dutyBlock(w, other) {
+  const x = w.actors[other];
+  if (w.warLedger?.captives?.[other]) return 'Held captive';
+  if (w.exploration?.journeys?.[other]) return 'Already on the road';
+  if (w.travel?.[other]) return 'Leading a march';
+  const s = w.battleCommand, places = Object.values(w.geography?.places ?? {}), post = places.find(p => p.commander === other || p.governor === other), job = currentEmployment(w, other);
+  if (inTacticalBattle(w, other) || s?.plans?.[other]?.status === 'active' || Object.values(s?.plans ?? {}).some(p => p.status === 'active' && p.defender === other)) return 'Committed to a battle';
+  if (Object.values(w.regions).some(r => r.owner === other)) return 'Rules a kingdom of their own';
+  if (x.soldiers > 0) return 'Commands ' + x.soldiers + ' soldiers and must stay with them';
+  if (post) return 'Holds the command of ' + post.name;
+  if (w.pledges?.[other]) return 'Pledged to a levy';
+  if (missionOf(w, other)) return 'On an assigned mission';
+  if (job) return 'Under contract as ' + job.profession;
+  if (w.intelligence?.agents?.[other]?.assignment) return 'Has other duties to finish first';
+  return null;
+}
+
 // Why this officer cannot set out with their lord now, or null.
 export function joinBlock(w, id, other) {
   const o = w.battleCommand?.officers?.[other], x = w.actors[other];
   if (o?.lord !== id || o.status !== 'active' || !x?.alive || w.fealty?.[other]?.lord !== id) return 'Only a sworn officer who accepted your command can travel with you';
   if (!isAutonomousNpc(x)) return 'Decides their own journeys';
   if (isMinor(w, x)) return 'Only adults can travel with you';
-  if (w.warLedger?.captives?.[other]) return 'Held captive';
-  if (w.exploration?.journeys?.[other]) return 'Already on the road';
-  if (w.travel?.[other]) return 'Leading a march';
-  const s = w.battleCommand, places = Object.values(w.geography?.places ?? {}), post = places.find(p => p.commander === other || p.governor === other), job = currentEmployment(w, other);
-  if (inTacticalBattle(w, other) || s.plans?.[other]?.status === 'active' || Object.values(s.plans ?? {}).some(p => p.status === 'active' && p.defender === other)) return 'Committed to a battle';
-  if (Object.values(w.regions).some(r => r.owner === other)) return 'Rules a kingdom of their own';
-  if (x.soldiers > 0) return 'Commands ' + x.soldiers + ' soldiers and must stay with them';
-  if (post) return 'Holds the command of ' + post.name;
-  if (w.pledges?.[other]) return 'Pledged to a levy';
-  if (Object.values(w.missions ?? {}).some(m => m.status === 'active' && m.assignment?.actorId === other)) return 'On an assigned mission';
-  if (job) return 'Under contract as ' + job.profession;
-  if (w.intelligence?.agents?.[other]?.assignment) return 'Has other duties to finish first';
+  if (w.retinue?.away?.[other]) return 'Away on your orders';
+  const duty = dutyBlock(w, other); if (duty) return duty;
   if (x.regionId !== w.actors[id].regionId) return 'In ' + (w.regions[x.regionId]?.name ?? 'another kingdom') + ', not here with you';
   if (!together(w, id, other)) return 'In ' + (w.geography.places[recordedTown(w, other)]?.name ?? 'another town') + ': meet them there';
   if ((x.health ?? 100) < MIN_HEALTH) return 'Too badly hurt to travel';
@@ -87,14 +96,18 @@ export function syncParty(w, id) {
   }
 }
 export function syncParties(w) { for (const id of new Set(Object.values(w.exploration?.journeys ?? {}).map(j => j.with).filter(Boolean))) syncParty(w, id); }
+// Home again: back to their own household and daily duties, exactly as before they left.
+export function settleHome(w, x, town) {
+  const o = w.battleCommand?.officers?.[x];
+  if (o?.home && o.home.place === town) { if (!o.home.known) delete w.exploration.locations[x]; delete o.home; }
+}
 export function arriveTogether(w, id, j, place) {
   const e = w.exploration, came = [];
   for (const x of partyOf(w, id)) {
-    const a = w.actors[x], o = w.battleCommand?.officers?.[x]; delete e.journeys[x];
+    const a = w.actors[x]; delete e.journeys[x];
     if (!a?.alive || a.regionId !== j.origin || w.warLedger?.captives?.[x]) continue;
     a.regionId = place.region; e.locations[x] = place.id; came.push(x);
-    // Home again: back to their own household and daily duties, exactly as before they left.
-    if (o?.home && o.home.place === localTown(w, place.id)) { if (!o.home.known) delete e.locations[x]; delete o.home; }
+    settleHome(w, x, localTown(w, place.id));
   }
   return came;
 }

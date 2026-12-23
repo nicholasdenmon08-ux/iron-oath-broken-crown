@@ -13,6 +13,7 @@
 //   Rowan); anything that cannot be resolved to a safe adult, or that the atlas would not show, is dropped (fails closed).
 // - Only the caller's own journey or march is ever described.
 import {partyView} from './travel-party.js';
+import {awayView} from './retinue.js';
 import {liveActivity, travelPath, subPath, hashString} from './atlas-live.js';
 import {elevation, terrainAt} from './atlas-terrain.js';
 import {reliefHeight} from './atlas-dem.js';
@@ -70,7 +71,7 @@ export function travelScene(w, viewerId, {now = Date.now(), clockRunning = false
   const mine = ownIds(viewerId);
   const own = live.items.find(i => i.own && mine.has(i.id) && Number.isFinite(i.progress) && (i.kind !== 'army' || i.marching));
   const base = {v: SCENE_VERSION, day: live.day, serverNow: live.serverNow, clock: live.clock};
-  if (!own) return {...base, travelling: false, journey: null, nearby: {items: [], people: []}};
+  if (!own) return {...base, travelling: false, journey: null, detached: awayView(w, viewerId), nearby: {items: [], people: []}};
   const trip = w.travel?.[viewerId] ?? w.exploration?.journeys?.[viewerId];
   const path = trip && travelPath(w, trip, viewer.regionId);
   const L = path ? pathLength(path) : 0, reach = L > 0 ? radius * 1.5 / L : 0;
@@ -82,7 +83,7 @@ export function travelScene(w, viewerId, {now = Date.now(), clockRunning = false
     mode: own.kind === 'traveller' && ['foot', 'mounted'].includes(trip?.route?.mode) ? trip.route.mode : null};
   // who is physically beside the player on this road: they share the journey's position, heading and progress
   const companions = trip?.route && w.exploration?.journeys?.[viewerId] === trip ? partyView(w, viewerId).present : [];
-  return {...base, travelling: true, radius, journey, companions, presentation: presentationPace(own, !!base.clock.running, journey.mode),
+  return {...base, travelling: true, radius, journey, companions, detached: awayView(w, viewerId), presentation: presentationPace(own, !!base.clock.running, journey.mode),
     light: {hour, phase: phaseOf(hour)},
     weather: {condition: wx.condition ?? 'clear', season: wx.season ?? null, visibility: wx.visibility ?? null},
     ground: groundSamples(own.x, own.y, radius),

@@ -1,4 +1,5 @@
 import {mayExplore} from './army-movement.js';
+import {missionOf} from './engine.js';
 import {rememberMeeting,renderConversation,socialTrust} from './social-memory.js';
 import {boutView} from './personal-combat.js';
 import {company,departTogether,arriveTogether,syncParty,syncParties,partyView} from './travel-party.js';
@@ -59,7 +60,7 @@ export function travelBlock(w,id,destination,{garrison}={}){
  if(view.journey)return 'You are already on the road';
  if(w.travel?.[id])return 'Your army is marching: halt the march to travel on your own';
  if(w.warLedger?.captives?.[id])return 'You are held captive';
- if(Object.values(w.missions??{}).some(m=>m.status==='active'&&m.assignment?.actorId===id))return 'You are on an assigned mission';
+ if(missionOf(w,id))return 'You are on an assigned mission';
  if(a.soldiers>0){ // lane #96: a levy never immobilises its commander. By default the soldiers go with you.
   const mode=armyTravel(w,id,p,{garrison});
   if(mode.why)return mode.why;
@@ -232,7 +233,7 @@ function arrivalTick(w,secret){
   const a=w.actors[id];if(!a?.alive||a.regionId!==j.origin||w.warLedger?.captives?.[id]){delete e.journeys[id];continue;}
   if(j.due>w.day)continue;
   const p=w.geography.places[j.destination];delete e.journeys[id];if(!p)continue;
-  a.regionId=p.region;e.locations[id]=p.id;const came=new Set(arriveTogether(w,id,j,p));
+  a.regionId=p.region;e.locations[id]=p.id;const came=new Set(arriveTogether(w,id,j,p));if(j.detached)continue; // sent by their lord (retinue.js)
   const options=['traveling merchant','wandering scholar','roadside pilgrim','local storyteller'];
   const roll=draw(secret,id,w.day,'road-encounter');
   const hidden=hiddenHeirs(w,id);const locals=Object.values(w.actors).filter(x=>x.id!==id&&!came.has(x.id)&&x.alive&&x.kind==='npc'&&!x.accountId&&x.age>=18&&!isMinor(w,x)&&!hidden.has(x.id)&&x.regionId===p.region&&!w.travel?.[x.id]&&!e.journeys[x.id]&&!w.warLedger?.captives?.[x.id]).sort((a,b)=>a.id.localeCompare(b.id));

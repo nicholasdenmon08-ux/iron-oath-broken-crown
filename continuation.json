@@ -681,6 +681,26 @@
       },
       "test": "npm test 560/560 via heavy.sh (Node 26). Isolated Playwright QA run (desktop 1440x900 + phone 390x844): 21/22 steps passed; 10 distinct defect drafts (dry run, nothing posted). Fresh world: Keeper verified (keeper, leader and member rowan; both titles).",
       "scope": "Rowan Autonomous Player and QA Bridge: agent-controlled rowan account (stays kind authority), idempotent migration with Keeper repair, operator-minted sha256-stored scoped tokens with route allowlist, server-enforced gold/action limits, four-way emergency pause, bounded memory and journal, /agent/context under fog of war, scheduled runner with decider hook, isolated QA worker and redacting, de-duplicating issue reporter."
+    },
+    {
+      "files": [
+        "retinue.js",
+        "engine.js",
+        "travel-party.js",
+        "exploration.js",
+        "travel-scene.js",
+        "settlement-client.js",
+        "server.js",
+        "scripts/retinue-playtest.mjs"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "tests/retinue.test.js 10/10; 86 related test files run without node_modules: 633 pass, 5 fail, 1 skip, all 5 on absent maplibre/three/phaser packages (maplibre passes with the package linked; the other 4 also fail on base 4e76c4e); browser playthrough desktop and phone pass",
+      "scope": "RETINUE-115: detached, solo, shared and heir-led missions, waiting and rendezvous orders, reunion remittance (provisional 5%)"
     }
   ],
   "remaining": [
@@ -818,7 +838,8 @@
     "armour protection and weight are displayed but do not yet affect combat",
     "atlas: maplibre rejects net-bank/net-road-edge line-width and net-reeds/net-ruts/net-shine line-offset expressions (nested zoom step/interpolate), logged on both viewports by Rowan QA",
     "settlement: on desktop, 'Approach and speak' produced no reply lines within 20 s in one isolated QA run (phone passed)",
-    "settlement: a resource answers 401 while entering the tavern (console error, both viewports)"
+    "settlement: a resource answers 401 while entering the tavern (console error, both viewports)",
+    "trust stores: engine.js trust() starts an unset a.trust[issuer] at 0, not the neutral 50, and socialTrust averages it with relationships[].trust, so finishing missions or patronage visits can make someone look distrustful (to fix before release; targeted, no relationship engine rewrite)"
   ],
   "current": "Visual Transformation cycle: artwork transferred and verified, awaiting Rowan/Merlin batch acceptance before cinematic deployment; Westmark baked kit and apprenticeship reconciliation in progress in isolated worktrees",
   "overnight": {

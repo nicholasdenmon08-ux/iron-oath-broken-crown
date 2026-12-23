@@ -279,6 +279,7 @@ async function createInstance(host, ctx) {
       else if (t?.reason) head.append(el('p', {className: 'ioNote', textContent: t.reason}));
     }
     if (!travelling && v.present && !insideView && ex?.party?.officers.length) head.append(partyCard(ex.party));
+    if ((travelling || v.present && !insideView) && ex?.retinue && (ex.retinue.people.length || ex.retinue.away.length || ex.retinue.reports.length)) head.append(retinueCard(ex.retinue, ex, travelling));
     const enc = ex?.encounter;
     if (enc?.road) { // lane #12: stopped on the road mid-journey; the server lists the choices
       // once a bout has begun the card holds only the bout and the way on; before that the offer follows the other choices
@@ -444,6 +445,52 @@ async function createInstance(host, ctx) {
       if (why) { row.append(el('p', {className: 'ioWhy', textContent: (o.assigned ? 'Asked, but will stay behind for now. ' : '') + why + '.'})); if (!o.assigned) { b.disabled = true; b.dataset.ioLocked = '1'; b.setAttribute('aria-disabled', 'true'); } }
     }
     return box;
+  }
+  // Missions and orders for your people (retinue.js). The server decides who can go, who agrees and what is paid.
+  let retinuePick = {mission: '', people: new Set(), leader: '', place: ''};
+  function retinueCard(r, ex, onRoad) {
+    const box = el('details', {className: 'ioRetinue ioCard'}), send = (what, b) => () => api('/army', {action: 'retinue', do: what, ...b}), P = retinuePick, days = n => n + (n === 1 ? ' day' : ' days');
+    box.open = root.dataset.ioRetinueOpen === '1'; box.ontoggle = () => { root.dataset.ioRetinueOpen = box.open ? '1' : ''; }; box.style.scrollMarginTop = '8rem';
+    const head = el('summary', {textContent: 'Missions and orders for your people' + (r.away.length ? ' (' + r.away.length + ' away)' : '')}); head.style.cssText = 'min-height:44px;display:flex;align-items:center;cursor:pointer';
+    const body = el('div'); box.append(head, body);
+    const line = (t, cls = 'ioNote') => body.append(el('p', {className: cls, textContent: t}));
+    const pick = (label, value, options, set) => { const l = el('label', {textContent: label + ' '}), s = el('select'); s.style.cssText = 'min-height:44px;max-width:100%'; for (const [v, t] of options) s.append(el('option', {value: v, textContent: t})); s.value = value; s.onchange = () => { set(s.value); draw(); }; l.append(s); body.append(l); };
+    const act = (label, run, why) => { const row = el('div', {className: 'ioTripOffer'}); body.append(row); const b = actionButton(row, label, run); if (why) { b.disabled = true; b.dataset.ioLocked = '1'; b.setAttribute('aria-disabled', 'true'); row.append(el('p', {className: 'ioWhy', textContent: why + '.'})); } return b; };
+    const draw = () => {
+      body.replaceChildren();
+      for (const x of r.away) {
+        line(x.name + ': ' + (x.mission ? '"' + x.mission.title + '", ' : '') + x.status + '. Last seen at ' + (x.lastKnown.name ?? 'an unknown place') + ' on day ' + x.lastKnown.day + '. Meeting place: ' + (x.meet.name ?? 'unknown') + (x.order === 'wait' ? '' : ', about day ' + x.expected) + (x.overdue ? ' (overdue)' : '') + (x.commander ? '. Under ' + x.commander.name : '') + (x.share ? '. Brings you ' + x.share + '% of what they earn' : '') + '.', 'ioRetinueAway');
+        if (x.beside && x.order !== 'mission') act('Call ' + x.name + ' back to you', send('recall', {officer: x.id}));
+      }
+      for (const x of r.shared) { line('"' + x.title + '", led by ' + x.leaderName + ', with ' + x.participants.map(p => p.name).join(', ') + '. Ends about day ' + x.due + '.'); act('Call off "' + x.title + '"', send('call-off', {mission: x.mission})); }
+      for (const x of r.reports.slice(0, 4)) if (x.event === 'reunited' || /ended|left|not return/.test(x.event)) line('Day ' + x.day + ': ' + (x.name ?? 'Someone') + (x.event === 'reunited' ? ' met you again at ' + x.placeName + (x.mission ? '. "' + x.title + '": ' + x.result + ', earned ' + x.earned + ' gold and gave you ' + x.paid : '') : ' \u2014 ' + x.event + (x.title ? ': "' + x.title + '", ' + x.result : '')) + '.', 'ioRetinueReport');
+      if (r.lordBusy) { line('You are on "' + r.lordBusy.title + '" until about day ' + r.lordBusy.due + '.'); return; }
+      const m = r.missions.find(x => x.id === P.mission) ?? r.missions[0], chosen = r.people.filter(p => P.people.has(p.id) && !p.joinWhy).map(p => p.id).slice(0, 4);
+      if (m) {
+        pick('Mission', m.id, r.missions.map(x => [x.id, x.title + ' (' + x.reward.gold + ' gold, ' + x.regionName + ')']), v => { P.mission = v; });
+        line(m.objective + ' ' + days(m.days) + ', costs ' + m.cost.gold + ' gold and ' + m.cost.food + ' food, difficulty ' + m.difficulty + '. Reward ' + m.reward.gold + ' gold.');
+        line('Someone you send pays the costs and keeps the reward, and brings you ' + r.share.percent + '% (' + m.remittance + ' gold for full success) when you meet again. If you go alone, you keep it all.');
+        for (const x of m.dispatch) { const p = r.people.find(q => q.id === x.id); if (p) act('Send ' + p.name, send('dispatch', {mission: m.id, officer: x.id, ...(P.place && !onRoad ? {meet: P.place} : {})}), x.why); }
+        if (!onRoad) act('Go alone', () => api('/decide', {missionId: m.id, decision: 'accept', approach: m.approaches.find(a => !['assault', 'defend'].includes(a)), soldiers: 0}), !m.eligibleLord ? 'You are not eligible for this mission' : m.needsTroops ? 'This mission needs soldiers' : null);
+      } else line('No open missions in your realm today.');
+      if (onRoad) return;
+      line('Choose people to bring on the mission, or to give orders to:');
+      for (const p of r.people) { const l = el('label'), c = el('input', {type: 'checkbox', checked: P.people.has(p.id) && !p.joinWhy, disabled: !!p.joinWhy}); l.style.cssText = 'display:flex;gap:.5rem;align-items:center;min-height:44px'; c.dataset.person = p.id; c.onchange = () => { c.checked ? P.people.add(p.id) : P.people.delete(p.id); draw(); }; l.append(c, p.name + (p.bond === 'child' ? ' (your child)' : p.bond === 'protege' ? ' (your apprentice)' : '') + (p.joinWhy ? ': ' + p.joinWhy : '')); body.append(l); }
+      if (!chosen.length) return;
+      const nm = id => r.people.find(p => p.id === id)?.name, leaders = chosen.filter(x => r.people.find(p => p.id === x).mayLead), leader = leaders.includes(P.leader) ? P.leader : '';
+      if (m) {
+        if (leaders.length) pick('Leader', leader, [['', 'You'], ...leaders.map(x => [x, nm(x)])], v => { P.leader = v; });
+        const terms = {mission: m.id, companions: chosen, ...(leader ? {leader} : {})}, a = r.asked, same = a && a.mission === m.id && (a.leader === leader || !leader && !chosen.includes(a.leader)) && a.companions.length === chosen.length && a.companions.every(x => chosen.includes(x));
+        act('Ask them to join "' + m.title + '"', send('invite', terms));
+        if (same) { for (const x of a.answers) line(x.name + (x.yes ? ' accepts. ' : ' declines. ') + x.why + '.', 'ioRetinueAnswer'); line('Shares for full success: ' + a.terms.map(t => t.name + ' ' + t.gold + ' gold, ' + t.experience + ' experience' + (t.role === 'leader' ? ' (leader)' : '')).join('; ') + '. You pay the costs.', 'ioRetinueTerms'); act('Begin the mission on these terms', send('begin', terms), a.answers.some(x => !x.yes) ? 'Someone declined: leave them out and ask again' : null); }
+      }
+      const officers = chosen.filter(x => r.people.find(p => p.id === x).bond === 'officer'); if (!officers.length) return;
+      pick('Meeting place', P.place, [['', 'Here'], ...(ex.places ?? []).filter(p => ['city', 'village', 'fortress'].includes(p.type)).map(p => [p.id, p.name]), ...(ex.neighborPlaces ?? []).map(p => [p.id, p.name + ', ' + p.region])], v => { P.place = v; });
+      const order = {officers, commander: officers[0]}, who = officers.map(nm).join(', ');
+      act('Order ' + who + ' to wait here under ' + nm(officers[0]), send('order', {...order, order: 'wait'}));
+      if (P.place) act('Order ' + who + ' to ride to the meeting place under ' + nm(officers[0]), send('order', {...order, order: 'rendezvous', place: P.place}));
+    };
+    draw(); return box;
   }
   function travelCard(j, jv) {
     const named = window.__ioLastState?.army?.journey ?? ctx.state?.army?.journey ?? null;

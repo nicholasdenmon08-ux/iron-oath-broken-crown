@@ -9,6 +9,7 @@ import {displayName} from './npc-identity.js';
 import {socialTrust} from './social-memory.js';
 import {spendTurn} from './integration.js';
 import {draw} from './variation.js';
+import {missionOf} from './engine.js';
 import {MAX_COMPANIONS, MIN_HEALTH, travelsWith, together} from './travel-party.js';
 
 export const BOUT_ACTIONS = Object.freeze(ACTIONS.filter(a => a !== 'retreat'));
@@ -30,7 +31,7 @@ const willing = (w, id, x, region) => fitNpc(w, id, x, region) && socialTrust(x,
 
 // Sworn officers who are really there: on the road only those travelling with you, elsewhere those in the same place.
 const companionsOf = (w, id) => Object.values(w.battleCommand?.officers ?? {}).filter(o => o.lord === id && o.status === 'active')
-  .map(o => w.actors[o.officer]).filter(x => x && (w.exploration?.journeys?.[id] ? travelsWith(w, id, x.id) && fitNpc(w, id, x, w.actors[id].regionId) : willing(w, id, x, w.actors[id].regionId) && together(w, id, x.id)) && x.id !== meeting(w, id)?.contact).sort((a, b) => a.id.localeCompare(b.id));
+  .map(o => w.actors[o.officer]).filter(x => x && !missionOf(w, x.id) && (w.exploration?.journeys?.[id] ? travelsWith(w, id, x.id) && fitNpc(w, id, x, w.actors[id].regionId) : willing(w, id, x, w.actors[id].regionId) && together(w, id, x.id)) && x.id !== meeting(w, id)?.contact).sort((a, b) => a.id.localeCompare(b.id));
 // Who would stand with the opponent, in the order they would be called: willing people of the same place, never your own officers.
 const secondsFor = (w, id) => Object.values(w.actors).filter(x => x.id !== id && x.id !== meeting(w, id)?.contact && willing(w, id, x) &&
   w.battleCommand?.officers?.[x.id]?.lord !== id).sort((a, b) => a.id.localeCompare(b.id)).slice(0, MAX_COMPANIONS);

@@ -380,7 +380,7 @@ export function liveActivity(w, viewerId, {limit = 120, now = null, clockRunning
     }
     const trip = march ?? journeys[a.id];
     if (!trip) continue;
-    if (trip.with) continue; // a companion is where their lord is: shown with the lord's own party (travel-party.js), never giving away another player's journey
+    if (trip.with || trip.detached) continue; // a companion is where their lord is: shown with the lord's own party (travel-party.js), never giving away another player's journey
     const own = a.id === viewerId, relation = own ? 'own' : relationTo(w, sight, a.id);
     // Other players' personal journeys are private; adult non-player travellers and merchants are not.
     if (!own && (a.kind !== 'npc' || !nameable(sight, a))) continue;
