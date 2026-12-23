@@ -2,6 +2,7 @@
 // (employment, mentorship, relationships, correspondence, materials).
 // Everything lives under w.society, created lazily and idempotently so existing saves migrate
 // without data loss: no existing field is renamed, moved or deleted.
+import {setTrust} from './trust-store.js';
 import {transferGold} from './integration.js';
 import {socialTrust} from './social-memory.js';
 
@@ -60,8 +61,7 @@ export function adjustTrust(w, from, to, delta) {
   const next = Math.max(0, Math.min(100, socialTrust(a, to) + delta));
   a.relationships ??= {};
   (a.relationships[to] ??= {}).trust = next;
-  if (!a.trust || typeof a.trust !== 'object') a.trust = {};
-  a.trust[to] = next;
+  setTrust(a, to, next);
   if (a.travelContacts?.[to]) a.travelContacts[to].trust = next;
   return next;
 }

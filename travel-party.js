@@ -18,11 +18,14 @@ const DISLOYAL = 30; // at or below this an officer may defect (battle-command.j
 
 export const officersOf = (w, id) => { const hidden = hiddenHeirs(w, id); return Object.values(w.battleCommand?.officers ?? {}).filter(o => o.lord === id && o.status === 'active' && w.actors[o.officer]?.alive && !hidden.has(o.officer)).sort((a, b) => a.officer.localeCompare(b.officer)); };
 export const recordedTown = (w, id) => { const at = w.exploration?.locations?.[id]; return at && w.geography?.places?.[at]?.region === w.actors[id].regionId ? localTown(w, at) : null; };
-// In the same place: the same kingdom, and the same settlement when the game has recorded one for the officer.
+// Where an officer is: the settlement recorded for them, or with none recorded their own household (settlement-view.js),
+// never simply wherever their lord happens to be.
+const dwelling = (w, x) => recordedTown(w, x) ?? residenceOf(w, w.actors[x]);
+// In the same place: the same kingdom and the same settlement.
 export function together(w, id, other) {
   const a = w.actors[id], x = w.actors[other];
   if (a?.regionId !== x?.regionId) return false;
-  const theirs = recordedTown(w, other); return !theirs || theirs === (recordedTown(w, id) ?? localTown(w, a.regionId));
+  return dwelling(w, other) === (recordedTown(w, id) ?? localTown(w, a.regionId));
 }
 export const travelsWith = (w, id, other) => w.exploration?.journeys?.[other]?.with === id;
 export const partyOf = (w, id) => Object.entries(w.exploration?.journeys ?? {}).filter(([, j]) => j.with === id).map(([k]) => k).sort();
@@ -54,7 +57,7 @@ export function joinBlock(w, id, other) {
   if (w.retinue?.away?.[other]) return 'Away on your orders';
   const duty = dutyBlock(w, other); if (duty) return duty;
   if (x.regionId !== w.actors[id].regionId) return 'In ' + (w.regions[x.regionId]?.name ?? 'another kingdom') + ', not here with you';
-  if (!together(w, id, other)) return 'In ' + (w.geography.places[recordedTown(w, other)]?.name ?? 'another town') + ': meet them there';
+  if (!together(w, id, other)) return 'In ' + (w.geography.places[dwelling(w, other)]?.name ?? 'another town') + ': meet them there';
   if ((x.health ?? 100) < MIN_HEALTH) return 'Too badly hurt to travel';
   // Far from home they always come along, so nobody is stranded by a quarrel on the road.
   const away = o.home && recordedTown(w, other) !== null && recordedTown(w, other) !== o.home.place;

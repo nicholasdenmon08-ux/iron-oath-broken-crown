@@ -719,6 +719,29 @@
       },
       "test": "tests/lodging.test.js 7/7; related regression 839 pass, 6 fail, 1 skip (all 6 need maplibre/three/phaser packages absent here); browser desktop and phone pass",
       "scope": "SANCTUARY-116: Retire for the Night, hospitality invitations, nightly charges, companion leave, return briefing; Right of Absence unchanged. Prices and recovery provisional"
+    },
+    {
+      "files": [
+        "trust-store.js",
+        "travel-party.js",
+        "engine.js",
+        "patronage.js",
+        "hospitality.js",
+        "courtship.js",
+        "grants.js",
+        "intrigue.js",
+        "obligations.js",
+        "living.js",
+        "society-common.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite in four parts: 1216 pass, 8 fail, 1 skip; 2 failures (uncatalogued lodging prices) then fixed and passing, 6 need maplibre/three/phaser packages absent here; bout-playtest --road --size 5 passes on desktop and phone",
+      "scope": "Integration pass: unset trust reads as neutral 50 without changing rule thresholds; an officer with no recorded place is at their household, not beside their lord"
     }
   ],
   "remaining": [
@@ -857,7 +880,7 @@
     "atlas: maplibre rejects net-bank/net-road-edge line-width and net-reeds/net-ruts/net-shine line-offset expressions (nested zoom step/interpolate), logged on both viewports by Rowan QA",
     "settlement: on desktop, 'Approach and speak' produced no reply lines within 20 s in one isolated QA run (phone passed)",
     "settlement: a resource answers 401 while entering the tavern (console error, both viewports)",
-    "trust stores: engine.js trust() starts an unset a.trust[issuer] at 0, not the neutral 50, and socialTrust averages it with relationships[].trust, so finishing missions or patronage visits can make someone look distrustful (to fix before release; targeted, no relationship engine rewrite)"
+    "saves made before trust-store.js: scores already built up from 0 in a.trust carry no starting point, so those pairs still read low until a later change on the shared scale; not migrated because old values cannot be told apart safely"
   ],
   "current": "Visual Transformation cycle: artwork transferred and verified, awaiting Rowan/Merlin batch acceptance before cinematic deployment; Westmark baked kit and apprenticeship reconciliation in progress in isolated worktrees",
   "overnight": {

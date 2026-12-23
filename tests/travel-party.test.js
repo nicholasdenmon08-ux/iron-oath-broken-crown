@@ -12,6 +12,8 @@ import {travelScene} from '../travel-scene.js';
 import {liveActivity} from '../atlas-live.js';
 import {planRoute} from '../travel-network.js';
 import {recordPresence} from '../absence.js';
+import {residenceOf} from '../settlement-view.js';
+import {partyOf} from '../travel-party.js';
 import {personalCombat, boutView} from '../personal-combat.js';
 
 const SECRET = 'x'.repeat(32), NOW = 1_900_000_000_000, HOME = 'region-5-p0-c0-f0-fort';
@@ -24,7 +26,7 @@ function setup(n = 6) {
   for (const r of Object.values(w.regions)) r.weather = {...r.weather, season: 'summer', condition: 'clear', travel: 100};
   w.battleCommand = {plans: {}, offers: {}, officers: {}}; w.fealty ??= {};
   officers.forEach((o, i) => { Object.assign(o, {health: 90 - i, soldiers: 0, items: {s: {id: 's', type: 'arming_sword', durability: 80 - i}}, equipment: {main: 's'}, relationships: {[a.id]: {trust: 60 + i}}});
-    w.battleCommand.officers[o.id] = {officer: o.id, lord: a.id, status: 'active', day: w.day}; w.fealty[o.id] = {lord: a.id, loyalty: 70 + i, grievances: 0}; });
+    w.battleCommand.officers[o.id] = {officer: o.id, lord: a.id, status: 'active', day: w.day}; w.fealty[o.id] = {lord: a.id, loyalty: 70 + i, grievances: 0}; w.exploration.locations[o.id] = HOME; });
   const far = Object.values(w.geography.places).filter(p => p.region === 'region-0' && p.type === 'city').sort((p, q) => p.id < q.id ? -1 : 1).find(p => planRoute(w, HOME, p.id)?.days >= 4).id;
   recordPresence(w, 'acct', NOW);
   return {w, a, ids, far};
@@ -63,13 +65,19 @@ test('acceptance: four companions cross a border, fight five against five, ride 
   for (const x of [id, ...four]) { assert.equal(w.actors[x].regionId, 'region-0'); assert.equal(w.exploration.locations[x], far); assert.equal(w.exploration.journeys[x], undefined); }
   assert.ok(!four.includes(w.exploration.encounters[id]?.contact), 'your own companion does not stop you on arrival');
   assert.deepEqual(who(w, ids), kept); assert.equal(Object.keys(w.actors).length, count);
-  assert.equal(JSON.stringify(left.map(x => [w.actors[x], w.battleCommand.officers[x]])), leftBefore); assert.ok(left.every(x => !w.exploration.locations[x]));
+  assert.equal(JSON.stringify(left.map(x => [w.actors[x], w.battleCommand.officers[x]])), leftBefore); assert.ok(left.every(x => w.exploration.locations[x] === HOME));
   // and home again: back to their own households
   delete w.exploration.encounters[id]; a.food = 400; for (const x of four) w.actors[x].health = 90; roads(t, false);
-  for (const x of four) w.battleCommand.officers[x].home.place = 'region-5-city-test'; w.battleCommand.officers[four[0]].home.place = localTown(w, HOME);
+  for (const x of four) w.battleCommand.officers[x].home.place = 'region-5-city-test'; w.battleCommand.officers[four[0]].home = {place: localTown(w, HOME), known: false};
   personalTravel(w, id, HOME); for (let i = 0; i < 40 && w.exploration.journeys[id]; i++) nextDay(w);
   for (const x of four) assert.equal(w.actors[x].regionId, 'region-5');
   assert.equal(w.exploration.locations[four[1]], HOME); assert.equal(w.exploration.locations[four[0]], undefined, 'home: back to their own household and duties'); assert.equal(w.battleCommand.officers[four[0]].home, undefined);
+});
+
+test('an officer with no recorded place is at their own household, not beside their lord', () => {
+  const {w, a, ids, far} = setup(1), x = ids[0]; delete w.exploration.locations[x]; const home = residenceOf(w, w.actors[x]); assert.notEqual(home, HOME);
+  assert.throws(() => ask(w, a.id, x), /meet them there/); assert.deepEqual(boutView(w, a.id)?.companions ?? [], []); personalTravel(w, a.id, far); assert.equal(w.exploration.journeys[x], undefined);
+  const s = setup(1); delete s.w.exploration.locations[s.ids[0]]; s.w.exploration.locations[s.a.id] = residenceOf(s.w, s.w.actors[s.ids[0]]); ask(s.w, s.a.id, s.ids[0]); assert.equal(partyOf(s.w, s.a.id).length, 0);
 });
 
 test('nobody comes unless asked; an officer can be asked to stay again', () => {

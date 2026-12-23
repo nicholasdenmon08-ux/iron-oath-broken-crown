@@ -19,6 +19,7 @@
 // that involves a concealed heir is ever offered or told; minors are never named (lines carry kinds and days,
 // never names); a fact about the NPC is told only at the trust its kind needs. Players and Rowan are never
 // subjects of these gains (their feelings are their own): sharing is with autonomous adult NPCs.
+import {socialTrust as readTrust} from './trust-store.js';
 import {conversationAccess} from './conversation-access.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {adjustTrust, isAutonomousNpc} from './society-common.js';
@@ -190,5 +191,5 @@ export function recallFor(w, a, b) {
   item.recalled = w.day;
   return {kind: item.kind, type: item.type, place: item.place ? w.geography?.places?.[item.place]?.name ?? null : null, title: item.title ?? null, daysAgo: w.day - item.day};
 }
-const socialTrustOf = (b, id) => { const v = [b?.relationships?.[id]?.trust, b?.trust?.[id], b?.travelContacts?.[id]?.trust].filter(Number.isFinite); return v.length ? clamp(v.reduce((s, n) => s + n, 0) / v.length) : 50; };
+const socialTrustOf = readTrust;
 function fill(s, H) { let ok = true; const o = s.replace(/\{(\w+)\}/g, (_, k) => { if (H[k] == null) ok = false; return H[k] ?? ''; }); return ok ? o : null; }

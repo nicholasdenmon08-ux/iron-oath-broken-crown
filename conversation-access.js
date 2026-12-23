@@ -16,6 +16,7 @@
 //
 // Leaf module: imports only leaf modules (npc-identity.js included), so settlement-view.js and social-memory.js can both use it without
 // an import cycle. residenceOf is passed in by the caller (it lives in settlement-view.js).
+import {socialTrust} from './trust-store.js';
 import {hiddenHeirs} from './heir-privacy.js';
 import {civilEnemies} from './rebellion.js';
 import {displayName} from './npc-identity.js';
@@ -42,7 +43,7 @@ export const PRIVILEGED_TRUST = {audience: 45, employ: 30, friendship: 55, intro
 
 const clamp = n => Math.max(0, Math.min(100, n));
 // The same reading social-memory.js socialTrust uses (no parallel trust store).
-export const trustIn = (a, id) => { const v = [a?.relationships?.[id]?.trust, a?.trust?.[id], a?.travelContacts?.[id]?.trust].filter(Number.isFinite); return v.length ? clamp(v.reduce((s, n) => s + n, 0) / v.length) : 50; };
+export const trustIn = socialTrust;
 const rankOf = a => Number.isFinite(a?.rank) ? a.rank : 0;
 const placeName = (w, id) => w.geography?.places?.[id]?.name ?? null;
 const realmRegions = (w, realm) => Object.values(w.regions ?? {}).filter(r => r.realm === realm).map(r => r.id);

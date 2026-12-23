@@ -1,3 +1,4 @@
+import {startTrust} from './trust-store.js';
 import {draw} from './variation.js';
 import {householdAction} from './household.js';
 import {higherAction} from './higher-sacred.js';
@@ -16,7 +17,7 @@ export function livingTick(w,secret){
   if(!l.sealed&&['warning','alliance'].includes(l.subject)){l.reaction='awaiting authenticated counsel';continue;}
   if(typeof a.trust!=='object'||a.trust===null)a.trust={};
   const delta={counsel:2,trade:3,alliance:4,warning:-2}[l.subject]??0;
-  a.trust[b.id]=clamp((a.trust[b.id]??0)+delta);l.reaction='considered '+l.subject;
+  a.trust[b.id]=clamp(startTrust(a,b.id)+delta);l.reaction='considered '+l.subject;
  }
  if(w.day%7===0){
   const a=w.actors.rowan;

@@ -5,6 +5,7 @@
 // hash of their id (computed, never stored, so saves are untouched). Minors and concealed heirs are
 // never listed. Actions are offered only to a viewer physically present; remote inspection is limited
 // to regions the viewer can observe.
+import {socialTrust} from './trust-store.js';
 import {planRoute} from './travel-network.js';
 import {createHash} from 'node:crypto';
 import {observedRegions} from './visibility.js';
@@ -36,7 +37,6 @@ import {displayName, occupationOf, humanize} from './npc-identity.js';
 // mirrors social-memory's socialTrust; it lives here so this module stays free of an import cycle.
 import {conversationAccess, TALK_TRUST} from './conversation-access.js';
 export {TALK_TRUST};
-const socialTrust = (a, id) => { const v = [a?.relationships?.[id]?.trust, a?.trust?.[id], a?.travelContacts?.[id]?.trust].filter(Number.isFinite); return v.length ? Math.max(0, Math.min(100, v.reduce((s, n) => s + n, 0) / v.length)) : 50; };
 
 export const SETTLEMENT_VIEW_VERSION = 1;
 const HOME_WEIGHT = {city: 20, fiefdom: 3, fortress: 2, village: 1, religious: 1};

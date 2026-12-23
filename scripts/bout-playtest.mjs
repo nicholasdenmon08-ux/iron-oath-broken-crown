@@ -24,7 +24,7 @@ await Promise.all([['desktop', 1280, 800], ['phone', 390, 844]].map(async ([name
       const [foe, ...friends] = Object.values(w.actors).filter(x => x.alive && x.kind === 'npc' && !x.accountId && x.age >= 25 && !x.provisionalAge && x.regionId === a.regionId && !w.exploration?.journeys?.[x.id] && !Object.values(g).some(p => p.commander === x.id || p.governor === x.id) && !Object.values(w.regions).some(z => z.owner === x.id)).slice(0, size + 1);
       const place = w.exploration?.locations?.[a.id] ?? Object.values(g).find(p => p.region === a.regionId && p.type === 'city').id;
       w.exploration ??= {}; for (const k of ['journeys', 'locations', 'encounters']) w.exploration[k] ??= {};
-      w.exploration.locations[a.id] = place; delete w.exploration.journeys[a.id];
+      for (const x of [a, ...friends]) w.exploration.locations[x.id] = place; delete w.exploration.journeys[a.id];
       if (road) delete w.exploration.encounters[a.id]; else w.exploration.encounters[a.id] = {day: w.day, place, contact: foe.id, name: foe.name, kind: 'roadside pilgrim'};
       w.battleCommand ??= {plans: {}, officers: {}, offers: {}};
       for (const f of friends) w.battleCommand.officers[f.id] = {lord: a.id, officer: f.id, status: 'active', day: w.day};
@@ -81,7 +81,7 @@ await Promise.all([['desktop', 1280, 800], ['phone', 390, 844]].map(async ([name
     if (road) { // ride on to the end, reload the page and the server, and find everyone where they should be
       for (let i = 0; i < 40 && (await where()).journey; i++) { if ((await where()).encounter) await h.run(`await api('/road-encounter',{choice:'continue'});`); await h.advance(1); }
       let w; await h.restart(x => { w = structuredClone(x); }); const me = Object.values(w.actors).find(x => x.name === 'Bout Tester'), at = w.exploration.locations;
-      r.arrived = {place: at[me.id], kingdom: me.regionId, together: r.party.asked.length === size - 1 && r.party.asked.every(x => at[x] === at[me.id] && w.actors[x].regionId === me.regionId && !w.exploration.journeys[x]), stayed: r.party.stayed.every(x => w.actors[x].regionId !== me.regionId && !at[x]), people: new Set(Object.keys(w.actors)).size};
+      r.arrived = {place: at[me.id], kingdom: me.regionId, together: r.party.asked.length === size - 1 && r.party.asked.every(x => at[x] === at[me.id] && w.actors[x].regionId === me.regionId && !w.exploration.journeys[x]), stayed: r.party.stayed.every(x => w.actors[x].regionId !== me.regionId && at[x] !== at[me.id]), people: new Set(Object.keys(w.actors)).size};
       await h.send('Page.navigate', {url: h.base + '/'}); await sleep(1500); await openTown('.ioTownParty'); await h.run(`for(let i=0;i<80&&!$q('.ioTownParty');i++)await sleep(250);$q('.ioTownParty').open=true;$q('.ioTownParty').scrollIntoView({block:'start'});window.scrollBy(0,-70);await sleep(300);`); await h.shot(join(out, `${name}-5-arrived.png`));
       r.arrived.ok = r.arrived.place === r.border.to && r.arrived.together && r.arrived.stayed;
     }

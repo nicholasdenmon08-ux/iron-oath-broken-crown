@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {seedWorld} from '../world.js';
 import {initializeStrategy} from '../strategy.js';
 import {initializeGeography} from '../geography.js';
-import {explorationMap, resolveEncounter, personalTravel, explorationTick, configureRoadEncounters, roadEncounterAction, journeyOrigin, cancelJourney} from '../exploration.js';
+import {explorationMap, resolveEncounter, personalTravel, explorationTick, configureRoadEncounters, roadEncounterAction, journeyOrigin, cancelJourney, localTown} from '../exploration.js';
 import {planRoute} from '../travel-network.js';
 import {recordPresence} from '../absence.js';
 import {personalCombat, boutView, BOUT_ACTIONS} from '../personal-combat.js';
@@ -21,6 +21,7 @@ function setup({companion = false} = {}) {
   explorationMap(w, a.id);
   for (const r of Object.values(w.regions)) r.weather = {...r.weather, season: 'summer', condition: 'clear', travel: 100};
   w.exploration.encounters[a.id] = {day: w.day, place: w.exploration.locations[a.id], contact: foe.id, name: foe.name, kind: 'roadside pilgrim'};
+  if (companion) w.exploration.locations[friend.id] = localTown(w, w.exploration.locations[a.id] ?? a.regionId);
   if (companion) (w.battleCommand ??= {officers: {}}).officers = {[friend.id]: {officer: friend.id, lord: a.id, status: 'active'}};
   return {w, a, foe, friend};
 }
@@ -58,6 +59,7 @@ function party(n) {
   const s = setup(), {w, a, foe} = s;
   const officers = Object.values(w.actors).filter(x => x.alive && x.age >= 25 && x.kind === 'npc' && x.regionId === a.regionId && x.id !== foe.id).slice(-n);
   w.battleCommand = {plans: {}, offers: {}, officers: Object.fromEntries(officers.map(o => [o.id, {officer: o.id, lord: a.id, status: 'active'}]))};
+  for (const o of officers) w.exploration.locations[o.id] = localTown(w, w.exploration.locations[a.id] ?? a.regionId);
   return {...s, officers, ids: officers.map(o => o.id)};
 }
 for (const size of [3, 5]) test(size + ' against ' + size + ': real condition and equipment, one turn, ends cleanly, and the road goes on', () => {

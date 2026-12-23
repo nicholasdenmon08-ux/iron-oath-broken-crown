@@ -1,3 +1,4 @@
+import {socialTrust} from './trust-store.js';
 import {presentAt,townOf,residenceOf,TALK_TRUST} from './settlement-view.js';
 import {conversationAccess} from './conversation-access.js';
 import {composeDialogue,remember,SAID,HEARD} from './dialogue-grammar.js';
@@ -9,7 +10,7 @@ import {canSpendTurn,spendTurn} from './integration.js';
 import {displayName} from './npc-identity.js';
 export {TALK_TRUST};
 const clamp=n=>Math.max(0,Math.min(100,n));
-export function socialTrust(a,id){const values=[a?.relationships?.[id]?.trust,a?.trust?.[id],a?.travelContacts?.[id]?.trust].filter(Number.isFinite);return values.length?clamp(values.reduce((s,n)=>s+n,0)/values.length):50;}
+export {socialTrust};
 export function rememberMeeting(w,id,other,kind='conversation'){
  const a=w.actors[id],b=w.actors[other];if(!a?.alive||!b?.alive||id===other)return;
  for(const [x,y] of [[a,b],[b,a]]){

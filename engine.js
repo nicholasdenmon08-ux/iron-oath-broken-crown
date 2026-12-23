@@ -1,3 +1,4 @@
+import {startTrust} from './trust-store.js';
 import {careerEligible,careerCredit} from './professions.js';
 import {faithEligible} from './faith.js';
 import {equipmentBonus,wear} from './possessions.js';
@@ -20,7 +21,7 @@ export function issue(w,{id,templateId,regionId,issuerId,obligation='optional',m
 // The active mission a person is on, as its leader or beside them.
 export const missionOf=(w,id)=>Object.values(w.missions??{}).find(m=>m.status==='active'&&(m.assignment?.actorId===id||m.assignment?.party?.includes(id)))??null;
 export function eligible(w,m,a){return a?.alive&&careerEligible(m,a)&&faithEligible(m,a)&&(m.category==='childhood'?a.age>=(m.minAge??6)&&a.age<18:(a.age??18)>=18)&&a.realm===m.realm&&a.rank>=m.minimumRank&&(!m.targetId||m.targetId===a.id)&&a.id!==m.issuerId}
-function trust(a,m,delta){a.trust[m.issuerId]=clamp((a.trust[m.issuerId]??0)+delta,-100,100)}
+function trust(a,m,delta){a.trust[m.issuerId]=clamp(startTrust(a,m.issuerId)+delta,-100,100)}
 function log(w,m,actor,event,details={}){w.journal.push({day:w.day,mission:m.id,actor,event,...details})}
 const penalty={optional:0,request:3,oath:10,royal:15};
 export function decide(w,{missionId,actorId,decision,approach,soldiers=0,secret,payerId=actorId,travelling=false}){
