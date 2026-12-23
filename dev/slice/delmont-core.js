@@ -47,6 +47,8 @@ export const ANCHORS = Object.freeze({
   smithyDoor: {x: -11.5, z: -3.5},
   stableDoor: {x: -9.5, z: 22},
   watchRuin: {x: 11.5, z: 24},
+  marketStand: {x: 6.5, z: 2.5},
+  roadEncounter: {x: 2.6, z: 26.5},
   courtyardReturn: {x: 8.5, z: -2.5},
   hallReturn: {x: 0, z: -10.5},
   hallSpawn: {x: 0, z: 4.8},
@@ -84,28 +86,32 @@ export const EXTERIOR_COLLIDERS = Object.freeze([
 ]);
 
 export const BOUNDS = Object.freeze({
-  exterior: {minX: -22, maxX: 22, minZ: -15, maxZ: 36},
+  exterior: {minX: -22, maxX: 22, minZ: -15, maxZ: 46},
   tavern: {minX: -6.2, maxX: 6.2, minZ: -5.2, maxZ: 6.2},
   great_hall: {minX: -7.2, maxX: 7.2, minZ: -6.2, maxZ: 6.6},
 });
 
 export function createSliceState({hour = 12} = {}) {
   return {
-    zone: 'exterior', // 'exterior' | 'tavern'
+    zone: 'exterior', // 'exterior' | 'tavern' | 'great_hall'
     hour,
     tavern: {open: isTavernOpenHour(hour), hoursLabel: TAVERN_HOURS.label, closedReason: isTavernOpenHour(hour) ? null : `Delmont Tavern is closed for the night (open ${TAVERN_HOURS.label}; reopens at 06:00).`, keeperId: null},
     player: {x: ANCHORS.playerStart.x, z: ANCHORS.playerStart.z, yaw: Math.PI, moving: false},
     horse: {x: ANCHORS.horseStart.x, z: ANCHORS.horseStart.z, yaw: Math.PI, mounted: false},
     companion: null, // {id, name, role, x, z, yaw, moving}
     npcs: [],        // [{id, name, role, isKeeper, x, z, yaw, talked, recruited}]
+    roadEncounter: null, // authoritative GET /exploration pending encounter {contact, name, kind, place, x, z}
     milestones: {
       equipped: false,
       mounted: false,
       enteredGate: false,
       enteredTavern: false,
       spokeNpc: false,
+      traded: false,
       recruited: false,
       leftWithCompanion: false,
+      returnedToRoad: false,
+      resolvedEncounter: false,
     },
     activeNpcId: null,
   };
@@ -188,6 +194,10 @@ export function stepMovement(st, input, dt) {
   // Final milestone: left tavern back to courtyard/road with recruited companion following
   if (st.zone === 'exterior' && st.companion && st.milestones.recruited && st.milestones.enteredTavern) {
     st.milestones.leftWithCompanion = true;
+  }
+  // Returned to forest approach road south of gatehouse after entering Castle Delmont
+  if (st.zone === 'exterior' && st.milestones.enteredTavern && st.player.z > ANCHORS.gateLineZ + 3.5) {
+    st.milestones.returnedToRoad = true;
   }
   return st;
 }
@@ -317,6 +327,14 @@ export function nearbyInteraction(st) {
         return {kind: 'inspect-location', location: loc, label: loc.kind === 'abandoned' ? `Explore ${loc.name}` : `Visit ${loc.name}`};
       }
     }
+    // Authoritative road encounter on the forest approach road (only when server exploration.encounter exists)
+    if (st.roadEncounter && dist2D(st.player, st.roadEncounter) <= 4.2) {
+      return {kind: 'road-encounter', encounter: st.roadEncounter, label: `Approach ${st.roadEncounter.name} (${st.roadEncounter.kind})`};
+    }
+    // Courtyard market stand for authoritative /trade
+    if (dist2D(st.player, ANCHORS.marketStand) <= 3.4) {
+      return {kind: 'open-trade', label: 'Trade at Delmont Market (/trade)'};
+    }
     if (st.horse.mounted) return {kind: 'dismount-horse', label: 'Dismount Horse'};
     if (dist2D(st.player, st.horse) <= INTERACT_RADIUS.mount) {
       return {kind: 'mount-horse', label: 'Mount Horse'};
@@ -370,5 +388,16 @@ export function objectivesOf(st) {
     {id: 'spokeNpc', label: 'Speak with an NPC inside', done: !!m.spokeNpc},
     {id: 'recruited', label: 'Recruit companion (persisted)', done: !!m.recruited},
     {id: 'leftWithCompanion', label: 'Leave tavern with companion', done: !!m.leftWithCompanion},
+  ];
+}
+
+// Extended CINEMATIC-DELMONT-128 vertical slice loop milestones (includes trade & road encounter)
+export function cinematicLoopOf(st) {
+  const m = st.milestones;
+  return [
+    ...objectivesOf(st),
+    {id: 'traded', label: 'Trade goods at Delmont (/trade)', done: !!m.traded},
+    {id: 'returnedToRoad', label: 'Return to forest road', done: !!m.returnedToRoad},
+    {id: 'resolvedEncounter', label: 'Resolve road encounter (/road-encounter)', done: !!m.resolvedEncounter},
   ];
 }

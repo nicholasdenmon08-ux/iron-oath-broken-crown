@@ -18,6 +18,7 @@ import {createHash} from 'node:crypto';
 import {isAbsolute, resolve, sep} from 'node:path';
 import {immersiveDevEnabled} from './three-vendor.js';
 import {BUDGETS, verifyModelFile, MODEL_FILE} from './model3d-gate.js';
+import {validateHandoffCandidate} from './dev/slice/asset-integration.js';
 
 export const SLICE_VERSION = 1;
 export const PROVISIONAL = 'PROVISIONAL \u2014 not accepted (dev slice; art approval belongs to Merlin/Rowan, final acceptance to Nicholas)';
@@ -79,13 +80,16 @@ export function sliceModelPath(root, e) {
 export function sliceLibrary({manifest, root, read = p => (existsSync(p) ? readFileSync(p) : null)}) {
   const models = [], refused = [], byId = new Map();
   for (const e of Array.isArray(manifest?.models) ? manifest.models : []) {
-    const errs = validateSliceModel(e); if (errs.length) { refused.push(...errs); continue; }
+    const errs = e?.privateOnly || e?.licence?.id === 'private-derivative'
+      ? validateHandoffCandidate(e, {context: 'private-dev'})
+      : validateSliceModel(e);
+    if (errs.length) { refused.push(...errs); continue; }
     if (byId.has(e.id)) { refused.push(`slice model ${e.id}: duplicate id`); continue; }
     const p = sliceModelPath(root, e); if (!p) { refused.push(`slice model ${e.id}: SLICE_ASSET_DIR is not set to an absolute path`); continue; }
     const bytes = read(p), bad = verifyModelFile(e, bytes, sha); if (bad.length) { refused.push(...bad.map(x => x.replace(/^model /, 'slice model '))); continue; }
     byId.set(e.id, {e, bytes});
     models.push({id: e.id, url: '/dev/slice/model/' + encodeURIComponent(e.id), tier: e.tier, triangles: e.triangles, bytes: e.bytes, use: e.use ?? null,
-      licence: e.licence.id, credit: e.licence.credit ?? null, provenance: {source: e.provenance.source, url: e.provenance.url}, approval: e.approval.status});
+      privateOnly: Boolean(e.privateOnly), licence: e.licence.id, credit: e.licence.credit ?? null, provenance: {source: e.provenance.source, url: e.provenance.url}, approval: e.approval.status});
   }
   return {models, refused, byId, root: !!root};
 }
@@ -106,6 +110,8 @@ const FILES = Object.freeze({
   '/dev/slice/tactical-crowd-bench.js': ['dev/slice/tactical-crowd-bench.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/tactical-film-grade.js': ['dev/slice/tactical-film-grade.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/character-appearance.js': ['dev/slice/character-appearance.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/asset-integration.js': ['dev/slice/asset-integration.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/scene-assembler.js': ['dev/slice/scene-assembler.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/living-scene-adapter.js': ['dev/slice/living-scene-adapter.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/personal-combat-fx.js': ['dev/slice/personal-combat-fx.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/tactical-audio.js': ['dev/slice/tactical-audio.js', 'text/javascript; charset=utf-8'],
@@ -137,10 +143,17 @@ export function pilotModel({record, root, read = p => (existsSync(p) ? readFileS
   const bytes = read(p), bad = verifyModelFile(record, bytes, sha); return bad.length ? {errs: bad} : {bytes, errs: []};
 }
 const MANIFEST = new URL('./dev/slice/models.json', import.meta.url);
+const HANDOFF_124_MANIFEST = new URL('./dev/slice/handoff-124.json', import.meta.url);
+const HANDOFF_127_MANIFEST = new URL('./dev/slice/handoff-127.json', import.meta.url);
 let cached = null;
 function library(env) {
   const root = env.SLICE_ASSET_DIR ?? '', stamp = root + '|' + Math.floor(Date.now() / 10000); // re-verified at most every 10 s
-  if (cached?.stamp !== stamp) cached = {stamp, lib: sliceLibrary({manifest: existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')) : {models: []}, root})};
+  if (cached?.stamp !== stamp) {
+    const base = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')).models ?? [] : [];
+    const extra124 = existsSync(HANDOFF_124_MANIFEST) ? JSON.parse(readFileSync(HANDOFF_124_MANIFEST, 'utf8')).models ?? [] : [];
+    const extra127 = existsSync(HANDOFF_127_MANIFEST) ? JSON.parse(readFileSync(HANDOFF_127_MANIFEST, 'utf8')).models ?? [] : [];
+    cached = {stamp, lib: sliceLibrary({manifest: {models: [...base, ...extra124, ...extra127]}, root})};
+  }
   return cached.lib;
 }
 

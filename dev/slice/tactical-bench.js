@@ -6,6 +6,7 @@ import {buildTurnReplayTimeline} from './tactical-combat-fx.js';
 import {benchmarkCrowdScales} from './tactical-crowd-bench.js';
 import {createAudioMixerState, createBrowserBattleAudio, planBattleAudioEvents} from './tactical-audio.js';
 import {applyFilmGrade, gradePaletteFor, initialGradeMode, isArmorMaterial} from './tactical-film-grade.js';
+import {applyModularEquipmentToRig, applyRiderPoseToRig, applyCinematicMaterials, configureCinematicLighting} from './asset-integration.js';
 
 const $ = id => document.getElementById(id);
 let stepTick = 0;
@@ -116,7 +117,8 @@ async function boot() {
     const pct = Number($('strength').value);
     $('pct').textContent = pct + '%';
     const crowdReport = benchmarkCrowdScales({tier, scales: [scaleTotal]}).results[0];
-    const plan = syncTacticalViewToFormations(sampleBattleView(pct), {tier, cellSize: 10, cameraPos: {x: camera.position.x, z: camera.position.z}});
+    const plan = syncTacticalViewToFormations(sampleBattleView(pct), {tier, cellSize: 10, cameraPos: {x: camera.position.x, z: camera.position.z}, availableById: byId, context: 'private-dev'});
+    configureCinematicLighting(THREE, renderer, scene, {tier, zone: 'exterior'});
     $('counts').textContent = `${scaleTotal} authoritative troops (${crowdReport.instancedBakedVat.renderedSoldiers} instanced 1.0x soldiers, ${crowdReport.instancedBakedVat.ranks}x${crowdReport.instancedBakedVat.files} ranks)`;
     $('perf').textContent = `Instanced VAT: ${crowdReport.instancedBakedVat.drawCalls} draw calls vs Skinned: ${crowdReport.skinnedPerSoldier.drawCalls} · Est tris: ${crowdReport.instancedBakedVat.estimatedTris.toLocaleString()}`;
 
@@ -141,12 +143,19 @@ async function boot() {
         const g = await getGltf(s.modelId);
         if (g) {
           const m = cloneSkeleton(g.scene);
+          applyModularEquipmentToRig(m, null, {gait: s.mountModelId ? 'mounted' : 'idle'});
+          applyCinematicMaterials(m, {kind: 'character', tier});
           m.traverse(obj => {
             if (obj.isMesh && obj.material && isArmorMaterial(obj.name, obj.material.name)) {
               armorMaterials.push(obj.material);
             }
           });
-          m.position.set(s.x, s.mountModelId ? 1.15 : 0, s.z);
+          if (s.mountModelId) {
+            const pose = applyRiderPoseToRig(m, {mounted: true});
+            m.position.set(s.x, pose.seatOffsetY, s.z);
+          } else {
+            m.position.set(s.x, 0, s.z);
+          }
           m.rotation.y = s.yaw;
           root.add(m);
         }
@@ -154,6 +163,7 @@ async function boot() {
           const hg = await getGltf(s.mountModelId);
           if (hg) {
             const hm = cloneSkeleton(hg.scene);
+            applyCinematicMaterials(hm, {kind: 'mount', tier});
             hm.scale.setScalar(0.65); hm.position.set(s.x, 0, s.z); hm.rotation.y = s.yaw;
             root.add(hm);
           }
@@ -162,9 +172,27 @@ async function boot() {
       for (const ex of f.extras) {
         const eg = await getGltf(ex.modelId);
         if (eg) {
-          const em = eg.scene.clone(true);
-          em.position.set(ex.x, 0, ex.z); em.rotation.y = ex.yaw;
+          const em = ex.role === 'commander' ? cloneSkeleton(eg.scene) : eg.scene.clone(true);
+          if (ex.role === 'commander') {
+            applyModularEquipmentToRig(em, null, {gait: ex.mountModelId ? 'mounted' : 'idle'});
+            applyCinematicMaterials(em, {kind: 'character', tier});
+            const pose = ex.mountModelId ? applyRiderPoseToRig(em, {mounted: true}) : {seatOffsetY: 0};
+            em.position.set(ex.x, pose.seatOffsetY, ex.z);
+          } else {
+            applyCinematicMaterials(em, {kind: 'prop', tier});
+            em.position.set(ex.x, 0, ex.z);
+          }
+          em.rotation.y = ex.yaw;
           root.add(em);
+        }
+        if (ex.mountModelId) {
+          const hg = await getGltf(ex.mountModelId);
+          if (hg) {
+            const hm = cloneSkeleton(hg.scene);
+            applyCinematicMaterials(hm, {kind: 'mount', tier});
+            hm.scale.setScalar(0.65); hm.position.set(ex.x, 0, ex.z); hm.rotation.y = ex.yaw;
+            root.add(hm);
+          }
         }
       }
     }

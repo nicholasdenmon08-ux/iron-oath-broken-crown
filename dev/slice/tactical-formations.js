@@ -3,6 +3,7 @@
 // and instanced/LOD budget engine consuming the authoritative tactical/engine.js tacticalView.
 // Strictly distinguishes authoritative troop counts from representative visual soldier counts.
 import {createHash} from 'node:crypto';
+import {resolveSceneAssetId} from './asset-integration.js';
 
 export const TACTICAL_FORMATIONS_VERSION = 1;
 
@@ -126,10 +127,18 @@ function generateLocalGrid(kind, n, seed) {
 
 // Build exact 3D world-space formation slots with realistic casualty rank thinning, facing rotation,
 // morale disorder, commander equipment attachment, and realm arms.
-export function buildFormationSlots(unit, {tier = 'standard', cellSize = 10, commander = null} = {}) {
+export function buildFormationSlots(unit, {tier = 'standard', cellSize = 10, commander = null, availableById = null, context = 'private-dev'} = {}) {
   const kind = resolveFormationKind(unit);
   const spec = FORMATION_SPECS[kind];
   const rig = UNIT_RIGS[unit.type] ?? UNIT_RIGS.infantry;
+  const resolveOpt = (role, fallback) => (availableById ? (resolveSceneAssetId(role, availableById, {context}) ?? fallback) : fallback);
+  const soldierModelId = rig.mounted
+    ? resolveOpt('guardHeavy', rig.modelId)
+    : (unit.type === 'levy' || unit.type === 'engineer'
+      ? resolveOpt('villagerMaleA', rig.modelId)
+      : (unit.type === 'archers' || unit.type === 'crossbow' ? resolveOpt('soldierMedium', rig.modelId) : resolveOpt('guardHeavy', rig.modelId)));
+  const mountModelId = rig.mountModelId ? resolveOpt('horse', rig.mountModelId) : null;
+  const commanderModelId = resolveOpt('commander', 'slice:g6-walk:g6_male_loadout');
   const counts = representativeCount(unit.count, unit.initial ?? unit.count, {tier, unitType: unit.type});
 
   const [fx, fy] = Array.isArray(unit.facing) && unit.facing.length === 2 ? unit.facing : [1, 0];
@@ -167,8 +176,8 @@ export function buildFormationSlots(unit, {tier = 'standard', cellSize = 10, com
       rank: s.rank, file: s.file,
       x: pos.x, z: pos.z,
       yaw: routed ? Number((yaw + Math.PI).toFixed(3)) : Number(yaw.toFixed(3)),
-      modelId: rig.modelId,
-      mountModelId: rig.mountModelId ?? null,
+      modelId: soldierModelId,
+      mountModelId,
     };
   });
 
@@ -188,8 +197,8 @@ export function buildFormationSlots(unit, {tier = 'standard', cellSize = 10, com
       role: 'commander',
       id: commander.id, name: commander.name,
       x: cPos.x, z: cPos.z, yaw: Number(yaw.toFixed(3)),
-      modelId: 'slice:g6-walk:g6_male_loadout',
-      mountModelId: commander.mounted ? 'slice:quaternius-horse:quaternius_horse' : null,
+      modelId: commanderModelId,
+      mountModelId: commander.mounted ? resolveOpt('horse', 'slice:quaternius-horse:quaternius_horse') : null,
       equipment: {weapon: commander.weapon ?? commander.weaponName ?? null, armour: commander.armour ?? [], mount: commander.mount ?? null},
       arms: sanitizeBannerArms(commander.heraldry, commander.name),
     });
@@ -259,14 +268,14 @@ export function planInstanceBatches(formations, {tier = 'standard', cameraPos = 
 }
 
 // Direct adapter from authoritative tactical/engine.js tacticalView -> 3D formations + LOD batch plan.
-export function syncTacticalViewToFormations(view, {tier = 'standard', cellSize = 10, cameraPos = {x: 0, z: 0}} = {}) {
+export function syncTacticalViewToFormations(view, {tier = 'standard', cellSize = 10, cameraPos = {x: 0, z: 0}, availableById = null, context = 'private-dev'} = {}) {
   const visible = (view?.units ?? []).filter(u => !u.offField && !u.withdrawn && (u.count ?? 0) > 0);
   const cmdBySide = new Map();
   for (const c of view?.commanders ?? []) if (c?.side && !cmdBySide.has(c.side)) cmdBySide.set(c.side, c);
   const attachedSide = new Set();
   const formations = visible.map(u => {
     const cmd = u.commander ?? (!attachedSide.has(u.side) && cmdBySide.has(u.side) ? (attachedSide.add(u.side), cmdBySide.get(u.side)) : null);
-    return buildFormationSlots(u, {tier, cellSize, commander: cmd});
+    return buildFormationSlots(u, {tier, cellSize, commander: cmd, availableById, context});
   });
   return {
     turn: view?.turn ?? 0,

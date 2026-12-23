@@ -4,14 +4,24 @@
 import {
   PLACE_ID, MODELS, ANCHORS,
   createSliceState, setTavernSchedule, stepMovement, toggleMount, enterTavern, exitTavern,
-  enterGreatHall, exitGreatHall, bindCompanion, nearbyInteraction, selectAnimationClip, objectivesOf,
+  enterGreatHall, exitGreatHall, bindCompanion, nearbyInteraction, selectAnimationClip, objectivesOf, cinematicLoopOf,
 } from './delmont-core.js';
 import {resolveCharacterAppearance, applyAppearanceToRig} from './character-appearance.js';
 import {adaptLivingScene, presentHouseholdInZone, describeNpcActionAvailability} from './living-scene-adapter.js';
+import {
+  resolveSceneAssetId, applyModularEquipmentToRig, applyRiderPoseToRig,
+  applyCinematicMaterials, configureCinematicLighting, applySceneLods,
+} from './asset-integration.js';
+import {
+  CAMERA_COMPOSITIONS, assembleSettlementScene, detectRuntimeEnvironment, createAdaptiveQualityGovernor,
+} from './scene-assembler.js';
 
 const $ = id => document.getElementById(id);
 const token = localStorage.getItem('io.token') || localStorage.getItem('token') || localStorage.getItem('ironToken') || '';
-const SLICE_BASE = location.pathname.startsWith('/preview/delmont-3d/') ? '/preview/delmont-3d' : '/dev/slice';
+const IS_PREVIEW_ROUTE = location.pathname.startsWith('/preview/delmont-3d/');
+const SLICE_BASE = IS_PREVIEW_ROUTE ? '/preview/delmont-3d' : '/dev/slice';
+const SCENE_CONTEXT = IS_PREVIEW_ROUTE ? 'preview' : 'private-dev';
+const DEVICE_TIER = (innerWidth <= 899 || /Mobi|Android|iPhone/i.test(navigator.userAgent)) ? 'mobile' : 'standard';
 
 async function api(path, body) {
   const headers = token ? {Authorization: 'Bearer ' + token} : {};
@@ -33,17 +43,18 @@ function toast(msg) {
 }
 
 const st = createSliceState();
-let liveState = null, liveWardrobe = null, liveSettlement = null, liveTravelScene = null;
+let liveState = null, liveWardrobe = null, liveSettlement = null, liveTravelScene = null, liveExploration = null;
 let livingAdapted = adaptLivingScene({hour: st.hour});
 let appearance = resolveCharacterAppearance({});
 let camMode = 'third', camYawOffset = 0, camPitch = 0.28, camZoomOffset = 0;
 let knightRigRef = null;
+let knightExtAttachments = null;
 const keys = {forward: false, back: false, left: false, right: false, sprint: false};
 
 function renderObjectives() {
   const ul = $('objList');
   ul.replaceChildren();
-  for (const o of objectivesOf(st)) {
+  for (const o of cinematicLoopOf(st)) {
     const li = document.createElement('li');
     li.className = o.done ? 'done' : '';
     li.textContent = (o.done ? '\u2713 ' : '\u25cb ') + o.label;
@@ -53,21 +64,30 @@ function renderObjectives() {
     ? 'Delmont Tavern Interior'
     : st.zone === 'great_hall'
       ? 'Castle Delmont Great Hall'
-      : (st.milestones.enteredGate ? 'Castle Delmont Courtyard' : 'Approach Road');
+      : (st.milestones.enteredGate ? 'Castle Delmont Courtyard' : 'Westmark Forest Road');
   $('zoneBadge').textContent = zoneTitle;
   if ($('gearChip')) $('gearChip').textContent = `${appearance.houseLabel} · ${appearance.rankLabel} · ${appearance.equipped.count} worn`;
   if ($('camBtn')) $('camBtn').textContent = camMode === 'first' ? 'Camera: 1st (V)' : 'Camera: 3rd (V)';
   const near = nearbyInteraction(st);
   const act = $('actBtn');
   if (near) { act.disabled = false; act.textContent = near.label + ' (E)'; }
-  else { act.disabled = true; act.textContent = st.zone === 'tavern' ? 'Approach NPC or door' : st.zone === 'great_hall' ? 'Approach steward or exit door' : 'Ride through gate to Courtyard'; }
+  else { act.disabled = true; act.textContent = st.zone === 'tavern' ? 'Approach NPC or door' : st.zone === 'great_hall' ? 'Approach steward or exit door' : 'Ride forest road through Castle Delmont gates'; }
   $('mountBtn').textContent = st.horse.mounted ? 'Dismount (M)' : 'Mount (M)';
   $('mountBtn').disabled = st.zone !== 'exterior';
 }
 
 function refreshAppearance() {
   appearance = resolveCharacterAppearance({actor: liveState?.actor ?? null, wardrobe: liveWardrobe, mounted: st.horse.mounted});
-  if (knightRigRef?.mesh) applyAppearanceToRig(knightRigRef.mesh, appearance);
+  if (knightRigRef?.mesh) {
+    applyAppearanceToRig(knightRigRef.mesh, appearance);
+    const gait = st.horse.mounted ? 'mounted' : (st.player.moving ? (keys.sprint ? 'run' : 'walk') : 'idle');
+    applyModularEquipmentToRig(knightRigRef.mesh, appearance, {
+      gait,
+      hasWardrobeSync: Boolean(liveWardrobe),
+      externalAttachments: knightExtAttachments,
+    });
+    applyCinematicMaterials(knightRigRef.mesh, {kind: 'character', tier: DEVICE_TIER});
+  }
 }
 
 async function syncServer() {
@@ -76,15 +96,20 @@ async function syncServer() {
     return;
   }
   try {
-    [liveState, liveWardrobe, liveSettlement, liveTravelScene] = await Promise.all([
+    [liveState, liveWardrobe, liveSettlement, liveTravelScene, liveExploration] = await Promise.all([
       api('/state'),
       api('/wardrobe'),
       api('/settlement?place=' + encodeURIComponent(PLACE_ID)).catch(() => null),
       api('/travel/scene').catch(() => null),
+      api('/exploration').catch(() => null),
     ]);
     const a = liveState.actor;
     $('actorBadge').textContent = `${a.name} · ${a.gold}g · ${a.soldiers} troops · Day ${liveState.day}`;
     if ((liveWardrobe?.owned ?? []).some(o => o.worn)) st.milestones.equipped = true;
+    const srvEnc = liveExploration?.encounter ?? null;
+    st.roadEncounter = srvEnc?.contact && srvEnc?.name
+      ? {contact: srvEnc.contact, name: srvEnc.name, kind: srvEnc.kind, place: srvEnc.place, x: ANCHORS.roadEncounter.x, z: ANCHORS.roadEncounter.z}
+      : null;
     livingAdapted = adaptLivingScene({travelScene: liveTravelScene, settlement: liveSettlement, hour: liveSettlement?.life?.hour ?? st.hour});
     refreshAppearance();
     const people = (liveSettlement?.people ?? liveState.localContacts ?? [])
@@ -218,7 +243,9 @@ async function openNpcDrawer(npc) {
       catch (e) { toast(e.message); }
       finally { roomBtn.disabled = false; }
     };
-    box.append(mealBtn, roomBtn);
+    const tradeBtn = document.createElement('button'); tradeBtn.className = 'dlBtn'; tradeBtn.textContent = 'Trade Goods (/trade)';
+    tradeBtn.onclick = () => openTradeDrawer();
+    box.append(mealBtn, roomBtn, tradeBtn);
   }
 
   const recBtn = document.createElement('button'); recBtn.className = 'dlBtn';
@@ -321,10 +348,84 @@ function openHouseholdDrawer(filterZone = null) {
   box.hidden = false;
 }
 
+function openTradeDrawer() {
+  const box = $('drawer');
+  box.replaceChildren();
+  const h = document.createElement('h3'); h.textContent = 'Delmont Market Trade (authoritative /trade)'; box.append(h);
+  const close = document.createElement('button'); close.className = 'dlBtn'; close.textContent = 'Close'; close.onclick = closeDrawer; box.append(close);
+  if (!liveState?.actor) {
+    const p = document.createElement('p'); p.textContent = 'Sign in on / to trade goods.'; box.append(p);
+    box.hidden = false; return;
+  }
+  const market = liveState.region?.market ?? liveState.market ?? {};
+  const inv = liveState.actor.inventory ?? {};
+  const goods = Object.keys(market).length ? Object.keys(market) : ['grain', 'timber', 'iron', 'wool', 'salt'];
+  const summary = document.createElement('p');
+  summary.textContent = `Gold: ${liveState.actor.gold}g · Regional market (${liveState.region?.name ?? 'Westmark'})`;
+  box.append(summary);
+  for (const good of goods.slice(0, 8)) {
+    const entry = market[good];
+    const price = typeof entry === 'number' ? entry : (entry?.price ?? null);
+    const held = inv[good] ?? 0;
+    const row = document.createElement('div'); row.className = 'dlRow';
+    const info = document.createElement('span');
+    info.textContent = `${good}${price != null ? ` (${price}g)` : ''} · Held: ${held}`;
+    const buyBtn = document.createElement('button'); buyBtn.className = 'dlBtn'; buyBtn.textContent = 'Buy 1';
+    buyBtn.onclick = async () => {
+      buyBtn.disabled = true;
+      try { await api('/trade', {good, count: 1, buy: true}); st.milestones.traded = true; await syncServer(); openTradeDrawer(); toast(`Bought 1 ${good} (persisted).`); }
+      catch (e) { toast(e.message); buyBtn.disabled = false; }
+    };
+    const sellBtn = document.createElement('button'); sellBtn.className = 'dlBtn'; sellBtn.textContent = 'Sell 1';
+    sellBtn.disabled = held < 1;
+    sellBtn.onclick = async () => {
+      sellBtn.disabled = true;
+      try { await api('/trade', {good, count: 1, buy: false}); st.milestones.traded = true; await syncServer(); openTradeDrawer(); toast(`Sold 1 ${good} (persisted).`); }
+      catch (e) { toast(e.message); sellBtn.disabled = false; }
+    };
+    row.append(info, buyBtn, sellBtn);
+    box.append(row);
+  }
+  box.hidden = false;
+}
+
+function openRoadEncounterDrawer(enc) {
+  const box = $('drawer');
+  box.replaceChildren();
+  const h = document.createElement('h3'); h.textContent = `Road Encounter: ${enc.name} (${enc.kind})`; box.append(h);
+  const close = document.createElement('button'); close.className = 'dlBtn'; close.textContent = 'Close'; close.onclick = closeDrawer; box.append(close);
+  const log = document.createElement('div');
+  const listenBtn = document.createElement('button'); listenBtn.className = 'dlBtn primary'; listenBtn.textContent = 'Stop & Listen (/road-encounter)';
+  const contBtn = document.createElement('button'); contBtn.className = 'dlBtn'; contBtn.textContent = 'Continue Along Road (/road-encounter)';
+  const resolveWith = async choice => {
+    listenBtn.disabled = contBtn.disabled = true;
+    try {
+      const r = await api('/road-encounter', {choice});
+      const out = r.result ?? r;
+      st.milestones.resolvedEncounter = true;
+      st.roadEncounter = null;
+      log.replaceChildren();
+      for (const line of (out.dialogue ?? ['You continue along the Westmark road.'])) {
+        const p = document.createElement('p'); p.className = 'dlQuote'; p.textContent = line; log.append(p);
+      }
+      await syncServer(); renderObjectives();
+      toast(`Road encounter resolved (${choice}) and logged to your journal.`);
+    } catch (e) { toast(e.message); listenBtn.disabled = contBtn.disabled = false; }
+  };
+  listenBtn.onclick = () => resolveWith('listen');
+  contBtn.onclick = () => resolveWith('continue');
+  box.append(listenBtn, contBtn, log);
+  box.hidden = false;
+}
+
 async function triggerInteract() {
   const near = nearbyInteraction(st);
   if (!near) return;
-  if (near.kind === 'mount-horse' || near.kind === 'dismount-horse') {
+  if (near.kind === 'road-encounter') {
+    openRoadEncounterDrawer(near.encounter);
+  } else if (near.kind === 'open-trade') {
+    openTradeDrawer();
+  } else if (near.kind === 'mount-horse' || near.kind === 'dismount-horse') {
     const r = toggleMount(st);
     refreshAppearance();
     toast(r.ok ? (r.mounted ? 'Mounted horse!' : 'Dismounted horse.') : r.reason);
@@ -374,19 +475,44 @@ async function bootThree() {
   const byId = new Map((manifest.models ?? []).map(m => [m.id, m]));
   $('assetBadge').textContent = `${manifest.models?.length ?? 0} verified GLBs available`;
 
-  const renderer = new THREE.WebGLRenderer({canvas: $('view'), antialias: true});
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  const renderer = new THREE.WebGLRenderer({canvas: $('view'), antialias: DEVICE_TIER !== 'mobile'});
+  renderer.setPixelRatio(Math.min(DEVICE_TIER === 'mobile' ? 1.5 : 2, devicePixelRatio || 1));
   renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = true;
+
+  const gl = renderer.getContext?.();
+  const dbgExt = gl?.getExtension?.('WEBGL_debug_renderer_info');
+  const rendererInfo = dbgExt ? gl.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) : (gl?.getParameter?.(gl.RENDERER) ?? '');
+  const runtimeEnv = detectRuntimeEnvironment({
+    rendererInfo,
+    userAgent: navigator.userAgent,
+    hardwareConcurrency: navigator.hardwareConcurrency,
+  });
+  const qualityGov = createAdaptiveQualityGovernor({initialTier: DEVICE_TIER, targetFps: 30, windowSize: 30, runtime: runtimeEnv});
+
+  const assembly = assembleSettlementScene({
+    realmKey: appearance.kingdom?.toLowerCase() || 'westmark',
+    placeId: PLACE_ID,
+    seed: 128,
+    hour: st.hour,
+    weather: liveTravelScene?.weather?.condition ?? 'clear',
+    tier: DEVICE_TIER,
+    livingScene: livingAdapted,
+    settlement: liveSettlement,
+    exploration: liveExploration,
+    availableById: byId,
+    context: SCENE_CONTEXT,
+  });
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x3a4d60);
-  scene.fog = new THREE.FogExp2(0x46586c, 0.011);
+  scene.background = new THREE.Color(assembly.lighting.skyHex);
+  scene.fog = new THREE.FogExp2(assembly.lighting.fogHex, assembly.lighting.fogDensity);
+  configureCinematicLighting(THREE, renderer, scene, {tier: DEVICE_TIER, zone: 'exterior'});
 
   const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.1, 200);
-  scene.add(new THREE.HemisphereLight(0x88a4c2, 0x222933, 0.92));
-  const sun = new THREE.DirectionalLight(0xdce6f2, 1.25);
-  sun.position.set(22, 34, 24); sun.castShadow = true;
+  scene.add(new THREE.HemisphereLight(assembly.lighting.hemiSky, assembly.lighting.hemiGround, assembly.lighting.hemiIntensity));
+  const sun = new THREE.DirectionalLight(assembly.lighting.sunHex, assembly.lighting.sunIntensity);
+  sun.position.set(...assembly.lighting.sunPos); sun.castShadow = DEVICE_TIER !== 'mobile';
+  if (sun.shadow) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0005; }
   scene.add(sun);
   const rim = new THREE.DirectionalLight(0x698db5, 0.55);
   rim.position.set(-24, 18, -18); scene.add(rim);
@@ -394,81 +520,169 @@ async function bootThree() {
   exteriorGroup = new THREE.Group(); scene.add(exteriorGroup);
   tavernGroup = new THREE.Group(); tavernGroup.visible = false; scene.add(tavernGroup);
   hallGroup = new THREE.Group(); hallGroup.visible = false; scene.add(hallGroup);
+  const groupForZone = z => (z === 'tavern' ? tavernGroup : z === 'great_hall' ? hallGroup : exteriorGroup);
 
-  // Ground planes
-  const extGround = new THREE.Mesh(new THREE.PlaneGeometry(110, 110), new THREE.MeshStandardMaterial({color: 0x3e4a3d, roughness: 0.95}));
-  extGround.rotation.x = -Math.PI / 2; extGround.receiveShadow = true; exteriorGroup.add(extGround);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 48), new THREE.MeshStandardMaterial({color: 0x6b6050, roughness: 0.96}));
-  road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, 16); exteriorGroup.add(road);
-
-  const tavFloor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshStandardMaterial({color: 0x463222, roughness: 0.9}));
-  tavFloor.rotation.x = -Math.PI / 2; tavernGroup.add(tavFloor);
-  tavernGroup.add(new THREE.PointLight(0xe88a3a, 14, 22).translateY(3.4));
-
-  const hallFloor = new THREE.Mesh(new THREE.PlaneGeometry(16, 15), new THREE.MeshStandardMaterial({color: 0x3b3d42, roughness: 0.85}));
-  hallFloor.rotation.x = -Math.PI / 2; hallGroup.add(hallFloor);
-  hallGroup.add(new THREE.PointLight(0xe88636, 16, 24).translateX(-3.6).translateY(3.5).translateZ(-2.5));
-  hallGroup.add(new THREE.PointLight(0xe88636, 16, 24).translateX(3.6).translateY(3.5).translateZ(-2.5));
-  hallGroup.add(new THREE.HemisphereLight(0x7c95b0, 0x2a241e, 0.65));
+  // Procedural baked ground ambient-occlusion & forest canopy lightmap (zero extra network bytes; works on mobile)
+  const bakeGroundAo = () => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = assembly.lighting.bakedAo.size;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#c8cfc2';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    // Dappled forest edge shading flanking the approach road
+    const gL = ctx.createLinearGradient(0, 0, cv.width * 0.44, 0);
+    gL.addColorStop(0, 'rgba(30,42,36,0.52)'); gL.addColorStop(1, 'rgba(30,42,36,0)');
+    ctx.fillStyle = gL; ctx.fillRect(0, 0, cv.width * 0.44, cv.height);
+    const gR = ctx.createLinearGradient(cv.width, 0, cv.width * 0.56, 0);
+    gR.addColorStop(0, 'rgba(30,42,36,0.52)'); gR.addColorStop(1, 'rgba(30,42,36,0)');
+    ctx.fillStyle = gR; ctx.fillRect(cv.width * 0.56, 0, cv.width * 0.44, cv.height);
+    // Gatehouse arch contact occlusion band
+    ctx.fillStyle = 'rgba(20,24,30,0.45)';
+    ctx.fillRect(0, cv.height * 0.38, cv.width, cv.height * 0.06);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.needsUpdate = true;
+    return tex;
+  };
+  const bakedGroundAo = bakeGroundAo();
 
   const loader = new GLTFLoader();
   if (token) loader.setRequestHeader({Authorization: 'Bearer ' + token});
   const gltfCache = new Map();
+  const streamedStats = {criticalLoaded: 0, deferredLoaded: 0, deferredPending: assembly.streaming.deferred.length};
   const loadGltf = async id => {
+    if (!id) return null;
     const rec = byId.get(id); if (!rec) return null;
-    if (!gltfCache.has(id)) gltfCache.set(id, await loader.loadAsync(rec.url));
+    if (!gltfCache.has(id)) {
+      const gltf = await loader.loadAsync(rec.url);
+      gltfCache.set(id, gltf);
+      qualityGov.recordAssetBytes(rec.bytes ?? 0);
+    }
     return gltfCache.get(id);
   };
-  const placeProp = async (parent, id, x, z, ry = 0, scale = 1) => {
+  const extractTextureMap = async role => {
+    const id = resolveSceneAssetId(role, byId, {context: SCENE_CONTEXT});
+    const g = await loadGltf(id);
+    if (!g) return null;
+    let found = null;
+    g.scene.traverse(o => { if (!found && o?.isMesh && o.material?.map) found = o.material.map; });
+    if (found) { found.wrapS = found.wrapT = THREE.RepeatWrapping; }
+    return found;
+  };
+  const [stoneMap, cobbleMap, dirtMap] = await Promise.all([
+    extractTextureMap('stoneWall'),
+    extractTextureMap('cobbleGround'),
+    extractTextureMap('dirtGround'),
+  ]);
+  if (cobbleMap) cobbleMap.repeat.set(6, 22);
+  if (dirtMap) dirtMap.repeat.set(16, 16);
+
+  // Ground planes with Poly Haven CC0 PBR maps + baked AO lightmap
+  const extGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(120, 120),
+    new THREE.MeshStandardMaterial({color: dirtMap ? 0x9aa392 : 0x3e4a3d, map: dirtMap ?? null, aoMap: bakedGroundAo, aoMapIntensity: 0.65, roughness: 0.94, metalness: 0.02}),
+  );
+  extGround.rotation.x = -Math.PI / 2; extGround.receiveShadow = DEVICE_TIER !== 'mobile'; exteriorGroup.add(extGround);
+  const road = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.5, 62),
+    new THREE.MeshStandardMaterial({color: cobbleMap ? 0xb5b2a8 : 0x6b6050, map: cobbleMap ?? null, aoMap: bakedGroundAo, aoMapIntensity: 0.45, roughness: 0.92, metalness: 0.04}),
+  );
+  road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, 18); road.receiveShadow = DEVICE_TIER !== 'mobile'; exteriorGroup.add(road);
+
+  const tavFloor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshStandardMaterial({color: 0x463222, roughness: 0.9}));
+  tavFloor.rotation.x = -Math.PI / 2; tavernGroup.add(tavFloor);
+  const th = assembly.lighting.tavernHearth;
+  const tavLight = new THREE.PointLight(th.color, th.intensity, th.distance);
+  tavLight.position.set(...th.pos); tavernGroup.add(tavLight);
+
+  const hallFloor = new THREE.Mesh(new THREE.PlaneGeometry(16, 15), new THREE.MeshStandardMaterial({color: 0x3b3d42, map: stoneMap ?? null, roughness: 0.86}));
+  hallFloor.rotation.x = -Math.PI / 2; hallGroup.add(hallFloor);
+  for (const tl of assembly.lighting.hallTorches) {
+    const pt = new THREE.PointLight(tl.color, tl.intensity, tl.distance);
+    pt.position.set(...tl.pos); hallGroup.add(pt);
+  }
+  hallGroup.add(new THREE.HemisphereLight(0x7c95b0, 0x2a241e, 0.65));
+
+  // Procedural House Delmont canon heraldic banner texture (argent, fess sable, crescent — zero crosses)
+  const bakeDelmontBannerTexture = () => {
+    const cv = document.createElement('canvas');
+    cv.width = 128; cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#e8e4d8'; ctx.fillRect(0, 0, 128, 256);
+    ctx.fillStyle = '#23201d'; ctx.fillRect(0, 96, 128, 62);
+    ctx.beginPath(); ctx.arc(64, 48, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8e4d8'; ctx.beginPath(); ctx.arc(72, 42, 20, 0, Math.PI * 2); ctx.fill();
+    const tex = new THREE.CanvasTexture(cv);
+    tex.needsUpdate = true;
+    return tex;
+  };
+  const delmontBannerMap = bakeDelmontBannerTexture();
+
+  const lodEntries = [];
+  const placeProp = async (parent, id, x, z, ry = 0, scale = 1, kind = 'prop', essential = false) => {
     const g = await loadGltf(id); if (!g) return null;
     const obj = g.scene.clone(true);
     obj.position.set(x, 0, z); obj.rotation.y = ry; obj.scale.setScalar(scale);
-    parent.add(obj); return obj;
+    applyCinematicMaterials(obj, {kind, stoneMap: kind === 'castle' ? stoneMap : null, tier: DEVICE_TIER});
+    if (String(id).includes('flag-banner')) {
+      obj.traverse(m => {
+        if (m?.isMesh && m.material && !/pole|wood|staff/i.test(`${m.name} ${m.material.name}`)) {
+          m.material = m.material.clone();
+          m.material.map = delmontBannerMap;
+          m.material.color?.set?.(0xffffff);
+          m.material.roughness = 0.86;
+          m.material.needsUpdate = true;
+        }
+      });
+    }
+    parent.add(obj);
+    if (parent === exteriorGroup) lodEntries.push({obj, x, z, tris: byId.get(id)?.triangles ?? 500, essential});
+    return obj;
   };
 
-  // Build Castle Delmont gatehouse, flanking walls, towers, courtyard inn & props
-  await Promise.all([
-    placeProp(exteriorGroup, MODELS.castleGate, 0, 10, 0, 3.2),
-    placeProp(exteriorGroup, MODELS.castleTowerBase, -6.5, 10, 0, 3.2),
-    placeProp(exteriorGroup, MODELS.castleTowerTop, -6.5, 10, 0, 3.2),
-    placeProp(exteriorGroup, MODELS.castleTowerBase, 6.5, 10, 0, 3.2),
-    placeProp(exteriorGroup, MODELS.castleTowerTop, 6.5, 10, 0, 3.2),
-    placeProp(exteriorGroup, MODELS.castleWall, -12, 10, 0, 3.2),
-    placeProp(exteriorGroup, MODELS.castleWall, 12, 10, 0, 3.2),
-    placeProp(exteriorGroup, MODELS.castleBanner, -3.5, 11.4, 0, 2.5),
-    placeProp(exteriorGroup, MODELS.castleBanner, 3.5, 11.4, 0, 2.5),
-    placeProp(exteriorGroup, MODELS.tavern, 14.5, -3.5, -Math.PI / 2, 1.4),
-    placeProp(exteriorGroup, MODELS.stable, -11, 22, Math.PI / 2, 1.3),
-    placeProp(exteriorGroup, MODELS.well, 0, -2, 0, 1.2),
-    placeProp(exteriorGroup, MODELS.house, -12, -4, Math.PI / 3, 1.3),
-    placeProp(exteriorGroup, MODELS.cart, 7.5, 22, 0.4, 1.1),
-    placeProp(exteriorGroup, MODELS.treeLarge, -15, 29, 0, 2.5),
-    placeProp(exteriorGroup, MODELS.treeLarge, 14, 27, 1.2, 2.5),
-    // Tavern interior props (barrels, benches, crates)
-    placeProp(tavernGroup, MODELS.barrel, -4.5, -3.5, 0, 1.1),
-    placeProp(tavernGroup, MODELS.barrel, -3.5, -3.8, 0.6, 1.1),
-    placeProp(tavernGroup, MODELS.bench, 2.4, -0.5, 0, 1.1),
-    placeProp(tavernGroup, MODELS.crate, 4.2, -3.2, 0.3, 1.1),
-    // Courtyard Smithy / Keep approach props
-    placeProp(exteriorGroup, MODELS.castleGate, 0, -14.5, 0, 2.8),
-    placeProp(exteriorGroup, MODELS.barrel, -11.5, -2.5, 0, 1.0),
-    placeProp(exteriorGroup, MODELS.crate, -12.6, -4.5, 0.2, 1.0),
-    // Great Hall interior banners & furniture
-    placeProp(hallGroup, MODELS.castleBanner, -4.2, -5.8, 0, 2.4),
-    placeProp(hallGroup, MODELS.castleBanner, 4.2, -5.8, 0, 2.4),
-    placeProp(hallGroup, MODELS.bench, -3.2, 0.8, Math.PI / 2, 1.15),
-    placeProp(hallGroup, MODELS.bench, 3.2, 0.8, -Math.PI / 2, 1.15),
-    placeProp(hallGroup, MODELS.barrel, -5.8, -4.2, 0, 1.05),
-    placeProp(hallGroup, MODELS.crate, 5.8, -4.2, 0.5, 1.05),
-  ]);
+  // Instanced vegetation/rock/fence placement (single InstancedMesh draw call when single-mesh geometry exists)
+  const placeInstancedGroup = async grp => {
+    const g = await loadGltf(grp.modelId); if (!g || !grp.instances.length) return;
+    const meshes = [];
+    g.scene.traverse(o => { if (o?.isMesh && o.geometry) meshes.push(o); });
+    const parent = groupForZone(grp.zone);
+    if (meshes.length === 1) {
+      const src = meshes[0];
+      const mat = Array.isArray(src.material) ? src.material.map(m => m.clone()) : src.material.clone();
+      const inst = new THREE.InstancedMesh(src.geometry, mat, grp.instances.length);
+      const dummy = new THREE.Object3D();
+      grp.instances.forEach((p, idx) => {
+        dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, p.ry, 0); dummy.scale.setScalar(p.scale);
+        dummy.updateMatrix(); inst.setMatrixAt(idx, dummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      applyCinematicMaterials(inst, {kind: grp.kind, tier: DEVICE_TIER});
+      parent.add(inst);
+      return;
+    }
+    for (const p of grp.instances) {
+      await placeProp(parent, grp.modelId, p.x, p.z, p.ry, p.scale, grp.kind, false);
+    }
+  };
 
-  // Animated actors: Player Knight, Horse, Tavern NPCs, Companion
+  // Phase 1 (CRITICAL): load gatehouse, approach road trees & essential landmarks before first interactive frame
+  const criticalArch = assembly.architecture.filter(a => a.priority === 'critical');
+  const deferredArch = assembly.architecture.filter(a => a.priority !== 'critical');
+  const criticalInst = assembly.instancedGroups.filter(g => g.priority === 'critical');
+  const deferredInst = assembly.instancedGroups.filter(g => g.priority !== 'critical');
+  await Promise.all([
+    ...criticalArch.map(a => placeProp(groupForZone(a.zone), a.modelId, a.x, a.z, a.ry, a.scale, a.kind, a.essential)),
+    ...criticalInst.map(g => placeInstancedGroup(g)),
+  ]);
+  streamedStats.criticalLoaded = assembly.streaming.critical.length;
+
+  // Animated actors: Player Knight, Horse, Authoritative Schedule NPCs, Road Encounter NPC, Companion
   const mixers = [];
-  const spawnRig = async (id, fallbackId, scale = 1) => {
+  const spawnRig = async (id, fallbackId, scale = 1, matKind = 'character') => {
     const g = (await loadGltf(id)) ?? (fallbackId ? await loadGltf(fallbackId) : null);
     if (!g) return null;
     const mesh = cloneSkeleton(g.scene);
     mesh.scale.setScalar(scale);
+    applyCinematicMaterials(mesh, {kind: matKind, tier: DEVICE_TIER});
     const mixer = new THREE.AnimationMixer(mesh);
     const clips = g.animations ?? [];
     const actions = new Map(clips.map(c => [c.name, mixer.clipAction(c)]));
@@ -482,36 +696,80 @@ async function bootThree() {
       current = name;
     };
     play('idle');
-    return {mesh, play};
+    return {mesh, play, modelId: id};
   };
 
-  const knightRig = await spawnRig(MODELS.knight, MODELS.knightFallback, 1.0);
+  const heroKnightId = assembly.heroModelId ?? MODELS.knight;
+  const horseModelId = assembly.horseModelId ?? MODELS.horse;
+  const extSwordGltf = await loadGltf(resolveSceneAssetId('sword1h', byId, {context: SCENE_CONTEXT}));
+  const extShieldGltf = await loadGltf(resolveSceneAssetId('shield', byId, {context: SCENE_CONTEXT}));
+  knightExtAttachments = {
+    mainHand: extSwordGltf ? extSwordGltf.scene.clone(true) : null,
+    offHand: extShieldGltf ? extShieldGltf.scene.clone(true) : null,
+  };
+
+  const knightRig = await spawnRig(heroKnightId, MODELS.knightFallback, 1.0, 'character');
   knightRigRef = knightRig;
   if (knightRig) {
-    applyAppearanceToRig(knightRig.mesh, appearance);
+    refreshAppearance();
     scene.add(knightRig.mesh);
   }
 
-  const horseRig = await spawnRig(MODELS.horse, null, 0.65);
+  const horseRig = await spawnRig(horseModelId, null, 0.65, 'mount');
   if (horseRig) exteriorGroup.add(horseRig.mesh);
 
+  // Authoritative schedule-driven NPCs ONLY (tavern, great hall, courtyard household — zero invented NPCs)
   const npcRigs = new Map();
-  for (let i = 0; i < st.npcs.length; i++) {
-    const n = st.npcs[i];
-    const rig = await spawnRig(i % 2 === 0 ? MODELS.npcMale : MODELS.npcFemale, null, 1.0);
-    if (rig) { rig.mesh.position.set(n.x, 0, n.z); tavernGroup.add(rig.mesh); npcRigs.set(n.id, rig); }
-  }
-  // Great Hall household NPCs (only those scheduled on duty)
-  const hallMembers = presentHouseholdInZone(livingAdapted, 'great_hall', st.hour);
-  for (let i = 0; i < Math.min(hallMembers.length, ANCHORS.hallNpcSpots.length); i++) {
-    const rig = await spawnRig(i % 2 === 0 ? MODELS.npcMale : MODELS.npcFemale, null, 1.0);
+  for (const n of assembly.npcs) {
+    const rig = await spawnRig(n.modelId, MODELS.npcMale, 1.0, 'character');
     if (rig) {
-      const spot = ANCHORS.hallNpcSpots[i];
-      rig.mesh.position.set(spot.x, 0, spot.z);
-      hallGroup.add(rig.mesh);
+      rig.mesh.position.set(n.x, 0, n.z);
+      rig.mesh.rotation.y = n.yaw;
+      groupForZone(n.zone).add(rig.mesh);
+      npcRigs.set(n.id, rig);
+      if (n.zone === 'exterior') lodEntries.push({obj: rig.mesh, x: n.x, z: n.z, tris: byId.get(n.modelId)?.triangles ?? 3200, essential: false});
+    }
+  }
+  // Authoritative pending road encounter NPC on forest approach road (only when server exploration.encounter exists)
+  let encounterRig = null;
+  if (assembly.roadEncounter) {
+    encounterRig = await spawnRig(assembly.roadEncounter.modelId, MODELS.npcMale, 1.0, 'character');
+    if (encounterRig) {
+      encounterRig.mesh.position.set(assembly.roadEncounter.x, 0, assembly.roadEncounter.z);
+      encounterRig.mesh.rotation.y = assembly.roadEncounter.yaw;
+      exteriorGroup.add(encounterRig.mesh);
     }
   }
   let companionRig = null;
+  let lastLodMetrics = null;
+  let activeTier = DEVICE_TIER;
+
+  // Phase 2 (LAZY STREAMING): stream deferred courtyard props, outer forest & interiors without blocking first frame
+  const streamDeferred = async () => {
+    for (const a of deferredArch) {
+      await placeProp(groupForZone(a.zone), a.modelId, a.x, a.z, a.ry, a.scale, a.kind, a.essential);
+    }
+    for (const g of deferredInst) {
+      await placeInstancedGroup(g);
+    }
+    streamedStats.deferredLoaded = assembly.streaming.deferred.length;
+    streamedStats.deferredPending = 0;
+  };
+  setTimeout(() => { streamDeferred().catch(() => {}); }, 120);
+
+  globalThis.__delmontDebug = {
+    getStats: () => ({
+      tier: activeTier,
+      context: SCENE_CONTEXT,
+      heroModelId: heroKnightId,
+      horseModelId,
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      lod: lastLodMetrics,
+      streaming: {...streamedStats, plannedBytes: assembly.streaming.totalAssetBytes},
+      telemetry: qualityGov.snapshot(),
+    }),
+  };
 
   // Pointer-drag camera orbit & wheel zoom (desktop + mobile touch)
   const canvasEl = $('view');
@@ -535,6 +793,7 @@ async function bootThree() {
   });
 
   const clock = new THREE.Clock();
+  let lastHudPerfMs = 0;
   function frame() {
     requestAnimationFrame(frame);
     const dt = clock.getDelta();
@@ -560,24 +819,55 @@ async function bootThree() {
       companionRig.play(st.companion.moving ? 'walk' : 'idle');
     }
 
-    // Orbitable 3rd-person or 1st-person camera
+    // Orbitable 3rd-person, 1st-person, and cinematic zone compositions
     if (camMode === 'first') {
       const eyeY = st.horse.mounted ? 2.45 : 1.68;
       const fx = Math.sin(st.player.yaw), fz = Math.cos(st.player.yaw);
       camera.position.set(st.player.x + fx * 0.25, eyeY, st.player.z + fz * 0.25);
       camera.lookAt(st.player.x + fx * 14, eyeY - 0.15, st.player.z + fz * 14);
     } else {
-      const baseDist = st.zone === 'tavern' ? 7.2 : st.zone === 'great_hall' ? 8.2 : (st.horse.mounted ? 11.5 : 8.5);
+      const comp = st.zone === 'tavern'
+        ? CAMERA_COMPOSITIONS.tavern_hearth
+        : (st.zone === 'exterior' && st.player.z > 22 && !st.milestones.enteredGate
+          ? CAMERA_COMPOSITIONS.approach_establishing
+          : CAMERA_COMPOSITIONS.third_person);
+      const baseDist = st.zone === 'great_hall' ? 8.2 : (st.horse.mounted ? Math.max(comp.dist, 11.2) : comp.dist);
       const camDist = Math.max(4.2, baseDist + camZoomOffset);
-      const targetX = st.player.x + Math.sin(camYawOffset) * Math.cos(camPitch) * camDist;
+      const effYaw = camYawOffset || (st.zone === 'exterior' && !dragging ? comp.yawOffset * 0.35 : 0);
+      const targetX = st.player.x + Math.sin(effYaw) * Math.cos(camPitch) * camDist;
       const targetY = 1.4 + Math.sin(camPitch) * camDist + (st.horse.mounted ? 1.0 : 0);
-      const targetZ = st.player.z + Math.cos(camYawOffset) * Math.cos(camPitch) * camDist;
+      const targetZ = st.player.z + Math.cos(effYaw) * Math.cos(camPitch) * camDist;
       camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), 0.14);
       camera.lookAt(st.player.x, 1.35, st.player.z);
     }
 
     for (const m of mixers) m.update(dt);
+    if (encounterRig) encounterRig.mesh.visible = Boolean(st.roadEncounter) && st.zone === 'exterior';
+    if (knightRig && st.horse.mounted) {
+      const pose = applyRiderPoseToRig(knightRig.mesh, {mounted: true});
+      knightRig.mesh.position.y = pose.seatOffsetY;
+    }
+    if (st.zone === 'exterior') {
+      lastLodMetrics = applySceneLods(lodEntries, camera.position, {tier: activeTier === 'mobile-low' ? 'mobile' : activeTier});
+    }
     renderer.render(scene, camera);
+    const govRes = qualityGov.recordFrame(dt * 1000, {
+      drawCalls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      heapBytes: performance?.memory?.usedJSHeapSize ?? null,
+    });
+    if (govRes.changed) {
+      activeTier = govRes.tier;
+      renderer.setPixelRatio(Math.min(govRes.settings.dprCap, devicePixelRatio || 1));
+      if (renderer.shadowMap) renderer.shadowMap.enabled = govRes.settings.shadows;
+      sun.castShadow = govRes.settings.shadows;
+    }
+    const nowMs = performance.now();
+    if ($('perfChip') && nowMs - lastHudPerfMs > 900) {
+      lastHudPerfMs = nowMs;
+      const snap = qualityGov.snapshot();
+      $('perfChip').textContent = `${snap.fps}fps · ${snap.drawCalls}dc · ${snap.tier} (${snap.runtime.runtimeKind})`;
+    }
     renderObjectives();
   }
   frame();

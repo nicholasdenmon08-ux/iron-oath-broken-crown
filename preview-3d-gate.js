@@ -16,6 +16,7 @@ import {isAbsolute, resolve, sep} from 'node:path';
 import {validateSliceModel, sliceModelPath} from './slice-dev.js';
 import {verifyModelFile} from './model3d-gate.js';
 import {MODELS} from './dev/slice/delmont-core.js';
+import {PRIVATE_ONLY_CANDIDATES} from './dev/slice/asset-integration.js';
 
 export const PREVIEW_3D_VERSION = 1;
 export const PREVIEW_3D_PROVISIONAL_BANNER =
@@ -48,6 +49,10 @@ export function preview3dLibrary({manifest, root, read = p => (existsSync(p) ? r
   const models = [], refused = [], byId = new Map();
   for (const e of Array.isArray(manifest?.models) ? manifest.models : []) {
     if (!allowedIds.has(e?.id)) continue;
+    if (e?.privateOnly || PRIVATE_ONLY_CANDIDATES.has(e?.id)) {
+      refused.push(`preview model ${e?.id}: private-only derivative refused outside private dev slice`);
+      continue;
+    }
     const errs = validateSliceModel(e);
     if (!PREVIEW_ALLOWED_LICENCES.has(e?.licence?.id)) errs.push(`preview model ${e?.id}: only CC0-1.0 or MIT permitted in private preview`);
     if (errs.length) { refused.push(...errs); continue; }
@@ -73,6 +78,10 @@ const PREVIEW_FILES = Object.freeze({
   '/preview/delmont-3d/delmont.js': ['dev/slice/delmont.js', 'text/javascript; charset=utf-8'],
   '/preview/delmont-3d/delmont-core.js': ['dev/slice/delmont-core.js', 'text/javascript; charset=utf-8'],
   '/preview/delmont-3d/delmont.css': ['dev/slice/delmont.css', 'text/css; charset=utf-8'],
+  '/preview/delmont-3d/character-appearance.js': ['dev/slice/character-appearance.js', 'text/javascript; charset=utf-8'],
+  '/preview/delmont-3d/living-scene-adapter.js': ['dev/slice/living-scene-adapter.js', 'text/javascript; charset=utf-8'],
+  '/preview/delmont-3d/asset-integration.js': ['dev/slice/asset-integration.js', 'text/javascript; charset=utf-8'],
+  '/preview/delmont-3d/scene-assembler.js': ['dev/slice/scene-assembler.js', 'text/javascript; charset=utf-8'],
 });
 
 const MANIFEST_URL = new URL('./dev/slice/models.json', import.meta.url);
