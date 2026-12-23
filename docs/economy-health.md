@@ -373,3 +373,72 @@ per-checkpoint snapshots roughly double the ms/day figures in the tables above.
 scripts/heavy.sh node scripts/economy-health.mjs 730 600 economy-health-2 --json /tmp/y2.json
 scripts/heavy.sh node scripts/economy-health.mjs 120 10000 economy-health-1
 ```
+
+# Economic stability (CLIVE-ECONOMIC-STABILITY-119, 2026-12-22)
+
+Offline and seeded, like everything above. Tools:
+
+- `scripts/treasury-flows.mjs <days> <npcs> [--from=DAY] [--levy=SHARE] [--tax=RATE] [--json=FILE]` runs the whole game and
+  attributes every change of every treasury, by ledger reason or by tick step.
+- `scripts/demographic-sim.mjs <years> [--war] [--levy SHARE]` runs the aggregate rules only, a century in under a minute.
+- `scripts/castle-staffing-bench.mjs <npcs> [days]` measures castle staffing and tick cost.
+
+## Why treasuries fell from 5,000 to 600-1,150 in a year
+
+Income was never the problem: a kingdom took in about 85,000 gold a year and paid out about 89,000.
+
+1. **The daily wage spent the balance, not the income.** `wagePlan` paid out a seventh of everything above the 500-gold reserve
+   every day, so any balance decayed to the reserve. It was half of all spending. `budgetTick` now counts each week's income net of
+   duties and pays out that surplus. The goal is ten reserves (5,000 for 10,000 people).
+2. **Professional pay was a second payroll that grew with mastery**, from 21,000 a year to a pace of 37,000 in year two, and estate
+   revenue was paid the same way. Below half the goal both now shrink in step with the balance (`affordable`).
+3. **Army pay went into the treasury**, so soldiers were income to the ruler. It now goes to the common purse of the soldiers' people.
+4. **A crown's own levy cost nothing**, because `authority` rulers are skipped by the daily upkeep. The kingdom now pays it, one gold
+   a week for four men. Men whose commander pays them are not paid twice.
+
+## Yamamah
+
+Its fields yield less and drought or storm is common, so it never held more than two weeks of food and its people left.
+
+- A fifth of its hands keep flocks that survive a drought; paid crews dig wells and canals (`r.irrigation`, 0-80) that spare fields
+  up to 60% of a drought's loss. They silt up without gold, hands and timber.
+- Any kingdom short of its food store (30 days, 60 in dry country) buys ahead from neighbours holding more than 60 days.
+- Kingdoms with sound treasuries buy the iron or timber they lack from the best supplied neighbour. War or siege closes the road.
+
+## Resources
+
+The daily market tick and the weekly regional specialties made iron and timber from nothing. Iron now comes out of the kingdom's
+deposit, and hearth wood falls off once less than two fifths of the forest stands. Foresters stop at 45% until it recovers. Founding a
+fleet takes its crew from the kingdom's workers, as replacing crew already did.
+
+## Evidence (600 named people unless noted; total gold 234,920 throughout, audit clean)
+
+| | before | after |
+|---|---|---|
+| treasuries after year 1 | 605-1,148 | 3,089-4,487 |
+| treasuries after year 2 | 140-710 | 472-3,594 |
+| treasuries after year 3 | 47-685 | 359-2,604 |
+| treasuries after year 4 | 40-701 | 611-2,634 |
+| Yamamah granary, year 1 / year 4 | 21 / 7 days | 72 / 151 days |
+| Yamamah people, year 100, aggregate rules | 8,703 | 30,095 |
+| the same with a permanent 15% levy | 553 | 4,275 |
+
+Castle staffing, 288 castles, 8 days (measured while other jobs ran, so times are rough):
+
+| named people | castles staffed | posts filled | wages a week, all kingdoms | median day | save size |
+|---|---|---|---|---|---|
+| 600 | 23 | 91 | 227 | 56 ms | 4.7 MB |
+| 2,500 | 89 | 353 | 881 | 159 ms | 10.3 MB |
+| 5,000 | 174 | 692 | 1,728 | 277 ms | 17.2 MB |
+| 10,000 | 263 | 1,048 | 2,618 | 1,819 ms | 30.4 MB |
+
+## Remaining structural defects
+
+1. **Treasuries are sound for a year, not for good.** From year two the iron-poor kingdoms fall below 1,000 again.
+2. **The treasury is the buyer of last resort for every merchant.** It pays scarcity prices (up to 19 gold a unit) for goods the
+   people then use without paying it.
+3. **Gold pools in institutions**: about 20,000 after year one, 47,000 after year three, and little returns to circulation.
+4. **About a third of revenue is a weekly gift** ("build reputation"), so even a tax of 0 only lowers treasuries slowly, and a crown
+   levy of 15% did not visibly lower them within 180 days with named people. Its cost shows in food and, over decades, in people.
+5. **People with under 200 gold pay no daily tax** at 5%, because the tax is rounded down.
+6. Ore does not grow with population: by year 100 the six kingdoms hold almost no iron.

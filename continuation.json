@@ -813,6 +813,68 @@
       },
       "test": "full suite in five parallel parts on a copy identical to the committed code: 1254 pass, 0 fail, 1 skip. The bond and ransom controls were not exercised in the browser",
       "scope": "Bounded loyalty and trust effects of missions, broken promises, neglect, mentoring and ransom"
+    },
+    {
+      "files": [
+        "public-finance.js",
+        "world.js",
+        "public-works.js",
+        "professional-work.js",
+        "estates.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite on a copy identical to the committed code: 1266 pass, 0 fail, 1 skip; one year with 600 named people ends with treasuries of 3089-4487 (was 605-1148), gold constant",
+      "scope": "Revenue-based wage budgets, affordable payrolls and army pay. Not solved beyond year one: iron-poor kingdoms fall below 1000 again from year two"
+    },
+    {
+      "files": [
+        "public-works.js",
+        "provisions.js",
+        "economy.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite on a copy identical to the committed code: 1266 pass, 0 fail, 1 skip; aggregate century: Yamamah 30095 people (was 8703), 4275 under a permanent 15% levy (was 553)",
+      "scope": "Canals, flocks, food stores, grain imports and material caravans"
+    },
+    {
+      "files": [
+        "public-works.js",
+        "layers.js",
+        "livelihood.js",
+        "maritime.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite on a copy identical to the committed code: 1266 pass, 0 fail, 1 skip",
+      "scope": "Iron drawn from deposits, hearth wood tied to standing forest, fleet crews drawn from workers"
+    },
+    {
+      "files": [
+        "engine.js",
+        "scripts/castle-staffing-bench.mjs"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite on a copy identical to the committed code: 1266 pass, 0 fail, 1 skip; identical worlds before and after at 600 people for 100 days and 1500 for 40",
+      "scope": "Mission offers indexed by person; castle staffing benchmark"
     }
   ],
   "remaining": [
@@ -951,7 +1013,9 @@
     "atlas: maplibre rejects net-bank/net-road-edge line-width and net-reeds/net-ruts/net-shine line-offset expressions (nested zoom step/interpolate), logged on both viewports by Rowan QA",
     "settlement: on desktop, 'Approach and speak' produced no reply lines within 20 s in one isolated QA run (phone passed)",
     "settlement: a resource answers 401 while entering the tavern (console error, both viewports)",
-    "saves made before trust-store.js: scores already built up from 0 in a.trust carry no starting point, so those pairs still read low until a later change on the shared scale; not migrated because old values cannot be told apart safely"
+    "saves made before trust-store.js: scores already built up from 0 in a.trust carry no starting point, so those pairs still read low until a later change on the shared scale; not migrated because old values cannot be told apart safely",
+    "economy: from year two iron-poor kingdoms' treasuries fall below 1000; treasuries buy goods from merchants at scarcity prices and are not paid when the people use them (docs/economy-health.md)",
+    "economy: gold accumulates in institutions (about 47000 of 234920 after three years) and does not return to circulation"
   ],
   "current": "Visual Transformation cycle: artwork transferred and verified, awaiting Rowan/Merlin batch acceptance before cinematic deployment; Westmark baked kit and apprenticeship reconciliation in progress in isolated worktrees",
   "overnight": {
