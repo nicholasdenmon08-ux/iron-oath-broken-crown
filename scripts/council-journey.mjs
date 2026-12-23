@@ -37,6 +37,8 @@ try {
   const before = await step('three weeks later all three have progressed', `const s=await state();const d=s.royalCouncil.domains[0];const sec=await page('Household and works');return {ops:d.operations,t:sec.querySelector('.ioCouncil').textContent,wide:document.documentElement.scrollWidth-innerWidth};`, v => v.ops.length === 3 && v.ops.every(o => o.steps >= 1) && !/undefined|NaN|region-\d|npc-\d/.test(v.t) && v.wide <= 1); await shot('03-progress');
   await h.restart(() => {}); await h.run('await refresh();await sleep(600);');
   await step('the same work and the same figures are there after a restart', `return (await state()).royalCouncil.domains[0].operations;`, v => JSON.stringify(v) === JSON.stringify(before.ops));
+  { const had = await h.run("return (await state()).royalCouncil.domains[0].operations.map(o=>o.id+':'+o.official);");
+    await step('work is handed to another official from the page', PRESS + `return await press(/^Hand /);`, d => d.operations.map(o => o.id + ':' + o.official).join() !== had.join()); }
   await step('the books of an operation are audited from the page', PRESS + `return await press(/^Audit /);`, d => d.operations.some(o => o.audited)); await shot('04-audit');
   await step('a standing order is called off from the page', PRESS + `return await press(/^Cancel road patrols|^Cancel grain|^Cancel fill/);`, d => d.operations.some(o => o.status === 'cancelled'));
 } finally { await h.close(); }

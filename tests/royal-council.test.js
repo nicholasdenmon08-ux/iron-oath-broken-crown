@@ -83,3 +83,12 @@ test('a disloyal official takes from the money, is suspected, and an audit recov
   const honest = who('provision', [official]); w.actors[honest].trust = {[id]: 70}; r.foodSupply = 100000; const p = C.order(w, id, {kind: 'provision', region: r.id, official: honest, budget: 300}); week(w);
   assert.equal(C.audit(w, id, p.id).found, 0); assert.equal(p.status, 'active'); assert.ok(w.actors[honest].trust[id] < 70);
 });
+
+test('work passes to another official with its progress; a noticed shortfall must be read first', () => {
+  const t = ruler(), {w, r, id, officials} = t; const [p] = three(t); week(w);
+  const free = officials().filter(x => C.KINDS.patrol.offices.includes(x.office) && x.id !== p.official && !C.operationOf(w, x.id)); assert.ok(free.length, 'a second officer to hand it to');
+  const steps = p.steps, spent = p.spent; assert.throws(() => C.royalCouncilAction(w, id, {action: 'reassign', operation: p.id, official: p.official}), /free to take it up/); assert.throws(() => C.reassign(w, 'npc-2-0', p.id, free[0].id), /not an operation of yours/);
+  C.reassign(w, id, p.id, free[0].id); assert.equal(p.official, free[0].id); assert.equal(p.steps, steps); assert.equal(p.spent, spent); assert.equal(C.operationOf(w, free[0].id).id, p.id);
+  const before = p.official; p.skimmed = 20; p.suspected = true; const other = officials().find(x => C.KINDS.patrol.offices.includes(x.office) && x.id !== before && !C.operationOf(w, x.id));
+  if (other) assert.throws(() => C.reassign(w, id, p.id, other.id), /Read the books/);
+});

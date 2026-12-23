@@ -154,6 +154,15 @@ export function cancel(w, id, operation) {
   finish(w, o, 'cancelled', 'called off'); return o;
 }
 
+// Put another official over work already begun. Budget, spending and progress stay; anything the last one took unnoticed goes with them.
+export function reassign(w, id, operation, official) {
+  const o = mine(w, id, operation), K = KINDS[o.kind]; authority(w, id, o.region);
+  need(!o.suspected || o.audited, 'Read the books before you hand this work on, or what is missing goes with them');
+  const next = officialsOf(w, o.region).find(x => x.id === official); need(next && K.offices.includes(next.office), 'Choose an official whose office covers this work');
+  need(next.id !== o.official && next.id !== id && !operationOf(w, next.id), 'Choose an official who is free to take it up');
+  o.log.push({day: w.day, event: 'handed on', from: o.official, to: next.id}); o.official = next.id; o.stalled = 0; o.audited = undefined; o.suspected = false; o.skimmed = 0; if (o.status === 'waiting') { o.status = 'active'; delete o.why; }
+  return o;
+}
 // Crowns without a player keep their own kingdoms by the same means.
 function govern(w, r) {
   const a = w.actors[r.owner]; if (!a?.alive || isPlayer(w, a.id) || a.id === 'rowan') return;
@@ -179,6 +188,7 @@ export function royalCouncilAction(w, id, b = {}) {
   if (b.action === 'order') { const o = order(w, id, b); return {message: displayName(w, w.actors[o.official]) + ' takes the work in hand' + (o.starts > w.day ? '; the order arrives about day ' + o.starts : '') + '.', operation: o.id}; }
   if (b.action === 'approve') { approve(w, id, b.operation, b.budget); return {message: 'The new budget is approved.'}; }
   if (b.action === 'priority') { need([1, 2, 3].includes(b.priority), 'Priority is 1, 2 or 3'); mine(w, id, b.operation).priority = b.priority; return {message: 'The order of business is set.'}; }
+  if (b.action === 'reassign') { const o = reassign(w, id, b.operation, b.official); return {message: displayName(w, w.actors[o.official]) + ' takes up the work.'}; }
   if (b.action === 'audit') return {message: audit(w, id, b.operation).message};
   need(b.action === 'cancel', 'Unknown order'); cancel(w, id, b.operation); return {message: 'The work is called off. What was paid is spent.'};
 }

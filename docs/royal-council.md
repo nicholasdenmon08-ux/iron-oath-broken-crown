@@ -61,3 +61,6 @@ audit of an honest official lowers their trust.
 
 Lords who own a castle but rule no kingdom cannot yet give orders from their own purse; treasurers and subordinate administrators
 are not separate offices.
+
+`{action:'reassign', operation, official}` puts another free official of a suitable office over a live operation; budget, spending
+and progress stay. A suspected shortfall has to be audited before the work can be handed on.
