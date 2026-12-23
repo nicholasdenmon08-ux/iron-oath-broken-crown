@@ -1,8 +1,9 @@
 # Merlin asset manifests and queue worker
 
-Status 2026-12-23: tested in isolation, **not installed**. No live mailbox command has been run through it.
+Status 2026-12-23: the worker is installed from commit `39ec72e` and passed its live demonstration. The `prepare` job is newer and not installed.
 
 - `assets.py`: deterministic GLB inspection, heuristic classes and licence records. Reads originals only.
+- `prepare.py`, `budgets.json`: self-contained copies of licensed models, measured against the game's own budgets.
 - `jobs.py`: per-agent queue keyed by mailbox message id, with retries, backoff and stale-job recovery.
 - `supervisor.py`: polls for exactly `MERLIN-TASK inventory|inspect|classify|manifest|prepare [optimized|library-127|all]` or
   `MERLIN-TASK health` from the repository owner's account; posts receipt, execution and result once each; can start (never
