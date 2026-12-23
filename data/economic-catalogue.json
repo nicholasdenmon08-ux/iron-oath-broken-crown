@@ -114,9 +114,9 @@
   }
  },
  "counts": {
-  "entries": 132,
-  "siteGroups": 86,
-  "sites": 265
+  "entries": 136,
+  "siteGroups": 87,
+  "sites": 267
  },
  "entries": [
   {
@@ -5581,6 +5581,158 @@
    "acquisition": null
   },
   {
+   "id": "wage:castle:steward",
+   "category": "reward",
+   "name": "Steward (castle household)",
+   "price": 3,
+   "unit": "a week",
+   "payer": "the castle’s lord, or the region treasury",
+   "source": "castles.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 3,
+     "savingDays": 13,
+     "realHoursAtSaving": 13
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 38,
+     "realHoursAtSaving": 38
+    },
+    "merchant": {
+     "grossIncomeDays": 2,
+     "savingDays": 75,
+     "realHoursAtSaving": 75
+    },
+    "noble": {
+     "grossIncomeDays": 3,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "wage:castle:captain",
+   "category": "reward",
+   "name": "Captain of the guard (castle household)",
+   "price": 3,
+   "unit": "a week",
+   "payer": "the castle’s lord, or the region treasury",
+   "source": "castles.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 3,
+     "savingDays": 13,
+     "realHoursAtSaving": 13
+    },
+    "professional": {
+     "grossIncomeDays": 3,
+     "savingDays": 38,
+     "realHoursAtSaving": 38
+    },
+    "merchant": {
+     "grossIncomeDays": 2,
+     "savingDays": 75,
+     "realHoursAtSaving": 75
+    },
+    "noble": {
+     "grossIncomeDays": 3,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "wage:castle:stablemaster",
+   "category": "reward",
+   "name": "Stablemaster (castle household)",
+   "price": 2,
+   "unit": "a week",
+   "payer": "the castle’s lord, or the region treasury",
+   "source": "castles.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 2,
+     "savingDays": 9,
+     "realHoursAtSaving": 9
+    },
+    "professional": {
+     "grossIncomeDays": 2,
+     "savingDays": 26,
+     "realHoursAtSaving": 26
+    },
+    "merchant": {
+     "grossIncomeDays": 2,
+     "savingDays": 50,
+     "realHoursAtSaving": 50
+    },
+    "noble": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
+   "id": "wage:castle:servant",
+   "category": "reward",
+   "name": "Household servant (castle household)",
+   "price": 2,
+   "unit": "a week",
+   "payer": "the castle’s lord, or the region treasury",
+   "source": "castles.js",
+   "acquisition": {
+    "worker": {
+     "grossIncomeDays": 2,
+     "savingDays": 9,
+     "realHoursAtSaving": 9
+    },
+    "professional": {
+     "grossIncomeDays": 2,
+     "savingDays": 26,
+     "realHoursAtSaving": 26
+    },
+    "merchant": {
+     "grossIncomeDays": 2,
+     "savingDays": 50,
+     "realHoursAtSaving": 50
+    },
+    "noble": {
+     "grossIncomeDays": 2,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    },
+    "ruler": {
+     "grossIncomeDays": 1,
+     "savingDays": null,
+     "realHoursAtSaving": null,
+     "note": "not reachable from savings at the simulated rate"
+    }
+   }
+  },
+  {
    "id": "service:library:tutor",
    "category": "service",
    "name": "Grand Library tutor",
@@ -6065,6 +6217,25 @@
      "kind": "threshold",
      "amount": "75",
      "count": 1
+    }
+   ]
+  },
+  {
+   "id": "site:castles.js|module",
+   "category": "table",
+   "description": "Weekly castle household wages (see \"wage:castle:*\"), paid by the castle's own lord or the region treasury; provisional",
+   "literals": [
+    {
+     "kind": "named",
+     "label": "wage",
+     "amount": "3",
+     "count": 2
+    },
+    {
+     "kind": "named",
+     "label": "wage",
+     "amount": "2",
+     "count": 2
     }
    ]
   },
@@ -7800,6 +7971,8 @@
   "bloodlines.js|debit|bloodlineTick||10",
   "bloodlines.js|threshold|bloodlineTick||250",
   "bloodlines.js|threshold|bloodlineTick||75",
+  "castles.js|named|module|wage|2",
+  "castles.js|named|module|wage|3",
   "demography.js|threshold|demographicTick||300",
   "diplomacy.js|threshold|diplomacyTick||110",
   "diplomacy.js|transfer|diplomacyTick|diplomatic relief|10",

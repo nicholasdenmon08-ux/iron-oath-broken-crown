@@ -281,6 +281,7 @@ async function createInstance(host, ctx) {
     if (!travelling && v.present && !insideView && ex?.party?.officers.length) head.append(partyCard(ex.party));
     if (ex?.lodging?.briefing) head.append(briefingCard(ex.lodging.briefing));
     if ((travelling || v.present && !insideView) && ex?.lodging && (ex.lodging.stay || ex.lodging.options.length)) head.append(lodgingCard(ex.lodging));
+    if (!travelling && !insideView && view.castle && (view.castle.household.length || view.castle.canManage)) head.append(castleCard(view.castle));
     if ((travelling || v.present && !insideView) && ex?.retinue && (ex.retinue.people.length || ex.retinue.away.length || ex.retinue.reports.length)) head.append(retinueCard(ex.retinue, ex, travelling));
     const enc = ex?.encounter;
     if (enc?.road) { // lane #12: stopped on the road mid-journey; the server lists the choices
@@ -473,6 +474,26 @@ async function createInstance(host, ctx) {
       if (o.why) { b.disabled = true; b.dataset.ioLocked = '1'; b.setAttribute('aria-disabled', 'true'); row.append(el('p', {className: 'ioWhy', textContent: o.why + '.'})); }
       if (o.mayAsk) actionButton(row, 'Ask for hospitality', send({action: 'ask'})); }
     if (L.mayInvite) { const g = view.people.filter(p => p.id !== ctx.state?.actor?.id && (p.age ?? 0) >= 18); if (g.length) { const w = el('label', {textContent: 'Offer a guest a bed here for a week: '}), q = el('select'); q.style.cssText = 'min-height:44px;max-width:100%'; for (const p of g) q.append(el('option', {value: p.id, textContent: p.name})); w.append(q); box.append(w); actionButton(box, 'Invite this guest', () => api('/lodging', {action: 'invite', guest: q.value})); } }
+    return box;
+  }
+  // The household that runs this castle (castles.js): who they are, a word with them, and orders if this land answers to you.
+  let castleWord = null;
+  function castleCard(C) {
+    const box = el('details', {className: 'ioCastle ioCard'}), line = (t, c = 'ioNote') => box.append(el('p', {className: c, textContent: t})), send = b => () => api('/castle', {place: C.place, ...b});
+    box.open = root.dataset.ioCastleOpen === '1'; box.ontoggle = () => { root.dataset.ioCastleOpen = box.open ? '1' : ''; }; box.style.scrollMarginTop = '8rem';
+    const head = el('summary', {textContent: 'The household of ' + C.name}); head.style.cssText = 'min-height:44px;display:flex;align-items:center;cursor:pointer'; box.append(head);
+    if (C.accountableTo) line(C.residentLord ? C.residentLord.name + ' lives here and is lord of this castle.' : 'No lord lives here. The household answers to ' + C.accountableTo.name + '.');
+    if (C.stores != null) line('Stores ' + C.stores + ' of ' + C.storesFull + '. Repair ' + C.condition + ' of 100.' + (C.guests ? ' ' + C.guests + '.' : ''));
+    if (castleWord?.place === C.place) { const q = el('div', {className: 'ioCastleWord', role: 'status'}, el('strong', {textContent: castleWord.speaker.name + ', ' + castleWord.speaker.role.toLowerCase()})); for (const t of castleWord.lines) q.append(el('p', {textContent: '\u201c' + t + '\u201d'})); box.append(q); }
+    for (const p of C.household) { const row = el('div', {className: 'ioTripOffer'}); box.append(row);
+      row.append(el('strong', {textContent: p.title + ': ' + p.name}), el('p', {className: 'ioNote', textContent: (p.arrives ? 'On the way, expected about day ' + p.arrives : p.present ? 'Here now' : 'Away from the castle') + '. In post since day ' + p.since + '.' + (p.kin.length ? ' Family of ' + p.kin.map(k => k.name).join(' and ') + '.' : '') + (p.wage ? ' ' + p.wage + ' gold a week, loyalty ' + p.loyalty + '.' : '')}));
+      if (C.canSpeak && p.present) actionButton(row, 'Speak with ' + p.name, async () => { const r = await api('/castle', {place: C.place, action: 'speak', role: p.role}); castleWord = {place: C.place, ...(r?.result ?? r)}; });
+      if (C.canManage) actionButton(row, 'Dismiss ' + p.name, send({action: 'dismiss', role: p.role})); }
+    for (const v of C.vacant ?? []) { const row = el('div', {className: 'ioTripOffer'}); box.append(row); row.append(el('strong', {textContent: v.title + ': vacant (' + v.wage + ' gold a week)'}));
+      if (!v.candidates.length) { row.append(el('p', {className: 'ioNote', textContent: 'Nobody in the kingdom is free to serve.'})); continue; }
+      const w = el('label', {textContent: 'Choose: '}), s = el('select'); s.style.cssText = 'min-height:44px;max-width:100%'; for (const c of v.candidates) s.append(el('option', {value: c.id, textContent: c.name + (c.promotion ? ' (promotion)' : '')})); w.append(s); row.append(w);
+      actionButton(row, 'Appoint ' + v.title.toLowerCase(), () => api('/castle', {place: C.place, action: 'appoint', role: v.role, person: s.value})); }
+    if (C.history?.length) { const ul = el('ul'); for (const h of C.history) ul.append(el('li', {textContent: 'Day ' + h.day + ': ' + (h.name ?? 'Someone') + ', ' + (h.title ?? '').toLowerCase() + ', ' + h.event + '.'})); box.append(ul); }
     return box;
   }
   // Missions and orders for your people (retinue.js). The server decides who can go, who agrees and what is paid.

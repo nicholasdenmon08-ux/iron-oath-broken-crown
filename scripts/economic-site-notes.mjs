@@ -28,6 +28,7 @@ export const SITE_NOTES = {
   'higher-sacred.js|higherAction:relic': ['price', 'Moonstone seal relic: 30 gold to the region'],
   'hospitality.js|hospitalityTick': ['threshold', 'NPCs host gatherings with 100 gold and 60 food'],
   'hospitality.js|module': ['table', 'Gathering costs (gold, food, trust): see "service:hospitality:*"'],
+  'castles.js|module': ['table', 'Weekly castle household wages (see "wage:castle:*"), paid by the castle\'s own lord or the region treasury; provisional'],
   'lodging.js|module': ['table', 'Nightly lodging prices (see "service:lodging:*"): inn and monastery to the region, a castle to its host; provisional'],
   'house-legacy.js|houseLegacyTick': ['transfer', 'House legacy: NPC patriarchs fund children (10 gold) or regional stability (10 gold); thresholds 100/200/210/310'],
   'household.js|householdAction': ['price', 'Household: facilities 100, handler 25, counterwatch 15, unicorn quest 500, forgery 12, authentication 5, watch 10; paid to the region'],

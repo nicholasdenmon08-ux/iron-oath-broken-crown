@@ -41,6 +41,7 @@ export function dutyBlock(w, other) {
   if (Object.values(w.regions).some(r => r.owner === other)) return 'Rules a kingdom of their own';
   if (x.soldiers > 0) return 'Commands ' + x.soldiers + ' soldiers and must stay with them';
   if (post) return 'Holds the command of ' + post.name;
+  const castle = Object.entries(w.castles ?? {}).find(([, c]) => Object.values(c.posts).some(q => q.id === other)); if (castle) return 'Serves in the household of ' + (w.geography?.places?.[castle[0]]?.name ?? 'a castle');
   if (w.pledges?.[other]) return 'Pledged to a levy';
   if (missionOf(w, other)) return 'On an assigned mission';
   if (job) return 'Under contract as ' + job.profession;

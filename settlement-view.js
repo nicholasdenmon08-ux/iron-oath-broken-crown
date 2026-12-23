@@ -68,14 +68,16 @@ const SEAT_RANK = {fortress: 0, fiefdom: 1, city: 2, religious: 3, village: 4};
 const seats = new WeakMap();
 export function seatIndex(w) {
   const g = w.geography; let t = seats.get(g);
-  if (t && t.day === w.day) return t.map;
+  if (t && t.day === w.day && t.rev === w.castleRev) return t.map;
   const map = new Map(), better = (id, p, rank) => { const o = map.get(id); if (!o || rank < o.rank || (rank === o.rank && p.id < o.place)) map.set(id, {place: p.id, region: p.region, rank}); };
   for (const p of Object.values(g?.places ?? {})) {
     if (!HOME_WEIGHT[p.type]) continue;
     for (const id of new Set([p.owner, p.governor].filter(Boolean))) better(id, p, SEAT_RANK[p.type]);
     if (p.commander) better(p.commander, p, 10 + SEAT_RANK[p.type]); // a command is a post, a lordship a home
   }
-  seats.set(g, {day: w.day, map});
+  // a castle's household lives at the castle (castles.js), from the day they arrive to take up the post
+  for (const [place, c] of Object.entries(w.castles ?? {})) if (g.places[place]) for (const q of Object.values(c.posts)) if (q.arrives <= w.day) better(q.id, g.places[place], 5);
+  seats.set(g, {day: w.day, rev: w.castleRev, map});
   return map;
 }
 const seatOf = (w, actor) => { const s = seatIndex(w).get(actor?.id); return s && s.region === actor.regionId ? s.place : null; };
@@ -132,6 +134,7 @@ const professionsOf = a => Object.entries(a.professions ?? {}).filter(([, v]) =>
 // or moved: this says which building of which town their working hours are spent in.
 const WORK_PHASES = ['morning', 'midday', 'afternoon'];
 const OFFICE_TITLE = {steward: 'Steward', marshal: 'Marshal', chancellor: 'Chancellor', spymaster: 'Councillor', castellan: 'Castellan', regent: 'Regent'};
+const CASTLE_DUTY = {steward: ['Steward', 'keep', 'keeping the accounts and the stores in the keep', 'household'], captain: ['Captain of the guard', 'barracks', 'drilling the guard at the barracks', 'soldier'], stablemaster: ['Stablemaster', 'stable', 'seeing to the horses in the stables', 'household'], servant: ['Household servant', 'keep', 'serving the household in the keep', 'household']};
 export function dutyOf(w, a) {
   if (!a?.alive) return null;
   const hall = town => { const p = w.geography?.places?.[town], B = p ? townBuildings(w, p) : {}; return B.keep ? 'keep' : B.hall ? 'hall' : null; };
@@ -139,6 +142,10 @@ export function dutyOf(w, a) {
   // a lord at their own seat governs from its keep or hall in working hours
   const seat = seatOf(w, a), seatPlace = seat && w.geography.places[seat];
   if (seatPlace && (seatPlace.owner === a.id || seatPlace.governor === a.id) && (a.rank ?? 0) >= 2) { const kind = hall(seat); if (kind) return {town: seat, at: kind, lord: a.id, lordName: a.name, role: 'Lord of ' + seatPlace.name, activity: 'holding court in the ' + kind, calling: 'diplomat', phases: ['morning', 'afternoon']}; }
+  // a post in a castle's household (castles.js): the castle is both their home and their work
+  const castle = seatPlace?.type === 'fortress' && w.castles?.[seat], role = castle && Object.keys(castle.posts).find(r => castle.posts[r].id === a.id);
+  if (role) { const [title, at_, activity, calling] = CASTLE_DUTY[role], B = townBuildings(w, seatPlace), lord = [seatPlace.owner, seatPlace.governor, w.regions[a.regionId]?.owner].find(x => w.actors[x]?.alive) ?? null;
+    return {town: seat, at: B[at_] ? at_ : hall(seat), lord, lordName: w.actors[lord]?.name ?? null, role: (role === 'steward' && !(seatPlace.owner || seatPlace.governor) ? 'Castellan' : title) + ' of ' + seatPlace.name, activity, calling, phases: WORK_PHASES}; }
   // an office of state, at the seat of the lord who granted it (spymasters keep their cover: they are 'councillors')
   for (const x of Object.values(w.governance?.appointments ?? {})) if (x?.advisor === a.id && x.status === 'active') {
     const d = at(x.ruler, (kind) => ({role: (OFFICE_TITLE[x.office] ?? 'Officer') + ' of ' + (w.regions[x.region]?.name ?? 'the realm'), activity: x.office === 'steward' ? 'keeping the accounts and the household in the ' + kind : 'at council in the ' + kind, calling: 'household', phases: WORK_PHASES}));

@@ -12,6 +12,7 @@ import {hiddenHeirs} from './heir-privacy.js';
 import {profileOf} from './settlement-view.js';
 import {missionOf} from './engine.js';
 import {retinueAction, retinueView} from './retinue.js';
+import {hostingSteward, guestBlock, guestsFed} from './castles.js';
 
 // Provisional balance for Nicholas and Sid. health: extra recovery per night on top of the ordinary daily recovery.
 // The inn and monastery prices are the ones the game already charged.
@@ -33,6 +34,9 @@ const onRoad = (w, id) => !!w.exploration?.journeys?.[id];
 const places = w => w.geography?.places ?? {};
 const holds = (w, id, p) => !!p && (p.owner === id || p.governor === id || ['fortress', 'city'].includes(p.type) && w.regions?.[p.region]?.owner === id);
 const hostOf = (w, p) => ['fortress', 'fiefdom'].includes(p?.type) ? [p.owner, p.governor, p.commander].find(x => w.actors[x]?.alive) ?? null : null;
+// With no lord to receive guests, the castle's steward does, in the lord's name: the invitation belongs to the castle and the
+// price goes to whoever the castle answers to, never to the steward.
+const keeperOf = (w, p) => hostOf(w, p) ? null : hostingSteward(w, p?.id);
 const inviteFor = (w, host, id, place) => { const v = w.lodging?.invites?.[host + '>' + id]; return v && v.place === place && v.expires >= w.day ? v : null; };
 
 // Every bed really open to this character here and now. `why` says what is missing.
@@ -46,10 +50,10 @@ export function lodgingOptions(w, id) {
   if (!p) return out;
   const poor = price => (a.gold ?? 0) < price ? 'You need ' + price + ' gold a night' : null, estate = Object.values(w.estates?.records ?? {}).find(r => r.place === town && r.owner === id && !r.condition);
   if (holds(w, id, p) || estate) add('home', 'home', {label: holds(w, id, p) ? 'Your own hall at ' + p.name : 'Your own property in ' + p.name});
-  const host = hostOf(w, p);
+  const keeper = keeperOf(w, p), host = keeper ?? hostOf(w, p);
   if (host && host !== id && !holds(w, id, p) && !hiddenHeirs(w, id).has(host)) {
-    const v = inviteFor(w, host, id, town), name = displayName(w, w.actors[host]), price = v?.price ?? LODGING.castle.price;
-    add('castle', 'castle', {label: 'Guest of ' + name + ' at ' + p.name, host, price, mayAsk: !v && isAutonomousNpc(w.actors[host]), why: v ? poor(price) : isAutonomousNpc(w.actors[host]) ? 'Ask ' + name + ' for hospitality first' : name + ' has not invited you'});
+    const v = inviteFor(w, keeper ? town : host, id, town), shut = guestBlock(w, town), name = displayName(w, w.actors[host]), price = v?.price ?? LODGING.castle.price;
+    add('castle', 'castle', {label: (keeper ? 'Guest chamber at ' + p.name + ', kept by ' + name : 'Guest of ' + name + ' at ' + p.name), host, keeper: !!keeper, price, mayAsk: !shut && !v && isAutonomousNpc(w.actors[host]), why: shut ? shut : v ? poor(price) : isAutonomousNpc(w.actors[host]) ? 'Ask ' + name + ' for hospitality first' : name + ' has not invited you'});
   }
   const inn = places(w)[town + '-tavern']; if (inn) add('inn', 'inn', {label: 'A room at ' + inn.name, why: poor(LODGING.inn.price)});
   if (p.type === 'religious') { const free = a.professions?.clergy?.active || (a.gold ?? 0) < LODGING.monastery.price; add('monastery', 'monastery', {label: 'The guest house of ' + p.name, price: free ? 0 : LODGING.monastery.price, ...(free ? {note: a.professions?.clergy?.active ? 'Clergy stay as brothers and sisters' : 'Nobody is turned away for want of an offering'} : {})}); }
@@ -65,7 +69,7 @@ const tradeOf = (a, o) => o.trades.find(t => a.professions?.[t]?.active) ?? null
 // An NPC host decides for themselves; the same day always brings the same answer.
 function ask(w, id) {
   const o = optionNow(w, id, 'castle'); need(o?.mayAsk, o ? 'You do not need to ask' : 'No lord keeps a hall here');
-  const s = state(w), key = o.host + '>' + id, host = w.actors[o.host], name = displayName(w, host); need(s.answers[key] !== w.day, name + ' has already answered you today');
+  const s = state(w), key = (o.keeper ? recordedTown(w, id) : o.host) + '>' + id, host = w.actors[o.host], name = displayName(w, host); need(s.answers[key] !== w.day, name + ' has already answered you today');
   need(!isMinor(w, w.actors[id]) && !isMinor(w, host), 'Only adults can ask for or give hospitality'); need(!isCaptive(w, o.host), name + ' cannot receive guests');
   s.answers[key] = w.day; const sworn = w.fealty?.[id]?.lord === o.host || w.fealty?.[o.host]?.lord === id, trust = socialTrust(host, id);
   if (!sworn && trust < 40) return {message: name + ' does not know you well enough to open their gates.'};
@@ -117,7 +121,7 @@ export function lodgingTick(w, secret) {
     const with_ = guests(w, id), beds = [id];
     for (const x of with_) if ((a.gold ?? 0) >= o.price * (beds.length + 1) && (a.food ?? 0) >= o.food * (beds.length + 1)) beds.push(x); // the lord first, then as many companions as the purse allows
     const paid = o.price * beds.length, food = o.food * beds.length;
-    if (paid) transferGold(w, 'actor:' + id, o.host ? 'actor:' + o.host : 'region:' + a.regionId, paid, 'lodging'); a.food -= food;
+    if (paid) transferGold(w, 'actor:' + id, o.host && !o.keeper ? 'actor:' + o.host : 'region:' + a.regionId, paid, 'lodging'); a.food -= food; if (o.kind === 'castle') guestsFed(w, place, beds.length);
     const health = heal(a, o.health); for (const x of beds.slice(1)) heal(w.actors[x], o.health);
     const trade = tradeOf(a, o), learned = trade && w.day - (s.benefit[id] ?? -BENEFIT_DAYS) >= BENEFIT_DAYS ? trade : null; if (learned) { careerCredit(a, learned, 1); s.benefit[id] = w.day; }
     st.slept++; note(w, id, 'slept', {label: st.label, paid, food, health, companions: beds.slice(1), ...(learned ? {trade: learned} : {})});

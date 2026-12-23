@@ -91,6 +91,7 @@ const FOOD_SOURCES_AND_SINKS = new Set([
   'rowanDailyLife',                 // Rowan's own meals
   'planMerchantRoutes(w)',          // caravan provisions
   'strategyTick(w)',                // marching armies eat (food cost of a march)
+  'castleTick',                     // a castle household eats from its stores; restocking only moves grain, counted below
   'propertyProductionTick(w)',      // worksite recipes turn granary food into household food at a ratio
   'businessTick(w,secret)',         // trading-house food spoils in warehouses and in transit, or is lost on the road (commerce.js)
 ]);
@@ -98,7 +99,7 @@ const FOOD_SOURCES_AND_SINKS = new Set([
 test('conservation over 21 days: gold is constant and food changes only through registered sources and sinks', () => {
   const w = initializeStrategy(seedWorld(600));
   const food = () => { let n = 0; for (const a of Object.values(w.actors)) n += a.food ?? 0; for (const r of Object.values(w.regions)) n += r.foodSupply + (r.grainReserve ?? 0) + (r.market?.food ?? 0);
-    for (const c of Object.values(w.enterprises?.cargo ?? {})) if (c.good === 'food' && ['held', 'stored', 'shipping'].includes(c.status)) n += c.count; return n; }; // trading-house cargo is a food store too
+    for (const c of Object.values(w.enterprises?.cargo ?? {})) if (c.good === 'food' && ['held', 'stored', 'shipping'].includes(c.status)) n += c.count; for (const c of Object.values(w.castles ?? {})) n += c.stores; return n; }; // trading-house cargo is a food store too
   const gold0 = financialSnapshot(w).trackedTotal, unexplained = {};
   for (let d = 0; d < 21; d++) {
     let last = food();
