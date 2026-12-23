@@ -9,27 +9,28 @@ import {displayName} from './npc-identity.js';
 import {socialTrust} from './social-memory.js';
 import {spendTurn} from './integration.js';
 import {draw} from './variation.js';
+import {MAX_COMPANIONS, MIN_HEALTH, travelsWith, together} from './travel-party.js';
 
 export const BOUT_ACTIONS = Object.freeze(ACTIONS.filter(a => a !== 'retreat'));
-export const MAX_COMPANIONS = 4; // five against five
-const MIN_HEALTH = 50, MIN_TRUST = 40; // an NPC who distrusts the player declines
+export {MAX_COMPANIONS};
+const MIN_TRUST = 40; // an NPC who distrusts the player declines
 
 // Whoever stopped you: on arrival, or mid-journey (exploration.js road stops) for as long as the party is held there.
 function meeting(w, id) {
   const m = w.exploration?.encounters?.[id];
   return m && (!m.road || w.exploration.journeys?.[id]?.paused) ? m : null;
 }
-const fit = (w, x) => !!x?.alive && !isMinor(w, x) && (x.health ?? 100) >= MIN_HEALTH && !w.travel?.[x.id] &&
-  (!w.exploration?.journeys?.[x.id] || !!meeting(w, x.id)?.road) && !w.warLedger?.captives?.[x.id] && !inTacticalBattle(w, x.id);
+const fit = (w, x, lord) => !!x?.alive && !isMinor(w, x) && (x.health ?? 100) >= MIN_HEALTH && !w.travel?.[x.id] &&
+  (!w.exploration?.journeys?.[x.id] || !!meeting(w, x.id)?.road || !!lord && travelsWith(w, lord, x.id)) && !w.warLedger?.captives?.[x.id] && !inTacticalBattle(w, x.id);
 // Mid-journey the traveller still counts as in the kingdom they left, while the road may already be in the next one.
 const roadside = (w, id) => meeting(w, id)?.region ?? w.actors[id].regionId;
-const fitNpc = (w, id, x, region = roadside(w, id)) => isAutonomousNpc(x) && fit(w, x) && x.regionId === region && !hiddenHeirs(w, id).has(x.id);
+const fitNpc = (w, id, x, region = roadside(w, id)) => isAutonomousNpc(x) && fit(w, x, id) && x.regionId === region && !hiddenHeirs(w, id).has(x.id);
 
 const willing = (w, id, x, region) => fitNpc(w, id, x, region) && socialTrust(x, id) >= MIN_TRUST;
 
-// Sworn officers travelling in the same kingdom: the companions the game already recognises.
+// Sworn officers who are really there: on the road only those travelling with you, elsewhere those in the same place.
 const companionsOf = (w, id) => Object.values(w.battleCommand?.officers ?? {}).filter(o => o.lord === id && o.status === 'active')
-  .map(o => w.actors[o.officer]).filter(x => x && willing(w, id, x, w.actors[id].regionId) && x.id !== meeting(w, id)?.contact).sort((a, b) => a.id.localeCompare(b.id));
+  .map(o => w.actors[o.officer]).filter(x => x && (w.exploration?.journeys?.[id] ? travelsWith(w, id, x.id) && fitNpc(w, id, x, w.actors[id].regionId) : willing(w, id, x, w.actors[id].regionId) && together(w, id, x.id)) && x.id !== meeting(w, id)?.contact).sort((a, b) => a.id.localeCompare(b.id));
 // Who would stand with the opponent, in the order they would be called: willing people of the same place, never your own officers.
 const secondsFor = (w, id) => Object.values(w.actors).filter(x => x.id !== id && x.id !== meeting(w, id)?.contact && willing(w, id, x) &&
   w.battleCommand?.officers?.[x.id]?.lord !== id).sort((a, b) => a.id.localeCompare(b.id)).slice(0, MAX_COMPANIONS);

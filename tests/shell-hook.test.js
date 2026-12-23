@@ -70,7 +70,7 @@ test('saveView/restoreView delegate to the one live atlas and are null-safe', as
 
 test('cache keys move together and the flyout anchors are documented', () => {
   const html = read('mobile.html'), ui = read('integration-ui.js'), nav = read('nav-shell.js');
-  assert.match(html, /\/nav-shell\.js\?v=10/); assert.match(html, /\/integration-ui\.js\?v=0\.40\.102/); assert.match(ui, /\/atlas-client\.js\?v=0\.40\.78/);
+  assert.match(html, /\/nav-shell\.js\?v=10/); assert.match(html, /\/integration-ui\.js\?v=0\.40\.103/); assert.match(ui, /\/atlas-client\.js\?v=0\.40\.79/);
   assert.match(nav, /'dock'[\s\S]*'sheet'/); assert.match(nav, /56vh/); assert.match(nav, /LEFT of the card/);
 });
 

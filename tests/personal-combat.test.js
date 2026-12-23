@@ -293,6 +293,8 @@ test('mid-journey five against five: the party finishes the bout and rides the s
   const officers = Object.values(w.actors).filter(x => x.alive && x.age >= 25 && x.kind === 'npc' && x.regionId === a.regionId && x.id !== foe.id && !w.exploration.journeys[x.id]).slice(-4);
   for (const o of officers) o.health = 100;
   w.battleCommand = {plans: {}, offers: {}, officers: Object.fromEntries(officers.map(o => [o.id, {officer: o.id, lord: a.id, status: 'active'}]))};
+  assert.deepEqual(boutView(w, a.id).companions, [], 'officers who stayed at home are not on the road');
+  for (const o of officers) w.exploration.journeys[o.id] = {...structuredClone(before), with: a.id};
   assert.equal(personalCombat(w, a.id, {action: 'start', companions: officers.map(o => o.id)}, SECRET).fighters.length, 10);
   assert.equal(fight(w, a.id).status, 'resolved'); assert.deepEqual(w.exploration.journeys[a.id], before);
   assert.equal(roadEncounterAction(w, a.id, {choice: 'continue'}).resumed, true);

@@ -21,29 +21,34 @@ await Promise.all([['desktop', 1280, 800], ['phone', 390, 844]].map(async ([name
     await joinAsNewPlayer(h, 'Bout Tester');
     await h.restart(w => { // a fixture in the temporary world
       const a = Object.values(w.actors).find(x => x.name === 'Bout Tester'), g = w.geography.places;
-      const [foe, ...friends] = Object.values(w.actors).filter(x => x.alive && x.kind === 'npc' && !x.accountId && x.age >= 25 && !x.provisionalAge && x.regionId === a.regionId && !w.exploration?.journeys?.[x.id]).slice(0, size);
+      const [foe, ...friends] = Object.values(w.actors).filter(x => x.alive && x.kind === 'npc' && !x.accountId && x.age >= 25 && !x.provisionalAge && x.regionId === a.regionId && !w.exploration?.journeys?.[x.id] && !Object.values(g).some(p => p.commander === x.id || p.governor === x.id) && !Object.values(w.regions).some(z => z.owner === x.id)).slice(0, size + 1);
       const place = w.exploration?.locations?.[a.id] ?? Object.values(g).find(p => p.region === a.regionId && p.type === 'city').id;
       w.exploration ??= {}; for (const k of ['journeys', 'locations', 'encounters']) w.exploration[k] ??= {};
       w.exploration.locations[a.id] = place; delete w.exploration.journeys[a.id];
       if (road) delete w.exploration.encounters[a.id]; else w.exploration.encounters[a.id] = {day: w.day, place, contact: foe.id, name: foe.name, kind: 'roadside pilgrim'};
       w.battleCommand ??= {plans: {}, officers: {}, offers: {}};
       for (const f of friends) w.battleCommand.officers[f.id] = {lord: a.id, officer: f.id, status: 'active', day: w.day};
+      w.fealty ??= {}; for (const f of friends) { w.fealty[f.id] = {lord: a.id, loyalty: 80, grievances: 0}; f.soldiers = 0; f.army = {}; f.relationships = {...f.relationships, [a.id]: {trust: 70}}; }
       friends[0].items = {fp: {id: 'fp', type: 'pollaxe', durability: 100, quality: 50, history: []}}; friends[0].equipment = {main: 'fp'};
       a.items = {...a.items, bs: {id: 'bs', type: 'arming_sword', durability: 100, quality: 50, history: []}, bh: {id: 'bh', type: 'mail_hauberk', durability: 100, quality: 50, history: []}};
       a.equipment = {...a.equipment, main: 'bs', torso: 'bh'}; a.food = 200;
     });
     const where = () => h.run(`const e=await api('/exploration');return {journey:e.journey,encounter:e.encounter,location:e.location,bout:e.bout};`);
     let stop = null;
-    const home = /^region-\d+/.exec((await where()).location)[0]; // sworn officers are here
-    if (road) {
+        const party = () => h.run(`return (await api('/exploration')).party;`), openTown = need => h.run(`for(let i=0;i<120&&!window.IronNav?.go('Daily life');i++)await sleep(250);for(let i=0;i<80&&!$q('${need}');i++)await sleep(250);if(!$q('${need}'))throw Error('not shown: ${need}');`);
+    if (road) { // choose the companions on the page, then cross into another kingdom
+      await h.send('Page.navigate', {url: h.base + '/'}); await sleep(1500); await openTown('.ioTownParty');
+      for (let k = 1; k < size; k++) await h.run(`const n=()=>$a('.ioTownParty button').filter(x=>x.textContent.includes('comes with you')).length,was=n();for(let i=0;i<80&&!$q('.ioTownParty');i++)await sleep(250);$q('.ioTownParty').open=true;const b=$a('.ioTownParty button').find(x=>x.textContent.startsWith('Ask ')&&!x.disabled);if(!b)throw Error('nobody to ask');b.click();for(let i=0;i<80&&n()<=was;i++)await sleep(250);if(n()<=was)throw Error('not asked');await sleep(300);`);
+      await h.run(`for(let i=0;i<80&&!$q('.ioTownParty');i++)await sleep(250);$q('.ioTownParty').open=true;$q('.ioTownParty').scrollIntoView({block:'start'});window.scrollBy(0,-70);await sleep(300);for(const x of $a('button').filter(x=>/^(×|Dismiss)/.test(x.textContent)))x.click();await sleep(300);`); await h.shot(join(out, `${name}-0-party.png`));
+      r.party = {asked: (await party()).present.map(x => x.id), stayed: (await party()).officers.filter(x => !x.assigned).map(x => x.id)};
+      r.border = await h.run(`const e=await api('/exploration');for(const p of e.neighborPlaces){const v=await api('/travel/preview?to='+p.id);if(v.ok&&v.route.days>=3){await api('/personal-travel',{destination:p.id});return {to:p.id,food:v.route.food,company:v.company};}}throw Error('no kingdom to ride to');`);
       for (let i = 0; i < 40 && !stop; i++) {
-        const e = await where();
-        if (e.encounter?.road && e.bout?.available && Math.min(e.bout.companions.length, e.bout.seconds.length) >= size - 1) { stop = e; break; } // officers stay behind when you settle in another kingdom
+        const e = await where(); if (!e.journey) break;
+        if (e.encounter?.road && e.bout?.available && Math.min(e.bout.companions.length, e.bout.seconds.length) >= size - 1) { stop = e; break; }
         if (e.encounter) await h.run(`await api('/road-encounter',{choice:'continue'});`);
-        if (!e.journey) await h.run(`const e=await api('/exploration');const all=[...e.places,...e.neighborPlaces].filter(p=>p.id!==e.location&&['city','village'].includes(p.type)),home=all.filter(p=>p.id.startsWith('${home}-')).reverse();for(const p of [...home,...all]){try{await api('/personal-travel',{destination:p.id});if((await api('/exploration')).journey)break;}catch{}}`);
         await h.advance(1);
       }
-      if (!stop) throw Error('never stopped mid-journey');
+      if (!stop) throw Error('never stopped mid-journey with the party');
     }
     await h.send('Page.navigate', {url: h.base + '/'}); await sleep(1500);
     await h.run(`for(let i=0;i<120&&!window.IronNav?.go('Daily life');i++)await sleep(250);for(let i=0;i<80&&!$q('.ioTownEncounter');i++)await sleep(250);if(!$q('.ioTownEncounter'))throw Error('no encounter card');`);
@@ -73,13 +78,20 @@ await Promise.all([['desktop', 1280, 800], ['phone', 390, 844]].map(async ([name
     r.gone = await h.run(`return !$q('.ioTownEncounter')`);
     if (road) { const e = await where(), b = stop.journey, j = e.journey; r.travel = {to: b.destination, journey: j?.destination ?? null, resumed: !!j && !j.paused && !e.encounter && j.due === b.due && e.location === stop.location && JSON.stringify(j.route) === JSON.stringify(b.route)}; }
     else r.travel = await h.run(`const ex=await api('/exploration');const p=[...ex.places,...ex.neighborPlaces].find(p=>['city','village'].includes(p.type)&&p.id!==ex.location&&p.id!==ex.town);await api('/personal-travel',{destination:p.id});const e2=await api('/exploration');return {to:p.id,journey:e2.journey?.destination??null,location:e2.location,encounter:e2.encounter,bout:e2.bout};`);
+    if (road) { // ride on to the end, reload the page and the server, and find everyone where they should be
+      for (let i = 0; i < 40 && (await where()).journey; i++) { if ((await where()).encounter) await h.run(`await api('/road-encounter',{choice:'continue'});`); await h.advance(1); }
+      let w; await h.restart(x => { w = structuredClone(x); }); const me = Object.values(w.actors).find(x => x.name === 'Bout Tester'), at = w.exploration.locations;
+      r.arrived = {place: at[me.id], kingdom: me.regionId, together: r.party.asked.length === size - 1 && r.party.asked.every(x => at[x] === at[me.id] && w.actors[x].regionId === me.regionId && !w.exploration.journeys[x]), stayed: r.party.stayed.every(x => w.actors[x].regionId !== me.regionId && !at[x]), people: new Set(Object.keys(w.actors)).size};
+      await h.send('Page.navigate', {url: h.base + '/'}); await sleep(1500); await openTown('.ioTownParty'); await h.run(`for(let i=0;i<80&&!$q('.ioTownParty');i++)await sleep(250);$q('.ioTownParty').open=true;$q('.ioTownParty').scrollIntoView({block:'start'});window.scrollBy(0,-70);await sleep(300);`); await h.shot(join(out, `${name}-5-arrived.png`));
+      r.arrived.ok = r.arrived.place === r.border.to && r.arrived.together && r.arrived.stayed;
+    }
     r.pageErrors = h.log;
     const all = r.steps;
-    r.ok = start.bars === size * 4 && r.target.pressed === 'true' && r.target.strike.endsWith(r.target.chosen) && /The bout is over/.test(end.title ?? '') && (r.used.length === 7 || r.endedEarly) && r.gone && (!road || r.travel.resumed) && (r.travel.journey === r.travel.to || r.travel.location === r.travel.to)
+    r.ok = start.bars === size * 4 && r.target.pressed === 'true' && r.target.strike.endsWith(r.target.chosen) && /The bout is over/.test(end.title ?? '') && (r.used.length === 7 || r.endedEarly) && r.gone && (!road || r.travel.resumed && r.arrived.ok) && (r.travel.journey === r.travel.to || r.travel.location === r.travel.to)
       && all.every(s => !s.small.length && !s.offscreen.length && !s.overflow && !s.spill) && !h.log.some(l => l.startsWith('exception'));
   } catch (e) { r.ok = false; r.error = String(e.message).slice(0, 600); r.pageErrors = h.log; await h.shot(join(out, `${name}-error.png`)).catch(() => {}); }
   failed ||= !r.ok; await h.close();
 }));
 writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 1));
-for (const [k, r] of Object.entries(report)) console.log(k, JSON.stringify({ok: r.ok, error: r.error, used: r.used, target: r.target, gone: r.gone, travel: r.travel, pageErrors: r.pageErrors, steps: r.steps.map(s => ({step: s.step, title: s.title, small: s.small, offscreen: s.offscreen, overflow: s.overflow, spill: s.spill, bars: s.bars}))}));
+for (const [k, r] of Object.entries(report)) console.log(k, JSON.stringify({ok: r.ok, error: r.error, used: r.used, target: r.target, gone: r.gone, travel: r.travel, party: r.party, border: r.border, arrived: r.arrived, pageErrors: r.pageErrors, steps: r.steps.map(s => ({step: s.step, title: s.title, small: s.small, offscreen: s.offscreen, overflow: s.overflow, spill: s.spill, bars: s.bars}))}));
 process.exit(failed ? 1 : 0);

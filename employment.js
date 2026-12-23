@@ -61,6 +61,7 @@ export function employmentEligibility(w, ref, workerId, terms = {}) {
   if (!t?.alive) { add('unavailable', 'That person is not available'); return reasons; }
   if (isMinor(w, t)) add('minor', 'Minors cannot be employed in adult positions');
   if (isCaptive(w, t.id)) add('captive', 'That person is held captive');
+  if (w.exploration?.journeys?.[t.id]?.with) add('travelling', `${displayName(w, t)} is on the road with their lord`);
   if (emp && emp.authority === t.id) add('self', 'You cannot employ yourself');
   if (!Object.hasOwn(professions, p ?? '')) add('profession', 'Unknown profession');
   else {

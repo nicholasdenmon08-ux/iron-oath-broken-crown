@@ -274,10 +274,11 @@ async function createInstance(host, ctx) {
       peek.setAttribute('aria-expanded', String(root.classList.contains('ioTownPeek')));
       peek.onclick = () => { const on = root.classList.toggle('ioTownPeek'); peek.textContent = on ? 'Hide the view of ' + view.place.name : 'Look at ' + view.place.name + ' from afar'; peek.setAttribute('aria-expanded', String(on)); window.dispatchEvent(new Event('resize')); };
       head.append(peek);
-      if (t?.reachable && t.direct) { const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '') + (t.weatherSlowed ? ', slowed by weather' : '') + ') …'}); b.onclick = () => import('/travel-ui.js?v=5').then(m => m.confirmTravel({to: view.place.id, name: view.place.name, api, done: async () => { await load(); ctx.onChanged?.(); }})); head.append(b); }
+      if (t?.reachable && t.direct) { const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '') + (t.weatherSlowed ? ', slowed by weather' : '') + ') …'}); b.onclick = () => import('/travel-ui.js?v=6').then(m => m.confirmTravel({to: view.place.id, name: view.place.name, api, done: async () => { await load(); ctx.onChanged?.(); }})); head.append(b); }
       else if (t?.reachable) head.append(el('p', {className: 'ioNote', textContent: 'About ' + days(t.days) + ' away over ' + t.hops + ' borders. The road leads through ' + t.via + ' first.'}));
       else if (t?.reason) head.append(el('p', {className: 'ioNote', textContent: t.reason}));
     }
+    if (!travelling && v.present && !insideView && ex?.party?.officers.length) head.append(partyCard(ex.party));
     const enc = ex?.encounter;
     if (enc?.road) { // lane #12: stopped on the road mid-journey; the server lists the choices
       // once a bout has begun the card holds only the bout and the way on; before that the offer follows the other choices
@@ -373,7 +374,7 @@ async function createInstance(host, ctx) {
     } else {
       note.textContent = 'The guest house: the community feeds and shelters travellers and pilgrims for an offering.' + (hosp?.nearestTavern ? ' The nearest tavern is ' + hosp.nearestTavern.name + ' in ' + hosp.nearestTavern.town + ', about ' + hosp.nearestTavern.days + (hosp.nearestTavern.days === 1 ? ' day' : ' days') + ' away.' : '');
       if (here) { actionButton(panel, 'Take a meal (2 gold offering)', () => api('/venue', {action: 'meal'})); actionButton(panel, 'Take a bed for the night (3 gold offering)', () => api('/venue', {action: 'lodging'})); }
-      if (hosp?.nearestTavern) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + hosp.nearestTavern.town + ' …', onclick: () => import('/travel-ui.js?v=5').then(m => m.confirmTravel({to: hosp.nearestTavern.townId, name: hosp.nearestTavern.town, api, done: async () => { await load(); ctx.onChanged?.(); }}))}));
+      if (hosp?.nearestTavern) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + hosp.nearestTavern.town + ' …', onclick: () => import('/travel-ui.js?v=6').then(m => m.confirmTravel({to: hosp.nearestTavern.townId, name: hosp.nearestTavern.town, api, done: async () => { await load(); ctx.onChanged?.(); }}))}));
     }
     if (!here && !v.present) panel.append(el('p', {className: 'ioNote', textContent: 'Travel here to use the community’s hospitality.'}));
   }
@@ -429,6 +430,21 @@ async function createInstance(host, ctx) {
   // journey record is only a fallback for an older server; its route ids are road-network nodes and never shown.
   // where each road activity is done (nav-shell page names); the journey's own choices are on this card
   const ROAD_PAGES = {letters: 'People of the realm', household: 'Family', governance: 'Governance', reading: 'Guilds & contracts', equipment: 'Health & gear'};
+  // Who comes along (travel-party.js): each sworn officer is asked, or left behind, by name. The server decides who can.
+  function partyCard(party) {
+    const box = el('details', {className: 'ioTownParty ioCard'}), n = party.present.length; box.open = root.dataset.ioPartyOpen === '1';
+    box.ontoggle = () => { root.dataset.ioPartyOpen = box.open ? '1' : ''; };
+    const head = el('summary', {textContent: 'Who travels with you: ' + (n ? party.present.map(x => x.name).join(', ') : 'nobody')}); head.style.cssText = 'min-height:44px;display:flex;align-items:center;cursor:pointer'; box.append(head);
+    box.style.scrollMarginTop = '8rem'; box.append(el('p', {className: 'ioNote', textContent: 'Ask up to ' + party.max + ' sworn officers to ride out with you. They eat from your stores on the road. Everyone else stays where they are and keeps their duties.'}));
+    for (const o of party.officers) {
+      const row = el('div', {className: 'ioTripOffer'}); box.append(row);
+      const b = actionButton(row, o.assigned ? o.name + ' comes with you: ask to stay behind' : 'Ask ' + o.name + ' to come', () => api('/army', {action: 'companion', officer: o.id, join: !o.assigned}));
+      b.dataset.ioKey = 'companion:' + o.id;
+      const why = o.why ?? (!o.assigned && party.officers.filter(x => x.assigned).length >= party.max ? 'You have already asked ' + party.max : null);
+      if (why) { row.append(el('p', {className: 'ioWhy', textContent: (o.assigned ? 'Asked, but will stay behind for now. ' : '') + why + '.'})); if (!o.assigned) { b.disabled = true; b.dataset.ioLocked = '1'; b.setAttribute('aria-disabled', 'true'); } }
+    }
+    return box;
+  }
   function travelCard(j, jv) {
     const named = window.__ioLastState?.army?.journey ?? ctx.state?.army?.journey ?? null;
     const to = jv?.to?.name ?? named?.destinationName ?? view.establishments.find(e => e.id === j.destination)?.name ?? (j.destination === view.place.id ? view.place.name : 'your destination');
@@ -441,6 +457,7 @@ async function createInstance(host, ctx) {
       jv?.via?.length ? 'by way of ' + jv.via.join(', ') : null].filter(Boolean).join(' \u00b7 ');
     if (where) card.append(el('p', {className: 'ioNote ioTripWhere', textContent: where + '.'}));
     if (jv?.near?.name) card.append(el('p', {className: 'ioNote ioTripNear', textContent: (jv.near.name === jv.from?.name ? 'Just out of ' : 'Now near ') + jv.near.name + '.'}));
+    if (jv?.companions?.length) card.append(el('p', {className: 'ioNote ioTripParty', textContent: 'Travelling with you: ' + jv.companions.map(x => x.name + (x.health < 100 ? ' (health ' + Math.round(x.health) + ')' : '')).join(', ') + '.'}));
     // lane #12: stopped on the road (travel-view.js journeyView.paused); the stop itself is answered in its own card
     if (jv?.paused) card.append(el('p', {className: 'ioTripPaused', role: 'status', style: 'scroll-margin-top:8rem;font-weight:600', textContent: 'Stopped on the road near ' + (jv.paused.at?.name ?? 'the road') + ': your party waits where it stands' + (jv.paused.held ? ' (held ' + jv.paused.held + (jv.paused.held === 1 ? ' day' : ' days') + ')' : '') + '. Answer whoever stopped you, or resume your journey.'}));
     const bar = el('div', {className: 'ioTownTrip'}); for (const [k, x] of [['role', 'progressbar'], ['aria-valuemin', '0'], ['aria-valuemax', String(total)], ['aria-valuenow', String(dayN)], ['aria-label', 'Journey: day ' + dayN + ' of ' + total]]) bar.setAttribute(k, x);

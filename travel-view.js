@@ -3,6 +3,7 @@
 // copy stored on the journey or march at departure, so what the atlas draws is what the simulation follows.
 // Privacy: bandit and weather warnings are named only for kingdoms the viewer observes (visibility.js);
 // seasonal crossings, passes, tolls and declared wars are public knowledge.
+import {partyView, partyOf} from './travel-party.js';
 import {travelPlan, localMove, localBlock, turnBackPlan, reroutePlan, stopPlan, journeyOrigin} from './exploration.js';
 import {realTimeOfDay} from './world-clock.js';
 import {marchPlan} from './strategy.js';
@@ -43,7 +44,7 @@ export function travelPreview(w, viewerId, to, mode) {
   const plan = travelPlan(w, viewerId, to, {mode});
   // both personal paces, so the player can choose: riding needs a horse or camel of your own
   const choices = ['foot', 'mounted'].map(m => { const p = m === plan.route?.mode ? plan : travelPlan(w, viewerId, to, {mode: m}); return {mode: m, ok: p.ok, why: p.why ?? null, days: p.route?.days ?? null, hours: p.route?.hours ?? null, food: p.route?.food ?? null}; });
-  return {mode: plan.route?.mode ?? (mode === 'mounted' ? 'mounted' : 'foot'), ok: plan.ok, why: plan.why ?? null, route: present(w, viewerId, plan.route), choices, army: plan.army ?? null,
+  return {mode: plan.route?.mode ?? (mode === 'mounted' ? 'mounted' : 'foot'), ok: plan.ok, why: plan.why ?? null, route: present(w, viewerId, plan.route), choices, army: plan.army ?? null, company: plan.company ?? null,
     garrison: a.soldiers > 0 && !w.encampments?.[viewerId] ? (() => { const g = travelPlan(w, viewerId, to, {mode, garrison: true}); return {ok: g.ok, why: g.why ?? null}; })() : null};
 }
 
@@ -78,6 +79,7 @@ export function journeyView(w, viewerId) {
       text: 'Stop at ' + name(sp.at) + ', the next place on the road: arrive on day ' + sp.due + (sp.refund ? ', ' + sp.refund + ' food to spare' : '') + '.'} : {available: false},
     // stopped on the road by someone (exploration.js road encounters, lane #12): where, since when, days held so far
     ...(j.paused ? {paused: {since: j.paused.day, at: {id: j.paused.at ?? null, name: name(j.paused.at)}, held: j.paused.held ?? 0}} : {}),
+    companions: partyView(w, viewerId).present,
     activities: roadActivities(w, viewerId),
     turnBack: tb && tb.kind !== 'none' ? {available: true, kind: tb.kind, days: tb.days, to: {id: tb.to, name: name(tb.to)}, refundFood: tb.refund, extraFood: tb.shortfall,
       text: tb.kind === 'stay' ? 'You have not left yet: stay at ' + name(tb.to) + ' and take back ' + tb.refund + ' food.' : 'Walk back to ' + name(tb.to) + ': ' + tb.days + (tb.days === 1 ? ' day' : ' days') + ' on the road the way you came' + (tb.refund ? ', ' + tb.refund + ' food to spare' : tb.shortfall ? ', ' + tb.shortfall + ' more food needed' : '') + '.'}
@@ -100,7 +102,7 @@ export function roadActivities(w, id) {
     item('equipment', 'Change what you wear and carry (buying needs a market)', true, null, {route: '/wardrobe'}),
     item('encounter', 'Answer the traveller who has stopped you', !!enc, 'Nobody has stopped you on the road', {route: '/road-encounter'}),
     item('route', 'Turn back, stop at the next place, or take a shorter road', true, null, {route: '/army', body: {action: 'turn-back | stop | reroute'}}),
-    item('company', 'Talk with the people travelling with you', false, 'Nobody travels with you: companions on the road are not part of the game yet'),
+    item('company', 'Talk with the people travelling with you', false, partyOf(w, id).length ? 'Talking on the road with your companions is not part of the game yet' : 'Nobody travels with you: ask sworn officers to come before you set out'),
     item('camp', 'Make camp and rest', false, 'Nights on the road are spent in camp as part of the journey; resting in place is not part of the game yet'),
     item('presence', 'Markets, taverns, buildings, hosting, training and crafting', false, 'These need you in the place: they open when you arrive'),
   ];

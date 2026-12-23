@@ -6,6 +6,7 @@
 import {detach, restore, normalizeArmy} from './army.js';
 import {march} from './strategy.js';
 import {realTimeOfDay} from './world-clock.js';
+import {syncParty, assignCompanion} from './travel-party.js';
 
 const need = (ok, msg) => { if (!ok) throw Error(msg); };
 const camps = w => w.encampments ??= {};
@@ -56,7 +57,7 @@ export function delegateCommand(w, id, officerId) {
   need(!c.delegate, 'Command is already delegated');
   need(o?.alive && o.age >= 18 && o.id !== id, 'Officer unavailable');
   need(s?.lord === id && s.status === 'active' && w.fealty?.[o.id]?.lord === id, 'Only a sworn officer who accepted your command can lead it');
-  need(o.regionId === c.region && !w.travel?.[o.id] && !w.warLedger?.captives?.[o.id], 'The officer must be at the camp');
+  need(o.regionId === c.region && !w.exploration?.journeys?.[o.id] && !w.travel?.[o.id] && !w.warLedger?.captives?.[o.id], 'The officer must be at the camp');
   need(a.soldiers > 0, 'No troops to delegate');
   normalizeArmy(a);
   const count = a.soldiers, army = detach(a, count);
@@ -120,6 +121,7 @@ export function armyAction(w, id, b, {travel, turnBack, reroute, stop} = {}) {
     case 'explore': { const c = encamp(w, id); return {encamped: true, place: c.place, note: 'You may travel within ' + (w.regions[c.region]?.name ?? c.region) + ' while the army holds camp.'}; }
     case 'rejoin': return rejoinArmy(w, id, travel);
     case 'delegate': return delegateCommand(w, id, b.officer);
+    case 'companion': return assignCompanion(w, id, b.officer, b.join);
     case 'resume': return resumeMarch(w, id, b.destination);
     default: throw Error('Unknown army action');
   }
@@ -173,7 +175,7 @@ export function releaseFrozenMovement(w, id, reason) {
   if (!frozenMarch && !frozenJourney) return {actor: id, changed: false};
   const out = {actor: id, name: a.name, changed: true, soldiersBefore: a.soldiers ?? 0, goldBefore: a.gold, foodBefore: a.food, armyBefore: structuredClone(a.army ?? {})};
   if (frozenMarch) { out.march = cancelMarch(w, id, {reason}); if (a.soldiers > 0) out.camp = encamp(w, id, {reason}); }
-  if (frozenJourney) { const refund = j.food ?? 0; a.food = (a.food ?? 0) + refund; delete w.exploration.journeys[id]; out.journey = {destination: j.destination, refund}; }
+  if (frozenJourney) { const refund = j.food ?? 0; a.food = (a.food ?? 0) + refund; delete w.exploration.journeys[id]; syncParty(w, id); out.journey = {destination: j.destination, refund}; }
   out.soldiersAfter = a.soldiers ?? 0; out.goldAfter = a.gold; out.foodAfter = a.food;
   return out;
 }

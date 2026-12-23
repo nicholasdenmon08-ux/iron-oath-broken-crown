@@ -12,6 +12,7 @@
 //   an entry is checked again here (isMinor: recorded age, provisional age, account age band; concealed heirs;
 //   Rowan); anything that cannot be resolved to a safe adult, or that the atlas would not show, is dropped (fails closed).
 // - Only the caller's own journey or march is ever described.
+import {partyView} from './travel-party.js';
 import {liveActivity, travelPath, subPath, hashString} from './atlas-live.js';
 import {elevation, terrainAt} from './atlas-terrain.js';
 import {reliefHeight} from './atlas-dem.js';
@@ -79,7 +80,9 @@ export function travelScene(w, viewerId, {now = Date.now(), clockRunning = false
     from: own.from ?? null, to: own.to ?? own.destination ?? null, destinationName: own.destinationName ?? null, eta: own.eta ?? null, region,
     regionName: w.regions?.[region]?.name ?? null, roadClass: roadClassAt(w, trip?.route, own.progress), road,
     mode: own.kind === 'traveller' && ['foot', 'mounted'].includes(trip?.route?.mode) ? trip.route.mode : null};
-  return {...base, travelling: true, radius, journey, presentation: presentationPace(own, !!base.clock.running, journey.mode),
+  // who is physically beside the player on this road: they share the journey's position, heading and progress
+  const companions = trip?.route && w.exploration?.journeys?.[viewerId] === trip ? partyView(w, viewerId).present : [];
+  return {...base, travelling: true, radius, journey, companions, presentation: presentationPace(own, !!base.clock.running, journey.mode),
     light: {hour, phase: phaseOf(hour)},
     weather: {condition: wx.condition ?? 'clear', season: wx.season ?? null, visibility: wx.visibility ?? null},
     ground: groundSamples(own.x, own.y, radius),

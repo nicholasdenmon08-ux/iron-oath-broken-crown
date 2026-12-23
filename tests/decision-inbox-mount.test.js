@@ -57,5 +57,5 @@ test('a failed /decisions mounts nothing and leaves no watcher', async () => {
 
 test('cache keys were bumped together', () => {
   assert.match(readFileSync(new URL('../integration-ui.js', import.meta.url), 'utf8'), /decision-inbox-client\.js\?v=2/);
-  assert.match(readFileSync(new URL('../mobile.html', import.meta.url), 'utf8'), /integration-ui\.js\?v=0\.40\.(9[4-9]|10[0-2])/);
+  assert.match(readFileSync(new URL('../mobile.html', import.meta.url), 'utf8'), /integration-ui\.js\?v=0\.40\.(9[4-9]|10[0-3])/);
 });

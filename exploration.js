@@ -1,6 +1,7 @@
 import {mayExplore} from './army-movement.js';
 import {rememberMeeting,renderConversation,socialTrust} from './social-memory.js';
 import {boutView} from './personal-combat.js';
+import {company,departTogether,arriveTogether,syncParty,syncParties,partyView} from './travel-party.js';
 import {initializeGeography} from './geography.js';
 import {transferGold,canSpendTurn,spendTurn} from './integration.js';
 import {draw} from './variation.js';
@@ -31,7 +32,7 @@ export function explorationMap(w,id){
  const e=w.exploration;
  const location=g.places[e.locations[id]]?.region===a.regionId?e.locations[id]:a.regionId;
  const here=g.places[location];const contacts=here?.type==='tavern'?Object.values(w.actors).filter(b=>b.id!==id&&b.alive&&b.age>=18&&a.age>=18&&b.regionId===a.regionId&&e.locations[b.id]===location&&!e.journeys[b.id]&&!w.travel?.[b.id]&&!w.warLedger?.captives?.[b.id]).map(b=>({id:b.id,name:displayName(w,b),requiresConsent:b.kind==='player'||!!b.accountId||b.id==='rowan'})):[];
- return {location,town:localTown(w,location),venue:here?.type??null,contacts,journey:e.journeys[id]??null,encounter:e.encounters[id]?.road?roadEncounterView(w,id):e.encounters[id]?{...e.encounters[id],name:humanize(w,e.encounters[id].name),figure:figureHint(w.actors[e.encounters[id].contact])}:null,bout:boutView(w,id),places:Object.values(g.places).filter(p=>p.region===a.regionId&&['village','city','tavern','library','fortress','religious','fiefdom'].includes(p.type)),neighborPlaces:Object.values(g.places).filter(p=>(w.regions[a.regionId].neighbors??[]).includes(p.region)&&['city','village'].includes(p.type)).map(p=>({id:p.id,name:p.name,region:w.regions[p.region].name})),neighbors:w.regions[a.regionId].neighbors??[]};
+ return {location,town:localTown(w,location),venue:here?.type??null,contacts,journey:e.journeys[id]??null,encounter:e.encounters[id]?.road?roadEncounterView(w,id):e.encounters[id]?{...e.encounters[id],name:humanize(w,e.encounters[id].name),figure:figureHint(w.actors[e.encounters[id].contact])}:null,bout:boutView(w,id),party:partyView(w,id),places:Object.values(g.places).filter(p=>p.region===a.regionId&&['village','city','tavern','library','fortress','religious','fiefdom'].includes(p.type)),neighborPlaces:Object.values(g.places).filter(p=>(w.regions[a.regionId].neighbors??[]).includes(p.region)&&['city','village'].includes(p.type)).map(p=>({id:p.id,name:p.name,region:w.regions[p.region].name})),neighbors:w.regions[a.regionId].neighbors??[]};
 }
 // Why a journey cannot start, or null. Shared by the journey itself and the route preview so the player is
 // told exactly what blocks them (a pending road encounter no longer does: setting out again moves on from it).
@@ -108,12 +109,14 @@ export function travelPlan(w,id,destination,{mode,garrison}={}){
  const why=travelBlock(w,id,destination,{garrison});if(why)return {ok:false,why};
  const a=w.actors[id],army=armyTravel(w,id,w.geography.places[destination],{garrison}).mode==='accompany';
  if(army&&mode==='mounted')return {ok:false,why:'Your soldiers march on foot: you cannot ride ahead without them'};
- const m=travelMode(w,id,army?'foot':mode);if(!m)return {ok:false,why:'You have no horse or camel to ride'};
+ const party=company(w,id),n=party.going.length;
+ if(mode==='mounted'&&party.unmounted.length)return {ok:false,why:party.unmounted.join(', ')+(party.unmounted.length>1?' have':' has')+' no horse or camel: travel on foot together, or ask them to stay behind'};
+ const m=travelMode(w,id,army||party.unmounted.length?'foot':mode);if(!m)return {ok:false,why:'You have no horse or camel to ride'};
  const route=planRoute(w,explorationMap(w,id).location,destination,{mode:m});
  if(!route)return {ok:false,why:'No road or crossing reaches that place'};
- const rations=army?armyRations(a.soldiers,route.days):0,need=route.food+rations;
- const lacks=a.food<need?'Insufficient provisions: '+need+' food needed'+(rations?' ('+route.food+' for you, '+rations+' for your '+a.soldiers+' soldiers)':''):a.gold<route.toll?'Ferry toll of '+route.toll+' gold needed':null;
- return {ok:!lacks,why:lacks,route:rations?{...route,food:need,personalFood:route.food,armyFood:rations}:route,army:army?{soldiers:a.soldiers,rations}:null};
+ const rations=army?armyRations(a.soldiers,route.days):0,shared=route.food*n,need=route.food+rations+shared; // each companion eats what one traveller eats, from their lord's stores
+ const lacks=a.food<need?'Insufficient provisions: '+need+' food needed'+(rations||shared?' ('+[route.food+' for you',...(shared?[shared+' for your '+n+(n>1?' companions':' companion')]:[]),...(rations?[rations+' for your '+a.soldiers+' soldiers']:[])].join(', ')+')':''):a.gold<route.toll?'Ferry toll of '+route.toll+' gold needed':null;
+ return {ok:!lacks,why:lacks,route:rations||shared?{...route,food:need,personalFood:route.food,...(rations?{armyFood:rations}:{}),...(shared?{companionFood:shared}:{})}:route,army:army?{soldiers:a.soldiers,rations}:null,company:{...party,food:shared}};
 }
 export function personalTravel(w,id,destination,{mode,garrison}={}){
  const local=walkLocal(w,id,destination);if(local)return local;
@@ -127,6 +130,7 @@ export function personalTravel(w,id,destination,{mode,garrison}={}){
  a.food-=route.food;if(route.toll)transferGold(w,'actor:'+id,'region:'+a.regionId,route.toll,'ferry toll');
  e.journeys[id]={destination,origin:a.regionId,due:w.day+route.days,departed:w.day,food:route.food,route:storedRoute(route)};
  e.journeys[id].from=e.locations[id]??null; // the place left (journeyOrigin)
+ departTogether(w,id,plan.company.going.map(x=>x.id));
  return e.journeys[id];
 }
 // Turning back (lane #23). Before the first day on the road has passed the party has not left: the journey is
@@ -188,7 +192,7 @@ export function stopJourney(w,id){
  const plan=stopPlan(w,id);if(!plan)throw Error('No settlement to stop at before your destination');
  const a=w.actors[id],j=w.exploration.journeys[id];
  a.food=(a.food??0)+plan.refund;
- Object.assign(j,{setOut:j.setOut??j.departed,destination:plan.at,departed:plan.departed,due:plan.due,food:Math.max(0,(j.food??0)-plan.refund),route:plan.route,stopped:w.day});
+ Object.assign(j,{setOut:j.setOut??j.departed,destination:plan.at,departed:plan.departed,due:plan.due,food:Math.max(0,(j.food??0)-plan.refund),route:plan.route,stopped:w.day});syncParty(w,id);
  return {at:plan.at,due:plan.due,refund:plan.refund};
 }
 export function rerouteJourney(w,id){
@@ -196,7 +200,7 @@ export function rerouteJourney(w,id){
  const a=w.actors[id],j=w.exploration.journeys[id];
  if(plan.food>0&&(a.food??0)<plan.food)throw Error('Insufficient provisions: '+plan.food+' more food needed');
  a.food=(a.food??0)-plan.food;
- Object.assign(j,{setOut:j.setOut??j.departed,departed:plan.departed,due:plan.due,food:Math.max(0,(j.food??0)+plan.food),route:plan.route,rerouted:w.day});
+ Object.assign(j,{setOut:j.setOut??j.departed,departed:plan.departed,due:plan.due,food:Math.max(0,(j.food??0)+plan.food),route:plan.route,rerouted:w.day});syncParty(w,id);
  return {due:plan.due,saves:plan.saves,food:-plan.food,from:plan.from};
 }
 export function cancelJourney(w,id){
@@ -209,28 +213,29 @@ export function cancelJourney(w,id){
   a.food=(a.food??0)+plan.refund-plan.shortfall;
   const total=Math.max(1,j.due-(j.departed??j.due-1)),r=j.route,back=r?.edges?.length?{...r,from:r.to,to:r.from,edges:[...r.edges].reverse(),via:[...(r.via??[])].reverse(),days:total}:null;
   // progress on the reversed road starts where the party stands: (total - elapsed) of total days already behind it
-  e.journeys[id]={destination:plan.to,origin:j.origin,setOut:w.day,departed:w.day-(total-plan.days),due:w.day+plan.days,food:0,returning:true,turnedBackFrom:j.destination,turnedBackDay:w.day,...(back?{route:back}:{})};
+  e.journeys[id]={destination:plan.to,origin:j.origin,setOut:w.day,departed:w.day-(total-plan.days),due:w.day+plan.days,food:0,returning:true,turnedBackFrom:j.destination,turnedBackDay:w.day,...(back?{route:back}:{})};syncParty(w,id);
   return {at:plan.to,returning:true,due:w.day+plan.days,refund:plan.refund,shortfall:plan.shortfall};
  }
  a.food=(a.food??0)+plan.refund;
- delete e.journeys[id];
+ delete e.journeys[id];syncParty(w,id);
  return {at:plan.to,refund:plan.refund};
 }
 export function explorationTick(w,secret){
- if(roadConfig.enabled)return roadEncounterTick(w,secret);
- arrivalTick(w,secret);
+ if(roadConfig.enabled)roadEncounterTick(w,secret);else arrivalTick(w,secret);
+ syncParties(w);
 }
 // The day's arrivals and the arrival encounter: the tick as it was before lane #12, unchanged.
 function arrivalTick(w,secret){
  const e=w.exploration;if(!e)return;
  for(const [id,j] of Object.entries(e.journeys)){
+  if(j.with)continue; // companions arrive with their lord
   const a=w.actors[id];if(!a?.alive||a.regionId!==j.origin||w.warLedger?.captives?.[id]){delete e.journeys[id];continue;}
   if(j.due>w.day)continue;
   const p=w.geography.places[j.destination];delete e.journeys[id];if(!p)continue;
-  a.regionId=p.region;e.locations[id]=p.id;
+  a.regionId=p.region;e.locations[id]=p.id;const came=new Set(arriveTogether(w,id,j,p));
   const options=['traveling merchant','wandering scholar','roadside pilgrim','local storyteller'];
   const roll=draw(secret,id,w.day,'road-encounter');
-  const hidden=hiddenHeirs(w,id);const locals=Object.values(w.actors).filter(x=>x.id!==id&&x.alive&&x.kind==='npc'&&!x.accountId&&x.age>=18&&!isMinor(w,x)&&!hidden.has(x.id)&&x.regionId===p.region&&!w.travel?.[x.id]&&!e.journeys[x.id]&&!w.warLedger?.captives?.[x.id]).sort((a,b)=>a.id.localeCompare(b.id));
+  const hidden=hiddenHeirs(w,id);const locals=Object.values(w.actors).filter(x=>x.id!==id&&!came.has(x.id)&&x.alive&&x.kind==='npc'&&!x.accountId&&x.age>=18&&!isMinor(w,x)&&!hidden.has(x.id)&&x.regionId===p.region&&!w.travel?.[x.id]&&!e.journeys[x.id]&&!w.warLedger?.captives?.[x.id]).sort((a,b)=>a.id.localeCompare(b.id));
   if(roll<.65&&locals.length){const contact=locals[Math.floor(draw(secret,id,w.day,'road-contact')*locals.length)%locals.length];e.encounters[id]={day:w.day,place:p.id,contact:contact.id,name:contact.name,kind:options[Math.floor(roll/.65*options.length)]};}
  }
 }
