@@ -4,6 +4,7 @@ import {rememberMeeting,renderConversation,socialTrust} from './social-memory.js
 import {boutView} from './personal-combat.js';
 import {hostileStop,hostileView,hostileAction,hostileRoadsTick,roadBarred} from './road-hostile.js';
 import {company,departTogether,arriveTogether,syncParty,syncParties,partyView} from './travel-party.js';
+import {escortDepart,escortArrive} from './escort.js';
 import {initializeGeography} from './geography.js';
 import {transferGold,canSpendTurn,spendTurn} from './integration.js';
 import {draw} from './variation.js';
@@ -132,7 +133,7 @@ export function personalTravel(w,id,destination,{mode,garrison}={}){
  a.food-=route.food;if(route.toll)transferGold(w,'actor:'+id,'region:'+a.regionId,route.toll,'ferry toll');
  e.journeys[id]={destination,origin:a.regionId,due:w.day+route.days,departed:w.day,food:route.food,route:storedRoute(route)};
  e.journeys[id].from=e.locations[id]??null; // the place left (journeyOrigin)
- departTogether(w,id,plan.company.going.map(x=>x.id));
+ departTogether(w,id,plan.company.going.map(x=>x.id));escortDepart(w,id);
  return e.journeys[id];
 }
 // Turning back (lane #23). Before the first day on the road has passed the party has not left: the journey is
@@ -237,7 +238,7 @@ function arrivalTick(w,secret){
   const a=w.actors[id];if(!a?.alive||a.regionId!==j.origin||w.warLedger?.captives?.[id]){delete e.journeys[id];continue;}
   if(j.due>w.day)continue;
   const p=w.geography.places[j.destination];delete e.journeys[id];if(!p)continue;
-  a.regionId=p.region;e.locations[id]=p.id;const came=new Set(arriveTogether(w,id,j,p));if(j.detached)continue; // sent by their lord (retinue.js)
+  a.regionId=p.region;e.locations[id]=p.id;const came=new Set(arriveTogether(w,id,j,p));escortArrive(w,id,p,came);if(j.detached)continue; // sent by their lord (retinue.js)
   const options=['traveling merchant','wandering scholar','roadside pilgrim','local storyteller'];
   const roll=draw(secret,id,w.day,'road-encounter');
   const hidden=hiddenHeirs(w,id);const locals=Object.values(w.actors).filter(x=>x.id!==id&&!came.has(x.id)&&x.alive&&x.kind==='npc'&&!x.accountId&&x.age>=18&&!isMinor(w,x)&&!hidden.has(x.id)&&x.regionId===p.region&&!w.travel?.[x.id]&&!e.journeys[x.id]&&!w.warLedger?.captives?.[x.id]).sort((a,b)=>a.id.localeCompare(b.id));

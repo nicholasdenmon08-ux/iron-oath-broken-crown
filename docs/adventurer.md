@@ -10,3 +10,10 @@ Page "Work and companions"; route `/society` with `system: 'employment'`. Contra
   service record.
 
 Limits: missions are unchanged and are on their own page; wages and renown values are provisional balance.
+
+## Escort work
+
+Someone in your town may want to reach a village or city of the kingdom (at most three offers, changing weekly). Taking one on
+(`POST /escort {action:'accept', client}`) brings them along when you set out, as a companion would. They pay
+4 + 3 gold a day of road, plus up to 10 for your renown, from their own purse on arrival; renown +1 and their trust +8. Giving
+up (`{action:'release'}`) or missing 30 days costs both. State: `escort: {contract, offers, completed, onRoad}`.

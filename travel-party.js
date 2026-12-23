@@ -140,6 +140,7 @@ export function companionCandidates(w, id) {
   const out = [];
   for (const t of Object.values(w.actors)) {
     if (t.id === id || t.regionId !== a.regionId || !t.alive || !isAutonomousNpc(t)) continue;
+    if (Object.values(w.escorts?.contracts ?? {}).some(c => c.client === t.id)) continue; // already travelling on someone's promise
     const p = COMPANION_TRADES.find(p => t.professions?.[p]?.active); if (!p || !together(w, id, t.id)) continue;
     const tr = Math.min(4, Math.floor(Math.min(100, (t.professions[p].xp ?? 0) / 2) / 20)), terms = {profession: p, duty: p + ':' + tr, wage: fairWage(w, a.regionId, p, tr), term: TERMS[0]};
     if (employmentEligibility(w, {type: 'household', id}, t.id, terms).length) continue;
