@@ -875,6 +875,90 @@
       },
       "test": "full suite on a copy identical to the committed code: 1266 pass, 0 fail, 1 skip; identical worlds before and after at 600 people for 100 days and 1500 for 40",
       "scope": "Mission offers indexed by person; castle staffing benchmark"
+    },
+    {
+      "files": [
+        "market-funds.js",
+        "institutions.js",
+        "fiefdom.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite on a copy identical to 7b8d5a4: 1308 tests, 1307 pass, 0 fail, 1 skip",
+      "scope": "Buyers pay sellers; institutions and fiefs recirculate (db3b6ae)"
+    },
+    {
+      "files": [
+        "road-hostile.js"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite on a copy identical to 7b8d5a4: 1308 tests, 1307 pass, 0 fail, 1 skip",
+      "scope": "Robbers on the road, off by default (ROAD_HOSTILE) (1102cae)"
+    },
+    {
+      "files": [
+        "realm-wars.js",
+        "docs/realm-wars.md"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite on a copy identical to 7b8d5a4: 1308 tests, 1307 pass, 0 fail, 1 skip",
+      "scope": "Sprint 141 phase 2: causes, occupation, peace terms, vassals, crowns that act (3c9d638)"
+    },
+    {
+      "files": [
+        "tactical/engine.js",
+        "docs/tactical-field-battle.md"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite on a copy identical to 7b8d5a4: 1308 tests, 1307 pass, 0 fail, 1 skip",
+      "scope": "Sprint 141 phase 3 in part: woodland concealment, ambush, scouting, renderer contract (cc6c0de, 21fd52d)"
+    },
+    {
+      "files": [
+        "lordship.js",
+        "docs/lordship.md"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite on a copy identical to 7b8d5a4: 1308 tests, 1307 pass, 0 fail, 1 skip",
+      "scope": "Sprint 141 phase 4 in part: household budget, works, petitions, steward delegation (7b8d5a4)"
+    },
+    {
+      "files": [
+        "scripts/realm-journey.mjs",
+        "mobile.html"
+      ],
+      "status": {
+        "implemented": true,
+        "tested": true,
+        "deployed": false,
+        "liveVerified": false
+      },
+      "test": "full suite on a copy identical to 7b8d5a4: 1308 tests, 1307 pass, 0 fail, 1 skip; scripts/realm-journey.mjs 10/10 at 1440x900 and 10/10 at 390x844",
+      "scope": "Sprint 141 phase 8 in part: lord and commander journeys in the real page"
     }
   ],
   "remaining": [
@@ -985,6 +1069,14 @@
         "mobile.html"
       ],
       "next": "browser verify online polling and offline login summaries"
+    },
+    {
+      "sprint": 141,
+      "next": "phase 5 diplomacy and dynastic politics (check alliances.js, succession.js, politics.js first); then phases 6 and 7, and the adventurer journey of phase 8"
+    },
+    {
+      "sprint": 141,
+      "next": "phase 3 and 4 leftovers: veteran company cohesion, enlisted castle guards, feuds between vassals as petitions, the works-and-travel contract awaiting review"
     }
   ],
   "blockers": [
@@ -1014,10 +1106,10 @@
     "settlement: on desktop, 'Approach and speak' produced no reply lines within 20 s in one isolated QA run (phone passed)",
     "settlement: a resource answers 401 while entering the tavern (console error, both viewports)",
     "saves made before trust-store.js: scores already built up from 0 in a.trust carry no starting point, so those pairs still read low until a later change on the shared scale; not migrated because old values cannot be told apart safely",
-    "economy: from year two iron-poor kingdoms' treasuries fall below 1000; treasuries buy goods from merchants at scarcity prices and are not paid when the people use them (docs/economy-health.md)",
-    "economy: gold accumulates in institutions (about 47000 of 234920 after three years) and does not return to circulation"
+    "economy: after three years treasuries hold 2254-4854 and institutions 6979; not yet measured over ten years on this code",
+    "tactical: at a river, computer-led hosts of 55 and 70 men drew off without a fight in 60 of 60 sample battles; same before Sprint 141"
   ],
-  "current": "Visual Transformation cycle: artwork transferred and verified, awaiting Rowan/Merlin batch acceptance before cinematic deployment; Westmark baked kit and apprenticeship reconciliation in progress in isolated worktrees",
+  "current": "Sprint 141: phase 1 verified, phase 2 done, phases 3 and 4 done in part, lord and commander journeys pass in the browser; next is phase 5. Not deployed, not pushed.",
   "overnight": {
     "started": "2026-12-20T04:50Z",
     "mandate": "Age of Living Kingdoms overnight mandate (9 priorities)",

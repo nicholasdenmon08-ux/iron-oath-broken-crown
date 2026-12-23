@@ -1,0 +1,43 @@
+#!/usr/bin/env node
+// Lord and commander journeys in the real page (isolated temporary world, never a live one): appoint an officer, set the budget, order
+// a road, answer a petition, declare war, call up men, fight, answer terms of peace, and find it all kept after the server restarts.
+//   node scripts/realm-journey.mjs [--width 390 --height 844] [--shots DIR]
+import {mkdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {startHarness, joinAsNewPlayer} from './lib/browser-harness.mjs';
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
+const width = Number(arg('width', 1440)), height = Number(arg('height', 900)), shots = arg('shots', null), size = width < 700 ? 'phone' : 'desktop'; if (shots) mkdirSync(shots, {recursive: true});
+const h = await startHarness({root: new URL('..', import.meta.url).pathname, width, height}), steps = [];
+const step = async (name, code, expect) => { let v, ok = false; try { v = await h.run(code); ok = !!expect(v); } catch (e) { v = {error: e.message}; } steps.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + size + ': ' + name + (ok ? '' : ' — ' + JSON.stringify(v).slice(0, 500))); return v; };
+const shot = n => shots && h.shot(join(shots, size + '-' + n + '.png'));
+// Press a page button by its words, agree to a confirmation if one opens, and wait for the outcome beside it.
+const PRESS = `const press=async(name,re)=>{const sec=await page(name);const b=[...sec.querySelectorAll('button')].find(b=>re.test(b.textContent)&&!b.disabled);if(!b)throw Error('no button '+re+' among: '+[...sec.querySelectorAll('button')].map(b=>b.textContent).slice(0,25).join(' | '));b.scrollIntoView({block:'center'});b.click();for(let i=0;i<60;i++){await sleep(120);const yes=$q('.ioKitSheet .ioBtn.primary, .ioKitSheet .ioBtn.danger');if(yes&&!yes.disabled)yes.click();const o=$q('main > section:not([hidden]) .ioOutcome');if(o)break;}await sleep(500);const o=$q('main > section:not([hidden]) .ioOutcome');return {text:o?.textContent??null,ok:!!o?.classList.contains('ok')};};`;
+try {
+  await joinAsNewPlayer(h, 'Audit Ruler');
+  await h.restart(w => {
+    const a = Object.values(w.actors).find(x => x.name.startsWith('Audit Ruler')), r = w.regions['region-1']; r.owner = a.id; r.treasury = 4000; r.infrastructure = 40; a.gold = 3000; a.food = 500;
+    const from = Object.values(w.actors).find(x => x.kind === 'npc' && x.regionId === r.id && x.age >= 25); for (const x of Object.values(w.actors)) if (x.kind === 'npc' && x.regionId === r.id) (x.trust ??= {})[a.id] = 80;
+    (w.realmWars ??= {serial: 0, records: {}, grievances: {}, truces: {}, debts: [], breaches: [], history: []}).grievances['region-1>region-2'] = {level: 120, reasons: {'herds driven off': 120}};
+    w.lordship = {serial: 1, projects: {}, budgets: {}, history: [], petitions: {'petition-1': {id: 'petition-1', kind: 'roads', region: r.id, from: from.id, to: a.id, place: null, day: w.day, due: w.day + 21, fact: 'roads at 40 of 100', status: 'pending'}}};
+  });
+  await h.run('await refresh();await sleep(600);');
+  await step('the household page shows the kingdom, its money and the petition', `const sec=await page('Household and works');const t=sec.textContent;return {t:t.slice(0,600),wide:document.documentElement.scrollWidth-innerWidth};`, v => /asks: The road by our homes/.test(v.t) && /Treasury 4000 gold/.test(v.t) && v.wide <= 1 && !/undefined|NaN|region-1/.test(v.t)); await shot('01-household');
+  await step('granting the petition orders the road', PRESS + `const o=await press('Household and works',/^Grant it/);const s=await state();return {...o,works:s.lordship.works,left:s.lordship.petitions.length};`, v => v.ok && v.works.length === 1 && v.left === 0);
+  await step('the budget is set from the page', PRESS + `const sec=await page('Household and works');const n=sec.querySelectorAll('input[type=number]');n[0].value=24;n[1].value=10;const o=await press('Household and works',/^Set the budget/);return {...o,b:(await state()).lordship.domains[0].budget};`, v => v.ok && v.b.watch === 24 && v.b.repairs === 10); await shot('02-budget');
+  await step('an officer is appointed to a castle', `const s=await state();for(const c of (await api('/exploration')).places.filter(p=>p.type==='fortress'&&p.region==='region-1').slice(0,30)){const v=(await api('/settlement?place='+c.id)).castle;const slot=v?.vacant?.find(x=>x.candidates.length);if(!slot)continue;const r=await api('/castle',{action:'appoint',place:c.id,role:slot.role,person:slot.candidates[0].id});return {r:r.result??r};}return {none:true};`, v => /accepts the post|is promoted/.test(v.r?.message ?? ''));
+  await h.advance(8); await h.run('await refresh();await sleep(400);');
+  await step('a week later the crew has been paid and the road is under way', `const s=await state(),x=s.lordship.works[0];const sec=await page('Household and works');return {week:x.week,paid:x.paid,t:sec.textContent};`, v => v.week >= 1 && v.paid >= 20 && /week 1 of 8/.test(v.t)); await shot('03-road');
+  await step('soldiers are called up', `const s0=await state();const r=await api('/recruit',{type:'spear',count:40});const s1=await state();return {n:s1.actor.soldiers-s0.actor.soldiers};`, v => v.n === 40);
+  await step('war is declared from the page', PRESS + `const s0=await state();const o=await press('War and peace',/^War on /);const s=await state();return {...o,wars:s.realmWars.wars.length,choices:s0.realmWars.declare};`, v => v.wars === 1); await shot('04-war');
+  // The enemy army is a real person of this world with real soldiers, brought to the field for the test.
+  const foe = await h.restart(w => { const a = Object.values(w.actors).find(x => x.name.startsWith('Audit Ruler')), war = Object.values(w.realmWars.records)[0], foeRegion = war.attacker === 'region-1' ? war.defender : war.attacker, foe = Object.values(w.actors).find(x => x.kind === 'npc' && x.regionId === foeRegion && x.age >= 25 && !(x.soldiers > 0)); foe.regionId = a.regionId; foe.army = {levy: 25}; foe.soldiers = 25; foe.food = 100; foe.recruitOrigins = {[foeRegion]: 25}; w.regions[foeRegion].mobilizedPopulation = (w.regions[foeRegion].mobilizedPopulation ?? 0) + 25; return foe.id; });
+  await step('a battle is joined, fought with orders, and has a cost', `const s0=await state();await api('/tactical/engage',{defender:${JSON.stringify(foe)}});await api('/tactical',{action:'deploy',placements:[]});let o=await api('/tactical'),b=o.battle,turns=0;
+    while(b?.status==='active'&&turns++<30){const foes=b.units.filter(u=>u.side!==b.side&&!u.offField&&u.count>0&&!u.routed),used=new Set();
+      const orders=b.units.filter(u=>u.side===b.side&&u.reach).map(u=>{if(u.targets.length)return {unit:u.id,kind:'attack',target:u.targets[0]};const d=([x,y])=>foes.length?Math.min(...foes.map(t=>Math.abs(x-t.x)+Math.abs(y-t.y))):b.width-x;const to=u.reach.filter(p=>!used.has(p.join())).sort((p,q)=>d(p)-d(q))[0];if(!to)return null;used.add(to.join());return {unit:u.id,kind:'move',x:to[0],y:to[1]};}).filter(Boolean);
+      await api('/tactical',{action:'orders',orders,turn:b.turn});o=await api('/tactical');b=o.battle;}
+    const s1=await state();return {turns,status:b?.status??null,last:JSON.stringify(o).slice(0,350),soldiers:[s0.actor.soldiers,s1.actor.soldiers]};`, v => v.turns > 1 && v.status !== 'active' && /losses|fallen|captured/.test(v.last + v.soldiers) || v.turns > 1 && v.soldiers[1] < v.soldiers[0]);
+  await step('terms of peace can be offered', PRESS + `const asked=(await page('War and peace')).querySelector('input[type=number]').value;const o=await press('War and peace',/^Offer peace/);return {...o,asked,wars:(await state()).realmWars.wars.map(x=>[x.status,!!x.offer])};`, v => v.asked === '0' && (v.ok || v.wars.some(x => x[1] || x[0] !== 'active'))); await shot('05-peace');
+  await h.restart(() => {}); await h.run('await refresh();await sleep(500);');
+  await step('everything is kept after a restart', `const s=await state();return {road:s.lordship.works[0]?.status,budget:s.lordship.domains[0]?.budget?.watch,wars:s.realmWars.wars.length,soldiers:s.actor.soldiers};`, v => v.road === 'building' && v.budget === 24 && v.wars === 1);
+} catch (e) { console.error('aborted', e); steps.push(false); }
+finally { const bad = h.log.filter(l => l.startsWith('exception')); if (bad.length) { console.log('page errors:', bad.slice(0, 5)); steps.push(false); } const err = await h.close(); if (err.trim()) console.log('server stderr:', err.slice(-400)); console.log(size, steps.filter(Boolean).length + '/' + steps.length); process.exitCode = steps.every(Boolean) ? 0 : 1; }
