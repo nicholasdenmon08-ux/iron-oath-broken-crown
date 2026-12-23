@@ -1,4 +1,5 @@
 import {draw} from './variation.js';
+import {ravaged} from './realm-wars.js';
 import {issue} from './engine.js';
 import {catalog} from './catalog.js';
 const clamp=(n,l=0,h=100)=>Math.max(l,Math.min(h,n));
@@ -11,7 +12,7 @@ export function legacyTick(w,secret){
    if(a.age>=6&&a.age<18&&draw(secret,a.id,w.day,'lesson')<.1){const t=childhoodCatalog[Math.floor(draw(secret,a.id,w.day,'lesson-type')*childhoodCatalog.length)];if(!Object.values(w.missions).some(m=>m.targetId===a.id&&['available','active'].includes(m.status))&&w.actors[r.owner]?.alive&&w.actors[r.owner].gold>=t.reward.gold&&r.owner!==a.id)issue(w,{id:`lesson:${a.id}:${w.day}`,templateId:t.id,issuerId:r.owner,targetId:a.id,regionId:region});}
   }
   for(const goal of ['security','wealth','influence']){const id=`${region}:${goal}`,members=people.filter(a=>a.age>=18&&a.ambition===goal&&((goal==='security'&&r.unrest>=45)||(goal==='wealth'&&r.foodSupply<r.foodDemand)||(goal==='influence'&&r.unrest>=60))).map(a=>a.id);if(members.length>=5)w.factions[id]={goal,region,members,status:'active',day:w.day};else if(w.factions[id])w.factions[id].status='dissolved';}
-  const atWar=Object.entries(w.treaties??{}).some(([k,v])=>v==='war'&&k.split(':').includes(region));if(atWar){r.foodSupply=Math.max(0,r.foodSupply-20);r.infrastructure=Math.max(0,r.infrastructure-1);r.unrest=clamp(r.unrest+2);w.warEffects[region]=(w.warEffects[region]??0)+1;}
+  const atWar=Object.entries(w.treaties??{}).some(([k,v])=>v==='war'&&k.split(':').includes(region));if(atWar&&ravaged(w,region)){r.foodSupply=Math.max(0,r.foodSupply-20);r.infrastructure=Math.max(0,r.infrastructure-1);r.unrest=clamp(r.unrest+2);w.warEffects[region]=(w.warEffects[region]??0)+1;}
   const influence=w.divineInfluence[region]??={};for(const god of ['vaelor','elaria','aethron','nythera','solmar','morthain','caedros']){const demand=god==='vaelor'&&atWar?3:god==='elaria'&&r.foodSupply<r.foodDemand?3:1;influence[god]=(influence[god]??10)+demand;}const sum=Object.values(influence).reduce((a,b)=>a+b,0);for(const god of Object.keys(influence))influence[god]=100*influence[god]/sum;
  }
  const rowan=w.actors.rowan;if(rowan?.alive&&(!rowan.longPlan||rowan.longPlan.until<=w.day)){const r=Object.values(w.regions).sort((a,b)=>b.unrest-a.unrest)[0];if(r)rowan.longPlan={region:r.id,goal:r.unrest>=50?'stabilize realm':'build alliances',until:w.day+30,started:w.day};}if(rowan?.longPlan&&w.day%5===0){const r=w.regions[rowan.longPlan.region];if(r&&rowan.gold>=10){rowan.gold-=10;r.treasury+=10;r.unrest=clamp(r.unrest-1);w.rowanJournal??=[];w.rowanJournal.push({day:w.day,text:`I invested in ${r.name} to advance my long plan.`});}}

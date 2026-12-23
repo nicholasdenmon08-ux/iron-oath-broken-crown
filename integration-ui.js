@@ -16,6 +16,7 @@ const HINTS = {
   'Rowan chronicle': 'Sir Rowan Peregrine acts on his own; his deeds are recorded here as the days pass.',
   'Faith & council': 'Councils and faith leadership appear once you have chosen a faith (Other pursuits → Beliefs) and a council forms in your region.',
   'Dispatches': 'Dispatches from your lord, vassals and family arrive as the world advances each day.',
+  'War and peace': 'Kingdoms at war, occupied lands and offers of peace. A ruler with a lawful cause can declare war here.',
   'Rebellions and loyalists': 'Rebellions appear when vassals turn against their lords. Swear fealty (Realm affairs → Fealty) to take part.',
   'Feudal obligations': 'Obligations begin when you swear fealty to a lord or accept vassals. See Realm affairs → Fealty.',
   'Pacts and sacred journeys': 'Pacts form between families and houses. Marry, or create family links, to begin.',

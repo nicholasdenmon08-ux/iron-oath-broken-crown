@@ -52,6 +52,7 @@ function seedPending(w, to, from, tag) {
   (w.worldDepth ??= {pacts: {}}).pacts['["' + tag + '"]'] = {members: [to, from], consents: [from], status: 'pending'};
   (w.hospitality ??= {events: {}}).events['h-' + tag] = {id: 'h-' + tag, host: from, kind: 'feast', due: d + 3, status: 'pending', guests: {[to]: 'pending'}};
   (w.rebellions ??= {coalitions: {}}).coalitions['rb-' + tag] = {id: 'rb-' + tag, lord: from, founder: to, status: 'active', members: {[to]: 'rebel'}, offer: {gold: 30, status: 'pending', due: d + 7, votes: {}}};
+  ((w.realmWars ??= {records: {}}).records ??= {})['rw-' + tag] = {id: 'rw-' + tag, status: 'active', attacker: 'region-0', defender: 'region-1', rulers: {attacker: from, defender: to}, offer: {by: 'attacker', day: d, due: d + 14, terms: {reparations: 10, cede: [], restore: [], prisoners: true}}};
   ((w.diplomacy ??= {plans: []}).plans ??= []).push({id: 'plan-' + tag, sovereign: to, status: 'active', stage: 'proposal', deadline: d + 10});
   (w.exploration ??= {encounters: {}}).encounters ??= {}; w.exploration.encounters[to] = {day: d, place: 'pl-' + tag, contact: from, name: w.actors[from].name, kind: 'pilgrim'};
 }

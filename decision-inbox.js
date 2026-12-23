@@ -112,6 +112,10 @@ export const SOURCES = [
   ['rebellion', 'Rebellions and loyalists', (w, id) => vals(w.rebellions?.coalitions)
     .filter(c => c.status === 'active' && c.members?.[id] === 'rebel' && c.offer?.status === 'pending' && w.day <= c.offer.due && !c.offer.votes?.[id])
     .map(c => ({key: c.id, kind: 'settlement-offer', title: 'Settlement offered: ' + c.offer.gold + ' gold', who: c.lord, dueDay: c.offer.due, target: {id: c.id}}))],
+  // realm-wars.js answerPeace: terms offered to the ruler who speaks for the other side, while w.day <= offer.due.
+  ['realm-war', 'War and peace', (w, id) => vals(w.realmWars?.records)
+    .filter(x => x.status === 'active' && x.offer && w.day <= x.offer.due && x.rulers[x.offer.by === 'attacker' ? 'defender' : 'attacker'] === id)
+    .map(x => ({key: x.id + ':' + x.offer.day, kind: 'peace-terms', title: 'Terms of peace await your answer', who: x.rulers[x.offer.by], dueDay: x.offer.due, target: {id: x.id}}))],
   // diplomacy.js: Sir Rowan's accord proposal to this sovereign while w.day < p.deadline (as release-notices.js).
   ['accord', 'Overview', (w, id) => (w.diplomacy?.plans ?? [])
     .filter(p => p.sovereign === id && p.status === 'active' && p.stage === 'proposal' && w.day < p.deadline)

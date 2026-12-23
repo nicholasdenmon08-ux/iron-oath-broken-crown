@@ -228,6 +228,7 @@ const ownedRegions = (w, id) => Object.values(w.regions).filter(r => r.owner ===
 // Requests a player on vacation, or a displaced ruler during the successor's grace, may not make.
 export function aggressiveRequest(url, body = {}) {
   if (['/battle', '/tactical/engage', '/siege', '/war', '/rebellion'].includes(url)) return true;
+  if (url === '/realm-war' && ['declare', 'call'].includes(body?.action)) return true;
   if (url === '/succession' && ['claim', 'enforceClaim', 'plot', 'defect'].includes(body?.action)) return true;
   if (url === '/court' && ['faction', 'fund'].includes(body?.action)) return true;
   return false;

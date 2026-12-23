@@ -10,7 +10,7 @@ import {createBattle, deploy, aiDeployment, resolveTurn, aiOrders, tacticalView,
 import {commandMoraleBonus} from '../knowledge-influence.js';
 import {appendItemEvent, recordBattleEquipment, notable, itemFame, addLegend, itemEpithet, combatRecord} from './heirlooms.js';
 import {formationBattle} from '../formations.js';
-import {recordDisplacement} from '../succession.js';
+import {takeRegion} from '../realm-wars.js';
 import {detach, restore, normalizeArmy, pledgedLosses} from '../army.js';
 import {warLedger} from '../warplus.js';
 import {civilEnemies} from '../rebellion.js';
@@ -227,9 +227,7 @@ function settleSiege(w, rec, s) {
   const t = tacticalState(w); if (t.active['siege:' + rec.siege.region] === rec.id) delete t.active['siege:' + rec.siege.region];
   const r = w.regions[rec.siege.region], a = w.actors[rec.attacker], sg = w.sieges?.[rec.siege.region];
   if (s.winner === 0 && a?.alive && r) {
-    const successor = civilEnemies(w, a.id, r.owner) ? a.id : (w.fealty?.[a.id]?.lord ?? a.id);
-    if (r.owner !== successor) recordDisplacement(w, r, r.owner, successor);
-    r.owner = successor; r.unrest = clamp((r.unrest ?? 0) + 25, 0, 100); if (sg?.id === a.id) delete w.sieges[rec.siege.region];
+    takeRegion(w, r, a.id); if (sg?.id === a.id) delete w.sieges[rec.siege.region];
     (w.notices ??= []).push({actor: a.id, day: w.day, text: 'Your forces stormed the walls and took ' + r.name + '.'});
     return 'carried';
   }
