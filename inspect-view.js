@@ -18,6 +18,7 @@ import {armyMovementView} from './army-movement.js';
 import {strengthLabel, hashString} from './atlas-live.js';
 import {atlasSight, armySight, destinationKnown} from './atlas-sight.js';
 import {WARDROBE} from './apparel.js';
+import {houseTitle} from './house-name.js';
 import {itemFame} from './tactical/heirlooms.js';
 
 export const INSPECT_VERSION = 1;
@@ -26,12 +27,11 @@ const word = s => String(s ?? '').replace(/_/g, ' ');
 const fortLabel = f => f == null ? null : f >= 80 ? 'formidable walls' : f >= 60 ? 'strong walls' : f >= 40 ? 'stout defences' : f >= 20 ? 'light defences' : 'barely defended';
 const moraleLabel = m => m >= 80 ? 'eager' : m >= 60 ? 'steady' : m >= 40 ? 'wavering' : 'close to breaking';
 const titled = (w, id, hidden) => { const a = w.actors[id]; return a?.alive && !(a.age < 18) && !hidden.has(id) ? a : null; };
-const houseName = h => h ? 'House ' + h.replace(/^./, c => c.toUpperCase()) : null;
 
 function person(w, a, viewerId) {
   if (!a) return null;
   const arms = heraldryOf(w, a), liege = w.fealty?.[a.id]?.lord, l = liege && w.actors[liege]?.alive ? w.actors[liege] : null;
-  return {id: a.id, name: a.name, self: a.id === viewerId, house: houseName(houseOf(a, w)), arms, liege: l && !(l.age < 18) ? l.name : null, rank: a.rank ?? 0};
+  return {id: a.id, name: a.name, self: a.id === viewerId, house: houseTitle(houseOf(a, w)), arms, liege: l && !(l.age < 18) ? l.name : null, rank: a.rank ?? 0};
 }
 const realmOf = (w, regionId) => { const r = w.regions[regionId]; return r ? {id: r.realm ?? null, region: r.name, ruler: w.actors[r.owner]?.alive ? w.actors[r.owner].name : null} : null; };
 const intel = (w, viewerId, targetId) => { const r = w.court?.reports?.[viewerId + ':' + targetId]; return r?.success && w.day - r.day <= INTEL_DAYS ? {soldiers: r.soldiers, day: r.day} : null; };

@@ -5,6 +5,7 @@
 // hash of their id (computed, never stored, so saves are untouched). Minors and concealed heirs are
 // never listed. Actions are offered only to a viewer physically present; remote inspection is limited
 // to regions the viewer can observe.
+import {houseTitle} from './house-name.js';
 import {socialTrust} from './trust-store.js';
 import {planRoute} from './travel-network.js';
 import {createHash} from 'node:crypto';
@@ -220,7 +221,7 @@ export function settlementView(w, viewerId, placeId, {hour} = {}) {
       occupation: occupationOf(w, a, {role: dutyView?.role ?? (place.owner === a.id || place.governor === a.id ? (a.rank ?? 0) >= 3 ? 'Lord of ' + place.name : 'Holder of ' + place.name : w.geography.places[place.id]?.commander === a.id ? 'Commander of ' + place.name : null), professions: professionsOf(a)}),
       acquaintance: met ? {meetings: met.meetings ?? 0, lastDay: met.lastDay ?? null, talkedToday: met.conversationDay === w.day} : null,
       venue: e.locations?.[a.id] && e.locations[a.id] !== place.id ? e.locations[a.id] : null,
-      professions: professionsOf(a), house: (h => h ? 'House ' + h.replace(/^./, c => c.toUpperCase()) : null)(houseOf(a, w)), requiresConsent: a.kind === 'player' || !!a.accountId || a.id === 'rowan', rank: a.rank ?? 0, employment: (() => { try { const j = publicEmployment(w, a.id); return j && typeof j.employer === 'string' ? {...j, employer: humanize(w, j.employer)} : j; } catch { return null; } })(), friends: (() => { try { return (publicRelationships(w, viewerId, a.id)?.friends ?? []).map(f => f && typeof f === 'object' && w.actors[f.id] ? {...f, name: displayName(w, w.actors[f.id])} : f); } catch { return []; } })(), renown: a.renown ?? 0, faith: a.faith ?? null,
+      professions: professionsOf(a), house: houseTitle(houseOf(a, w)), requiresConsent: a.kind === 'player' || !!a.accountId || a.id === 'rowan', rank: a.rank ?? 0, employment: (() => { try { const j = publicEmployment(w, a.id); return j && typeof j.employer === 'string' ? {...j, employer: humanize(w, j.employer)} : j; } catch { return null; } })(), friends: (() => { try { return (publicRelationships(w, viewerId, a.id)?.friends ?? []).map(f => f && typeof f === 'object' && w.actors[f.id] ? {...f, name: displayName(w, w.actors[f.id])} : f); } catch { return []; } })(), renown: a.renown ?? 0, faith: a.faith ?? null,
       married: !!a.spouse, trust: typeof a.trust === 'object' ? a.trust?.[viewerId] ?? 0 : 0,
       // whether speaking is possible now, and why not (the same rule tavernConversation applies)
       talk: a.id === viewerId ? null : (t => (c => ({trust: t, needed: c.needed, today: met?.conversationDay === w.day, minor: (a.age ?? 0) < 18 || (viewer.age ?? 18) < 18,

@@ -3,6 +3,7 @@
 // inventory drawer with category filters (collapsible on 390px mobile). Zero developer labels in
 // player-facing UI. Test-only sword/shield overlay sheets remain OFF by default.
 import {h, chip, stateBox, ensureStyles} from './ui-kit.js';
+import {houseName} from './house-name.js';
 import {
   drawFigure,
   isKnightLook,
@@ -119,7 +120,6 @@ const SLOT_GLYPH = {
   mount: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 19v-6l4-6 3-3 3 2 1 3-3 2v8M10 13h6l2 6"/></svg>',
 };
 const slotIcon = slot => { const sp = document.createElement('span'); sp.innerHTML = SLOT_GLYPH[slot] ?? ''; sp.setAttribute('aria-hidden', 'true'); return sp; };
-const formatHouse = house => { const s = String(house ?? '').trim(); if (!s) return ''; return s.toLowerCase() === 'mcray' ? 'McCray' : s.charAt(0).toUpperCase() + s.slice(1); };
 export const KINGDOM_SWATCH = Object.freeze({
   Yamamah:    Object.freeze({primary: '#c9a26b', accent: '#7f3b2a', note: 'Wrapped linen & sun-dyed wool'}),
   Ashford:    Object.freeze({primary: '#5d6f3a', accent: '#8b5a2b', note: 'Hearthland wool & russet leather'}),
@@ -261,19 +261,22 @@ export async function mountWardrobe(host, {
     preview = null; selected = null; render();
   }
 
+  let busy = false; // one order at a time: a double click must never buy twice
   async function act(body, label) {
-    const status = host.querySelector('.ioWStatus');
+    if (busy) return; busy = true;
+    const status = host.querySelector('.ioWStatus'); for (const b of host.querySelectorAll('.ioWDetailActs button')) b.disabled = true;
     try {
       if (status) status.textContent = label + '…';
       await call('/wardrobe', body);
       await load();
       window.dispatchEvent(new CustomEvent('io:appearance-changed'));
+      window.dispatchEvent(new CustomEvent('io:purse', {detail: {gold: data?.gold}})); // the header shows the same purse
       onChanged?.();
       const after = host.querySelector('.ioWStatus');
       if (after) after.textContent = label + ' — done.';
     } catch (e) {
-      if (status) status.textContent = e.message;
-    }
+      if (status) status.textContent = e.message; for (const b of host.querySelectorAll('.ioWDetailActs button')) b.disabled = false;
+    } finally { busy = false; }
   }
 
   function cmp(item) {
@@ -349,7 +352,7 @@ export async function mountWardrobe(host, {
       : null;
 
     const subNote = isKnight && (useHeroImg || spriteMode)
-      ? (ap.heraldry?.house ? `House ${formatHouse(ap.heraldry.house)}` : 'Armoured appearance')
+      ? (ap.heraldry?.house ? `House ${houseName(ap.heraldry.house)}` : 'Armoured appearance')
       : lastDrawn.kind === 'approved-base-character'
         ? (lastDrawn.drawnLayers?.length ? `Base attire · ${lastDrawn.drawnLayers.length} layered` : 'Base attire')
         : lastDrawn.kind === 'approved-portrait'
@@ -404,7 +407,7 @@ export async function mountWardrobe(host, {
       const it = selected, acts = h('div', {class: 'ioWDetailActs'});
       const compat = describeCompatibility(it, data);
       if (it.market) {
-        acts.append(h('button', {type: 'button', class: 'ioBtn primary', disabled: compat.marketWhy || null, onclick: () => act({action: 'buy', type: it.type}, 'Buying ' + it.name), text: 'Buy · ' + it.price + 'g'}));
+        acts.append(h('button', {type: 'button', class: 'ioBtn primary', disabled: compat.marketWhy || null, onclick: () => act({action: 'buy', type: it.type}, 'Buying ' + it.name), text: (own => (own ? 'Buy another · ' : 'Buy · ') + it.price + 'g' + (own ? ' (you own ' + own + ')' : ''))(data.owned.filter(o => o.type === it.type).length)}));
         if (compat.marketWhy) acts.append(h('span', {class: 'why', text: compat.marketWhy}));
       } else if (it.worn) {
         acts.append(h('button', {type: 'button', class: 'ioBtn', onclick: () => act({action: 'remove', slot: it.slot}, 'Removing ' + it.name), text: 'Remove'}));

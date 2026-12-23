@@ -17,7 +17,6 @@ function crest(arms, size = 52) {
 }
 // The commander drawn by the paper-doll renderer from their real appearance and worn equipment, gently idling.
 // Only animates on an interval when a multi-frame sprite sheet is active (avoids wasted redraws on crest/portrait).
-const formatHouse = hName => { const s = String(hName ?? '').trim(); return s.toLowerCase() === 'mcray' ? 'McCray' : s; };
 function figure(look) {
   const mounted = !!look.worn?.mount, c = h('canvas', {class: 'ioInspectFigure', width: 192, height: mounted ? 300 : 256, 'aria-label': 'How ' + (look.name ?? 'the commander') + ' looks'});
   c.style.width = '96px'; c.style.height = (mounted ? 150 : 128) + 'px';
@@ -38,7 +37,7 @@ function figure(look) {
 }
 const section = (title, ...kids) => { const body = kids.flat().filter(Boolean); return body.length ? h('section', {class: 'ioInspectSec'}, h('h4', {text: title}), ...body) : null; };
 const facts = rows => { rows = rows.filter(r => r && r[1] != null && r[1] !== ''); return rows.length ? h('dl', {class: 'ioFacts'}, ...rows.flatMap(([k, v]) => [h('dt', {text: k}), h('dd', {text: String(v)})])) : null; };
-const who = p => p ? p.name + (p.self ? ' (you)' : '') + (p.house ? ' \u00b7 ' + formatHouse(p.house) : '') : null;
+const who = p => p ? p.name + (p.self ? ' (you)' : '') + (p.house ? ' \u00b7 ' + p.house : '') : null;
 const note = t => t ? h('p', {class: 'ioInspectNote', text: t}) : null;
 
 // The pure status model (routeStatus, hereLine) lives in atlas-client.js and arrives as `statusOf(v)`.
@@ -126,7 +125,7 @@ export async function inspectSheet({kind, id, api, actions = [], fallbackTitle =
     return box;
   }
   const title = kind === 'army' ? (v.own ? 'Your army' : v.commander?.name ?? fallbackTitle) : (v.place.building?.name ?? v.place.name);
-  const kicker = kind === 'army' ? (formatHouse(v.commander?.house) || 'Army') + ' \u00b7 ' + v.location.regionName : typeName(v.place.building?.type ?? v.place.type) + ' \u00b7 ' + v.kingdom.name;
+  const kicker = kind === 'army' ? (v.commander?.house || 'Army') + ' \u00b7 ' + v.location.regionName : typeName(v.place.building?.type ?? v.place.type) + ' \u00b7 ' + v.kingdom.name;
   const arms = kind === 'army' ? v.commander?.arms : (v.allegiance.lord ?? v.allegiance.ruler)?.arms;
   const head = box.root.querySelector('.ioSheetHead');
   head.querySelector('h3').textContent = title; head.querySelector('small').textContent = kicker;

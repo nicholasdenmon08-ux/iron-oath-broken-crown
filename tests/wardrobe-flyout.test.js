@@ -37,7 +37,7 @@ test('wardrobe-ui polish keeps icons, 218px columns, House McCray casing, >=11px
   const src = readFileSync(new URL('../wardrobe-ui.js', import.meta.url), 'utf8');
   const fly = readFileSync(new URL('../wardrobe-flyout.js', import.meta.url), 'utf8');
   assert.match(src, /minmax\(186px,218px\)/);
-  assert.match(src, /McCray/);
+  assert.match(src, /from '\.\/house-name\.js'/); // McCray is spelled in one place (house-name.test.js)
   assert.match(src, /<svg viewBox="0 0 24 24"/);
   assert.doesNotMatch(src, /font-size:\.59rem/);
   assert.match(src, /min-height:44px/);

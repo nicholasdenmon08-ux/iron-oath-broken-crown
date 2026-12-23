@@ -8,7 +8,8 @@
 //   - Uses optional shell.saveView() / shell.restoreView() hooks (window.IronShell) when provided.
 import {h, stateBox, ensureStyles} from './ui-kit.js';
 import {drawFigure, isKnightLook, loadKnight2DFromBase, loadBaseCharacterFromBase, K2D, B2D} from './paperdoll.js';
-import {mountWardrobe} from './wardrobe-ui.js';
+import {mountWardrobe} from './wardrobe-ui.js?v=4';
+import {houseName} from './house-name.js';
 
 export const SLOT_ICONS = {
   head: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 13c0-5 3-9 7-9s7 4 7 9v4l-3 2H8l-3-2v-4Z"/><path d="M9 12h6M12 12v7"/></svg>',
@@ -27,12 +28,6 @@ export const SLOT_ICONS = {
 
 const QUICK_SLOTS = ['head', 'torso', 'main', 'off', 'cloak', 'mount'];
 
-const formatHouse = house => {
-  const s = String(house ?? '').trim();
-  if (!s) return '';
-  if (s.toLowerCase() === 'mcray') return 'McCray';
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
 
 const css = `
 .ioFlyRoot,.ioFlyRoot *,.ioFlyBackdrop,.ioFlyBackdrop *{box-sizing:border-box}
@@ -176,7 +171,7 @@ export function mountWardrobeFlyout(host, {
     const useB = !useK && !!activeBaseKit;
     drawFigure(fctx, ap, {anim: 'idle', t: 0, x: 84, y: (useK || useB) ? 196 : 170, scale: (useK || useB) ? 1.72 : 1.28, view: '3q', knightKit: activeKit, baseKit: activeBaseKit, portrait: portraitImg, allowTestOnlyProps});
 
-    const house = formatHouse(ap.heraldry?.house);
+    const house = houseName(ap.heraldry?.house) ?? '';
     const slotGrid = h('div', {class: 'ioFlySlots'}, QUICK_SLOTS.map(slotName => {
       const s = data.slots.find(x => x.slot === slotName);
       const item = s ? data.owned.find(o => o.id === s.item) : null;
