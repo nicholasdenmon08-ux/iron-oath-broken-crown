@@ -36,7 +36,7 @@ def main():
     gh.write_text(FAKE % sys.executable)
     gh.chmod(0o700)
     plist.write_bytes(plistlib.dumps({'Label': LABEL, 'KeepAlive': True, 'RunAtLoad': True, 'ThrottleInterval': 10, 'StandardOutPath': str(t / 'out.log'), 'StandardErrorPath': str(t / 'out.log'),
-                                      'ProgramArguments': [sys.executable, str(HERE / 'supervisor.py'), '--isolated', '--state', str(state), '--root', str(t / 'Inbox'), '--gh', str(gh)]}))
+                                      'ProgramArguments': [sys.executable, str(HERE / 'supervisor.py'), '--isolated', '--allow', 'manifest', '--state', str(state), '--root', str(t / 'Inbox'), '--gh', str(gh)]}))
 
     def pid():
         for line in launchctl('print', f'{DOMAIN}/{LABEL}').stdout.splitlines():

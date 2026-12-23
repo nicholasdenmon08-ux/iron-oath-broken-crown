@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.merlin.queue</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Library/Frameworks/Python.framework/Versions/3.15/bin/python3</string>
+    <string>/Users/nicholasdenmon/.local/share/merlin-queue/supervisor.py</string>
+    <string>--allow</string><string>health,inventory,inspect,classify,manifest</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>15</integer>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+  <key>Nice</key><integer>5</integer>
+  <key>StandardOutPath</key><string>/Users/nicholasdenmon/.local/state/merlin-queue/worker.log</string>
+  <key>StandardErrorPath</key><string>/Users/nicholasdenmon/.local/state/merlin-queue/worker.log</string>
+</dict></plist>

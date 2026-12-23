@@ -59,7 +59,7 @@ class Base(unittest.TestCase):
         self.tmp.cleanup()
 
     def worker(self):
-        return supervisor.Worker(self.state, self.root, self.mail, self.backups, clock=lambda: self.now[0])
+        return supervisor.Worker(self.state, self.root, self.mail, self.backups, clock=lambda: self.now[0], allow=supervisor.TYPES)
 
 
 class Assets(Base):
@@ -108,6 +108,13 @@ class Queueing(Base):
             self.mail.add(body)
         w.cycle()
         self.assertEqual(w.queue.db.execute('SELECT COUNT(*) FROM jobs').fetchone()[0], 0)
+
+    def test_a_job_type_the_configuration_does_not_name_never_runs(self):
+        w = supervisor.Worker(self.state, self.root, self.mail, self.backups, clock=lambda: self.now[0], allow=['health'])
+        self.mail.add('MERLIN-TASK manifest optimized')
+        w.cycle()
+        self.assertEqual(w.queue.db.execute('SELECT COUNT(*) FROM jobs').fetchone()[0], 0)
+        self.assertEqual(self.mail.acks(), [])
 
     def test_crash_mid_job_is_recovered_and_still_acknowledged_once(self):
         w = self.worker()

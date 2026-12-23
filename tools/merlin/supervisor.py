@@ -8,6 +8,7 @@ from jobs import Queue
 REPO, ISSUE, OWNER, AGENT = 'nicholasdenmon08-ux/iron-oath-dev-mailbox', '14', 'nicholasdenmon08-ux', 'merlin'
 COMMAND = re.compile(r'MERLIN-TASK (inventory|inspect|classify|manifest|health)(?: (optimized|library-127|all))?')
 POLL, HANG = 60, 1800
+TYPES = ('inventory', 'inspect', 'classify', 'manifest', 'health')
 # Existing launchd jobs only, started (never restarted) when their own check says they are down.
 SERVICES = {'com.merlin.mcp': ('port', 8767), 'com.merlin.media': ('port', 8766), 'com.merlin.tunnel': ('process', 'tunnel-client run --profile-dir')}
 
@@ -40,7 +41,8 @@ def iso(t):
 
 
 class Worker:
-    def __init__(self, state, root, mailbox, backups, clock=time.time, services=None):
+    def __init__(self, state, root, mailbox, backups, clock=time.time, services=None, allow=()):
+        self.allow = frozenset(allow)  # nothing runs that the service configuration does not name
         self.state, self.root, self.mailbox, self.backups, self.clock = state, root, mailbox, backups, clock
         state.mkdir(parents=True, exist_ok=True)
         self.queue = Queue(state / 'queue.sqlite3', clock)
@@ -59,7 +61,7 @@ class Worker:
         start = iso(self.clock() - 120)  # overlap: the job id stops a message being queued twice
         for c in self.mailbox.comments(self.queue.get('since')):
             m = COMMAND.fullmatch(c['body'].strip())
-            if m and c['login'] == OWNER and c['created'] >= self.queue.get('installed', ''):
+            if m and m[1] in self.allow and c['login'] == OWNER and c['created'] >= self.queue.get('installed', ''):
                 self.queue.add(f"gh{c['id']}", AGENT, m[1], m[2] or 'optimized')
         self.queue.put('since', start)
 
@@ -168,7 +170,12 @@ def main():
     p.add_argument('--root', type=pathlib.Path, default=home / 'Movies/Merlin Studios/Inbox')
     p.add_argument('--gh', default='/opt/homebrew/bin/gh')
     p.add_argument('--isolated', action='store_true', help='testing: no backups outside the state folder and no service starts')
+    p.add_argument('--allow', default='', help='comma-separated job types this worker may run: ' + ','.join(TYPES))
+    p.add_argument('--recover-services', action='store_true', help='also start com.merlin.mcp, media and tunnel when they are down')
     a = p.parse_args()
+    allow = [t for t in a.allow.split(',') if t]
+    if not allow or set(allow) - set(TYPES):
+        sys.exit('--allow must name job types from ' + ','.join(TYPES))
     a.state.mkdir(parents=True, exist_ok=True)
     lock = (a.state / 'lock').open('w')
     try:
@@ -179,7 +186,7 @@ def main():
                'icloud': home / 'Library/Mobile Documents/com~apple~CloudDocs/Iron Oath/Merlin-Manifests'}
     if a.isolated:
         backups = {'local': a.state / 'backup'}
-    w = Worker(a.state, a.root, GitHub(a.gh), backups, services=None if a.isolated else SERVICES)
+    w = Worker(a.state, a.root, GitHub(a.gh), backups, services=SERVICES if a.recover_services and not a.isolated else None, allow=allow)
     if w.queue.get('installed') is None:
         w.queue.put('installed', iso(time.time()))
     print('recovered', w.queue.recover(AGENT), flush=True)  # the lock proves no other worker owns a running job
