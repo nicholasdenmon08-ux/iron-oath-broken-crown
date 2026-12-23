@@ -103,6 +103,7 @@ const FILES = Object.freeze({
   '/dev/slice/castle-core.js': ['dev/slice/castle-core.js', 'text/javascript; charset=utf-8'],
   // DELMONT-PLAYABLE-70: isolated playable Delmont vertical slice prototype (dev only, PROVISIONAL)
   '/dev/slice/delmont.html': ['dev/slice/delmont.html', 'text/html; charset=utf-8'], '/dev/slice/delmont.js': ['dev/slice/delmont.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/delmont-showcase.html': ['dev/slice/delmont-showcase.html', 'text/html; charset=utf-8'], '/dev/slice/delmont-showcase.js': ['dev/slice/delmont-showcase.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/delmont-core.js': ['dev/slice/delmont-core.js', 'text/javascript; charset=utf-8'], '/dev/slice/delmont.css': ['dev/slice/delmont.css', 'text/css; charset=utf-8'],
   // TACTICAL-FORMATIONS-80 / 81 / 82 / 84: private tactical 3D + audio benchmark (dev only, PROVISIONAL)
   '/dev/slice/tactical-bench.html': ['dev/slice/tactical-bench.html', 'text/html; charset=utf-8'], '/dev/slice/tactical-bench.js': ['dev/slice/tactical-bench.js', 'text/javascript; charset=utf-8'],
@@ -172,6 +173,16 @@ export function sliceRoute(req, res, {env = process.env, json}) {
     if (path.endsWith('/info')) { json(res, 200, {v: SLICE_VERSION, provisional: PROVISIONAL, id: record?.id ?? null, procedural: true, served: !got.errs.length, refused: got.errs, triangles: record?.triangles ?? null, bytes: record?.bytes ?? null, sourceFingerprint: record?.provenance?.sourceFingerprint ?? null, approval: record?.approval?.status ?? null}); return true; }
     if (got.errs.length) { json(res, 404, {error: 'Not found'}); return true; }
     res.writeHead(200, {...head, 'Content-Type': 'model/gltf-binary', 'Content-Length': got.bytes.length}); res.end(got.bytes); return true;
+  }
+  if (path.startsWith('/dev/slice/benchmark-asset/')) {
+    const file = decodeURIComponent(path.slice('/dev/slice/benchmark-asset/'.length));
+    const ALLOWED = new Set(['delmont_knight_realistic.glb', 'delmont_gatehouse.glb', 'delmont_horse_realistic.glb', 'delmont_gothic_hall.glb', 'delmont_royal_bridge.glb']);
+    const dir = env.BENCHMARK_DELMONT_DIR ?? '';
+    if (!ALLOWED.has(file) || !isAbsolute(dir)) { json(res, 404, {error: 'Not found'}); return true; }
+    const target = resolve(dir, file);
+    if (!target.startsWith(resolve(dir) + sep) || !existsSync(target)) { json(res, 404, {error: 'Not found'}); return true; }
+    const bytes = readFileSync(target);
+    res.writeHead(200, {...head, 'Content-Type': 'model/gltf-binary', 'Content-Length': bytes.length}); res.end(bytes); return true;
   }
   if (path.startsWith('/dev/slice/model/')) {
     const id = decodeURIComponent(path.slice('/dev/slice/model/'.length)), hit = library(env).byId.get(id);
