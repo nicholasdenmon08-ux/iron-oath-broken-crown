@@ -4,8 +4,13 @@ import {seedWorld, tick} from '../world.js';
 import {initializeStrategy} from '../strategy.js';
 import {financialSnapshot} from '../alpha-integrity.js';
 import {budgetTick, wagePlan, treasuryReserve, treasuryGoal, affordable} from '../public-finance.js';
-import {publicWorksTick, yieldOf, isArid} from '../public-works.js';
+import {publicWorksTick, yieldOf, coppice, timberCut, isArid, dailyHarvest} from '../public-works.js';
 import {provisionsTick} from '../provisions.js';
+import {commerceTick} from '../layers.js';
+import {livelihoodTick} from '../livelihood.js';
+import {ecology} from '../ecology.js';
+import {demographics} from '../demography.js';
+import {fleetAction} from '../maritime.js';
 
 const people = (n, extra = {}) => Object.fromEntries(Array.from({length: n}, (_, i) => [`p${i}`, {id: `p${i}`, kind: 'npc', alive: true, age: 30, regionId: 'r', gold: 0, soldiers: 0, ...extra}]));
 // One kingdom with a steady weekly income and steady duties; returns the treasury after each week and the wages paid.
@@ -64,4 +69,25 @@ test('a short kingdom buys grain ahead and pays with its iron; gold and goods ar
   assert.ok(w.regions.y.trade.bought.food > 1000 && w.regions.y.trade.sold.iron >= 50, JSON.stringify(w.regions.y.trade)); assert.ok(w.regions.y.treasury >= treasuryReserve(w.regions.y));
   const lean = mk(); lean.regions.a.treasury = 2000; provisionsTick(lean); assert.ok(lean.regions.a.trade.bought.iron >= 25, 'a bare market is restocked even from a lean treasury'); assert.ok(lean.regions.a.treasury > 1500);
   const war = mk(); war.treaties['a:y'] = 'war'; provisionsTick(war); assert.equal(war.regions.y.trade, undefined);
+});
+
+test('iron comes out of the ground and wood out of the forest, in every market tick', () => {
+  const w = initializeStrategy(seedWorld(600)); w.routes = {}; w.livelihood = {contracts: {}, serial: 0, lastDay: -1}; w.day = 7; w.actors = {}; const before = {};
+  for (const r of Object.values(w.regions)) { r.mineralDeposit = {remaining: 5000, extracted: 0}; before[r.id] = r.market.iron; ecology(r); }
+  commerceTick(w); livelihoodTick(w); const eaten = r => Math.floor(r.population / 900);
+  for (const r of Object.values(w.regions)) { assert.ok(r.mineralDeposit.extracted > 0); assert.equal(r.market.iron, before[r.id] + r.mineralDeposit.extracted - eaten(r)); }
+  for (const r of Object.values(w.regions)) { r.mineralDeposit.remaining = 0; r.market.iron = 100; } commerceTick(w); for (const r of Object.values(w.regions)) assert.ok(r.market.iron < 100, 'an empty mine gives nothing');
+});
+test('a stripped or closed forest yields less, and foresters leave it alone until it recovers', () => {
+  const r = {id: 'r', population: 10000, unrest: 0, market: {}}, e = ecology(r), w = {day: 27, regions: {r}}, cap = e.capacity.forest;
+  assert.equal(coppice(r), 1); e.forest = cap / 10; assert.ok(coppice(r) <= .25); assert.equal(timberCut(w, r), 0); e.policy.protectedForest = true; assert.equal(coppice(r), 0);
+});
+test('soldiers are not also farmers: a levy lowers the harvest by the hands it takes', () => {
+  const r = {id: 'r', realm: 'Ashford', climate: 'temperate', population: 10000, foodDemand: 1000, foodSupply: 20000, unrest: 0, market: {}}, w = {day: 1, regions: {r}, actors: {}}, full = dailyHarvest(w, r);
+  r.mobilizedPopulation = Math.floor(demographics(r).adults * .15); assert.ok(Math.abs(dailyHarvest(w, r) / full - .85) < .01);
+});
+test('a new fleet is crewed from the kingdom\'s own people, never from nowhere', () => {
+  const w = initializeStrategy(seedWorld(600)), coast = Object.values(w.geography.places).find(p => p.terrain === 'coast').region, r = w.regions[coast], a = Object.values(w.actors).find(a => a.kind === 'npc' && a.age >= 18 && a.regionId === coast);
+  (w.warLedger ??= {}).ships = {[a.id]: 3}; a.gold = 1000; const d = demographics(r), was = d.adults, people = r.population; fleetAction(w, a.id, {action: 'create', ships: 2});
+  assert.equal(d.adults, was - 20); assert.equal(r.population, people - 20); r.mobilizedPopulation = d.adults; assert.throws(() => fleetAction(w, a.id, {action: 'create', ships: 1}), /too few hands/);
 });

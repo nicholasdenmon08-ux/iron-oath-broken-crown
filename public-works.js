@@ -29,8 +29,11 @@ export function effort(stock, low, high) { return stock < low ? 1.2 : stock <= 4
 const granaryDays = r => ((r.foodSupply ?? 0) + (r.grainReserve ?? 0)) / Math.max(1, r.foodDemand ?? 1);
 export const dailyHarvest = (w, r, harvest = r.weather?.harvest ?? 100) => Math.floor(labour(w, r) * harvestRate(r) * effort(granaryDays(r), 14, 730) * yieldOf(r, harvest) / 100);
 export const marketEffort = (r, good) => { const t = (MARKET_TARGETS[good] ?? DEFAULT_MARKET_TARGET) * Math.max(.1, (r.population ?? 0) / 10000); return effort(r.market?.[good] ?? 0, t, 40 * t); };
-// Foresters thin a full wood freely, but take no more than grows back once half of it is gone (ecology.js: 80 years to regrow).
-export const timberCut = (w, r) => { const e = r.ecology, cap = e?.capacity?.forest ?? e?.forestCapacity ?? 0, n = crewed(w, r, 5); return e && e.forest < cap / 2 ? Math.min(n, Math.floor((w.day % 28 + 1) * cap / 29200) - Math.floor(w.day % 28 * cap / 29200)) : n; };
+// Foresters thin a full wood freely, but take no more than grows back once half of it is gone (ecology.js: 80 years to regrow),
+// and nothing below that until it recovers: in a dry or cold country it grows more slowly than that.
+export const timberCut = (w, r) => { const e = r.ecology, cap = e?.capacity?.forest ?? e?.forestCapacity ?? 0, n = crewed(w, r, 5); return e && e.forest < cap * .45 ? 0 : e && e.forest < cap / 2 ? Math.min(n, Math.floor((w.day % 28 + 1) * cap / 29200) - Math.floor(w.day % 28 * cap / 29200)) : n; };
+// Coppice and deadwood for the hearth come from a standing wood: a full yield while two fifths of it stand, less as it is stripped, none if it is closed.
+export const coppice = r => { const e = r.ecology, cap = e?.capacity?.forest ?? e?.forestCapacity ?? 0; return !e || !cap ? 1 : e.policy?.protectedForest ? 0 : Math.min(1, 2.5 * e.forest / cap); };
 export const crewed = (w, r, n) => Math.round(n * labour(w, r) / 10000);      // output of a trade that needs hands
 export const wanted = (r, n) => Math.ceil(n * (r.population ?? 0) / 10000);     // what the same people use
 const move = (w, from, to, n, why) => { if (n > 0) transferGold(w, from, to, n, why); return Math.max(0, n); };
