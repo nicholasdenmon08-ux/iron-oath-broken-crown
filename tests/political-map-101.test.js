@@ -40,7 +40,10 @@ test('POLITICAL-MAP-101: distinguishes contested (siege) from occupied sovereign
   const adult = Object.values(w.actors).find(a => a.alive && a.kind === 'npc' && a.id !== minor.id && a.age >= 18);
 
   w.sieges = {'region-3': {id: minor.id, progress: 15, tactic: 'standard'}};
-  w.regions['region-4'].occupiedBy = adult.id;
+  // the shape realm-wars.js takeRegion actually writes: the holder becomes owner, the sovereign keeps the right
+  const r4region = w.regions['region-4'];
+  r4region.occupation = {sovereign: r4region.owner, holder: adult.id, captain: adult.id, since: w.day, war: null, stance: 'garrison', consent: 25};
+  r4region.owner = adult.id;
 
   const p = politicalAtlas(w);
   const r3 = p.realms.find(r => r.regions.includes('region-3'));

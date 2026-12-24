@@ -131,7 +131,7 @@ export function chaikin(points, rounds = 3) {
 const politicalCache = new Map();
 function realmKey(r) { return r.owner ? 'owner:' + r.owner : 'region:' + r.id; }
 export function politicalSignature(w) {
-  const regions = Object.values(w.regions).map(r => [r.id, r.owner ?? null, r.occupiedBy ?? null, w.actors[r.owner]?.name ?? null, w.actors[r.owner]?.age >= 18]);
+  const regions = Object.values(w.regions).map(r => [r.id, r.owner ?? null, occupierOf(r), w.actors[r.owner]?.name ?? null, w.actors[r.owner]?.age >= 18]);
   const campaigns = Object.entries(w.campaigns?.records ?? {}).filter(([, c]) => c && !['secured', 'defeated', 'independent'].includes(c.status)).map(([k, c]) => [k, c.region, c.status]).sort();
   return createHash('sha1').update(JSON.stringify([regions, Object.keys(w.sieges ?? {}).sort(), campaigns])).digest('hex').slice(0, 16);
 }
@@ -154,9 +154,13 @@ function politicalRealmStyle(owner, firstRegionIndex, actor) {
   const entry = POLITICAL_PALETTE[firstRegionIndex % POLITICAL_PALETTE.length];
   return {politicalColor: entry.color, pattern: entry.pattern};
 }
+// realm-wars.js takeRegion records a conquest as r.occupation = {sovereign, holder, ...} (and makes the holder r.owner);
+// the older r.occupiedBy shape is still honoured. The lawful sovereign keeps the right until a peace gives it up.
+const occupierOf = r => (r?.occupation ? (r.occupation.holder !== r.occupation.sovereign ? r.occupation.holder : null)
+  : (r?.occupiedBy && r.occupiedBy !== r.owner ? r.occupiedBy : null)) ?? null;
 function regionSovereignty(w, regionId) {
   const r = w.regions[regionId];
-  if (r?.occupiedBy && r.occupiedBy !== r.owner) return 'occupied';
+  if (occupierOf(r)) return 'occupied';
   if (w.sieges?.[regionId]) return 'contested';
   if (Object.values(w.campaigns?.records ?? {}).some(c => c?.region === regionId && !['secured', 'defeated', 'independent'].includes(c.status))) return 'contested';
   return 'lawful';
@@ -238,8 +242,8 @@ export function politicalAtlas(w) {
     const besieger = b && b.age >= 18 && b.kind !== 'authority' && b.kind !== 'ancestor' ? b.name : null;
     return {region, kind: 'siege', besieger, progress: s.progress ?? 0, fortification: w.regions[region].fortification ?? 50};
   });
-  const occupied = regions.filter(r => r.occupiedBy && r.occupiedBy !== r.owner).map(r => {
-    const occ = w.actors[r.occupiedBy];
+  const occupied = regions.filter(r => occupierOf(r)).map(r => {
+    const occ = w.actors[occupierOf(r)];
     const occupier = occ && occ.age >= 18 && occ.kind !== 'authority' && occ.kind !== 'ancestor' ? occ.name : null;
     return {region: r.id, kind: 'occupied', occupier};
   });
