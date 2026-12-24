@@ -19,7 +19,7 @@ const far = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
 try {
   await joinAsNewPlayer(h, 'Aldric North'); await joinAsNewPlayer(b, 'Bertram South'); await h.advance(1);
   await h.restart(async w => {
-    const {TINCTURES} = await import('../appearance.js'), ARMS = [{house: 'north', field: 'argent', other: 'sable', division: 'fess', charge: 'crescent'}, {house: 'south', field: 'azure', other: 'or', division: 'chevron', charge: 'star'}], ids = [];
+    const {TINCTURES} = await import('../appearance.js'), ARMS = [{house: 'north', field: 'argent', other: 'sable', division: 'fess', charge: 'crescent'}, {house: 'south', field: 'or', other: 'azure', division: 'plain', charge: 'none'}], ids = [];
     w.exploration ??= {}; w.exploration.locations ??= {};
     ['Aldric North', 'Bertram South'].forEach((name, i) => { const a = Object.values(w.actors).find(a => a.name.startsWith(name)); ids.push(a.id); w.exploration.locations[a.id] = CASTLE; const items = {}, equipment = {};
       for (const [slot, type] of [['torso', 'mail_hauberk'], ['cloak', 'heraldic_surcoat'], ['main', 'arming_sword'], ['off', 'heater_shield']]) { const id = a.id + ':' + type; items[id] = {id, type, name: type, durability: 100}; equipment[slot] = id; }
