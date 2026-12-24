@@ -109,6 +109,12 @@ test('HTTP: showcase page, models list and assets are 404 unless the flag is on 
     const a = await fetch(on.base + '/preview/delmont-3d/asset/bench/ok.glb', {headers: {Authorization: 'Bearer ' + token}});
     assert.equal(a.status, 200); assert.equal(a.headers.get('content-type'), 'model/gltf-binary'); assert.equal(a.headers.get('etag'), '"' + sha(v.good) + '"');
     assert.deepEqual(Buffer.from(await a.arrayBuffer()), v.good);
+    // round 158: content-addressed, kept privately by the browser, revalidated by hash with a body-less 304
+    assert.equal(a.headers.get('cache-control'), 'private, max-age=31536000, immutable');
+    const again = await fetch(on.base + '/preview/delmont-3d/asset/bench/ok.glb', {headers: {Authorization: 'Bearer ' + token, 'If-None-Match': a.headers.get('etag')}});
+    assert.equal(again.status, 304); assert.equal((await again.arrayBuffer()).byteLength, 0);
+    const stranger = await fetch(on.base + '/preview/delmont-3d/asset/bench/ok.glb', {headers: {'If-None-Match': a.headers.get('etag')}});
+    assert.notEqual(stranger.status, 304, 'a hash alone never bypasses sign-in'); assert.notEqual(stranger.status, 200);
     for (const bad of ['asset/bench/tampered.glb', 'asset/bench/missing.glb', 'asset/bench/unlisted.glb', 'asset/..%2Fsecret.txt', 'asset/bench%2F..%2F..%2Fsecret.txt', 'asset/'])
       assert.equal((await get(bad)).status, 404, bad);
     const other = await on.join('Other Showcase Tester');

@@ -128,6 +128,16 @@ function loadLibrary(env) {
 // Authenticated route handler for /preview/delmont-3d/*. MUST be invoked ONLY after session auth
 // resolves {accountId, actorId}. Returns true when it handled the request.
 // standing: is this character at the castle now? An allowed player who is elsewhere is told so and gets no scene.
+// ROUND 158: every 3D file is content-addressed by its verified sha256, so the browser may keep it (still private: authenticated,
+// never shared caches) and revalidate with the hash; an unchanged file costs a 304 instead of re-sending megabytes.
+function sendVerified(req, res, head, sha256, type, bytes) {
+  const etag = '"' + sha256 + '"';
+  const h = {...head, 'Cache-Control': 'private, max-age=31536000, immutable', 'ETag': etag};
+  if (String(req.headers?.['if-none-match'] ?? '').split(',').some(t => t.trim().replace(/^W\//, '') === etag)) { res.writeHead(304, h); res.end(); return; }
+  res.writeHead(200, {...h, 'Content-Type': type, 'Content-Length': bytes.length});
+  res.end(bytes);
+}
+
 export function preview3dRoute(req, res, {env = process.env, accountId = null, actorId = null, standing = () => true, json}) {
   const path = req.url.split('?')[0];
   if (!path.startsWith('/preview/delmont-3d/')) return false;
@@ -170,8 +180,7 @@ export function preview3dRoute(req, res, {env = process.env, accountId = null, a
     const hit = key && !key.includes('..') ? showcaseAsset(env, key) : null;
     if (!hit) { json(res, 404, {error: 'Not found'}); return true; }
     const ext = key.slice(key.lastIndexOf('.'));
-    res.writeHead(200, {...head, 'Cache-Control': 'private, max-age=600', 'ETag': '"' + hit.entry.sha256 + '"', 'Content-Type': ASSET_TYPES[ext] ?? 'application/octet-stream', 'Content-Length': hit.bytes.length});
-    res.end(hit.bytes);
+    sendVerified(req, res, head, hit.entry.sha256, ASSET_TYPES[ext] ?? 'application/octet-stream', hit.bytes);
     return true;
   }
   if (path === '/preview/delmont-3d/models') {
@@ -190,8 +199,7 @@ export function preview3dRoute(req, res, {env = process.env, accountId = null, a
     const id = decodeURIComponent(path.slice('/preview/delmont-3d/model/'.length));
     const hit = loadLibrary(env).byId.get(id);
     if (!hit) { json(res, 404, {error: 'Not found'}); return true; }
-    res.writeHead(200, {...head, 'Content-Type': 'model/gltf-binary', 'Content-Length': hit.bytes.length});
-    res.end(hit.bytes);
+    sendVerified(req, res, head, hit.e.sha256, 'model/gltf-binary', hit.bytes);
     return true;
   }
   const f = Object.hasOwn(PREVIEW_FILES, path) ? PREVIEW_FILES[path] : null;
