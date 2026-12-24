@@ -23,7 +23,8 @@ const LOD_BASE = PREVIEW ? PV + 'lod/' : '/dev/slice/polyhaven-lod/';
 const PROP_BASE = PREVIEW ? PV + 'prop/' : '/dev/slice/delmont-prop/';
 const MODEL_LIST_URL = PREVIEW ? '/preview/delmont-3d/showcase-models' : '/dev/slice/models';
 const PILOT10_URL = PREVIEW ? PV + 'pilot10/castle-delmont-pilot10.glb' : '/dev/slice/pilot10/model';
-const token = localStorage.getItem('io.token') || localStorage.getItem('token') || localStorage.getItem('ironToken') || '';
+// The game keeps the sign-in for this tab in sessionStorage, and in localStorage only after "Keep me signed in": same order as mobile.html.
+const token = sessionStorage.getItem('token') || localStorage.getItem('io.token') || localStorage.getItem('token') || localStorage.getItem('ironToken') || '';
 
 const MOODS = [
   {id: 'night', label: 'Night Steel-Blue', zenith: 0x0b1526, horizon: 0x2d4462, fog: 0x1a2d44, fogDensity: 0.0078, sun: 0x99bde6, sunInt: 1.28, sunPos: [-24, 32, 18], hemiSky: 0x5c80ad, hemiGround: 0x1a212b, hemiInt: 1.02, rim: 0x7aa8da, rimInt: 0.92, fireMult: 1.48, exp: 1.12},
@@ -1993,6 +1994,43 @@ async function boot() {
   //   list() -> active remote rider diagnostics
   const ZONE_GROUPS = {exterior: extGroup, hall: hallGroup, armory: armoryGroup, stables: stablesGroup};
   const remotePeers = new Map();
+  const pendingPeers = new Map();
+  let knightRetryPromise = null;
+  const ensureKnightTemplate = () => {
+    if (cleanKnightTemplate) return Promise.resolve(cleanKnightTemplate);
+    if (knightRetryPromise) return knightRetryPromise;
+    knightRetryPromise = loadUrl(BENCH_BASE + 'delmont_knight_realistic.glb').then(gltf => {
+      if (!gltf?.scene) return null;
+      const root = gltf.scene;
+      const kb = new THREE.Box3().setFromObject(root);
+      root.scale.multiplyScalar(1.86 / Math.max(0.1, kb.getSize(new THREE.Vector3()).y));
+      tuneKnightMaterials(root);
+      const bones = captureRigPose(root);
+      const LEG_STRETCH = 1.14;
+      for (const side of ['L', 'R']) {
+        bones['leg_upper_' + side]?.bone.scale.setScalar(LEG_STRETCH);
+        bones['foot_' + side]?.bone.scale.setScalar(1 / LEG_STRETCH);
+      }
+      root.updateMatrixWorld(true);
+      cleanKnightTemplate = cloneSkeleton(root);
+      reconcilePendingPeers();
+      return cleanKnightTemplate;
+    }).catch(() => null).finally(() => { knightRetryPromise = null; });
+    return knightRetryPromise;
+  };
+  const reconcilePendingPeers = () => {
+    if (!cleanKnightTemplate || !pendingPeers.size) return 0;
+    let materialized = 0;
+    for (const [pid, pend] of [...pendingPeers.entries()]) {
+      if (pend.removed) { pendingPeers.delete(pid); continue; }
+      pendingPeers.delete(pid);
+      const real = spawnRemotePeer(pend.id, pend.name, pend.look);
+      pend.delegate = real;
+      if (pend.lastPose) real.update(pend.lastPose);
+      materialized++;
+    }
+    return materialized;
+  };
   const createNameSprite = (text, accent = '#c7a14d') => {
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
     const c = cv.getContext('2d');
@@ -2013,7 +2051,19 @@ async function boot() {
 
   const spawnRemotePeer = (id, name, look = {}) => {
     if (remotePeers.has(id)) remotePeers.get(id).remove();
-    if (!cleanKnightTemplate) return {update() {}, dress() {}, remove() {}};
+    if (pendingPeers.has(id)) { pendingPeers.get(id).removed = true; pendingPeers.delete(id); }
+    if (!cleanKnightTemplate) {
+      // ROUND 169 (Rowan #8020739316): Early-join guard — never return an invisible no-op!
+      // Buffer latest pose & look, retry template load once, and materialize automatically on model ready.
+      const pend = {id, name: String(name || id), look, lastPose: null, delegate: null, removed: false};
+      pendingPeers.set(id, pend);
+      ensureKnightTemplate();
+      return {
+        update(pose) { if (pend.removed) return; if (pend.delegate) pend.delegate.update(pose); else pend.lastPose = pose; },
+        dress(nextLook) { if (pend.removed) return; pend.look = nextLook; if (pend.delegate) pend.delegate.dress(nextLook); },
+        remove() { pend.removed = true; pendingPeers.delete(id); pend.delegate?.remove?.(); },
+      };
+    }
     const style = heraldryToClothStyle(look, id, name);
     const kRoot = cloneSkeleton(cleanKnightTemplate);
     tuneKnightMaterials(kRoot);
@@ -2230,7 +2280,11 @@ async function boot() {
       syncMount();
     },
     join: (id, name, look = {}) => spawnRemotePeer(id, name, look),
-    list: () => [...remotePeers.values()].map(p => ({id: p.id, name: p.name, zone: p.zone, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(2), mounted: p.mounted, gait: p.gaitMode, speed: +p.speed.toFixed(2), house: p.style.houseKey})),
+    reconcilePending: () => reconcilePendingPeers(),
+    list: () => [
+      ...[...remotePeers.values()].map(p => ({id: p.id, name: p.name, ready: true, zone: p.zone, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(2), mounted: p.mounted, gait: p.gaitMode, speed: +p.speed.toFixed(2), house: p.style.houseKey})),
+      ...[...pendingPeers.values()].filter(p => !p.removed).map(p => ({id: p.id, name: p.name, ready: false, zone: p.lastPose?.zone ?? 'exterior', x: +(p.lastPose?.x ?? 0), z: +(p.lastPose?.z ?? 0), yaw: +(p.lastPose?.yaw ?? 0), mounted: !!p.lastPose?.mounted, gait: 'pending', speed: 0, house: 'pending'})),
+    ],
   };
 
   // --- ROUND 162: WORLDWIDE 6-KINGDOM DATA-DRIVEN SETTLEMENT & INTERIOR THEME ENGINE ---
