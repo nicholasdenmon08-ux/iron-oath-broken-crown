@@ -54,7 +54,7 @@ export async function meet(id, {api, refresh}) {
   if (v.bout?.other === id && ['invited', 'active'].includes(v.bout.status)) { boutSeen = ''; return showBout(v.bout, {api, refresh}); }
   const out = h('p', {class: 'ioNote', role: 'status'}), body = h('div'), box = sheet({title: p.name, kicker: p.house ?? 'Player', body, actions: [{label: 'Close', close: true}]});
   const button = (label, run) => { const b = h('button', {type: 'button', class: 'ioBtn', text: label}); b.onclick = async () => { if (b.disabled) return; b.disabled = true; try { out.textContent = await run() ?? ''; } catch (e) { out.textContent = e.message; } if (b.isConnected) b.disabled = false; }; return b; };
-  const give = async what => { const r = await api('/player-party', {action: 'give', other: id, ...what}); v = await api('/player-party'); paint(); refresh?.(); return 'You gave ' + p.name + ' ' + r.gave + '.'; };
+  const give = async what => { const r = await api('/player-party', {action: 'give', other: id, ...what}); v = await api('/player-party'); paint(); refresh?.(); return 'You gave ' + p.name + ' ' + r.result.gave + '.'; };
   const amount = (kind, have, most) => { const n = h('input', {type: 'number', min: 1, max: Math.min(have, most), value: Math.min(have, 10), 'aria-label': kind + ' to give', style: {width: '6em'}}); return row(n, button('Give ' + kind, () => give({[kind]: Number(n.value)})), h('span', {class: 'ioNote', text: 'You have ' + have})); };
   const paint = () => {
     const purse = v.purse ?? {gold: 0, food: 0, items: []}, now = find(), pick = h('select', {'aria-label': 'Belonging to give'}, purse.items.map(i => h('option', {value: i.id, text: i.name})));

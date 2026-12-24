@@ -37,7 +37,7 @@ try {
   await h.run(click('Meet Bertram') + waitFor(`[...$a('.ioSheetBody button')].some(x=>x.textContent==='Follow me.')`) + 'return 1;'); await shot('2b-meet');
   await step('what one says is heard by the other at once', async () => { await h.run(click('Follow me.') + 'return 1;'); return b.run(noted('/Follow me/')); }, v => /Aldric.*Follow me/.test(v));
   const stores = () => both(`const s=await state();return [s.actor.gold,s.actor.food];`);
-  await step('a gift of food leaves one store and reaches the other', async () => { const was = await stores(); await h.run(click('Give food') + 'await sleep(1500);return 1;'); const now = await stores(); return [was[0][1] - now[0][1], now[1][1] - was[1][1]]; }, ([out, into]) => out === 10 && into === 10);
+  await step('a gift of food leaves one store and reaches the other', async () => { const was = await stores(); const told = await h.run(click('Give food') + waitFor(`/^You gave/.test($q('.ioSheetBody [role=status]')?.textContent??'')`) + `return $q('.ioSheetBody [role=status]').textContent;`); const now = await stores(); return [was[0][1] - now[0][1], now[1][1] - was[1][1], told]; }, ([out, into, told]) => out === 10 && into === 10 && /^You gave Bertram South 10 food\.$/.test(told));
   await step('a challenge waits for the other to agree, then both fight round by round to an end', async () => {
     await h.run(click('Challenge Bertram') + 'return 1;'); await b.run(waitFor(`[...$a('.ioSheetFoot button')].some(x=>x.textContent==='Accept')`)); await shot('2c-challenged'); await b.run(press('Accept') + 'return 1;');
     const ready = n => waitFor(`[...$a('.ioSheetFoot button')].some(x=>x.textContent==='Close')||[...$a('.ioSheetBody p')].some(x=>x.textContent.startsWith('Round ${n}.'))`); let r = 0;
