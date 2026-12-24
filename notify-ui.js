@@ -37,9 +37,12 @@ async function connect() {
   // The ticket is single-use, so EventSource's own reconnect cannot succeed: close and fetch a fresh ticket.
   es.onerror = () => { es.close(); if (live.source === es) { live.connected = false; retry(); } };
 }
+// Seconds to wait before trying the live connection again. A restart takes seconds, and until the page is back nobody's invitation can reach it,
+// so it tries often for about two minutes; only a server that stays away is asked less and less, down to every five minutes.
+export const retryWait = n => [3, 5, 5, 8, 8, 10, 10, 10, 15, 15, 15, 15][n - 1] ?? Math.min(300, 15 * 2 ** (n - 12));
 function retry() {
   live.failures++;
-  const wait = Math.min(300000, 5000 * 2 ** Math.min(6, live.failures - 1));
+  const wait = retryWait(live.failures) * 1000 * (.85 + Math.random() * .3); // not everyone at the same moment
   live.timer = setTimeout(() => { if (document.visibilityState !== 'hidden') connect(); else retry(); }, wait);
 }
 
