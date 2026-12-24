@@ -36,7 +36,7 @@ export function lightFor(phase, weather = 'clear') {
   return LIGHTS.day;
 }
 
-const STONE_ROOMS = new Set(['keep', 'barracks', 'chapel', 'hall']);
+const STONE_ROOMS = new Set(['keep', 'barracks', 'chapel', 'hall', 'library']);
 const OXBLOOD = '#5a2224', GOLD = '#a88a4c', IRON = '#4a4e52';
 const pickc = (r, a) => a[Math.floor(r() * a.length)];
 const poly = (x, pts) => { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); };
@@ -197,6 +197,30 @@ function haze(x, r, smoky) { // haze and hearth smoke hanging under the beams
     g.addColorStop(0, `rgba(${smoky ? '150,140,130' : '170,180,190'},${.05 + r() * .05})`); g.addColorStop(1, 'rgba(160,170,180,0)'); x.fillStyle = g; x.fillRect(cx - R, cy - R, 2 * R, 2 * R); }
 }
 
+// A tall case of books against the back wall: oak uprights and boards, leather spines, a few gaps and books lying flat.
+const SPINES = ['#6a2e26', '#3e4a34', '#7a5a34', '#2e3c4e', '#54402c', '#8a7650', '#4a2a38'];
+function bookcase(x, r, x0, x1, top, L) {
+  const bot = BACK.floor + 4, rows = 5, h = (bot - top - 22) / rows;
+  x.fillStyle = shade('#3a281a', .8 * L.ambient); x.fillRect(x0 - 8, top - 12, x1 - x0 + 16, bot - top + 12); x.fillStyle = shade('#5a402a', .95 * L.ambient); x.fillRect(x0 - 14, top - 18, x1 - x0 + 28, 10);
+  for (let i = 0; i < rows; i++) {
+    const y0 = top + i * h, y1 = y0 + h - 8; x.fillStyle = '#120c08'; x.fillRect(x0, y0, x1 - x0, h - 8);
+    for (let px = x0 + 3; px < x1 - 14;) {
+      const k = r();
+      if (k < .07) { px += 12 + r() * 16; continue; }
+      if (k < .13 && px < x1 - 44) { for (let j = 0; j < 3; j++) { x.fillStyle = shade(pickc(r, SPINES), .8 * L.ambient); x.fillRect(px + j * 2, y1 - 7 - j * 7, 34 - j * 3, 6); } px += 40; continue; }
+      const w = 6 + r() * 8, t = (h - 8) * (.62 + r() * .3); x.fillStyle = shade(pickc(r, SPINES), (.72 + r() * .3) * L.ambient); x.fillRect(px, y1 - t, w, t);
+      x.fillStyle = 'rgba(255,232,190,.1)'; x.fillRect(px, y1 - t, 1.5, t); if (r() < .5) { x.fillStyle = shade(GOLD, .75 * L.ambient); x.fillRect(px + 1, y1 - t * .78, w - 2, 1.5); x.fillRect(px + 1, y1 - t * .24, w - 2, 1.5); }
+      px += w + 1;
+    }
+    x.fillStyle = shade('#5a402a', .85 * L.ambient); x.fillRect(x0 - 4, y1, x1 - x0 + 8, 7); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(x0, y0, x1 - x0, 7);
+  }
+}
+// An open book lying on a table top at height y.
+function openBook(x, cx, y, s, L) {
+  x.fillStyle = shade('#4a2e20', L.ambient); poly(x, [[cx - 34 * s, y + 6 * s], [cx + 34 * s, y + 6 * s], [cx + 28 * s, y - 14 * s], [cx - 28 * s, y - 14 * s]]); x.fill();
+  for (const d of [-1, 1]) { x.fillStyle = shade('#dccfae', (d < 0 ? .95 : .85) * L.ambient); poly(x, [[cx, y + 3 * s], [cx + d * 31 * s, y + 3 * s], [cx + d * 25 * s, y - 13 * s], [cx, y - 11 * s]]); x.fill(); x.fillStyle = 'rgba(50,36,24,.55)'; for (let i = 0; i < 4; i++) x.fillRect(cx + (d < 0 ? -25 : 5) * s, y - (9 - i * 3) * s, 20 * s, 1); }
+}
+
 // ---------- rooms ----------
 const ROOMS = {
   keep(x, f, r, st, L) {
@@ -245,6 +269,19 @@ const ROOMS = {
     const a = block(x, .44, .56, .36, .44, 30, '#303234', L); x.fillStyle = '#26282a'; const [ax] = floorAt(.5, .4); x.fillRect(ax - 40, a.top - 16, 80, 16);
     x.fillStyle = shade('#3a2a1c', L.ambient); x.fillRect(820, 170, 120, 8); for (let i = 0; i < 5; i++) { x.fillStyle = shade('#80848a', L.ambient); x.fillRect(830 + i * 22, 178, 6, 60); }
     return {exit: door(x, L, 'Out into the town'), hearth, smoky: true, spots: {servant: [[.5, .3], [.34, .5]], guard: [[.7, .5]], visitor: [[.56, .74], [.4, .78]], lord: [[.62, .62]], council: [[.7, .7]], scribe: [[.8, .6]]}};
+  },
+  library(x, f, r, st, L) {
+    windows(x, r, 'library', L, [600]); banner(x, 600, 318, 62, st, L);
+    bookcase(x, r, 274, 414, 112, L); bookcase(x, r, 434, 546, 112, L); bookcase(x, r, 654, 766, 112, L); bookcase(x, r, 786, 926, 112, L);
+    x.strokeStyle = shade('#6e5236', L.ambient); x.lineWidth = 6; x.beginPath(); x.moveTo(790, BACK.floor + 22); x.lineTo(826, 120); x.moveTo(832, BACK.floor + 22); x.lineTo(856, 120); x.stroke(); // the ladder to the high shelves
+    x.lineWidth = 4; x.beginPath(); for (let i = 1; i < 9; i++) { const k = i / 9; x.moveTo(790 + 36 * k, BACK.floor + 22 - (BACK.floor - 98) * k); x.lineTo(832 + 24 * k, BACK.floor + 22 - (BACK.floor - 98) * k); } x.stroke();
+    rug(x, .28, .72, .26, .7, L); candle(x, BACK.x0 + 10, 200, L, .9, true); candle(x, BACK.x1 - 10, 200, L, .9, true);
+    const desk = block(x, .74, .94, .3, .4, 50, '#4a3422', L), [dx] = floorAt(.84, .35); openBook(x, dx, desk.top - 8, .8, L); candle(x, dx + 58, desk.top - 34, L, .45); // the scribe's desk
+    const t = block(f, .32, .68, .42, .54, 48, '#523a24', L);
+    for (const [u, s] of [[.4, 1], [.6, .9]]) openBook(f, floorAt(u, .48)[0], t.top - 10, s, L);
+    for (let i = 0; i < 4; i++) { f.fillStyle = shade(SPINES[(i * 3) % SPINES.length], .9 * L.ambient); f.fillRect(floorAt(.5, .48)[0] - 26 + i * 2, t.top - 14 - i * 9, 48 - i * 4, 8); }
+    candle(f, floorAt(.345, .48)[0], t.top - 42, L, .5); candle(f, floorAt(.655, .48)[0], t.top - 42, L, .5);
+    return {exit: door(x, L, 'Out into the town'), spots: {scribe: [[.84, .24], [.4, .36], [.6, .36]], council: [[.5, .36], [.3, .5]], servant: [[.72, .14], [.16, .16]], visitor: [[.7, .62], [.4, .7], [.56, .76]], guard: [[.1, .34]], lord: [[.5, .14]]}};
   },
   chapel(x, f, r, st, L) {
     windows(x, r, 'chapel', L, [470, 730]);
