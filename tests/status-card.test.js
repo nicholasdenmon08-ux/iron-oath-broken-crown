@@ -19,7 +19,7 @@ test('the join story still lands in an accessible live region before the pages',
   assert.match(html, /<p id="status" role="status" aria-live="polite"><\/p>/);
   assert.match(html, /\$\('status'\)\.textContent=d\.story/, 'story text is preserved verbatim');
   assert.ok(html.indexOf('id="status"') < html.indexOf('<main id="main">'));
-  assert.match(html, /import\('\/nav-shell\.js\?v=13'\)/, 'shell cache key bumped with the CSS change');
+  assert.match(html, /import\('\/nav-shell\.js\?v=14'\)/, 'shell cache key bumped with the CSS change');
 });
 
 test('desktop and map-first: a non-empty #status is a fixed card below the bar and breadcrumb, not in flow', () => {
