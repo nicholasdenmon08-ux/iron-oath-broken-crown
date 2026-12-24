@@ -16,7 +16,7 @@ import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, baked
 import {styleFor} from './regional-styles.js?v=2';
 import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=6';
 import {paintFigure, ROLE} from './iso-painter.js?v=8';
-import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, roleLabel, markerHTML, markerDataURL, professionIds} from './figure-art.js?v=3'; // lane #54: no stick figures (flag-gated)
+import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, figureKind, roleLabel, markerHTML, markerDataURL, professionIds} from './figure-art.js?v=3'; // lane #54: no stick figures (flag-gated)
 
 let instance = null, PH = null, refreshing = null;
 // Painted art outlives a settlement's scene: revisiting (or returning to the previous place) only re-uploads it.
@@ -995,6 +995,7 @@ async function createInstance(host, ctx) {
   const clearLoading = () => stage.querySelector('.ioTownLoading')?.remove();
   function townEnvBase() { const coarse = isCoarse(); return {L: isoLayout(view, map), view, res: coarse ? 1 : 1.5, cache: isoCache, baked, abort: () => destroyed || (ctx.isCurrent && !ctx.isCurrent()), condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear')}; }
   function buildTown(s) {
+    stageShape();
     const me = asFigure(ctx.state?.actor), v = view.viewer, coarse = isCoarse();
     const gl = game?.renderer?.gl, maxTex = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 4096;
     const L = isoLayout(view, map), groundScale = Math.min(coarse ? .42 : .6, (maxTex - 8) / L.width, (maxTex - 8) / L.height);
@@ -1085,7 +1086,7 @@ async function createInstance(host, ctx) {
   }
   function buildPaintedInterior(s) {
     s.__objects = new Map(); s.__follow = null; s.cameras.main.setBackgroundColor('#0c0a08');
-    const lib = paintedVenue(), iv = lib ? {building: {id: venue.id, kind: venue.type, name: venue.name}, occupants: patronsHere().map(c => ({...c, role: c.occupation ?? c.role}))} : insideView, goOut = lib ? () => select('exit', {id: 'exit'}) : leaveBuilding, phase = view.life?.phase ?? 'morning', weather = String(view.region.weather ?? 'clear'), res = isCoarse() ? 1 : 1.5;
+    const lib = paintedVenue(), iv = lib ? {building: {id: venue.id, kind: venue.type, name: venue.name}, occupants: patronsHere().map(c => ({...c, role: c.id === view.tavern?.keeper?.id || c.schedule?.calling === 'innkeeper' ? view.tavern?.keeper?.role ?? 'Innkeeper' : c.occupation ?? c.role}))} : insideView, goOut = lib ? () => select('exit', {id: 'exit'}) : leaveBuilding, phase = view.life?.phase ?? 'morning', weather = String(view.region.weather ?? 'clear'), res = isCoarse() ? 1 : 1.5;
     const pd = myLook?.pd ?? [...looks.values()].find(x => x?.pd)?.pd, room = paintRoom(iv.building.kind, {style: styleFor(view.region), phase, weather, seed: view.place.id + ':' + iv.building.id, res, arms: iv.arms, drawArms: pd?.drawArms});
     const W = room.width, H = room.height, key = 'room:' + view.place.id + ':' + iv.building.id + ':' + room.light;
     for (const [k, c] of [[key + ':bg', room.background], [key + ':fg', room.foreground]]) { if (s.textures.exists(k)) s.textures.remove(k); s.textures.addCanvas(k, c); }
@@ -1123,7 +1124,8 @@ async function createInstance(host, ctx) {
       const spr = s.add.image(at[0], at[1], figure(o, h)).setOrigin(.5, 1).setScale(1 / res).setDepth(at[1]);
       spr.setInteractive({useHandCursor: true}); spr.on('pointerup', () => select('patron', o)); s.__objects.set(o.id, spr);
       s.tweens.add({targets: spr, scaleY: spr.scaleY * 1.008, duration: 1600 + (i % 4) * 230, yoyo: true, repeat: -1, delay: i * 150}); // breathing
-      const tag = s.add.text(at[0], at[1] + 6, o.name + '\n' + (o.role ?? o.occupation ?? ''), {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#f6ead0', align: 'center', backgroundColor: 'rgba(14,12,10,.72)', padding: {x: 10, y: 4}}).setOrigin(.5, 0).setScale(.5).setDepth(9e5).setResolution(2);
+      const crest = FIG.on && figureKind(o, {look: looks.get(o.id)?.ap ?? null, portrait: portraitOf.get(o.id) ?? null}) === 'marker'; // a crest already says the role
+      const tag = s.add.text(at[0], at[1] + 6, crest ? o.name : o.name + '\n' + (o.role ?? o.occupation ?? ''), {fontFamily: 'Georgia, serif', fontSize: crest ? isCoarse() || innerWidth < 700 ? '46px' : '36px' : '30px', color: '#f6ead0', align: 'center', backgroundColor: 'rgba(14,12,10,.72)', padding: {x: 10, y: 4}}).setOrigin(.5, 0).setScale(.5).setDepth(9e5).setResolution(2);
       tag.setInteractive({useHandCursor: true}); tag.on('pointerup', () => select('patron', o)); drawn.push(spr, tag);
     });
     fgImage = s.add.image(0, 0, key + ':fg').setOrigin(0).setScale(1 / res).setDepth(H - 120); // the table's near edge, stall partitions, pews
@@ -1131,22 +1133,25 @@ async function createInstance(host, ctx) {
     const ex = room.exit, exit = s.add.zone(ex.x, ex.y, ex.w, ex.h).setOrigin(0).setInteractive({useHandCursor: true}); 
     s.__objects.set('exit', exit); exit.on('pointerup', () => goOut());
     drawn[drawn.length] = s.add.text(ex.x + ex.w / 2 + 30, ex.y - 8, '\u2190 ' + ex.label, {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#fff3d6', backgroundColor: 'rgba(24,16,8,.78)', padding: {x: 12, y: 6}}).setOrigin(.3, 1).setScale(.55).setDepth(9e5).setResolution(2).setInteractive({useHandCursor: true}).on('pointerup', () => goOut());
-    if (!occupants.length) { const next = iv.expected?.[0]; s.add.text(W / 2, H - 70, lib ? (venue.type === 'library' ? 'No one else is reading at this hour. The shelves are open to you.' : view.tavern && !view.tavern.open ? view.tavern.closedReason ?? 'The tavern is closed at this hour.' : 'The benches are empty at this hour.') : next ? 'Nobody is here at this hour. ' + next.name + ' is usually here in the ' + next.phase.toLowerCase() + '.' : 'Nobody is here at this hour.', {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#f6ead0', backgroundColor: 'rgba(14,12,10,.7)', padding: {x: 14, y: 6}}).setOrigin(.5).setScale(.6).setDepth(9e5).setResolution(2); }
+    if (!occupants.length) { const next = iv.expected?.[0]; s.add.text(W / 2 - (isCoarse() ? 40 : 0), H * .56, lib ? (venue.type === 'library' ? 'No one else is reading at this hour. The shelves are open to you.' : view.tavern && !view.tavern.open ? view.tavern.closedReason ?? 'The tavern is closed at this hour.' : 'The benches are empty at this hour.') : next ? 'Nobody is here at this hour. ' + next.name + ' is usually here in the ' + next.phase.toLowerCase() + '.' : 'Nobody is here at this hour.', {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#f6ead0', backgroundColor: 'rgba(14,12,10,.7)', padding: {x: 14, y: 6}, align: 'center', wordWrap: {width: (isCoarse() ? 560 : 900) / (isCoarse() ? .85 : .6)}}).setOrigin(.5).setScale(isCoarse() ? .85 : .6).setDepth(9e5).setResolution(2); }
     const fitZoom = () => Math.min(s.scale.width / W, s.scale.height / H), fill = () => Math.max(s.scale.width / W, s.scale.height / H);
     const rig = cameraRig(s, stage, {width: W, height: H, minZoom: fitZoom});
-    const frame = () => { rig.cam.setZoom(isCoarse() ? Math.min(fill(), fitZoom() * 1.7) : fitZoom()); rig.cam.centerOn(W / 2 - (isCoarse() ? 40 : 0), H / 2 + (isCoarse() ? 40 : 0)); };
-    frame(); refitOnResize(s, frame);
+    const frame = () => { rig.cam.setZoom(isCoarse() ? Math.min(fill(), fitZoom() * 1.7) : fitZoom()); rig.cam.centerOn(W / 2 - (isCoarse() ? 40 : 0), H / 2); };
+    stageShape(W + ' / ' + H * (isCoarse() ? 1.7 : 1)); frame(); refitOnResize(s, frame);
     selectionMarker(s);
     s.cameras.main.fadeIn(420, 0, 0, 0);
     renderInteriorPanel();
   }
   // Lane 57: an interior is framed to the game's size; when the stage grows or shrinks afterwards the room is framed again
   // (the zoom stayed at the small stage's fit and the room sat in the top-left corner).
+  // A painted room gives the picture its own shape, so no empty band is left above or below it; every other view keeps the usual height.
+  function stageShape(ratio = '') { stage.style.aspectRatio = ratio; stage.style.height = ratio ? 'auto' : ''; stage.style.maxHeight = ratio ? '76vh' : ''; }
   function refitOnResize(s, frame) { const on = () => { if (s.sys?.isActive()) frame(); }; s.scale.on('resize', on); s.events.once('shutdown', () => s.scale.off('resize', on)); s.events.once('wake', on); s.__frame = frame; }
   function paintedVenue() { return venue?.type === 'tavern' || venue?.type === 'library' && !libView?.grand; }
   function buildInterior(s) {
     if (paintedVenue()) return buildPaintedInterior(s);
     if (!venue && insideView && PAINTED.has(insideView.building.kind) && ROOM_KINDS.includes(insideView.building.kind)) return buildPaintedInterior(s);
+    stageShape();
     s.__objects = new Map(); s.__follow = null; s.cameras.main.setBackgroundColor('#1b130d');
     const W = room.cols * TILE, H = room.rows * TILE;
     const layer = data => { const m = s.make.tilemap({data, tileWidth: TILE, tileHeight: TILE}); return m.createLayer(0, m.addTilesetImage('dungeon', 'dungeon', TILE, TILE), 0, 0); };

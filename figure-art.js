@@ -82,7 +82,7 @@ export function drawMarkerChip(ctx, {x, y, w, h, glyph: g = 'plain', label = nul
   ctx.beginPath(); ctx.moveTo(bx, y); ctx.lineTo(bx + bw, y); ctx.lineTo(bx + bw, y + th * .8); ctx.lineTo(bx + bw / 2, y + th); ctx.lineTo(bx, y + th * .8); ctx.closePath();
   ctx.fillStyle = colour; ctx.fill(); ctx.lineWidth = Math.max(1, bw * .06); ctx.strokeStyle = GOLD; ctx.stroke();
   glyph(ctx, g, bx + bw / 2, y + th * .42, bw * .3);
-  if (label && h >= 40) { ctx.fillStyle = CREAM; ctx.font = Math.round(h * .13) + 'px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText(String(label).slice(0, 14), x + w / 2, y + h * .92); }
+  if (label && h >= 40) { ctx.fillStyle = CREAM; ctx.font = Math.round(h * .13) + 'px Georgia, serif'; ctx.textAlign = 'center'; const t = String(label), wide = ctx.measureText?.(t)?.width ?? 0; if (wide > w * .96) ctx.font = Math.max(7, Math.floor(h * .13 * w * .96 / wide)) + 'px Georgia, serif'; ctx.fillText(t, x + w / 2, y + h * .92, w * .98); } // long words get smaller, never cut
   ctx.restore();
 }
 function card(ctx, x, y, w, h, paint) {
