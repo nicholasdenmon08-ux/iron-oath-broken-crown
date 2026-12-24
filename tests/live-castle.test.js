@@ -55,3 +55,10 @@ test('the detailed castle dresses the player\'s own knight from what the server 
   for (const x of ['playerTabard?.recolor', 'playerGear?.tintShield', 'setGearVisibility', 'applyHorseHeraldry(playerHorseRig']) assert.ok(body.includes(x), x);
   const mccray = heraldryToClothStyle({heraldry: {house: 'McCray', field: 'azure', other: 'or', charge: 'star', division: 'chevron', colours: {field: '#234', other: '#dc4'}}}, 'mccray', 'Ser Aldric McCray'); assert.equal(mccray.houseKey, 'mccray'); assert.equal(mccray.field, '#234'); assert.equal(mccray.shape, 'star');
 });
+
+test('a shield with no charge stays empty in the castle, as McCray\'s is in the game; Delmont keeps the crescent', async () => {
+  const {heraldryToClothStyle} = await import('../dev/slice/character-appearance.js'), arms = {house: 'mcray', field: 'or', other: 'azure', division: 'plain', charge: 'none', colours: {field: '#d4a93a', other: '#2b4f8c'}}, style = heraldryToClothStyle({heraldry: arms}, 'x', 'Ser Aldric McCray');
+  assert.deepEqual([style.houseKey, style.field, style.division, style.shape], ['mccray', '#d4a93a', 'plain', 'none']);
+  assert.equal(heraldryToClothStyle({heraldry: {house: 'delmont', charge: 'none'}}, 'delmont', 'Lord Delmont').shape, 'crescent');
+  assert.equal(heraldryToClothStyle(null, 'x', 'Ser Aldric McCray').shape, 'star', 'with no arms known, the house default is still used');
+});

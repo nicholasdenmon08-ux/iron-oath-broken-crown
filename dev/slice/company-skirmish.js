@@ -13,6 +13,7 @@ function makeBannerTex(field = '#e8e4d8', other = '#23201d', charge = 'crescent'
   c.fillStyle = field; c.fillRect(0, 0, 128, 256);
   c.fillStyle = other; c.fillRect(0, 102, 128, 48);
   c.fillStyle = '#cba964'; c.fillRect(0, 0, 128, 12); c.fillRect(0, 244, 128, 12);
+  if (charge === 'none') return cv;
   c.fillStyle = charge === 'star' ? '#f0d88a' : '#c7a14d';
   if (charge === 'star') {
     c.beginPath();

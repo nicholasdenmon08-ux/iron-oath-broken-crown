@@ -38,6 +38,7 @@ const FIXTURE_WORN = {
 };
 
 function drawCharge(c, shape, cx, cy, r, fg, bg) {
+  if (shape === 'none') return;
   c.save(); c.fillStyle = fg;
   if (shape === 'star') {
     c.beginPath();

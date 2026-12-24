@@ -250,9 +250,9 @@ export function heraldryToClothStyle(look = null, id = '', name = '') {
   const band = rawOther && rawOther !== field ? rawOther : base.band;
   const division = h?.division && h.division !== 'cross' ? h.division : (houseKey === 'delmont' ? 'fess' : (h?.division ?? base.division));
   // Preserve Delmont canon: never render a cross on House Delmont; use crescent.
-  const shape = houseKey === 'delmont' && (!h?.charge || h.charge === 'cross')
+  const shape = houseKey === 'delmont' && (!h?.charge || h.charge === 'cross' || h.charge === 'none')
     ? 'crescent'
-    : (h?.charge && h.charge !== 'none' ? h.charge : base.shape);
+    : (h?.charge ? h.charge : base.shape); // 'none' is a real choice: a shield with no charge stays empty
   const charge = rawOther && rawOther !== field ? rawOther : base.charge;
   return {
     houseKey,
