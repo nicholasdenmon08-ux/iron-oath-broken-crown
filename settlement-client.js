@@ -1085,7 +1085,7 @@ async function createInstance(host, ctx) {
   }
   function buildPaintedInterior(s) {
     s.__objects = new Map(); s.__follow = null; s.cameras.main.setBackgroundColor('#0c0a08');
-    const lib = paintedVenue(), iv = lib ? {building: {id: venue.id, kind: venue.type, name: venue.name}, occupants: patronsHere().map(c => ({...c, role: c.schedule?.activity ?? c.occupation}))} : insideView, goOut = lib ? () => select('exit', {id: 'exit'}) : leaveBuilding, phase = view.life?.phase ?? 'morning', weather = String(view.region.weather ?? 'clear'), res = isCoarse() ? 1 : 1.5;
+    const lib = paintedVenue(), iv = lib ? {building: {id: venue.id, kind: venue.type, name: venue.name}, occupants: patronsHere().map(c => ({...c, role: c.occupation ?? c.role}))} : insideView, goOut = lib ? () => select('exit', {id: 'exit'}) : leaveBuilding, phase = view.life?.phase ?? 'morning', weather = String(view.region.weather ?? 'clear'), res = isCoarse() ? 1 : 1.5;
     const pd = myLook?.pd ?? [...looks.values()].find(x => x?.pd)?.pd, room = paintRoom(iv.building.kind, {style: styleFor(view.region), phase, weather, seed: view.place.id + ':' + iv.building.id, res, arms: iv.arms, drawArms: pd?.drawArms});
     const W = room.width, H = room.height, key = 'room:' + view.place.id + ':' + iv.building.id + ':' + room.light;
     for (const [k, c] of [[key + ':bg', room.background], [key + ':fg', room.foreground]]) { if (s.textures.exists(k)) s.textures.remove(k); s.textures.addCanvas(k, c); }

@@ -294,7 +294,7 @@ const ROOMS = {
       block(x, u0, u1, t0 - .1, t0 - .07, 24, '#4a3220', L); const t = block(f, u0, u1, t0, t1, 46, '#5e4028', L), at = k => floorAt(u0 + (u1 - u0) * k, (t0 + t1) / 2)[0]; candle(f, at(.5), t.top - 40, L, .5);
       for (const k of [.2, .8]) { f.fillStyle = shade('#a8a49a', .85 * L.ambient); f.fillRect(at(k) - 7, t.top - 20, 14, 17); f.fillStyle = shade('#e8dcc0', L.ambient); f.fillRect(at(k) - 7, t.top - 23, 14, 5); } f.fillStyle = shade('#a8763e', L.ambient); f.beginPath(); f.ellipse(at(.33), t.top - 8, 20, 9, 0, 0, 7); f.fill();
     }
-    return {exit: door(x, L, 'Out into the town'), hearth, smoky: true, spots: {servant: [[.72, .13], [.86, .13]], council: [[.2, .37], [.32, .37], [.63, .45], [.76, .45]], guard: [[.46, .3], [.1, .3]], visitor: [[.48, .66], [.66, .74], [.36, .76]], lord: [[.7, .45]], scribe: [[.88, .66]]}};
+    return {exit: door(x, L, 'Out into the town'), hearth, smoky: true, spots: {servant: [[.76, .13], [.47, .24]], council: [[.2, .37], [.36, .37], [.6, .45], [.8, .45]], guard: [[.46, .3], [.1, .3]], visitor: [[.48, .66], [.66, .74], [.36, .76]], lord: [[.7, .45]], scribe: [[.88, .66]]}};
   },
   chapel(x, f, r, st, L) {
     windows(x, r, 'chapel', L, [470, 730]);
