@@ -39,5 +39,5 @@ export async function mountShowcase3d(stage, {token = '', onClose = null, fetchI
   let alive = true;
   const destroy = () => { if (!alive) return; alive = false; wrap.remove(); for (const u of urls) URL.revokeObjectURL?.(u); };
   back.onclick = () => { destroy(); onClose?.(); };
-  return {destroy, frame};
+  return {destroy, frame, get multiplayer() { return frame.contentWindow?.__showcaseMultiplayer ?? null; }};
 }

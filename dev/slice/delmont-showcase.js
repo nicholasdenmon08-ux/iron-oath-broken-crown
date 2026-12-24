@@ -11,7 +11,7 @@
 // - Phase 8: InstancedMesh batching for bridge iron lanterns, hall chairs/tables/settings & mobile touch D-pad
 
 import {adaptLivingScene, describeNpcActionAvailability} from './living-scene-adapter.js';
-import {resolveCharacterAppearance} from './character-appearance.js';
+import {resolveCharacterAppearance, heraldryToClothStyle, classifyRemoteGait, computeRemoteGearVisibility} from './character-appearance.js';
 
 const $ = id => document.getElementById(id);
 // Two delivery modes: the triple-gated dev routes (default), or the authenticated, allowlisted, manifest-verified preview route when the
@@ -273,12 +273,93 @@ function solveLegIK(hip, knee, foot, target, pole) {
   aimBone(knee, foot, A.clone().addScaledVector(dir, d));
 }
 
+function drawHeraldicCharge(c, shape, cx, cy, r, fg, bg) {
+  c.save();
+  c.fillStyle = fg;
+  if (shape === 'none') { c.restore(); return; }
+  if (shape === 'star') {
+    c.beginPath();
+    for (let k = 0; k < 16; k++) {
+      const rr = k % 2 ? r * 0.44 : r * 1.04, a = k * Math.PI / 8 - Math.PI / 2;
+      c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    c.closePath(); c.fill();
+  } else if (shape === 'tower') {
+    c.fillRect(cx - r * 0.45, cy - r * 0.45, r * 0.90, r * 1.15);
+    for (const bx of [-0.45, -0.10, 0.25]) c.fillRect(cx + r * bx, cy - r * 0.78, r * 0.20, r * 0.35);
+    c.fillStyle = bg; c.fillRect(cx - r * 0.14, cy + r * 0.20, r * 0.28, r * 0.50);
+  } else if (shape === 'lion' || shape === 'boar' || shape === 'stag' || shape === 'eagle') {
+    // Stylized medieval rampant / displayed heraldic silhouette (bold readable emblem on cloth)
+    c.beginPath();
+    if (shape === 'eagle') {
+      c.moveTo(cx, cy - r * 0.85); c.lineTo(cx + r * 0.24, cy - r * 0.42);
+      c.lineTo(cx + r * 0.98, cy - r * 0.52); c.lineTo(cx + r * 0.72, cy + r * 0.15);
+      c.lineTo(cx + r * 0.25, cy + r * 0.08); c.lineTo(cx + r * 0.42, cy + r * 0.84);
+      c.lineTo(cx, cy + r * 0.52); c.lineTo(cx - r * 0.42, cy + r * 0.84);
+      c.lineTo(cx - r * 0.25, cy + r * 0.08); c.lineTo(cx - r * 0.72, cy + r * 0.15);
+      c.lineTo(cx - r * 0.98, cy - r * 0.52); c.lineTo(cx - r * 0.24, cy - r * 0.42);
+    } else if (shape === 'stag') {
+      c.arc(cx, cy + r * 0.22, r * 0.34, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = fg; c.lineWidth = r * 0.16; c.lineCap = 'round';
+      for (const s of [-1, 1]) {
+        c.beginPath(); c.moveTo(cx + s * r * 0.18, cy - r * 0.02); c.quadraticCurveTo(cx + s * r * 0.78, cy - r * 0.35, cx + s * r * 0.64, cy - r * 0.88); c.stroke();
+        c.beginPath(); c.moveTo(cx + s * r * 0.48, cy - r * 0.38); c.lineTo(cx + s * r * 0.22, cy - r * 0.72); c.stroke();
+      }
+      c.restore(); return;
+    } else {
+      c.moveTo(cx - r * 0.48, cy + r * 0.75); c.lineTo(cx - r * 0.62, cy - r * 0.15);
+      c.lineTo(cx - r * 0.15, cy - r * 0.82); c.lineTo(cx + r * 0.45, cy - r * 0.65);
+      c.lineTo(cx + r * 0.72, cy - r * 0.12); c.lineTo(cx + r * 0.28, cy + r * 0.20);
+      c.lineTo(cx + r * 0.58, cy + r * 0.78); c.lineTo(cx + r * 0.05, cy + r * 0.48);
+    }
+    c.closePath(); c.fill();
+  } else if (shape === 'key') {
+    c.beginPath(); c.arc(cx, cy - r * 0.42, r * 0.34, 0, Math.PI * 2); c.fill();
+    c.fillStyle = bg; c.beginPath(); c.arc(cx, cy - r * 0.42, r * 0.16, 0, Math.PI * 2); c.fill();
+    c.fillStyle = fg; c.fillRect(cx - r * 0.10, cy - r * 0.12, r * 0.20, r * 0.96);
+    c.fillRect(cx + r * 0.08, cy + r * 0.44, r * 0.32, r * 0.14); c.fillRect(cx + r * 0.08, cy + r * 0.68, r * 0.26, r * 0.14);
+  } else if (shape === 'rose') {
+    for (let k = 0; k < 5; k++) {
+      const a = k * (Math.PI * 2 / 5) - Math.PI / 2;
+      c.beginPath(); c.arc(cx + Math.cos(a) * r * 0.42, cy + Math.sin(a) * r * 0.42, r * 0.38, 0, Math.PI * 2); c.fill();
+    }
+    c.fillStyle = bg; c.beginPath(); c.arc(cx, cy, r * 0.22, 0, Math.PI * 2); c.fill();
+  } else {
+    // Canonical House Delmont crescent
+    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+    c.fillStyle = bg; c.beginPath(); c.arc(cx + r * 0.40, cy - r * 0.10, r * 0.84, 0, Math.PI * 2); c.fill();
+  }
+  c.restore();
+}
+
 function makeClothTextures(o = {}) {
   const F = o.field ?? '#e3dccb', BND = o.band ?? '#1b1c20', CH = o.charge ?? '#c7a14d', RING = o.ring ?? '#8f7030', TRIM = o.trim ?? '#6d2226';
+  const DIV = o.division ?? 'fess', SHAPE = o.shape ?? 'crescent';
   const W = 512, H = 1024;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
   c.fillStyle = F; c.fillRect(0, 0, W, H);
+  // Division pattern (fess keeps exact Round 154 Delmont geometry; other houses get crisp medieval ordinaries)
+  c.fillStyle = BND;
+  if (DIV === 'per-pale') {
+    c.fillRect(W * 0.5, 0, W * 0.5, H);
+  } else if (DIV === 'per-fess') {
+    c.fillRect(0, H * 0.50, W, H * 0.50);
+  } else if (DIV === 'quarterly') {
+    c.fillRect(W * 0.5, 0, W * 0.5, H * 0.5); c.fillRect(0, H * 0.5, W * 0.5, H * 0.5);
+  } else if (DIV === 'pale') {
+    c.fillRect(W * 0.36, 0, W * 0.28, H);
+  } else if (DIV === 'chevron') {
+    c.beginPath(); c.moveTo(0, H * 0.68); c.lineTo(W * 0.5, H * 0.42); c.lineTo(W, H * 0.68);
+    c.lineTo(W, H * 0.80); c.lineTo(W * 0.5, H * 0.54); c.lineTo(0, H * 0.80); c.closePath(); c.fill();
+  } else if (DIV === 'per-bend') {
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(W, H); c.closePath(); c.fill();
+  } else if (DIV === 'saltire') {
+    c.strokeStyle = BND; c.lineWidth = 88;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(W, H); c.moveTo(W, 0); c.lineTo(0, H); c.stroke();
+  } else if (DIV !== 'plain') {
+    c.fillRect(0, H * 0.58, W, H * 0.13);
+  }
   for (let y = 0; y < H; y += 2) { c.fillStyle = `rgba(96,80,52,${0.035 + ((y * 37) % 7) * 0.006})`; c.fillRect(0, y, W, 1); }
   for (let x = 0; x < W; x += 2) { c.fillStyle = `rgba(255,250,236,${0.03 + ((x * 29) % 5) * 0.008})`; c.fillRect(x, 0, 1, H); }
   for (let i = 0; i < 36; i++) {
@@ -287,15 +368,16 @@ function makeClothTextures(o = {}) {
     g.addColorStop(0, 'rgba(110,92,62,0.07)'); g.addColorStop(1, 'rgba(110,92,62,0)');
     c.fillStyle = g; c.fillRect(gx - r, gy - r, r * 2, r * 2);
   }
-  c.fillStyle = BND; c.fillRect(0, H * 0.58, W, H * 0.13);
-  c.strokeStyle = CH; c.lineWidth = 3; c.setLineDash([9, 5]);
-  for (const fy of [H * 0.58 - 8, H * 0.71 + 8]) { c.beginPath(); c.moveTo(0, fy); c.lineTo(W, fy); c.stroke(); }
+  if (DIV === 'fess') {
+    c.strokeStyle = CH; c.lineWidth = 3; c.setLineDash([9, 5]);
+    for (const fy of [H * 0.58 - 8, H * 0.71 + 8]) { c.beginPath(); c.moveTo(0, fy); c.lineTo(W, fy); c.stroke(); }
+  }
   const cx = W * 0.5, cy = H * 0.215, r = 72;
-  c.setLineDash([]); c.fillStyle = CH;
-  if (o.shape === 'star') { c.beginPath(); for (let k = 0; k < 16; k++) { const rr = k % 2 ? r * 0.46 : r * 1.05, a = k * Math.PI / 8 - Math.PI / 2; c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } c.closePath(); c.fill(); }
-  else { c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
-    c.fillStyle = F; c.beginPath(); c.arc(cx + r * 0.40, cy - r * 0.10, r * 0.84, 0, Math.PI * 2); c.fill(); }
-  c.strokeStyle = RING; c.lineWidth = 2; c.setLineDash([5, 4]); c.beginPath(); c.arc(cx, cy, r + 9, 0, Math.PI * 2); c.stroke();
+  c.setLineDash([]);
+  drawHeraldicCharge(c, SHAPE, cx, cy, r, CH, F);
+  if (SHAPE !== 'none') {
+    c.strokeStyle = RING; c.lineWidth = 2; c.setLineDash([5, 4]); c.beginPath(); c.arc(cx, cy, r + 9, 0, Math.PI * 2); c.stroke();
+  }
   c.strokeStyle = CH; c.lineWidth = 3; c.setLineDash([9, 5]);
   for (const bx of [16, W - 16]) { c.beginPath(); c.moveTo(bx, 0); c.lineTo(bx, H * 0.965); c.stroke(); }
   c.setLineDash([]); c.fillStyle = TRIM; c.fillRect(0, H * 0.965, W, H * 0.035);
@@ -304,10 +386,9 @@ function makeClothTextures(o = {}) {
   const bv = document.createElement('canvas'); bv.width = 256; bv.height = 512;
   const b = bv.getContext('2d'); b.fillStyle = '#808080'; b.fillRect(0, 0, 256, 512);
   for (let y = 0; y < 512; y += 2) for (let x = ((y / 2) % 2) * 2; x < 256; x += 4) { b.fillStyle = '#9a9a9a'; b.fillRect(x, y, 2, 2); }
-  // ROUND 152: raised embroidery: the fess, crescent and border stitching are lifted in the bump map so the heraldry reads as thread, not paint
+  // ROUND 152: raised embroidery: the fess, charge and border stitching are lifted in the bump map so the heraldry reads as thread, not paint
   b.fillStyle = '#b4b4b4'; b.fillRect(0, 512 * 0.58, 256, 512 * 0.13);
-  b.fillStyle = '#d0d0d0'; b.beginPath(); b.arc(W * 0.25, H * 0.215 * 0.5, 36, 0, Math.PI * 2); b.fill();
-  b.fillStyle = '#808080'; b.beginPath(); b.arc(W * 0.25 + 14.4, H * 0.215 * 0.5 - 3.6, 30.2, 0, Math.PI * 2); b.fill();
+  drawHeraldicCharge(b, SHAPE, W * 0.25, H * 0.215 * 0.5, 36, '#d0d0d0', '#808080');
   b.strokeStyle = '#c4c4c4'; b.lineWidth = 1.5; b.setLineDash([5, 3]);
   for (const bx of [8, 248]) { b.beginPath(); b.moveTo(bx, 0); b.lineTo(bx, 494); b.stroke(); }
   b.setLineDash([]);
@@ -315,7 +396,7 @@ function makeClothTextures(o = {}) {
   return {map, bump};
 }
 
-function buildDrapedTabard(root, bones) {
+function buildDrapedTabard(root, bones, clothOpts = {}) {
   let body = null; root.traverse(o => { if (o.isSkinnedMesh && o.name === 'knight_body') body = o; });
   if (!body) return null;
   root.updateMatrixWorld(true);
@@ -412,10 +493,10 @@ function buildDrapedTabard(root, bones) {
   geo.setAttribute('skinIndex', new T3.Uint16BufferAttribute(sIdx, 4));
   geo.setAttribute('skinWeight', new T3.Float32BufferAttribute(sW, 4));
   geo.setIndex(idx); geo.computeVertexNormals();
-  const tex = makeClothTextures();
+  const tex = makeClothTextures(clothOpts);
   const mat = new T3.MeshPhysicalMaterial({
     map: tex.map, bumpMap: tex.bump, bumpScale: 1.7, roughness: 0.95, metalness: 0.0,
-    sheen: 0.45, sheenRoughness: 0.88, sheenColor: new T3.Color(0xd8cdb2), side: T3.DoubleSide,
+    sheen: 0.45, sheenRoughness: 0.88, sheenColor: new T3.Color(clothOpts.field ?? 0xd8cdb2), side: T3.DoubleSide,
   });
   const cloth = new T3.SkinnedMesh(geo, mat);
   cloth.name = 'tabard_draped'; cloth.castShadow = true; cloth.receiveShadow = true; cloth.frustumCulled = false;
@@ -469,7 +550,7 @@ function buildDrapedTabard(root, bones) {
   tgeo.setAttribute('position', new T3.Float32BufferAttribute(tPos, 3));
   tgeo.setAttribute('skinIndex', new T3.Uint16BufferAttribute(tSi, 4)); tgeo.setAttribute('skinWeight', new T3.Float32BufferAttribute(tSw, 4));
   tgeo.setIndex(tIdx); tgeo.computeVertexNormals();
-  const binding = new T3.SkinnedMesh(tgeo, new T3.MeshStandardMaterial({color: 0x1d1c20, roughness: 0.86, metalness: 0.02}));
+  const binding = new T3.SkinnedMesh(tgeo, new T3.MeshStandardMaterial({color: new T3.Color(clothOpts.band ?? 0x1d1c20), roughness: 0.86, metalness: 0.02}));
   binding.name = 'tabard_binding'; binding.castShadow = true; binding.frustumCulled = false;
   binding.position.copy(body.position); binding.quaternion.copy(body.quaternion); binding.scale.copy(body.scale);
   body.parent.add(binding); binding.updateMatrixWorld(true); binding.bind(body.skeleton, body.bindMatrix);
@@ -506,7 +587,15 @@ function buildDrapedTabard(root, bones) {
     const bk = new T3.Mesh(new T3.BoxGeometry(0.050, 0.054, 0.018), new T3.MeshStandardMaterial({color: 0xc29b48, metalness: 0.78, roughness: 0.36}));
     mountOnBone(root, bones.torso.bone, bk, new T3.Vector3(0, yBelt, rzFront + 0.006), new T3.Quaternion(), 1);
   }
-  return {cloth, belt, lining, binding, yTop, yBelt, yHem};
+  const recolor = (nextOpts = {}) => {
+    const nt = makeClothTextures(nextOpts);
+    mat.map?.dispose?.(); mat.bumpMap?.dispose?.();
+    mat.map = nt.map; mat.bumpMap = nt.bump;
+    if (nextOpts.field) mat.sheenColor.set(nextOpts.field);
+    mat.needsUpdate = true;
+    if (nextOpts.band) binding.material.color.set(nextOpts.band);
+  };
+  return {cloth, belt, lining, binding, yTop, yBelt, yHem, recolor};
 }
 
 function updateClothSway(cloth, t, motionAmp = 0.004) {
@@ -922,9 +1011,55 @@ async function boot() {
   // --- PHASE 2: CANONICAL CASTLE DELMONT FORTRESS (/dev/slice/pilot10/model — ZERO distorted Hyper3D masonry!) ---
   const castleColliders = [];
   const castleAnchors = {};
+  // ROUND 162: Zero-dependency static BufferGeometry merger by material (slashes ~60+ pilot10 draw calls to ~6 for mobile!)
+  const mergeStaticMeshes = (parent, meshes) => {
+    const groups = new Map();
+    for (const m of meshes) {
+      if (!m.visible || !m.geometry || !m.material || Array.isArray(m.material)) continue;
+      if (m.material.clippingPlanes?.length) continue; // preserve river-clipped ground sheets intact
+      const g = m.geometry;
+      if (!g.attributes.position) continue;
+      const key = m.material.uuid + ':' + (g.attributes.normal ? 1 : 0) + ':' + (g.attributes.uv ? 1 : 0);
+      if (!groups.has(key)) groups.set(key, {mat: m.material, list: [], hasN: !!g.attributes.normal, hasU: !!g.attributes.uv});
+      groups.get(key).list.push(m);
+    }
+    let mergedCount = 0;
+    for (const {mat, list, hasN, hasU} of groups.values()) {
+      if (list.length < 2) continue;
+      const pos = [], nrm = [], uv = [];
+      const v = new THREE.Vector3(), n = new THREE.Vector3(), nMat = new THREE.Matrix3();
+      for (const m of list) {
+        m.updateMatrixWorld(true);
+        const raw = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+        const pAttr = raw.attributes.position, nAttr = raw.attributes.normal, uAttr = raw.attributes.uv;
+        nMat.getNormalMatrix(m.matrixWorld);
+        for (let i = 0; i < pAttr.count; i++) {
+          v.fromBufferAttribute(pAttr, i).applyMatrix4(m.matrixWorld);
+          pos.push(v.x, v.y, v.z);
+          if (hasN && nAttr) { n.fromBufferAttribute(nAttr, i).applyMatrix3(nMat).normalize(); nrm.push(n.x, n.y, n.z); }
+          if (hasU && uAttr) uv.push(uAttr.getX(i), uAttr.getY(i));
+        }
+        if (raw !== m.geometry) raw.dispose();
+        m.visible = false;
+        mergedCount++;
+      }
+      const mg = new THREE.BufferGeometry();
+      mg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      if (hasN && nrm.length === pos.length) mg.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+      else mg.computeVertexNormals();
+      if (hasU && uv.length === (pos.length / 3) * 2) mg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      const mm = new THREE.Mesh(mg, mat);
+      mm.name = 'pilot10_merged_' + (mat.name || 'mat');
+      mm.castShadow = true; mm.receiveShadow = true;
+      parent.add(mm);
+    }
+    return mergedCount;
+  };
+  let pilot10MergedMeshes = 0;
   if (pilot10Gltf) {
     const fort = pilot10Gltf.scene;
     fort.updateMatrixWorld(true);
+    const mergeCandidates = [];
     fort.traverse(o => {
       if (/^ANCHOR_/.test(o.name)) {
         const p = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
@@ -950,8 +1085,10 @@ async function boot() {
       else if (mn === 'delmont_banner') o.material = bannerClothMat;
       else if (mn === 'hearth_fire' && o.material) { o.material.emissiveIntensity = 3.0; }
       else if (o.material) { o.material.roughness = Math.max(0.82, o.material.roughness ?? 0.88); }
+      mergeCandidates.push(o);
     });
     extGroup.add(fort);
+    pilot10MergedMeshes = mergeStaticMeshes(extGroup, mergeCandidates);
     // Raised forged-iron portcullis teeth under south gatehouse arch (raised to y=3.6m so mounted knights ride straight into the courtyard!)
     const portBars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 2.6, 0.11), brazierMat, 7);
     for (let i = 0; i < 7; i++) {
@@ -1032,7 +1169,7 @@ async function boot() {
   ], {targetHeight: 0.68, useTerrain: true});
 
   // --- WEAPON & SHIELD SOCKETS ---
-  const attachWeapons = (root, bones) => {
+  const attachWeapons = (root, bones, clothOpts = null) => {
     root.updateMatrixWorld(true);
     const Pv = n => restRootPos(root, bones[n].bone);
     const steel = new THREE.MeshStandardMaterial({color: 0xa9b1bb, metalness: 0.74, roughness: 0.38});
@@ -1040,6 +1177,9 @@ async function boot() {
     const grip = new THREE.MeshStandardMaterial({color: 0x3d2314, metalness: 0.02, roughness: 0.88});
     const scabbardLeather = new THREE.MeshStandardMaterial({color: 0x2b170d, metalness: 0.03, roughness: 0.78});
     const pom = new THREE.MeshStandardMaterial({color: 0xbf9a50, metalness: 0.76, roughness: 0.40});
+    const gearVis = {showMain: true, mainPart: 'sword', showOff: true, offPart: 'heater', showHelm: true};
+    let lastMounted = false;
+    const shieldMaterials = [];
 
     const buildHilt = () => {
       const g = new THREE.Group();
@@ -1050,7 +1190,7 @@ async function boot() {
       return g;
     };
 
-    let handSword = null, sheathedHilt = null, shieldHolder = null, shieldMount = null;
+    let handSword = null, sheathedHilt = null, scabbardObj = null, shieldHolder = null, shieldMount = null, shieldEmblem = null;
     if (bones?.palm_R?.bone) {
       const sw = new THREE.Group();
       const blade = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.82, 0.046), steel); blade.position.y = 0.505; sw.add(blade);
@@ -1073,38 +1213,59 @@ async function boot() {
       sc.traverse(m => { if (m.isMesh) m.castShadow = true; });
       const pv = Pv('pelvis');
       mountOnBone(root, bones.pelvis.bone, sc, new THREE.Vector3(pv.x + 0.235, pv.y + 0.06, pv.z + 0.04), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-0.18, 0.72, 0.67).normalize()), 1);
+      scabbardObj = sc;
     }
     if (shieldGltf && bones?.arm_lower_L?.bone) {
       const sh = shieldGltf.scene.clone(true);
       const b = new THREE.Box3().setFromObject(sh);
       const h = Math.max(0.05, b.getSize(new THREE.Vector3()).y), c0 = b.getCenter(new THREE.Vector3());
       const holder = new THREE.Group(); sh.position.sub(c0);
-      sh.traverse(m => { if (m.isMesh) { m.castShadow = true; if (m.material) { const mt = m.material.clone(); mt.roughness = Math.max(0.55, mt.roughness ?? 0.65); m.material = mt; } } });
+      sh.traverse(m => {
+        if (m.isMesh) {
+          m.castShadow = true;
+          if (m.material) {
+            const mt = m.material.clone(); mt.roughness = Math.max(0.55, mt.roughness ?? 0.65);
+            m.material = mt; shieldMaterials.push(mt);
+          }
+        }
+      });
       holder.add(sh);
       const mid = Pv('arm_lower_L').clone().add(Pv('palm_L')).multiplyScalar(0.5), sc = 0.84 / h;
       mountOnBone(root, bones.arm_lower_L.bone, holder, new THREE.Vector3(mid.x + 0.075, mid.y + 0.02, mid.z + 0.07), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.82), sc);
       shieldHolder = holder;
       shieldMount = {footParent: bones.arm_lower_L.bone, footPos: holder.position.clone(), footQuat: holder.quaternion.clone(), footScale: holder.scale.clone(), torsoBone: bones.torso?.bone ?? bones.pelvis?.bone, scale: sc};
     }
-    return {
-      setMountedGear(isMounted) {
-        if (handSword) handSword.visible = !isMounted;
-        if (sheathedHilt) sheathedHilt.visible = !!isMounted;
-        if (shieldHolder && shieldMount) {
-          if (isMounted && shieldMount.torsoBone) {
-            const tb = shieldMount.torsoBone; if (shieldHolder.parent !== tb) tb.add(shieldHolder);
-            const tp = Pv('torso'), mPos = new THREE.Vector3(tp.x + 0.27, tp.y + 0.16, tp.z + 0.03);
-            const mQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.10, 1.08, 0.14, 'YXZ'));
-            const restSave = tb.quaternion.clone(); tb.quaternion.copy(bones.torso.rest); tb.updateMatrixWorld(true);
-            const boneInRoot = root.matrixWorld.clone().invert().multiply(tb.matrixWorld.clone());
-            boneInRoot.invert().multiply(new THREE.Matrix4().compose(mPos, mQuat, new THREE.Vector3(shieldMount.scale, shieldMount.scale, shieldMount.scale))).decompose(shieldHolder.position, shieldHolder.quaternion, shieldHolder.scale);
-            tb.quaternion.copy(restSave); tb.updateMatrixWorld(true);
-          } else {
-            if (shieldHolder.parent !== shieldMount.footParent) shieldMount.footParent.add(shieldHolder);
-            shieldHolder.position.copy(shieldMount.footPos); shieldHolder.quaternion.copy(shieldMount.footQuat); shieldHolder.scale.copy(shieldMount.footScale);
-          }
+    const tintShield = opts => {
+      if (!opts) return;
+      const tint = new THREE.Color(opts.field ?? '#e3dccb').lerp(new THREE.Color('#ffffff'), 0.28);
+      for (const mt of shieldMaterials) { mt.color.copy(tint); mt.needsUpdate = true; }
+    };
+    if (clothOpts) tintShield(clothOpts);
+    const applyGear = (isMounted = lastMounted) => {
+      lastMounted = !!isMounted;
+      if (handSword) handSword.visible = gearVis.showMain && !lastMounted;
+      if (sheathedHilt) sheathedHilt.visible = gearVis.showMain && lastMounted;
+      if (scabbardObj) scabbardObj.visible = gearVis.showMain;
+      if (shieldHolder && shieldMount) {
+        shieldHolder.visible = gearVis.showOff;
+        if (lastMounted && shieldMount.torsoBone) {
+          const tb = shieldMount.torsoBone; if (shieldHolder.parent !== tb) tb.add(shieldHolder);
+          const tp = Pv('torso'), mPos = new THREE.Vector3(tp.x + 0.27, tp.y + 0.16, tp.z + 0.03);
+          const mQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.10, 1.08, 0.14, 'YXZ'));
+          const restSave = tb.quaternion.clone(); tb.quaternion.copy(bones.torso.rest); tb.updateMatrixWorld(true);
+          const boneInRoot = root.matrixWorld.clone().invert().multiply(tb.matrixWorld.clone());
+          boneInRoot.invert().multiply(new THREE.Matrix4().compose(mPos, mQuat, new THREE.Vector3(shieldMount.scale, shieldMount.scale, shieldMount.scale))).decompose(shieldHolder.position, shieldHolder.quaternion, shieldHolder.scale);
+          tb.quaternion.copy(restSave); tb.updateMatrixWorld(true);
+        } else {
+          if (shieldHolder.parent !== shieldMount.footParent) shieldMount.footParent.add(shieldHolder);
+          shieldHolder.position.copy(shieldMount.footPos); shieldHolder.quaternion.copy(shieldMount.footQuat); shieldHolder.scale.copy(shieldMount.footScale);
         }
-      },
+      }
+    };
+    return {
+      setMountedGear: applyGear,
+      setGearVisibility(vis) { Object.assign(gearVis, vis ?? {}); applyGear(lastMounted); },
+      tintShield,
     };
   };
 
@@ -1170,8 +1331,9 @@ async function boot() {
       knightBones['foot_' + side]?.bone.scale.setScalar(1 / LEG_STRETCH);
     }
     knightRoot.updateMatrixWorld(true);
+    // Capture clean template BEFORE draped tabard & weapons so each remote rider or guard gets independent heraldry & sockets!
+    cleanKnightTemplate = cloneSkeleton(knightRoot);
     playerTabard = buildDrapedTabard(knightRoot, knightBones);
-    cleanKnightTemplate = cloneSkeleton(knightGltf.scene);
     playerGear = attachWeapons(knightRoot, knightBones);
     applyKnightPose(THREE, knightBones, 'relaxed');
     knightGroundY = computeFootGroundOffset(knightRoot, knightBones, 0.08);
@@ -1192,9 +1354,48 @@ async function boot() {
     else if (walking) { knightMixer.stopAllAction(); walking = false; applyKnightPose(THREE, knightBones, 'relaxed'); }
   };
 
-  // --- PLAYER WARHORSE + COURTYARD STABLE MOUNT ---
-  let horseRoot = null, horseGroundY = 0, saddleAnchor = null;
+  // --- PLAYER WARHORSE + CLEAN TEMPLATE FOR REMOTE RIDERS ---
+  let horseRoot = null, horseGroundY = 0, saddleAnchor = null, cleanHorseTemplate = null, playerHorseRig = null;
   const stirrupAnchors = [];
+  const extractHorseRig = root => {
+    const legs = [], stirrups = [], caparison = [], coat = [];
+    let saddle = null;
+    root.rotation.order = 'YXZ';
+    const bn = {};
+    root.traverse(o => {
+      if (o.isBone) bn[o.name] = o;
+      if (o.name === 'SaddleSeat') saddle = o;
+      if (/^StirrupAnchor_/.test(o.name)) stirrups.push(o);
+      if (o.isMesh && o.material) {
+        const tag = `${o.name} ${o.material.name ?? ''}`;
+        if (/caparison|trim/i.test(tag)) caparison.push(o);
+        else if (/coat/i.test(o.material.name ?? '')) coat.push(o);
+      }
+    });
+    const mk = (id, a, b, c) => { if (bn[a] && bn[b] && bn[c]) legs.push({id, bones: [bn[a], bn[b], bn[c]], rest: [bn[a], bn[b], bn[c]].map(x => x.quaternion.clone())}); };
+    mk('LF', 'Bone_L', 'Bone_L001', 'Bone_L002'); mk('RF', 'Bone_R', 'Bone_R001', 'Bone_R002');
+    mk('LH', 'Bone_L003', 'Bone_L004', 'Bone_L005'); mk('RH', 'Bone_R003', 'Bone_R004', 'Bone_R005');
+    return {root, legs, saddleAnchor: saddle, stirrupAnchors: stirrups, caparison, coat, gait: {mode: 'idle', amp: 0, phase: 0, turn: 0, lastMoving: 'walk'}};
+  };
+  const applyHorseHeraldry = (rig, clothOpts) => {
+    if (!rig || !clothOpts) return;
+    const capCol = new THREE.Color(clothOpts.field ?? '#e3dccb');
+    const trimCol = new THREE.Color(clothOpts.band ?? '#1b1c20');
+    const coatCol = new THREE.Color(clothOpts.coatColor ?? '#5c3824');
+    for (const m of rig.caparison) {
+      const mt = m.material.clone();
+      const isTrim = /trim/i.test(m.name + ' ' + (mt.name ?? ''));
+      mt.color.copy(isTrim ? trimCol : capCol);
+      mt.roughness = 0.90; mt.metalness = 0.02; mt.needsUpdate = true;
+      m.material = mt;
+    }
+    for (const m of rig.coat) {
+      const mt = m.material.clone();
+      mt.color.copy(coatCol);
+      mt.roughness = 0.62; mt.metalness = 0.02; mt.needsUpdate = true;
+      m.material = mt;
+    }
+  };
   if (horseGltf) {
     horseRoot = horseGltf.scene;
     horseRoot.traverse(o => {
@@ -1203,7 +1404,7 @@ async function boot() {
         if (o.material) {
           const mat = o.material.clone();
           if (/caparison|trim/i.test(o.name + ' ' + mat.name)) { mat.roughness = 0.90; mat.metalness = 0.02; }
-          if (/^Tack_Caparison/.test(o.name)) o.scale.x *= 0.93; // ROUND 152: hug the barrel so the rider's knees clear the cloth
+          if (/^Tack_Caparison/.test(o.name)) o.scale.x *= 0.945; // ROUND 162: clears both rider knees with zero dark barrel sliver on side view
           else if (/coat/i.test(mat.name)) { mat.roughness = 0.62; mat.metalness = 0.02; }
           else if (/leather/i.test(mat.name)) { mat.roughness = 0.48; mat.metalness = 0.04; }
           else if (/steel/i.test(mat.name)) { mat.roughness = 0.34; mat.metalness = 0.82; }
@@ -1217,6 +1418,8 @@ async function boot() {
     horseRoot.scale.multiplyScalar(1.96 / Math.max(0.1, hb0.getSize(new THREE.Vector3()).y));
     const hb = new THREE.Box3().setFromObject(horseRoot);
     horseGroundY = -hb.min.y;
+    cleanHorseTemplate = cloneSkeleton(horseRoot);
+    playerHorseRig = extractHorseRig(horseRoot);
     horseRoot.position.set(horse.x, horseGroundY, horse.z);
     horseRoot.rotation.y = horse.yaw;
     extGroup.add(horseRoot);
@@ -1226,59 +1429,87 @@ async function boot() {
     extGroup.add(yardMount);
   }
 
-  // --- ROUND 152: PROCEDURAL HORSE GAIT (walk / trot / gallop) on the existing 19-bone rig; no clips ship with the model ---
+  // --- ROUND 152 / 159: PROCEDURAL HORSE GAIT (walk / trot / gallop) shared by local player and every remote rider ---
   const GAITS = {
     idle:   {freq: 0.0, swing: 0.00, flex: 0.00, bob: 0.000, pitch: 0.000, order: {LF: 0, RF: 0, LH: 0, RH: 0}},
     walk:   {freq: 0.95, swing: 0.40, flex: 0.55, bob: 0.010, pitch: 0.008, order: {LH: 0.00, LF: 0.25, RH: 0.50, RF: 0.75}},
     trot:   {freq: 1.85, swing: 0.50, flex: 0.80, bob: 0.028, pitch: 0.014, order: {LF: 0.00, RH: 0.00, RF: 0.50, LH: 0.50}},
     gallop: {freq: 2.15, swing: 0.68, flex: 0.95, bob: 0.050, pitch: 0.050, order: {RH: 0.00, LH: 0.12, RF: 0.45, LF: 0.57}},
   };
-  const horseLegs = [];
-  const horseGait = {mode: 'idle', amp: 0, phase: 0, turn: 0};
-  if (horseRoot) {
-    horseRoot.rotation.order = 'YXZ';
-    const bn = {}; horseRoot.traverse(o => { if (o.isBone) bn[o.name] = o; });
-    const mk = (id, a, b, c) => { if (bn[a] && bn[b] && bn[c]) horseLegs.push({id, bones: [bn[a], bn[b], bn[c]], rest: [bn[a], bn[b], bn[c]].map(x => x.quaternion.clone())}); };
-    mk('LF', 'Bone_L', 'Bone_L001', 'Bone_L002'); mk('RF', 'Bone_R', 'Bone_R001', 'Bone_R002');
-    mk('LH', 'Bone_L003', 'Bone_L004', 'Bone_L005'); mk('RH', 'Bone_R003', 'Bone_R004', 'Bone_R005');
-  }
+  const horseLegs = playerHorseRig?.legs ?? [];
+  const horseGait = playerHorseRig?.gait ?? {mode: 'idle', amp: 0, phase: 0, turn: 0};
   const _gq = {p: new THREE.Quaternion(), r: new THREE.Quaternion(), R: new THREE.Quaternion(), ax: new THREE.Vector3()};
-  // Rotate `bone` by `ang` about the horse's own lateral axis (+x of the horse root; +ang swings a hanging hoof backwards).
-  const swingAboutRootX = (bone, restQ, ang) => {
+  // Rotate `bone` by `ang` about `hRoot`'s own lateral axis (+x of the horse root; +ang swings a hanging hoof backwards).
+  const swingAboutRootX = (hRoot, bone, restQ, ang) => {
     bone.quaternion.copy(restQ);
     bone.parent.updateWorldMatrix(true, false);
-    bone.parent.getWorldQuaternion(_gq.p); horseRoot.getWorldQuaternion(_gq.r);
+    bone.parent.getWorldQuaternion(_gq.p); hRoot.getWorldQuaternion(_gq.r);
     _gq.ax.set(1, 0, 0).applyQuaternion(_gq.r);
     _gq.R.setFromAxisAngle(_gq.ax, ang);
     bone.quaternion.copy(_gq.p.clone().invert().multiply(_gq.R).multiply(_gq.p).multiply(restQ));
     bone.updateMatrixWorld(true);
   };
-  // Advances the gait and writes the leg bones; returns the body bob / pitch the caller applies to the whole horse.
-  const tickHorseGait = (dt, mode, turn = 0) => {
-    const g = GAITS[mode] ?? GAITS.idle;
-    horseGait.mode = mode;
+  // Advances the gait on any extracted horse rig and writes its leg bones; returns body bob / pitch.
+  const tickHorseRigGait = (rig, dt, mode, turn = 0) => {
+    if (!rig) return {bob: 0, pitch: 0};
+    const g = GAITS[mode] ?? GAITS.idle, st = rig.gait;
+    st.mode = mode;
     const target = mode === 'idle' ? 0 : 1;
-    horseGait.amp += (target - horseGait.amp) * Math.min(1, dt * 7);
-    if (mode !== 'idle') horseGait.phase = (horseGait.phase + dt * g.freq) % 1;
-    horseGait.turn += (turn - horseGait.turn) * Math.min(1, dt * 6);
-    if (!horseLegs.length) return {bob: 0, pitch: 0};
-    const a = horseGait.amp, gp = GAITS[mode === 'idle' ? (horseGait.lastMoving ?? 'walk') : mode];
-    if (mode !== 'idle') horseGait.lastMoving = mode;
-    for (const leg of horseLegs) {
-      const ph = (horseGait.phase + (gp.order[leg.id] ?? 0)) % 1, w = ph * Math.PI * 2;
+    st.amp += (target - st.amp) * Math.min(1, dt * 7);
+    if (mode !== 'idle') st.phase = (st.phase + dt * g.freq) % 1;
+    st.turn += (turn - st.turn) * Math.min(1, dt * 6);
+    if (!rig.legs.length) return {bob: 0, pitch: 0};
+    const a = st.amp, gp = GAITS[mode === 'idle' ? (st.lastMoving ?? 'walk') : mode];
+    if (mode !== 'idle') st.lastMoving = mode;
+    for (const leg of rig.legs) {
+      const ph = (st.phase + (gp.order[leg.id] ?? 0)) % 1, w = ph * Math.PI * 2;
       const swing = -gp.swing * Math.cos(w) * a;                 // hoof forward at phase 0, back at 0.5
       const lift = Math.max(0, -Math.sin(w)) * gp.flex * a;      // fold the lower leg during the forward swing
-      swingAboutRootX(leg.bones[0], leg.rest[0], swing);
-      swingAboutRootX(leg.bones[1], leg.rest[1], lift);
-      swingAboutRootX(leg.bones[2], leg.rest[2], -lift * 0.45);
+      swingAboutRootX(rig.root, leg.bones[0], leg.rest[0], swing);
+      swingAboutRootX(rig.root, leg.bones[1], leg.rest[1], lift);
+      swingAboutRootX(rig.root, leg.bones[2], leg.rest[2], -lift * 0.45);
     }
-    const w = horseGait.phase * Math.PI * 2;
-    const bob = (mode === 'gallop' || horseGait.lastMoving === 'gallop' ? Math.sin(w) : Math.sin(w * 2)) * gp.bob * a;
+    const w = st.phase * Math.PI * 2;
+    const bob = (mode === 'gallop' || st.lastMoving === 'gallop' ? Math.sin(w) : Math.sin(w * 2)) * gp.bob * a;
     const pitch = Math.sin(w + 0.6) * gp.pitch * a;
     return {bob, pitch};
   };
+  const tickHorseGait = (dt, mode, turn = 0) => tickHorseRigGait(playerHorseRig, dt, mode, turn);
 
-  // --- PHASE 3A: GOTHIC GREAT HALL (Unhelmeted rigged civilians + armored guards + tapestries + instanced Poly Haven furniture!) ---
+  // --- PHASE 3A: GOTHIC GREAT HALL (Unhelmeted rigged civilians seated at High Table + armored guards + tapestries + warm stone floor!) ---
+  const hallFloorMat = weatheredStoneMat.clone();
+  hallFloorMat.color.setHex(0x888f96);
+  hallFloorMat.roughness = 0.88;
+  hallFloorMat.metalness = 0.02;
+  if (slateDiff) { hallFloorMat.map = slateDiff.clone(); hallFloorMat.map.repeat.set(5, 7); hallFloorMat.map.needsUpdate = true; }
+  if (slateNor) { hallFloorMat.normalMap = slateNor.clone(); hallFloorMat.normalMap.repeat.set(5, 7); hallFloorMat.normalMap.needsUpdate = true; hallFloorMat.normalScale.set(0.55, 0.55); }
+  const seatedG6Rigs = [];
+  const makeSeatedG6 = (parent, gltf, x, y, z, opts = {}) => {
+    const o = spawnG6(parent, gltf, x, y, z, opts);
+    if (!o) return null;
+    // Lower pelvis to chair seat height (~0.45m above dais) and apply seated hip/knee bend after mixer each frame!
+    o.position.y -= 0.30;
+    const b = n => o.getObjectByName(n);
+    seatedG6Rigs.push({
+      o,
+      lUp: b('leg_upper_L') ?? b('UpperLeg_L') ?? b('thigh_L'),
+      rUp: b('leg_upper_R') ?? b('UpperLeg_R') ?? b('thigh_R'),
+      lLo: b('leg_lower_L') ?? b('LowerLeg_L') ?? b('shin_L'),
+      rLo: b('leg_lower_R') ?? b('LowerLeg_R') ?? b('shin_R'),
+      uL: b('arm_upper_L'), uR: b('arm_upper_R'), lL: b('arm_lower_L'), lR: b('arm_lower_R'),
+    });
+    return o;
+  };
+  const _sq = new THREE.Quaternion(), _se = new THREE.Euler();
+  const applySeatedRigs = () => {
+    const rot = (b, rx, ry, rz) => { if (!b) return; _se.set(rx, ry, rz, 'XYZ'); _sq.setFromEuler(_se); b.quaternion.multiply(_sq); };
+    for (const s of seatedG6Rigs) {
+      rot(s.lUp, -1.28, 0.05, 0); rot(s.rUp, -1.28, -0.05, 0);
+      rot(s.lLo,  1.26, 0,    0); rot(s.rLo,  1.26,  0,    0);
+      rot(s.uL,  -0.38, 0.08, 0.14); rot(s.uR, -0.38, -0.08, -0.14);
+      rot(s.lL,  -0.65, 0, 0);       rot(s.lR, -0.65,  0, 0);
+    }
+  };
   if (hallGltf) {
     const hall = hallGltf.scene;
     hall.traverse(o => {
@@ -1289,7 +1520,7 @@ async function boot() {
       if (o.name === 'ground_outer' || o.name === 'approach_road') { o.material = o.material.clone(); o.material.clippingPlanes = RIVER_CLIP; o.material.clipIntersection = true; }   // ROUND 154: pilot10's ground sheet covered the river trench; cut the river corridor out of it
       o.castShadow = true; o.receiveShadow = true;
       if (/StoneWall|StoneTrim/i.test(o.name)) o.material = hallStoneMat;
-      if (/SlateFloor/i.test(o.name) && o.material) { const fm = o.material.clone(); fm.roughness = 0.86; fm.metalness = 0.02; o.material = fm; }
+      if (/SlateFloor|Floor/i.test(o.name)) o.material = hallFloorMat;
     });
     hallGroup.add(hall);
     const lancetFill = new THREE.SpotLight(0x9bc5f2, 128, 34, Math.PI * 0.42, 0.50);
@@ -1324,10 +1555,10 @@ async function boot() {
     instanceGltfTo(hallGroup, barrelGltf, [{x: -4.7, y: 0, z: -6.5}], {targetHeight: 0.90});
     const daisGlow = new THREE.PointLight(0xffb45c, 16, 8, 1.6); daisGlow.position.set(0, 1.48, 6.35); hallGroup.add(daisGlow);
 
-    // UNHELMETED RECOGNIZABLE CIVILIANS & NOBLES (standing/presiding upright in natural idle; armored helmets reserved for guards!)
-    spawnG6(hallGroup, g6MaleA,    0.0,  0.28, 7.10, {ry: Math.PI, height: 1.78});                           // Lord Aldric Delmont
-    spawnG6(hallGroup, g6FemaleA, -1.65, 0.28, 7.05, {ry: Math.PI - 0.15, height: 1.68});                    // Steward Maren Hale
-    spawnG6(hallGroup, g6SoldierM, 1.65, 0.28, 7.05, {ry: Math.PI + 0.15, height: 1.76, hideWeapon: true});  // Castellan Ser Aldric Voss
+    // UNHELMETED RECOGNIZABLE CIVILIANS & NOBLES: Dais council properly seated in High Table chairs (Round 162)!
+    makeSeatedG6(hallGroup, g6MaleA,    0.0,  0.28, 7.36, {ry: Math.PI, height: 1.78});                           // Lord Aldric Delmont (seated at High Table)
+    makeSeatedG6(hallGroup, g6FemaleA, -1.65, 0.28, 7.28, {ry: Math.PI - 0.12, height: 1.68});                    // Steward Maren Hale (seated at High Table)
+    makeSeatedG6(hallGroup, g6SoldierM, 1.65, 0.28, 7.28, {ry: Math.PI + 0.12, height: 1.76, hideWeapon: true});  // Castellan Ser Aldric Voss (seated at High Table)
     spawnG6(hallGroup, g6MaleB,   -3.15, 0.0,  1.55, {ry: Math.PI * 0.5, height: 1.74});                     // Envoy Hal (upright guest!)
     spawnG6(hallGroup, g6FemaleB,  3.15, 0.0,  1.55, {ry: -Math.PI * 0.5, height: 1.68});                    // Lady Eleanor (upright guest!)
     spawnG6(hallGroup, g6GuardM,  -3.6,  0.0, -6.2,  {ry: 0.2, height: 1.82, hideWeapon: false});            // South Door Guard
@@ -1339,6 +1570,7 @@ async function boot() {
       guard.scale.multiplyScalar(1.86 / Math.max(0.1, gb.getSize(new THREE.Vector3()).y));
       tuneKnightMaterials(guard);
       const guardBones = captureRigPose(guard);
+      buildDrapedTabard(guard, guardBones);
       attachWeapons(guard, guardBones);
       applyKnightPose(THREE, guardBones, 'relaxed');
       guard.position.set(2.2, 0, 2.8);
@@ -1522,7 +1754,7 @@ async function boot() {
         const up = ph < 0.55 ? rise : (ph < 0.62 ? 1 - (ph - 0.55) / 0.07 : 0);
         add(sm.uR, -0.35 - 1.25 * up, 0, 0); add(sm.lR, -0.55 - 0.85 * up, 0, 0);
         add(sm.torso, 0.10 + 0.14 * (1 - up) * fall, 0, 0);
-        add(sm.uL, -0.55, 0, 0.1); add(sm.lL, -0.75, 0, 0);
+        add(sm.uL, -0.78, 0.22, 0.38); add(sm.lL, -0.96, 0, 0);
         if (ph >= 0.62 && lastStrike !== Math.floor(t / CYCLE)) { lastStrike = Math.floor(t / CYCLE); strikeFlag = true; clank(); blank.material.emissiveIntensity = 2.8; }
         blank.material.emissiveIntensity += (1.8 - blank.material.emissiveIntensity) * Math.min(1, dt * 4);
       },
@@ -1585,16 +1817,16 @@ async function boot() {
 
   let mountBlend = 1, horsePitch = 0, mountAnim = null;
   const _ikFoot = new THREE.Vector3();
-  const mountedLegIK = (weight = 1) => {
-    const root = knightRoot, b = knightBones;
+  const solveRiderMountedLegIK = (root, b, hRig, weight = 1) => {
+    if (!root || !b || !hRig) return;
     root.updateMatrixWorld(true);
     const rq = new THREE.Quaternion(); root.getWorldQuaternion(rq);
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(rq), left = new THREE.Vector3(1, 0, 0).applyQuaternion(rq);
-    const seat = new THREE.Vector3(); (saddleAnchor ?? horseRoot).getWorldPosition(seat);
+    const seat = new THREE.Vector3(); (hRig.saddleAnchor ?? hRig.root).getWorldPosition(seat);
     for (const [side, sgn] of [['L', 1], ['R', -1]]) {
       const hip = b['leg_upper_' + side].bone, knee = b['leg_lower_' + side].bone, foot = b['foot_' + side].bone;
       let anchor = null, best = -1e9;
-      for (const a of stirrupAnchors) { const p = new THREE.Vector3(); a.getWorldPosition(p); const s = p.clone().sub(seat).dot(left) * sgn; if (s > best) { best = s; anchor = p; } }
+      for (const a of hRig.stirrupAnchors) { const p = new THREE.Vector3(); a.getWorldPosition(p); const s = p.clone().sub(seat).dot(left) * sgn; if (s > best) { best = s; anchor = p; } }
       const hp = new THREE.Vector3(); hip.getWorldPosition(hp);
       const target = (anchor ?? hp.clone().addScaledVector(left, sgn * 0.4).add(new THREE.Vector3(0, -0.5, 0)))
         .clone().add(new THREE.Vector3(0, 0.085, 0)).addScaledVector(fwd, -0.045);
@@ -1609,6 +1841,7 @@ async function boot() {
       }
     }
   };
+  const mountedLegIK = (weight = 1) => solveRiderMountedLegIK(knightRoot, knightBones, playerHorseRig, weight);
 
   function syncMount() {
     $('mountBtn').textContent = mounted ? 'Dismount (M)' : 'Mount (M)';
@@ -1752,9 +1985,284 @@ async function boot() {
   });
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
+  // --- ROUND 159: REMOTE PLAYERS / TWO VISIBLE RIDERS (window.__showcaseMultiplayer) ---
+  // Matches Clive's live showcase-3d-entry.js & live-peers.js contract byte-for-byte:
+  //   me() -> {zone, x, z, yaw, mounted, horse: [hx, hz, hyaw]}
+  //   place({zone?, x, z, yaw}) -> repositions local player cleanly on arrival slot / snap-back
+  //   join(id, name, look) -> {update(pose), dress(look), remove()}
+  //   list() -> active remote rider diagnostics
+  const ZONE_GROUPS = {exterior: extGroup, hall: hallGroup, armory: armoryGroup, stables: stablesGroup};
+  const remotePeers = new Map();
+  const createNameSprite = (text, accent = '#c7a14d') => {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, 512, 96);
+    c.font = '600 32px Georgia, "Times New Roman", serif';
+    const tw = Math.min(460, c.measureText(text).width + 44), x0 = (512 - tw) / 2;
+    c.fillStyle = 'rgba(13, 18, 28, 0.78)';
+    c.beginPath(); c.roundRect(x0, 18, tw, 58, 12); c.fill();
+    c.strokeStyle = accent; c.lineWidth = 2.5;
+    c.beginPath(); c.roundRect(x0 + 1, 19, tw - 2, 56, 11); c.stroke();
+    c.fillStyle = '#eee6d4'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(text, 256, 48, 444);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({map: tex, transparent: true, opacity: 0.88, depthWrite: false, depthTest: false});
+    const sp = new THREE.Sprite(mat); sp.scale.set(2.05, 0.38, 1); sp.renderOrder = 20;
+    return {sprite: sp, tex, mat};
+  };
+
+  const spawnRemotePeer = (id, name, look = {}) => {
+    if (remotePeers.has(id)) remotePeers.get(id).remove();
+    if (!cleanKnightTemplate) return {update() {}, dress() {}, remove() {}};
+    const style = heraldryToClothStyle(look, id, name);
+    const kRoot = cloneSkeleton(cleanKnightTemplate);
+    tuneKnightMaterials(kRoot);
+    const kBones = captureRigPose(kRoot);
+    const tabard = buildDrapedTabard(kRoot, kBones, style);
+    const gear = attachWeapons(kRoot, kBones, style);
+    gear.setGearVisibility(computeRemoteGearVisibility(look?.worn));
+    applyKnightPose(THREE, kBones, 'relaxed');
+    const kGroundY = computeFootGroundOffset(kRoot, kBones, 0.08);
+    let kMixer = null, kWalk = null;
+    if (knightGltf?.animations?.length) {
+      kMixer = new THREE.AnimationMixer(kRoot);
+      const walkClip = knightGltf.animations.find(a => /walk/i.test(a.name)) ?? knightGltf.animations[knightGltf.animations.length - 1];
+      kWalk = kMixer.clipAction(walkClip);
+      mixers.push(kMixer);
+    }
+    let hRig = null;
+    if (cleanHorseTemplate) {
+      const hRoot = cloneSkeleton(cleanHorseTemplate);
+      hRig = extractHorseRig(hRoot);
+      applyHorseHeraldry(hRig, style);
+      hRoot.position.set(player.x + 2.5, horseGroundY, player.z);
+      extGroup.add(hRoot);
+    }
+    const badge = createNameSprite(String(name || id), style.charge || '#c7a14d');
+    const group = new THREE.Group(); group.name = 'remote_peer_' + id;
+    group.add(kRoot); group.add(badge.sprite);
+    extGroup.add(group);
+
+    const peer = {
+      id, name: String(name || id), style, look,
+      group, kRoot, kBones, kGroundY, kMixer, kWalk, tabard, gear, hRig, badge,
+      zone: 'exterior', mounted: false, walking: false, initialized: false,
+      x: player.x + 2.2, z: player.z, yaw: Math.PI,
+      tx: player.x + 2.2, tz: player.z, tyaw: Math.PI,
+      hx: player.x + 4.0, hz: player.z, hyaw: Math.PI,
+      speed: 0, turnVel: 0, gaitMode: 'idle',
+      mountBlend: 1, mountAnim: null, bob: 0, pitch: 0, roll: 0,
+      lastPoseTime: null, removed: false,
+      setWalking(on, scale = 1) {
+        if (!kMixer || !kWalk) return;
+        if (on) { if (!peer.walking) { kWalk.reset().play(); peer.walking = true; } kWalk.timeScale = scale; }
+        else if (peer.walking) { kMixer.stopAllAction(); peer.walking = false; applyKnightPose(THREE, kBones, 'relaxed'); }
+      },
+      attachToZone(z) {
+        const target = ZONE_GROUPS[z] ?? extGroup;
+        if (group.parent !== target) target.add(group);
+        if (hRig) hRig.root.visible = z === 'exterior' && activeZone === 'exterior';
+      },
+      syncPose() {
+        const inExt = peer.zone === 'exterior';
+        const showHorse = inExt && hRig;
+        if (hRig) {
+          const hy = peer.hz <= 0.6 && Math.abs(peer.hx) <= 50 ? 0.01 : groundHeight(peer.hx, peer.hz) + 0.02;
+          hRig.root.visible = inExt;
+          hRig.root.position.set(peer.hx, horseGroundY + hy + (peer.mounted ? peer.bob : 0), peer.hz);
+          hRig.root.rotation.set(peer.mounted ? peer.pitch : 0, peer.hyaw, peer.mounted ? peer.roll : 0);
+          hRig.root.updateMatrixWorld(true);
+        }
+        if (peer.mounted && showHorse) {
+          peer.setWalking(false); kMixer?.stopAllAction();
+          gear.setMountedGear(true);
+          applyKnightPose(THREE, kBones, 'mounted');
+          const seatPos = new THREE.Vector3();
+          if (hRig.saddleAnchor) hRig.saddleAnchor.getWorldPosition(seatPos); else seatPos.set(peer.hx, horseGroundY + 1.46, peer.hz);
+          kRoot.rotation.order = 'YXZ'; kRoot.rotation.set(peer.pitch * 0.5, peer.hyaw, peer.roll);
+          kRoot.position.copy(seatPos); kRoot.updateMatrixWorld(true);
+          if (kBones?.pelvis?.bone) {
+            const pw = new THREE.Vector3(); kBones.pelvis.bone.getWorldPosition(pw);
+            kRoot.position.x += seatPos.x - pw.x;
+            kRoot.position.y += (seatPos.y + 0.075) - pw.y;
+            kRoot.position.z += seatPos.z - pw.z;
+          }
+          if (peer.mountBlend < 1) {
+            const e = peer.mountBlend * peer.mountBlend * (3 - 2 * peer.mountBlend), fin = kRoot.position.clone();
+            const sx = peer.hx + Math.cos(peer.hyaw) * 1.05, sz = peer.hz - Math.sin(peer.hyaw) * 1.05;
+            const gy = kGroundY + (sz <= 0.6 && Math.abs(sx) <= 50 ? 0.02 : groundHeight(sx, sz) + 0.03);
+            kRoot.position.set(sx + (fin.x - sx) * e, gy + (fin.y - gy) * e + Math.sin(Math.PI * e) * 0.4, sz + (fin.z - sz) * e);
+            kRoot.updateMatrixWorld(true);
+          }
+          solveRiderMountedLegIK(kRoot, kBones, hRig, peer.mountBlend < 1 ? Math.max(0, Math.min(1, (peer.mountBlend * peer.mountBlend * (3 - 2 * peer.mountBlend) - 0.3) / 0.7)) : 1);
+          badge.sprite.position.set(kRoot.position.x, kRoot.position.y + 2.25, kRoot.position.z);
+        } else {
+          gear.setMountedGear(false);
+          if (!peer.walking) applyKnightPose(THREE, kBones, 'relaxed');
+          const pGround = !inExt ? 0 : (peer.z <= 0.6 && Math.abs(peer.x) <= 50 ? 0.02 : groundHeight(peer.x, peer.z) + 0.03);
+          kRoot.position.set(peer.x, kGroundY + pGround, peer.z);
+          kRoot.rotation.set(0, peer.yaw, 0);
+          badge.sprite.position.set(peer.x, kGroundY + pGround + 2.18, peer.z);
+        }
+      },
+      update(pose = {}) {
+        if (peer.removed || !pose) return;
+        const nextZone = ZONE_GROUPS[pose.zone] ? pose.zone : peer.zone;
+        const nx = Number.isFinite(pose.x) ? pose.x : peer.tx;
+        const nz = Number.isFinite(pose.z) ? pose.z : peer.tz;
+        const nyaw = Number.isFinite(pose.yaw) ? pose.yaw : peer.tyaw;
+        const nextMounted = nextZone === 'exterior' && Boolean(pose.mounted);
+        const dist = Math.hypot(nx - peer.x, nz - peer.z);
+        const snap = !peer.initialized || nextZone !== peer.zone || dist > 10;
+        const now = simT;
+        let spd = Number.isFinite(pose.speed) ? pose.speed : (Number.isFinite(pose.pace) ? pose.pace : null);
+        if (spd === null) {
+          const dtPose = peer.lastPoseTime !== null ? Math.max(0.016, now - peer.lastPoseTime) : 0.1;
+          spd = snap ? 0 : dist / dtPose;
+        }
+        peer.lastPoseTime = now;
+        peer.speed = Math.max(0, spd);
+        if (nextZone !== peer.zone) { peer.zone = nextZone; peer.attachToZone(nextZone); }
+        if (snap) {
+          peer.x = peer.tx = nx; peer.z = peer.tz = nz; peer.yaw = peer.tyaw = nyaw;
+          peer.mounted = nextMounted; peer.mountAnim = null; peer.mountBlend = 1;
+          if (Array.isArray(pose.horse) && pose.horse.length >= 3) { peer.hx = pose.horse[0]; peer.hz = pose.horse[1]; peer.hyaw = pose.horse[2]; }
+          else { peer.hx = nextMounted ? nx : nx - Math.cos(nyaw) * 2.2; peer.hz = nextMounted ? nz : nz + Math.sin(nyaw) * 2.2; peer.hyaw = nyaw; }
+          peer.initialized = true;
+        } else {
+          peer.tx = nx; peer.tz = nz; peer.tyaw = nyaw;
+          if (nextMounted !== peer.mounted) {
+            if (nextMounted) {
+              peer.mounted = true; peer.mountAnim = {dir: 1, t: 0}; peer.mountBlend = 0;
+            } else {
+              peer.mountAnim = {dir: -1, t: 0}; peer.mountBlend = 1;
+            }
+          }
+          if (Array.isArray(pose.horse) && pose.horse.length >= 3 && !nextMounted) {
+            peer.hx = pose.horse[0]; peer.hz = pose.horse[1]; peer.hyaw = pose.horse[2];
+          }
+        }
+        peer.syncPose();
+      },
+      dress(nextLook = {}) {
+        if (peer.removed) return;
+        peer.look = nextLook;
+        peer.style = heraldryToClothStyle(nextLook, peer.id, peer.name);
+        tabard?.recolor?.(peer.style);
+        gear?.tintShield?.(peer.style);
+        gear?.setGearVisibility?.(computeRemoteGearVisibility(nextLook?.worn));
+        applyHorseHeraldry(hRig, peer.style);
+      },
+      remove() {
+        if (peer.removed) return;
+        peer.removed = true;
+        remotePeers.delete(id);
+        if (kMixer) { kMixer.stopAllAction(); const ix = mixers.indexOf(kMixer); if (ix >= 0) mixers.splice(ix, 1); }
+        group.parent?.remove(group);
+        if (hRig) hRig.root.parent?.remove(hRig.root);
+        badge.tex.dispose(); badge.mat.dispose();
+        tabard?.cloth?.material?.map?.dispose?.(); tabard?.cloth?.material?.bumpMap?.dispose?.();
+      },
+    };
+    remotePeers.set(id, peer);
+    peer.syncPose();
+    return {update: p => peer.update(p), dress: l => peer.dress(l), remove: () => peer.remove()};
+  };
+
+  const stepRemotePeers = (dt, t) => {
+    for (const peer of remotePeers.values()) {
+      const k = Math.min(1, dt * 12);
+      const prevYaw = peer.yaw;
+      peer.x += (peer.tx - peer.x) * k;
+      peer.z += (peer.tz - peer.z) * k;
+      let dyaw = peer.tyaw - peer.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+      peer.yaw += dyaw * Math.min(1, dt * 12);
+      peer.turnVel = (peer.yaw - prevYaw) / Math.max(dt, 1e-3);
+      if (peer.mounted && !peer.mountAnim) { peer.hx = peer.x; peer.hz = peer.z; peer.hyaw = peer.yaw; }
+      if (peer.mountAnim) {
+        peer.mountAnim.t += dt / 1.1;
+        const u = Math.min(1, peer.mountAnim.t);
+        peer.mountBlend = peer.mountAnim.dir > 0 ? u : 1 - u;
+        if (u >= 1) {
+          if (peer.mountAnim.dir < 0) {
+            peer.mounted = false;
+            if (peer.hRig) { peer.hRig.gait.amp = 0; for (const leg of peer.hRig.legs) leg.bones.forEach((b, i) => b.quaternion.copy(leg.rest[i])); }
+            peer.bob = 0; peer.pitch = 0; peer.roll = 0;
+          }
+          peer.mountBlend = 1; peer.mountAnim = null;
+        }
+      }
+      const gInfo = classifyRemoteGait(peer.speed, peer.mounted);
+      peer.gaitMode = peer.mountAnim ? 'idle' : gInfo.mode;
+      if (peer.mounted && peer.hRig) {
+        const body = tickHorseRigGait(peer.hRig, dt, peer.gaitMode, peer.turnVel);
+        peer.bob = body.bob; peer.pitch = body.pitch;
+        peer.roll = Math.max(-0.07, Math.min(0.07, -peer.hRig.gait.turn * (peer.gaitMode === 'gallop' ? 0.045 : 0.03))) + (peer.gaitMode === 'idle' ? 0 : Math.sin(peer.hRig.gait.phase * Math.PI * 2) * 0.006);
+      } else {
+        if (peer.hRig) tickHorseRigGait(peer.hRig, dt, 'idle', 0);
+        peer.setWalking(gInfo.walkScale > 0, gInfo.walkScale);
+      }
+      peer.syncPose();
+      if (peer.tabard?.cloth) updateClothSway(peer.tabard.cloth, t, peer.speed > 0.35 ? (peer.mounted ? 0.013 : 0.010) : 0.0025);
+      // Subtle distance-fading nameplate (visible 3..26m, fades 26..44m)
+      const camDist = camera.position.distanceTo(peer.badge.sprite.position);
+      const vis = peer.zone === activeZone && camDist < 45;
+      peer.badge.sprite.visible = vis;
+      if (vis) peer.badge.mat.opacity = 0.88 * Math.max(0, Math.min(1, (44 - camDist) / 18));
+    }
+  };
+
+  globalThis.__showcaseMultiplayer = {
+    me: () => ({zone: activeZone, x: player.x, z: player.z, yaw: player.yaw, mounted, horse: [horse.x, horse.z, horse.yaw]}),
+    place: p => {
+      if (!p) return;
+      if (p.zone && ZONE_GROUPS[p.zone] && p.zone !== activeZone) showZone(p.zone);
+      if (Number.isFinite(p.x)) player.x = p.x;
+      if (Number.isFinite(p.z)) player.z = p.z;
+      if (Number.isFinite(p.yaw)) player.yaw = p.yaw;
+      if (mounted) { horse.x = player.x; horse.z = player.z; horse.yaw = player.yaw; }
+      syncMount();
+    },
+    join: (id, name, look = {}) => spawnRemotePeer(id, name, look),
+    list: () => [...remotePeers.values()].map(p => ({id: p.id, name: p.name, zone: p.zone, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(2), mounted: p.mounted, gait: p.gaitMode, speed: +p.speed.toFixed(2), house: p.style.houseKey})),
+  };
+
+  // --- ROUND 162: WORLDWIDE 6-KINGDOM DATA-DRIVEN SETTLEMENT & INTERIOR THEME ENGINE ---
+  // Reuses this exact 3D fortress/hall/smithy/stables architecture across all six kingdoms & Fernfieldton!
+  const WORLD_THEMES = {
+    westmark_delmont:     {id: 'westmark_delmont', settlement: 'Castle Delmont', kingdom: 'Westmark', stone: 0x8a9098, floor: 0x888f96, meadow: 0x5c6a4e, highway: 0xbab4aa, water: 0x0f2236, banner: ['#e6e0d2', '#1b1d21', '#82282a'], tapestry: ['#6b1f24', '#1d222b', '#caa24e'], hallLabel: 'Castle Delmont Great Hall (Seated Dais Council · Warm Flagstone · Armored Guards)'},
+    westmark_fernfieldton:{id: 'westmark_fernfieldton', settlement: 'Fernfieldton', kingdom: 'Westmark', stone: 0xa2a7a4, floor: 0x969188, meadow: 0x6c8256, highway: 0xc2bcb0, water: 0x193848, banner: ['#f2f0ea', '#2a4a6a', '#7a2a2a'], tapestry: ['#2a4a6a', '#e8e6de', '#caa24e'], hallLabel: 'Fernfieldton Guildhall & Council Chamber (Whitewashed Granite · Coastal Slate)'},
+    ashford:              {id: 'ashford', settlement: 'Ashford Royal Manor', kingdom: 'Ashford', stone: 0xa89f8f, floor: 0x9d9484, meadow: 0x768c48, highway: 0xb9aa92, water: 0x1f3d44, banner: ['#8a1f1f', '#d8b24a', '#3b2a1e'], tapestry: ['#7d2222', '#2f3f6a', '#d8b24a'], hallLabel: 'Ashford Shire Hall (Warm Limestone · Wheat & Crown Tapestries)'},
+    northreach:           {id: 'northreach', settlement: 'Northreach Pine Hold', kingdom: 'Northreach', stone: 0x787c80, floor: 0x6f7478, meadow: 0x58684c, highway: 0x8d9094, water: 0x122634, banner: ['#2a3a5a', '#d8dce2', '#7a2a1e'], tapestry: ['#24344e', '#3a3a3e', '#cfd8e0'], hallLabel: 'Northreach Stone Longhall (Tarred Timber · Frost Slate)'},
+    valewood:             {id: 'valewood', settlement: 'Valewood Oak Hall', kingdom: 'Valewood', stone: 0x8a8676, floor: 0x7e7662, meadow: 0x4e7438, highway: 0x9c8e74, water: 0x1a3832, banner: ['#2f5a3a', '#c8a04a', '#4a3826'], tapestry: ['#2c4f34', '#5a4430', '#c8a04a'], hallLabel: 'Valewood Timber Hall (Carved Oak · Marcher Green)'},
+    dunmere:              {id: 'dunmere', settlement: 'Dunmere Fen Keep', kingdom: 'Dunmere', stone: 0x868476, floor: 0x7b786c, meadow: 0x5e764a, highway: 0x9b9582, water: 0x1b3438, banner: ['#3a5a5a', '#e0d8c0', '#5e3570'], tapestry: ['#4b3152', '#3a5a5a', '#d8b468'], hallLabel: 'Dunmere Water-Gate Hall (Marsh Stone · Highland Cloth)'},
+    yamamah:              {id: 'yamamah', settlement: 'Yamamah Sandstone Court', kingdom: 'Yamamah', stone: 0xc8a978, floor: 0xc4a87a, meadow: 0xc4a874, highway: 0xd4b98a, water: 0x1f5c64, banner: ['#2f5a8a', '#e8d8a8', '#7a3e2a'], tapestry: ['#7a3e2a', '#2f6a7a', '#e8d8a8'], hallLabel: 'Yamamah Shaded Court (Carved Sandstone · Oasis Teal)'},
+  };
+  let activeTheme = WORLD_THEMES.westmark_delmont;
+  const applySettlementTheme = key => {
+    const q = String(key ?? '').toLowerCase();
+    const t = WORLD_THEMES[q] ?? (q.includes('fernfield') ? WORLD_THEMES.westmark_fernfieldton : Object.values(WORLD_THEMES).find(x => q.includes(x.kingdom.toLowerCase())) ?? WORLD_THEMES.westmark_delmont);
+    activeTheme = t;
+    weatheredStoneMat.color.setHex(t.stone);
+    hallStoneMat.color.setHex(t.stone);
+    hallFloorMat.color.setHex(t.floor);
+    meadowMat.color.setHex(t.meadow);
+    highwayMat.color.setHex(t.highway);
+    waterUniforms.uDeep.value.setHex(t.water);
+    bannerClothMat.map?.dispose?.(); bannerClothMat.map = makeBannerTex(...t.banner); bannerClothMat.needsUpdate = true;
+    oxbloodTapestryMat.map?.dispose?.(); oxbloodTapestryMat.map = makeBannerTex(...t.tapestry); oxbloodTapestryMat.needsUpdate = true;
+    if (activeZone === 'hall') $('zoneLabel').textContent = t.hallLabel;
+    toast(`Settlement theme: ${t.settlement} (${t.kingdom})`);
+    return t;
+  };
+  const urlTheme = new URLSearchParams(location.search).get('theme');
+  if (urlTheme) applySettlementTheme(urlTheme);
+
   let fpsLast = 0;
   globalThis.__showcaseDebug = {
     THREE, knightRoot, horseRoot, knightBones, camera, castleColliders, castleAnchors,
+    multiplayer: globalThis.__showcaseMultiplayer,
+    setTheme: applySettlementTheme, getTheme: () => activeTheme, pilot10MergedMeshes: () => pilot10MergedMeshes,
     forceWalk: v => { forceWalk = !!v; }, setHorseBob: (b, r) => { horseBob = b; horseRoll = r; syncMount(); },
     movePlayerTo: (x, z) => { tryMovePlayer(x, z); if (mounted) { horse.x = player.x; horse.z = player.z; } syncMount(); return {x: player.x, z: player.z, road: roadSurfaceAt(player.x, player.z)}; },
     setPreset, setMood: i => applyMood(i), setMounted: v => { mounted = !!v; mountBlend = 1; mountAnim = null; syncMount(); }, openInteraction,
@@ -1838,6 +2346,8 @@ async function boot() {
       }
     }
     for (const m of mixers) m.update(dt);
+    applySeatedRigs();
+    stepRemotePeers(dt, t);
     smithyFx?.update(dt, t, activeZone === 'armory');
     if (playerTabard?.cloth) {
       const moving = activeZone === 'exterior' && (keys.w || keys.s || keys.a || keys.d || forceWalk);
