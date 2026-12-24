@@ -1,10 +1,17 @@
 {
- "format": "iron-oath-company-1",
+ "replayVersion": 1,
+ "kind": "skirmish",
+ "fixture": "company-10v10",
  "seed": "company-fixture-1",
  "rules": {
-  "tactical/party-combat.js": "679e35edb1da642c28c00c663816357a5f8134fb327dc33e7e86841210a8870b",
-  "tactical/company-combat.js": "5273fa44bc4c05dad7f2dc173c0775f1f418dd081b776d9b9e4ab65d5e3a3cf5"
+  "source": "tactical/party-combat.js",
+  "sha256": "df5cca1024d5141cf685709660db48ad64abf0b075c51ec479da422bdd3b57af"
  },
+ "orderRules": {
+  "source": "tactical/company-combat.js",
+  "sha256": "5273fa44bc4c05dad7f2dc173c0775f1f418dd081b776d9b9e4ab65d5e3a3cf5"
+ },
+ "note": "Invented people. Plays back only: a scene never calculates damage.",
  "orders": {
   "free": "Fight as you see fit",
   "press": "Press the attack",
@@ -106,7 +113,11 @@
      "field": "argent",
      "other": "sable",
      "division": "fess",
-     "charge": "crescent"
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
     }
    }
   },
@@ -178,7 +189,11 @@
      "field": "argent",
      "other": "sable",
      "division": "fess",
-     "charge": "crescent"
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
     }
    }
   },
@@ -250,7 +265,11 @@
      "field": "argent",
      "other": "sable",
      "division": "fess",
-     "charge": "crescent"
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
     }
    }
   },
@@ -316,7 +335,11 @@
      "field": "argent",
      "other": "sable",
      "division": "fess",
-     "charge": "crescent"
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
     }
    }
   },
@@ -382,7 +405,11 @@
      "field": "argent",
      "other": "sable",
      "division": "fess",
-     "charge": "crescent"
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
     }
    }
   },
@@ -448,7 +475,11 @@
      "field": "argent",
      "other": "sable",
      "division": "fess",
-     "charge": "crescent"
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
     }
    }
   },
@@ -514,7 +545,11 @@
      "field": "argent",
      "other": "sable",
      "division": "fess",
-     "charge": "crescent"
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
     }
    }
   },
@@ -580,7 +615,11 @@
      "field": "argent",
      "other": "sable",
      "division": "fess",
-     "charge": "crescent"
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
     }
    }
   },
@@ -646,7 +685,11 @@
      "field": "argent",
      "other": "sable",
      "division": "fess",
-     "charge": "crescent"
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
     }
    }
   },
@@ -712,7 +755,11 @@
      "field": "argent",
      "other": "sable",
      "division": "fess",
-     "charge": "crescent"
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
     }
    }
   },
@@ -796,7 +843,11 @@
      "field": "azure",
      "other": "or",
      "division": "chevron",
-     "charge": "star"
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
     }
    }
   },
@@ -868,7 +919,11 @@
      "field": "azure",
      "other": "or",
      "division": "chevron",
-     "charge": "star"
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
     }
    }
   },
@@ -940,7 +995,11 @@
      "field": "azure",
      "other": "or",
      "division": "chevron",
-     "charge": "star"
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
     }
    }
   },
@@ -1006,7 +1065,11 @@
      "field": "azure",
      "other": "or",
      "division": "chevron",
-     "charge": "star"
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
     }
    }
   },
@@ -1072,7 +1135,11 @@
      "field": "azure",
      "other": "or",
      "division": "chevron",
-     "charge": "star"
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
     }
    }
   },
@@ -1138,7 +1205,11 @@
      "field": "azure",
      "other": "or",
      "division": "chevron",
-     "charge": "star"
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
     }
    }
   },
@@ -1204,7 +1275,11 @@
      "field": "azure",
      "other": "or",
      "division": "chevron",
-     "charge": "star"
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
     }
    }
   },
@@ -1270,7 +1345,11 @@
      "field": "azure",
      "other": "or",
      "division": "chevron",
-     "charge": "star"
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
     }
    }
   },
@@ -1336,7 +1415,11 @@
      "field": "azure",
      "other": "or",
      "division": "chevron",
-     "charge": "star"
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
     }
    }
   },
@@ -1402,7 +1485,11 @@
      "field": "azure",
      "other": "or",
      "division": "chevron",
-     "charge": "star"
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
     }
    }
   }
@@ -6157,8 +6244,9 @@
    ]
   }
  ],
- "result": {
-  "winnerSide": 0,
+ "outcome": {
+  "status": "resolved",
+  "winner": 0,
   "rounds": 19,
   "fighters": [
    {

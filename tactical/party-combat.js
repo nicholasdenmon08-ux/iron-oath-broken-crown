@@ -47,6 +47,7 @@ function makeFighter(w, id, side) {
 }
 
 // Consensual PvP duel & anti-grief validation (adults >= 18 only; players must mutually consent).
+const LIMITS = new Map([['duel', 1], ['party', 5], ['company', 10]]); // fighters a side; no player route starts a company
 export function createPartyEncounter(w, {
   id, mode = 'duel', // 'duel' (1v1) | 'party' (3v3 / 5v5) | 'company' (up to 10 a side, tactical/company-combat.js)
   sideA = [], sideB = [],
@@ -54,7 +55,7 @@ export function createPartyEncounter(w, {
   consent = {}, seed = 'party-combat-89',
 } = {}) {
   if (!sideA.length || !sideB.length) throw Error('Both sides require fighters');
-  const maxPerSide = {duel: 1, company: 10}[mode] ?? 5;
+  const maxPerSide = LIMITS.get(mode); if (!maxPerSide) throw Error('Unknown kind of fight');
   if (sideA.length > maxPerSide || sideB.length > maxPerSide) throw Error(`Max ${maxPerSide} fighters per side for ${mode}`);
 
   const allIds = [...sideA, ...sideB];

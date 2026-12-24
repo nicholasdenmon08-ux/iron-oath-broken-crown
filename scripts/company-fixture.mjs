@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {WARDROBE} from '../apparel.js';
-import {publicLook} from '../appearance.js';
+import {publicLook, TINCTURES} from '../appearance.js';
 import {createCompany, companyRound, COMPANY_ORDERS} from '../tactical/company-combat.js';
 
 const KIT = {
@@ -23,7 +23,7 @@ export function fixtureWorld() {
   const w = {day: 1, actors: {}, accounts: {}, regions: {field: {name: 'Test field', culture: 'plains'}}, houses: {}, journal: []};
   SIDES.forEach((side, s) => RANKS.forEach((rank, i) => {
     const id = side.key + '-' + (i + 1), items = {}, equipment = {}; for (const type of KIT[rank]) { const slot = WARDROBE[type].slot, key = id + ':' + slot; items[key] = {id: key, type, name: WARDROBE[type].name, durability: 100}; equipment[slot] = key; }
-    w.actors[id] = {id, name: (i ? '' : 'Ser ') + NAMES[s][i] + ' of ' + (s ? 'Southmere' : 'Northwatch'), kind: 'npc', alive: true, age: 30, health: 100, skill: SKILL[rank], gold: 0, food: 0, soldiers: 0, regionId: 'field', house: side.name, heraldry: {house: side.key, ...side.arms}, items, equipment, trust: {}, military: {doctrine: i % 3 === 0 ? 'assault' : i % 3 === 1 ? 'balanced' : 'defensive'}};
+    w.actors[id] = {id, name: (i ? '' : 'Ser ') + NAMES[s][i] + ' of ' + (s ? 'Southmere' : 'Northwatch'), kind: 'npc', alive: true, age: 30, health: 100, skill: SKILL[rank], gold: 0, food: 0, soldiers: 0, regionId: 'field', house: side.name, heraldry: {house: side.key, ...side.arms, colours: {field: TINCTURES[side.arms.field], other: TINCTURES[side.arms.other]}}, items, equipment, trust: {}, military: {doctrine: i % 3 === 0 ? 'assault' : i % 3 === 1 ? 'balanced' : 'defensive'}};
   }));
   return w;
 }
@@ -40,10 +40,10 @@ export function runCompany(seed, north = PLANS.holdThenPress, south = PLANS.free
   return {w, enc, start, rounds, looks};
 }
 export function fixture(seed = 'company-fixture-1') {
-  const {w, enc, start, rounds, looks} = runCompany(seed), here = p => readFileSync(new URL('../' + p, import.meta.url));
-  return {format: 'iron-oath-company-1', seed, rules: Object.fromEntries(['tactical/party-combat.js', 'tactical/company-combat.js'].map(p => [p, createHash('sha256').update(here(p)).digest('hex')])), orders: COMPANY_ORDERS,
+  const {w, enc, start, rounds, looks} = runCompany(seed), rule = p => ({source: p, sha256: createHash('sha256').update(readFileSync(new URL('../' + p, import.meta.url))).digest('hex')});
+  return {replayVersion: 1, kind: 'skirmish', fixture: 'company-10v10', seed, rules: rule('tactical/party-combat.js'), orderRules: rule('tactical/company-combat.js'), note: 'Invented people. Plays back only: a scene never calculates damage.', orders: COMPANY_ORDERS,
     sides: SIDES.map((s, i) => ({side: i, name: s.name, commander: s.key + '-1'})), fighters: start.map((f, i) => ({id: f.id, side: f.side, place: i % 10, rank: RANKS[i % 10], name: f.name, hp: f.hp, stamina: f.stamina, morale: f.morale, protection: f.protection, weapon: f.weapon, look: looks[f.id]})), rounds,
-    result: {winnerSide: enc.winnerSide, rounds: enc.round, fighters: enc.fighters.map(f => ({id: f.id, status: f.status, hp: f.hp, health: w.actors[f.id].health, alive: w.actors[f.id].alive}))}};
+    outcome: {status: enc.status, winner: enc.winnerSide, rounds: enc.round, fighters: enc.fighters.map(f => ({id: f.id, status: f.status, hp: f.hp, health: w.actors[f.id].health, alive: w.actors[f.id].alive}))}};
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; }, text = JSON.stringify(fixture(arg('seed', 'company-fixture-1')), null, 1), out = arg('out', null);

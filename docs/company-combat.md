@@ -6,18 +6,18 @@ Twenty people, each fighting as themselves, on the personal combat rules already
 A scene (Unreal or browser) **plays back** a file; it never works out damage. Sample: `tests/fixtures/company-10v10.json`.
 Another fight: `node scripts/company-fixture.mjs --seed anything --out file.json`. The people are invented; no saved world is read.
 
-## The file (`format: iron-oath-company-1`)
+## The file (`replayVersion: 1`, `kind: skirmish`)
 
-- `rules`: SHA-256 of the two rule files that made it. `orders`: the orders and their labels.
+- The header matches Merlin's battlefield replay: `replayVersion`, `kind`, `fixture`, `seed`, `rules` (`source`, `sha256`), `outcome`. `orderRules` is the file that turns orders into actions. `orders`: the orders and their labels.
 - `sides`: `side` (0 or 1), `name`, `commander`.
-- `fighters`: `id`, `side`, `place` (0–9 in the line, 0 is the commander), `rank`, `name`, starting `hp`/`stamina`/`morale`, `protection`, `weapon`, and `look` (`worn` by slot, and `heraldry`), the same shape the live castle sends.
+- `fighters`: `id`, `side`, `place` (0–9 in the line, 0 is the commander), `rank`, `name`, starting `hp`/`stamina`/`morale`, `protection`, `weapon`, and `look` (`worn` by slot, and `heraldry` with its `colours`): `publicLook`, which is `appearanceOf` without private details, the same shape the live castle sends.
 - `rounds[]`: `orders` (one for each side), `acts` in the order they happen, `after` (everyone's condition).
 - `acts[]`: `by`, `action`, `target`, `result`, `damage`; when someone was struck at, `struck` with their `hp` and `status` after it.
   - `ready`: took a guard or got their breath. `hit`, `blocked`, `dodged`: against the target.
   - `parried`: the **attacker** is the one in `struck`, and `damage` is the counter-blow.
   - `yielded`, `withdrew`: out of the fight.
 - `status`: `fighting`, `down`, `surrendered`, `retreated`. A person who is down is wounded, not dead.
-- `result`: `winnerSide` (null for a draw), `rounds`, each person's end.
+- `outcome`: `status`, `winner` (0, 1, or null for a draw), `rounds`, each person's end.
 
 There are **no positions**: these rules have no map. The scene places people, using `place` for the line and `target` for who closes with whom.
 

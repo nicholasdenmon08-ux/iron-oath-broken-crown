@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createCompany, companyOrders, companyRound, COMPANY_ORDERS} from '../tactical/company-combat.js';
 import {createPartyEncounter, resolveCombatRound} from '../tactical/party-combat.js';
+import {appearanceOf} from '../appearance.js';
 import {fixture, fixtureWorld, runCompany, PLANS} from '../scripts/company-fixture.mjs';
 
 const ids = k => Array.from({length: 10}, (_, i) => k + '-' + (i + 1)), company = (w, seed = 's') => createCompany(w, {id: 'c', sideA: ids('north'), sideB: ids('south'), seed});
@@ -38,4 +39,13 @@ test('the smaller fights are written down as before, without the extra record', 
 });
 test('the sample file is what the rules give today', () => {
   assert.deepEqual(JSON.parse(readFileSync(new URL('./fixtures/company-10v10.json', import.meta.url))), JSON.parse(JSON.stringify(fixture())), 'run: node scripts/company-fixture.mjs --out tests/fixtures/company-10v10.json');
+});
+test('an unknown kind of fight is refused, and nothing a player can reach starts a company', () => {
+  const w = fixtureWorld(); for (const mode of ['skirmish', 'constructor', '', null]) assert.throws(() => createPartyEncounter(w, {mode, sideA: ['north-1'], sideB: ['south-1']}), /Unknown kind/);
+  for (const f of ['server.js', 'personal-combat.js', 'player-bout.js', 'player-party.js', 'world.js']) assert.doesNotMatch(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), /company-combat|createCompany|mode: *'company'/, f);
+});
+test('the file is the same every time, and each look is the one the game shows', () => {
+  assert.equal(JSON.stringify(fixture('z')), JSON.stringify(fixture('z'))); const w = fixtureWorld(), d = fixture(); assert.equal(d.replayVersion, 1); assert.equal(d.kind, 'skirmish');
+  for (const f of d.fighters) { const a = appearanceOf(w, f.id); assert.deepEqual(Object.keys(f.look.worn), Object.keys(a.worn)); for (const [slot, x] of Object.entries(f.look.worn)) for (const k of ['type', 'part', 'mat', 'heraldic']) assert.equal(x[k], a.worn[slot][k]); assert.deepEqual(f.look.heraldry, a.heraldry); assert.match(f.look.heraldry.colours.field, /^#/); }
+  assert.notEqual(d.fighters[0].look.heraldry.colours.field, d.fighters[10].look.heraldry.colours.field);
 });
