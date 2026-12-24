@@ -283,6 +283,19 @@ const ROOMS = {
     candle(f, floorAt(.345, .48)[0], t.top - 42, L, .5); candle(f, floorAt(.655, .48)[0], t.top - 42, L, .5);
     return {exit: door(x, L, 'Out into the town'), spots: {scribe: [[.84, .24], [.4, .36], [.6, .36]], council: [[.5, .36], [.3, .5]], servant: [[.72, .14], [.16, .16]], visitor: [[.7, .62], [.4, .7], [.56, .76]], guard: [[.1, .34]], lord: [[.5, .14]]}};
   },
+  tavern(x, f, r, st, L) {
+    windows(x, r, 'tavern', L, [430]); const hearth = hearthOn(x, r, 0, L, st);
+    x.fillStyle = shade('#3a281a', .85 * L.ambient); for (const y of [196, 250]) x.fillRect(610, y, 300, 9); // jugs, cups and a row of pewter behind the bar
+    for (let i = 0; i < 11; i++) { const px = 624 + i * 26, tall = 16 + r() * 16; x.fillStyle = shade(pickc(r, ['#7a5436', '#8a8f92', '#5c6a5a', '#94703f']), .9 * L.ambient); x.beginPath(); x.ellipse(px, 196 - tall / 2, 8, tall / 2, 0, 0, 7); x.fill(); x.fillRect(px - 4, 196 - tall - 5, 8, 7); x.fillStyle = shade('#8a8f92', .85 * L.ambient); x.fillRect(px - 6, 236, 12, 14); }
+    for (let i = 0; i < 3; i++) { const cx = 660 + i * 96, cy = 338; x.fillStyle = shade('#5e4028', .9 * L.ambient); x.beginPath(); x.ellipse(cx, cy, 40, 36, 0, 0, 7); x.fill(); x.strokeStyle = shade(IRON, L.ambient); x.lineWidth = 5; x.stroke(); x.fillStyle = 'rgba(16,10,6,.4)'; for (let k = -3; k < 4; k++) x.fillRect(cx + k * 11, cy - 30, 1.5, 60); x.fillStyle = shade(GOLD, .8 * L.ambient); x.fillRect(cx - 4, cy + 14, 8, 12); } // barrels
+    const bar = block(x, .5, .96, .2, .28, 58, '#5a3c24', L); for (const u of [.56, .7, .74, .88]) { const [px] = floorAt(u, .24); x.fillStyle = shade('#a8a49a', .85 * L.ambient); x.fillRect(px - 6, bar.top - 16, 12, 15); x.fillStyle = shade('#e8dcc0', L.ambient); x.fillRect(px - 6, bar.top - 19, 12, 4); } candle(x, floorAt(.64, .24)[0], bar.top - 36, L, .5);
+    x.strokeStyle = shade(IRON, .9 * L.ambient); x.lineWidth = 4; x.beginPath(); x.moveTo(600, -10); x.lineTo(600, 118); x.stroke(); x.beginPath(); x.ellipse(600, 126, 58, 12, 0, 0, 7); x.stroke(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; candle(x, 600 + Math.cos(a) * 58, 124 + Math.sin(a) * 12, L, .35); }
+    for (const [u0, u1, t0, t1] of [[.14, .38, .42, .5], [.56, .82, .5, .58]]) { // two long tables with benches, bread and ale
+      block(x, u0, u1, t0 - .1, t0 - .07, 24, '#4a3220', L); const t = block(f, u0, u1, t0, t1, 46, '#5e4028', L), at = k => floorAt(u0 + (u1 - u0) * k, (t0 + t1) / 2)[0]; candle(f, at(.5), t.top - 40, L, .5);
+      for (const k of [.2, .8]) { f.fillStyle = shade('#a8a49a', .85 * L.ambient); f.fillRect(at(k) - 7, t.top - 20, 14, 17); f.fillStyle = shade('#e8dcc0', L.ambient); f.fillRect(at(k) - 7, t.top - 23, 14, 5); } f.fillStyle = shade('#a8763e', L.ambient); f.beginPath(); f.ellipse(at(.33), t.top - 8, 20, 9, 0, 0, 7); f.fill();
+    }
+    return {exit: door(x, L, 'Out into the town'), hearth, smoky: true, spots: {servant: [[.76, .13], [.47, .24]], council: [[.2, .37], [.36, .37], [.6, .45], [.8, .45]], guard: [[.46, .3], [.1, .3]], visitor: [[.48, .66], [.66, .74], [.36, .76]], lord: [[.7, .45]], scribe: [[.88, .66]]}};
+  },
   chapel(x, f, r, st, L) {
     windows(x, r, 'chapel', L, [470, 730]);
     block(x, .4, .6, 0, .08, 40, '#b8b0a0', L); x.fillStyle = shade(GOLD, L.ambient); x.fillRect(592, 210, 16, 80); x.fillRect(572, 230, 56, 12);
@@ -331,7 +344,7 @@ export function spotRole(o) {
   if (/Man-at-arms|soldier|swordsman|Commander|Soldier|Swordsman/.test(all) && !/Protector|Courtier|Steward/.test(head)) return 'guard';
   if (/Steward|Courtier|Councillor|Chancellor|Protector|Marshal|Castellan|Regent|diplomat|Envoy/.test(all)) return 'council';
   if (/scholar|Scholar|Scribe/.test(all)) return 'scribe';
-  if (/In service|household|servant|Groom|explorer|artisan|Smith|clergy|Priest/.test(all)) return 'servant';
+  if (/In service|household|servant|[Ii]nnkeeper|Groom|explorer|artisan|Smith|clergy|Priest/.test(all)) return 'servant';
   return 'visitor';
 }
 export function assignSpots(room, occupants) {

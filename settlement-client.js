@@ -14,9 +14,9 @@ import {buildIsoTown, prepaintTown} from './iso-town.js?v=26';
 import {entryFor, roleOf, bearsArms, shieldSvg} from './town-selection.js?v=2';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
 import {styleFor} from './regional-styles.js?v=2';
-import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=5';
+import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=6';
 import {paintFigure, ROLE} from './iso-painter.js?v=8';
-import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, roleLabel, markerHTML, markerDataURL, professionIds} from './figure-art.js?v=3'; // lane #54: no stick figures (flag-gated)
+import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, figureKind, roleLabel, markerHTML, markerDataURL, professionIds} from './figure-art.js?v=3'; // lane #54: no stick figures (flag-gated)
 
 let instance = null, PH = null, refreshing = null;
 // Painted art outlives a settlement's scene: revisiting (or returning to the previous place) only re-uploads it.
@@ -104,8 +104,8 @@ const VENUES = ['tavern', 'library'];
 // The town's own buildings a visitor can step into (settlement-interiors.js). Walking in and out is local
 // movement: a read of who is inside, never an action, so no time passes.
 const INSIDE = ['smithy', 'chapel', 'barracks', 'keep', 'hall', 'house', 'stable'];
-// Buildings drawn as painted rooms (interior-art.js) instead of the tile room; the tavern keeps its own,
-// and so does the Grand Library, whose three rooms are its map.
+// Buildings drawn as painted rooms (interior-art.js) instead of the tile room; the tavern and a town
+// library are painted too; the Grand Library keeps its tile map, whose three rooms are its controls.
 const PAINTED = new Set(INSIDE);
 const WHO = {smithy: /artisan|miner/, chapel: /clergy|seer|physician/, barracks: /soldier|swordsman/, keep: /soldier|swordsman|household|diplomat/, hall: /household|diplomat|scholar/, house: /./, stable: /explorer|soldier/, tavern: /innkeeper/};
 // Cinematic artwork (approved by Rowan or Merlin only; the public catalogue holds nothing else): the settlement's
@@ -192,7 +192,7 @@ async function createInstance(host, ctx) {
     if (insideView && PAINTED.has(insideView.building.kind)) { await lookUp(insideView.occupants.slice(0, 12).map(o => o.id)); if (!myLook?.pd && ![...looks.values()].some(x => x?.pd)) try { const pd = await import('/paperdoll.js?v=4'); looks.set('__pd', {pd, ap: null}); } catch {} } // figures through the appearance contract (paperdoll.js)
     if (FIG.on) await prefetchPortraits([...(insideView?.occupants ?? []).map(o => o.id), ...view.people.filter(p => p.present).slice(0, 40).map(p => p.id)]); // lane #54: approved portraits only
     libView = venue?.type === 'library' ? await api('/library?place=' + encodeURIComponent(venue.id)).catch(() => null) : null; // the Grand Library's seat has three rooms
-    if (venue?.type === 'library' && !libView?.grand) await lookUp(patronsHere().slice(0, 12).map(o => o.id));
+    if (paintedVenue()) await lookUp(patronsHere().slice(0, 12).map(o => o.id));
     room = venue ? interiorMap(venue.type, venue.id, {grand: !!libView?.grand}) : inside ? interiorMap(inside.kind, view.place.id + ':' + inside.id) : null;
     renderReturn(); // P0 (lane 57): the way out never depends on the canvas
     const sig = JSON.stringify([mode(), inside?.id, view.life?.phase, (insideView?.occupants ?? []).map(o => o.id), view.people.map(p => p.schedule?.building), view.day, view.viewer, view.people.map(p => p.id + p.present), ex.encounter?.contact, ex.bout?.status, ex.bout?.round, ex.journey?.due, (ex.contacts ?? []).map(c => c.id), view.region.weather, view.region.season]);
@@ -995,6 +995,7 @@ async function createInstance(host, ctx) {
   const clearLoading = () => stage.querySelector('.ioTownLoading')?.remove();
   function townEnvBase() { const coarse = isCoarse(); return {L: isoLayout(view, map), view, res: coarse ? 1 : 1.5, cache: isoCache, baked, abort: () => destroyed || (ctx.isCurrent && !ctx.isCurrent()), condition: view.access === 'remote' ? 'clear' : String(view.region.weather ?? 'clear')}; }
   function buildTown(s) {
+    stageShape();
     const me = asFigure(ctx.state?.actor), v = view.viewer, coarse = isCoarse();
     const gl = game?.renderer?.gl, maxTex = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 4096;
     const L = isoLayout(view, map), groundScale = Math.min(coarse ? .42 : .6, (maxTex - 8) / L.width, (maxTex - 8) / L.height);
@@ -1085,7 +1086,7 @@ async function createInstance(host, ctx) {
   }
   function buildPaintedInterior(s) {
     s.__objects = new Map(); s.__follow = null; s.cameras.main.setBackgroundColor('#0c0a08');
-    const lib = venue?.type === 'library', iv = lib ? {building: {id: venue.id, kind: 'library', name: venue.name}, occupants: patronsHere().map(c => ({...c, role: c.schedule?.activity ?? c.occupation}))} : insideView, goOut = lib ? () => select('exit', {id: 'exit'}) : leaveBuilding, phase = view.life?.phase ?? 'morning', weather = String(view.region.weather ?? 'clear'), res = isCoarse() ? 1 : 1.5;
+    const lib = paintedVenue(), iv = lib ? {building: {id: venue.id, kind: venue.type, name: venue.name}, occupants: patronsHere().map(c => ({...c, role: c.id === view.tavern?.keeper?.id || c.schedule?.calling === 'innkeeper' ? view.tavern?.keeper?.role ?? 'Innkeeper' : c.occupation ?? c.role}))} : insideView, goOut = lib ? () => select('exit', {id: 'exit'}) : leaveBuilding, phase = view.life?.phase ?? 'morning', weather = String(view.region.weather ?? 'clear'), res = isCoarse() ? 1 : 1.5;
     const pd = myLook?.pd ?? [...looks.values()].find(x => x?.pd)?.pd, room = paintRoom(iv.building.kind, {style: styleFor(view.region), phase, weather, seed: view.place.id + ':' + iv.building.id, res, arms: iv.arms, drawArms: pd?.drawArms});
     const W = room.width, H = room.height, key = 'room:' + view.place.id + ':' + iv.building.id + ':' + room.light;
     for (const [k, c] of [[key + ':bg', room.background], [key + ':fg', room.foreground]]) { if (s.textures.exists(k)) s.textures.remove(k); s.textures.addCanvas(k, c); }
@@ -1110,7 +1111,7 @@ async function createInstance(host, ctx) {
     const figure = (p, h, self = false) => { // one standing frame, drawn at the size its depth needs
       const look = self ? myLook : looks.get(p.id), c = document.createElement('canvas'), k = 'room-fig:' + p.id + ':' + Math.round(h);
       if (FIG.on) { // lane #54: knight art / approved portrait / role marker: never drawFigure, never the pixel walker
-        c.width = Math.ceil(h * .8 * res); c.height = Math.ceil(h * res); drawFigureArt(c.getContext('2d'), p, {x: 0, y: 0, w: c.width, h: c.height, shownH: h, look: look?.ap ?? null, portrait: portraitOf.get(p.id) ?? null, label: roleLabel54(p, look?.ap)});
+        c.width = Math.ceil(h * .8 * res); c.height = Math.ceil(h * res); drawFigureArt(c.getContext('2d'), p, {x: 0, y: 0, w: c.width, h: c.height, shownH: h, look: look?.ap ?? null, portrait: portraitOf.get(p.id) ?? null, label: self ? p.name : roleLabel54(p, look?.ap)});
         if (s.textures.exists(k)) s.textures.remove(k); s.textures.addCanvas(k, c); return k; }
       if (look?.pd?.drawFigure && look.ap) { const sc = h / 112 * res; c.width = Math.ceil(110 * sc); c.height = Math.ceil(132 * sc); look.pd.drawFigure(c.getContext('2d'), look.ap, {anim: 'idle', t: 0, x: c.width / 2, y: c.height - 6 * sc, scale: sc, facing: self ? 1 : -1}); }
       else { const f = paintFigure({...p, professions: p.professions ?? []}, L0, {res: h / 40 * res, self}); c.width = f.frameWidth; c.height = f.frameHeight; c.getContext('2d').drawImage(f.canvas, 0, 0, f.frameWidth, f.frameHeight, 0, 0, f.frameWidth, f.frameHeight); }
@@ -1123,29 +1124,34 @@ async function createInstance(host, ctx) {
       const spr = s.add.image(at[0], at[1], figure(o, h)).setOrigin(.5, 1).setScale(1 / res).setDepth(at[1]);
       spr.setInteractive({useHandCursor: true}); spr.on('pointerup', () => select('patron', o)); s.__objects.set(o.id, spr);
       s.tweens.add({targets: spr, scaleY: spr.scaleY * 1.008, duration: 1600 + (i % 4) * 230, yoyo: true, repeat: -1, delay: i * 150}); // breathing
-      const tag = s.add.text(at[0], at[1] + 6, o.name + '\n' + (o.role ?? o.occupation ?? ''), {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#f6ead0', align: 'center', backgroundColor: 'rgba(14,12,10,.72)', padding: {x: 10, y: 4}}).setOrigin(.5, 0).setScale(.5).setDepth(9e5).setResolution(2);
+      const crest = FIG.on && figureKind(o, {look: looks.get(o.id)?.ap ?? null, portrait: portraitOf.get(o.id) ?? null}) === 'marker'; // a crest already says the role
+      const tag = s.add.text(at[0], at[1] + 6, crest ? o.name : o.name + '\n' + (o.role ?? o.occupation ?? ''), {fontFamily: 'Georgia, serif', fontSize: crest ? isCoarse() || innerWidth < 700 ? '46px' : '36px' : '30px', color: '#f6ead0', align: 'center', backgroundColor: 'rgba(14,12,10,.72)', padding: {x: 10, y: 4}}).setOrigin(.5, 0).setScale(.5).setDepth(9e5).setResolution(2);
       tag.setInteractive({useHandCursor: true}); tag.on('pointerup', () => select('patron', o)); drawn.push(spr, tag);
     });
     fgImage = s.add.image(0, 0, key + ':fg').setOrigin(0).setScale(1 / res).setDepth(H - 120); // the table's near edge, stall partitions, pews
-    if (me) { const at = [210, H - 40], h = figureHeightAt(at[1]); drawn.push(s.add.ellipse(at[0] + 6, at[1], h * .42, h * .1, 0x06080c, .5).setDepth(at[1] - 1), s.add.image(at[0], at[1], figure(me, h, true)).setOrigin(.5, 1).setScale(1 / res).setDepth(at[1])); }
+    if (me) { const at = [isCoarse() ? 345 : 210, H - 40] /* a phone shows the middle of the room only */, h = figureHeightAt(at[1]); drawn.push(s.add.ellipse(at[0] + 6, at[1], h * .42, h * .1, 0x06080c, .5).setDepth(at[1] - 1), s.add.image(at[0], at[1], figure(me, h, true)).setOrigin(.5, 1).setScale(1 / res).setDepth(at[1])); }
     const ex = room.exit, exit = s.add.zone(ex.x, ex.y, ex.w, ex.h).setOrigin(0).setInteractive({useHandCursor: true}); 
     s.__objects.set('exit', exit); exit.on('pointerup', () => goOut());
     drawn[drawn.length] = s.add.text(ex.x + ex.w / 2 + 30, ex.y - 8, '\u2190 ' + ex.label, {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#fff3d6', backgroundColor: 'rgba(24,16,8,.78)', padding: {x: 12, y: 6}}).setOrigin(.3, 1).setScale(.55).setDepth(9e5).setResolution(2).setInteractive({useHandCursor: true}).on('pointerup', () => goOut());
-    if (!occupants.length) { const next = iv.expected?.[0]; s.add.text(W / 2, H - 70, lib ? 'No one else is reading at this hour. The shelves are open to you.' : next ? 'Nobody is here at this hour. ' + next.name + ' is usually here in the ' + next.phase.toLowerCase() + '.' : 'Nobody is here at this hour.', {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#f6ead0', backgroundColor: 'rgba(14,12,10,.7)', padding: {x: 14, y: 6}}).setOrigin(.5).setScale(.6).setDepth(9e5).setResolution(2); }
+    if (!occupants.length) { const next = iv.expected?.[0]; s.add.text(W / 2 - (isCoarse() ? 40 : 0), H * .56, lib ? (venue.type === 'library' ? 'No one else is reading at this hour. The shelves are open to you.' : view.tavern && !view.tavern.open ? view.tavern.closedReason ?? 'The tavern is closed at this hour.' : 'The benches are empty at this hour.') : next ? 'Nobody is here at this hour. ' + next.name + ' is usually here in the ' + next.phase.toLowerCase() + '.' : 'Nobody is here at this hour.', {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#f6ead0', backgroundColor: 'rgba(14,12,10,.7)', padding: {x: 14, y: 6}, align: 'center', wordWrap: {width: (isCoarse() ? 560 : 900) / (isCoarse() ? .85 : .6)}}).setOrigin(.5).setScale(isCoarse() ? .85 : .6).setDepth(9e5).setResolution(2); }
     const fitZoom = () => Math.min(s.scale.width / W, s.scale.height / H), fill = () => Math.max(s.scale.width / W, s.scale.height / H);
     const rig = cameraRig(s, stage, {width: W, height: H, minZoom: fitZoom});
-    const frame = () => { rig.cam.setZoom(isCoarse() ? Math.min(fill(), fitZoom() * 1.7) : fitZoom()); rig.cam.centerOn(W / 2 - (isCoarse() ? 40 : 0), H / 2 + (isCoarse() ? 40 : 0)); };
-    frame(); refitOnResize(s, frame);
+    const frame = () => { rig.cam.setZoom(isCoarse() ? Math.min(fill(), fitZoom() * 1.7) : fitZoom()); rig.cam.centerOn(W / 2 - (isCoarse() ? 40 : 0), H / 2); };
+    stageShape(W + ' / ' + H * (isCoarse() ? 1.7 : 1)); frame(); refitOnResize(s, frame);
     selectionMarker(s);
     s.cameras.main.fadeIn(420, 0, 0, 0);
     renderInteriorPanel();
   }
   // Lane 57: an interior is framed to the game's size; when the stage grows or shrinks afterwards the room is framed again
   // (the zoom stayed at the small stage's fit and the room sat in the top-left corner).
+  // A painted room gives the picture its own shape, so no empty band is left above or below it; every other view keeps the usual height.
+  function stageShape(ratio = '') { stage.style.aspectRatio = ratio; stage.style.height = ratio ? 'auto' : ''; stage.style.maxHeight = ratio ? '76vh' : ''; }
   function refitOnResize(s, frame) { const on = () => { if (s.sys?.isActive()) frame(); }; s.scale.on('resize', on); s.events.once('shutdown', () => s.scale.off('resize', on)); s.events.once('wake', on); s.__frame = frame; }
+  function paintedVenue() { return venue?.type === 'tavern' || venue?.type === 'library' && !libView?.grand; }
   function buildInterior(s) {
-    if (venue?.type === 'library' && !libView?.grand) return buildPaintedInterior(s);
+    if (paintedVenue()) return buildPaintedInterior(s);
     if (!venue && insideView && PAINTED.has(insideView.building.kind) && ROOM_KINDS.includes(insideView.building.kind)) return buildPaintedInterior(s);
+    stageShape();
     s.__objects = new Map(); s.__follow = null; s.cameras.main.setBackgroundColor('#1b130d');
     const W = room.cols * TILE, H = room.rows * TILE;
     const layer = data => { const m = s.make.tilemap({data, tileWidth: TILE, tileHeight: TILE}); return m.createLayer(0, m.addTilesetImage('dungeon', 'dungeon', TILE, TILE), 0, 0); };
