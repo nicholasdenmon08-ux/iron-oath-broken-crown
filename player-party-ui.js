@@ -17,8 +17,9 @@ export function askButtons(people, {destination, name, api, box}) {
 }
 
 // Called when the server says something changed, and after each page refresh.
+let asked = 0, heardLast = 0; // replies can arrive out of order: one older than what is on screen is dropped
 export async function checkParty({api, refresh, view = null}) {
-  const v = view ?? await api('/player-party'), i = v.invite;
+  const n = ++asked, v = view ?? await api('/player-party'), i = v.invite; if (n < heardLast) return v; heardLast = n;
   if (asking && !v.asked) { // answered: close it if you are on your way, or say that they are not coming
     const {box, name} = asking; asking = null;
     if (v.with) box.close(); else if (box.root.isConnected) { box.setBody(consequence({notes: [name + ' is not coming this time. You have not set out.']})); box.setActions([{label: 'Close', close: true}]); }

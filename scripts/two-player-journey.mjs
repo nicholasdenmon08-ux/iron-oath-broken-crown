@@ -40,8 +40,8 @@ try {
   await step('a gift of food leaves one store and reaches the other', async () => { const was = await stores(); await h.run(click('Give food') + 'await sleep(1500);return 1;'); const now = await stores(); return [was[0][1] - now[0][1], now[1][1] - was[1][1]]; }, ([out, into]) => out === 10 && into === 10);
   await step('a challenge waits for the other to agree, then both fight round by round to an end', async () => {
     await h.run(click('Challenge Bertram') + 'return 1;'); await b.run(waitFor(`[...$a('.ioSheetFoot button')].some(x=>x.textContent==='Accept')`)); await shot('2c-challenged'); await b.run(press('Accept') + 'return 1;');
-    const ready = waitFor(`[...$a('.ioSheetFoot button')].some(x=>x.textContent==='Attack'||x.textContent==='Close')`); let r = 0;
-    for (; r < 20; r++) { await both(ready + 'return 1;'); if (r === 1) await shot('2d-bout'); if (await h.run(`return (await state()).party.bout.status;`) === 'over') break; await h.run(press('Attack') + 'return 1;'); await b.run(press('Attack') + 'return 1;'); await sleep(500); }
+    const ready = n => waitFor(`[...$a('.ioSheetFoot button')].some(x=>x.textContent==='Close')||[...$a('.ioSheetBody p')].some(x=>x.textContent.startsWith('Round ${n}.'))`); let r = 0;
+    for (; r < 20; r++) { await both(ready(r + 1) + 'return 1;'); if (r === 1) await shot('2d-bout'); if (await h.run(`return (await state()).party.bout.status;`) === 'over') break; await h.run(press('Attack') + 'return 1;'); await b.run(press('Attack') + 'return 1;'); await sleep(500); }
     return both(`const s=await state();return {r:s.party.bout.result,alive:s.actor.health>0};`); }, ([x, y]) => x.alive && y.alive && [x.r, y.r].sort().join() === 'lost,won');
   await step('after both reload the page, the gift and the bout are still as they were', async () => { const was = await stores(); await Promise.all([h, b].map(w => w.send('Page.reload', {}))); await sleep(4000); return [was, await stores()]; }, ([x, y]) => JSON.stringify(x) === JSON.stringify(y));
   const purse = await both(`const s=await state();return [s.actor.gold,s.actor.food,s.actor.soldiers,s.day];`);

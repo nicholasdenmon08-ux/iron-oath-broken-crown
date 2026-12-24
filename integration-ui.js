@@ -1346,7 +1346,7 @@ export function enhance(ctx) {
     p.className = 'ioEmpty';
   }
   whereAmI(ctx, s);
-  if (s.party?.invite || ['invited', 'active'].includes(s.party?.bout?.status)) import('./player-party-ui.js?v=2').then(m => m.checkParty({api: ctx.rawApi, refresh: ctx.refresh, view: s.party})).catch(() => {});
+  if (s.party?.invite || ['invited', 'active'].includes(s.party?.bout?.status)) import('./player-party-ui.js?v=2').then(m => m.checkParty({api: ctx.rawApi, refresh: ctx.refresh, view: s.party.invite ? s.party : null})).catch(() => {});
   mountDefaultAtlas(wrapped, sectionOf(main, 'Map'));
   atlasRerouteNotice(wrapped, sectionOf(main, 'Map'));
   mountWardrobePage(wrapped, sectionOf(main, 'Health & gear'));

@@ -38,3 +38,11 @@ test('no, yielding, and calling it off all end it; a new day clears it; a child 
   act(w, 'mccray', {action: 'bout-ask', other: 'delmont'}); act(w, 'delmont', {action: 'bout-end'}); w.day++; assert.equal(view(w, 'delmont').bout, null);
   w.actors.mccray.health = 5; assert.throws(() => act(w, 'delmont', {action: 'bout-ask', other: 'mccray'}), /too badly hurt/); w.actors.mccray.health = 100; w.actors.mccray.age = 15; assert.throws(() => act(w, 'delmont', {action: 'bout-ask', other: 'mccray'}), /adult/);
 });
+test('a late reply never replaces a newer one on screen', async () => {
+  const said = [], el = () => ({style: {}, dataset: {}, classList: {add() {}}, children: [], isConnected: true, append(...k) { this.children.push(...k); }, replaceChildren(...k) { this.children = k; }, setAttribute() {}, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], focus() {}, remove() { this.isConnected = false; }, set textContent(v) { if (/^Round/.test(v)) said.push(v); }});
+  const page = {body: el(), head: el(), createElement: el, createElementNS: el, createTextNode: t => ({t, nodeType: 3}), addEventListener() {}, removeEventListener() {}, getElementById: () => null, querySelector: () => null, dispatchEvent() {}}, had = globalThis.document; globalThis.document = page;
+  try {
+    const {checkParty} = await import('../player-party-ui.js'), bout = round => ({invite: null, bout: {status: 'active', other: 'm', name: 'Lord McCray', round, actions: ['attack'], chosen: null, theyChose: false, result: null, fighters: [], events: []}});
+    await checkParty({api: async () => bout(0)}); let late; const slow = checkParty({api: () => new Promise(r => { late = r; })}); await checkParty({api: async () => bout(2)}); late(bout(1)); await slow; assert.deepEqual(said.map(t => t.slice(0, 8)), ['Round 1.', 'Round 3.']);
+  } finally { globalThis.document = had; }
+});
