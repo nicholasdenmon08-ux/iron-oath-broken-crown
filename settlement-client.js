@@ -1127,7 +1127,7 @@ async function createInstance(host, ctx) {
       tag.setInteractive({useHandCursor: true}); tag.on('pointerup', () => select('patron', o)); drawn.push(spr, tag);
     });
     fgImage = s.add.image(0, 0, key + ':fg').setOrigin(0).setScale(1 / res).setDepth(H - 120); // the table's near edge, stall partitions, pews
-    if (me) { const at = [210, H - 40], h = figureHeightAt(at[1]); drawn.push(s.add.ellipse(at[0] + 6, at[1], h * .42, h * .1, 0x06080c, .5).setDepth(at[1] - 1), s.add.image(at[0], at[1], figure(me, h, true)).setOrigin(.5, 1).setScale(1 / res).setDepth(at[1])); }
+    if (me) { const at = [isCoarse() ? 345 : 210, H - 40] /* a phone shows the middle of the room only */, h = figureHeightAt(at[1]); drawn.push(s.add.ellipse(at[0] + 6, at[1], h * .42, h * .1, 0x06080c, .5).setDepth(at[1] - 1), s.add.image(at[0], at[1], figure(me, h, true)).setOrigin(.5, 1).setScale(1 / res).setDepth(at[1])); }
     const ex = room.exit, exit = s.add.zone(ex.x, ex.y, ex.w, ex.h).setOrigin(0).setInteractive({useHandCursor: true}); 
     s.__objects.set('exit', exit); exit.on('pointerup', () => goOut());
     drawn[drawn.length] = s.add.text(ex.x + ex.w / 2 + 30, ex.y - 8, '\u2190 ' + ex.label, {fontFamily: 'Georgia, serif', fontSize: '30px', color: '#fff3d6', backgroundColor: 'rgba(24,16,8,.78)', padding: {x: 12, y: 6}}).setOrigin(.3, 1).setScale(.55).setDepth(9e5).setResolution(2).setInteractive({useHandCursor: true}).on('pointerup', () => goOut());

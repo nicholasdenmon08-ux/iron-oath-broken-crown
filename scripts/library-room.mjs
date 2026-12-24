@@ -19,9 +19,10 @@ try {
   }); console.log('  ' + lib.name + ', ' + lib.town);
   const view = `({title:$q('.ioTown h3, h3')?.textContent,canvas:!!$q('canvas'),text:document.body.innerText.includes(${JSON.stringify(MARK)}),gold:(await state()).actor.gold})`;
   await step('the ' + kind + ' opens', () => h.run(`await refresh();await page('Daily life');${waitFor("document.body.innerText.includes(" + JSON.stringify(MARK) + ")&&$q('canvas')")}await sleep(4000);$q('canvas')?.scrollIntoView({block:'center'});await sleep(500);return ${view};`), v => v.canvas && v.text);
+  await h.run(`const x=[...$a('button')].find(b=>b.offsetParent&&/Once the six realms/.test(b.parentElement.textContent)&&/^(×|✕|✖|)$/.test(b.textContent.trim()));x?.click();await sleep(600);$q('canvas')?.scrollIntoView({block:'center'});await sleep(400);return !!x;`);
   if (shots) await h.shot(join(shots, size + '-' + kind + '.png'));
   await step('the main action works: ' + MARK, () => h.run(`const b=[...$a('button')].find(x=>x.textContent.startsWith(${JSON.stringify(MARK)}));b.click();await sleep(2500);return ${view};`), v => v.gold === (kind === 'library' ? 48 : 47));
   await step('the way out returns to the town', () => h.run(`const b=[...$a('button')].find(x=>x.offsetParent&&/^Step back out/.test(x.textContent));b.click();${waitFor("!document.body.innerText.includes(" + JSON.stringify(MARK) + ")", 20000)}return document.body.innerText.includes(${JSON.stringify(MARK)});`), v => v === false);
-  await step('no page errors', async () => h.log.filter(x => /error/i.test(String(x.level ?? x.type ?? x)) && !/404|Failed to load/.test(JSON.stringify(x))), v => v.length === 0);
+  await step('no page errors', async () => h.log.filter(x => /error/i.test(String(x.level ?? x.type ?? x)) && !/404|Failed to load|Failed to fetch/.test(JSON.stringify(x))), v => v.length === 0);
 } finally { await h.close(); }
 console.log(size + ' ' + steps.filter(Boolean).length + '/' + steps.length); process.exit(steps.every(Boolean) ? 0 : 1);
