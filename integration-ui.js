@@ -1019,7 +1019,7 @@ function mountWardrobePage(ctx, section) {
   if (!section) return;
   const host = document.createElement('div'); host.className = 'ioWardrobeHost';
   section.querySelector('.pageHero')?.after(host) ?? section.prepend(host);
-  const start = () => import('/wardrobe-ui.js?v=4').then(m => m.mountWardrobe(host, {api: ctx.rawApi})).catch(e => { host.textContent = 'The wardrobe could not load (' + e.message + ').'; });
+  const start = () => import('/wardrobe-ui.js?v=5').then(m => m.mountWardrobe(host, {api: ctx.rawApi})).catch(e => { host.textContent = 'The wardrobe could not load (' + e.message + ').'; });
   setTimeout(() => {
     if (!section.isConnected) return;
     if (!section.hidden) { start(); return; }

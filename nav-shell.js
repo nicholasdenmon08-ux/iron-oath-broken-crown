@@ -611,7 +611,7 @@ async function maybeMountFlyout(ctx) {
     if (!flags.mapFlyout) return;
     const slot = document.createElement('div'); slot.dataset.flyoutSlot = '1';
     mountFlyout(slot, {anchor: 'auto'});
-    const m = await import('/wardrobe-flyout.js?v=2');
+    const m = await import('/wardrobe-flyout.js?v=3');
     window.__ioFlyout = m.mountWardrobeFlyout(slot, {api: ctx.api, shell: window.IronShell});
   } catch (e) { console.warn('Map flyout unavailable', e); }
 }

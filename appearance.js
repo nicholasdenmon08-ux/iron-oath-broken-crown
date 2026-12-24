@@ -3,16 +3,16 @@
 // the same deterministic parameters as the existing portraits (settlement-art.js portraitParams), so a
 // character keeps the same face everywhere and as they age; only greying, posture and build follow age.
 // Worn equipment comes from the server-held a.equipment, never from the client. Heraldry belongs to the house
-// (surname), so a family shares arms; a stored a.heraldry (chosen later in the house screen) overrides it.
+// (surname), so a family shares arms; a stored a.heraldry (house-arms.js) overrides it for them and their children.
 import {portraitParams} from './settlement-art.js';
 import {WARDROBE, SLOTS} from './apparel.js';
 import {notable} from './tactical/heirlooms.js';
 
 export const APPEARANCE_VERSION = 1;
-const TINCTURES = {or: '#d4a93a', argent: '#e8e4d8', gules: '#a3272a', azure: '#2b4f8c', vert: '#2f6b3a', sable: '#23201d', purpure: '#5e3570'};
-const METALS = ['or', 'argent'], COLOURS = ['gules', 'azure', 'vert', 'sable', 'purpure'];
-const DIVISIONS = ['plain', 'per-pale', 'per-fess', 'per-bend', 'quarterly', 'chevron', 'fess', 'pale', 'saltire', 'cross'];
-const CHARGES = ['none', 'lion', 'eagle', 'tower', 'star', 'crescent', 'boar', 'stag', 'key', 'rose'];
+export const TINCTURES = {or: '#d4a93a', argent: '#e8e4d8', gules: '#a3272a', azure: '#2b4f8c', vert: '#2f6b3a', sable: '#23201d', purpure: '#5e3570'};
+export const METALS = ['or', 'argent'], COLOURS = ['gules', 'azure', 'vert', 'sable', 'purpure'];
+export const DIVISIONS = ['plain', 'per-pale', 'per-fess', 'per-bend', 'quarterly', 'chevron', 'fess', 'pale', 'saltire', 'cross'];
+export const CHARGES = ['none', 'lion', 'eagle', 'tower', 'star', 'crescent', 'boar', 'stag', 'key', 'rose'];
 // Regional dress colours and cuts (cultures are canonical kingdom cultures).
 const CULTURE = {
   Yamamah: {cloth: ['#c9a26b', '#e3d3b0', '#7f3b2a', '#2f5d6b'], wrap: true, sun: true},
@@ -34,7 +34,7 @@ export function houseOf(a, w = null) {
   return norm(surname(a));
 }
 export function heraldryOf(w, a) {
-  if (a.heraldry) return a.heraldry;
+  for (let p = a, hops = 0; p && hops < 6; p = w?.actors?.[p.parentIds?.[0]], hops++) if (p.heraldry && (p === a || houseOf(p, w) === houseOf(a, w))) return p.heraldry;
   const house = houseOf(a, w), h = hash('arms:' + house), metal = METALS[h % 2], colour = COLOURS[(h >>> 3) % COLOURS.length];
   const field = (h >>> 7) % 2 ? metal : colour, other = field === metal ? colour : metal; // rule of tincture
   return {house, field, other, division: DIVISIONS[(h >>> 11) % DIVISIONS.length], charge: CHARGES[(h >>> 15) % CHARGES.length],

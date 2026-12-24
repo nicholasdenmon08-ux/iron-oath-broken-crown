@@ -8,7 +8,7 @@
 //   - Uses optional shell.saveView() / shell.restoreView() hooks (window.IronShell) when provided.
 import {h, stateBox, ensureStyles} from './ui-kit.js';
 import {drawFigure, isKnightLook, loadKnight2DFromBase, loadBaseCharacterFromBase, K2D, B2D} from './paperdoll.js';
-import {mountWardrobe} from './wardrobe-ui.js?v=4';
+import {mountWardrobe} from './wardrobe-ui.js?v=5';
 import {houseName} from './house-name.js';
 
 export const SLOT_ICONS = {

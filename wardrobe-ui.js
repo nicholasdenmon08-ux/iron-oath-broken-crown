@@ -3,8 +3,9 @@
 // inventory drawer with category filters (collapsible on 390px mobile). Zero developer labels in
 // player-facing UI. Test-only sword/shield overlay sheets remain OFF by default.
 import {h, chip, stateBox, ensureStyles} from './ui-kit.js';
-import {houseName} from './house-name.js';
+import {houseName, houseTitle} from './house-name.js';
 import {
+  drawArms,
   drawFigure,
   isKnightLook,
   loadKnight2DFromBase,
@@ -258,7 +259,7 @@ export async function mountWardrobe(host, {
 
   async function load() {
     try { data = await call('/wardrobe'); } catch (e) { host.replaceChildren(stateBox('error', e.message, load)); return; }
-    preview = null; selected = null; render();
+    preview = null; selected = null; draft = null; render();
   }
 
   let busy = false; // one order at a time: a double click must never buy twice
@@ -295,6 +296,28 @@ export async function mountWardrobe(host, {
     }
   }
   host.addEventListener('keydown', onKeyDown);
+
+  // The house's shield: the server's list of what may be chosen, a live picture, one button.
+  let armsOpen = false, draft = null;
+  function armsPanel() {
+    const v = data.arms; if (!v) return null;
+    const pick = draft ?? (draft = {...v.current}), names = {or: 'Gold', argent: 'Silver', gules: 'Red', azure: 'Blue', vert: 'Green', sable: 'Black', purpure: 'Purple',
+      plain: 'Plain', 'per-pale': 'Split down the middle', 'per-fess': 'Split across', 'per-bend': 'Split corner to corner', quarterly: 'Quarters', chevron: 'Chevron', fess: 'Band across', pale: 'Band down', saltire: 'Diagonal cross',
+      none: 'No emblem', star: 'Star', crescent: 'Crescent', tower: 'Tower', key: 'Key', rose: 'Rose'}, name = k => names[k] ?? k;
+    const cv = h('canvas', {width: 120, height: 150, role: 'img'}), note = h('p', {class: 'ioNote', role: 'status'}), save = h('button', {type: 'button', class: 'ioBtn primary', text: 'Take these arms'});
+    const all = Object.keys(v.tinctures), partner = f => all.filter(k => v.metals.includes(k) !== v.metals.includes(f));
+    const list = (label, key, options) => { const s = h('select', {'aria-label': label, style: {minHeight: '44px'}}); const fill = () => { const o = options(); if (!o.includes(pick[key])) s.append(h('option', {value: pick[key], text: name(pick[key])})); for (const k of o) s.append(h('option', {value: k, text: name(k)})); s.value = pick[key]; };
+      fill(); s.onchange = () => { pick[key] = s.value; if (key === 'field' && !partner(pick.field).includes(pick.other)) pick.other = partner(pick.field)[0]; show(); if (key === 'field') { others.sel.replaceChildren(); others.fill(); } }; s.disabled = !!v.why; return {sel: s, fill, node: h('label', {style: {display: 'grid', gap: '2px'}}, label, s)}; };
+    const show = () => { const x = cv.getContext('2d'); x.clearRect(0, 0, 120, 150); drawArms(x, {...pick, colours: {field: v.tinctures[pick.field], other: v.tinctures[pick.other]}}, 10, 8, 100, 130);
+      cv.setAttribute('aria-label', `Shield: ${name(pick.field)} and ${name(pick.other)}, ${name(pick.division)}, ${name(pick.charge)}`);
+      const same = ['field', 'other', 'division', 'charge'].every(k => pick[k] === v.current[k]); save.disabled = !!v.why || same;
+      note.textContent = v.why ?? (same ? 'These are your arms now.' : `Your children bear them too. You can change them again after ${v.rest} days.`); };
+    const field = list('Shield colour', 'field', () => all), others = list('Second colour', 'other', () => partner(pick.field)), division = list('Pattern', 'division', () => v.divisions), charge = list('Emblem', 'charge', () => v.charges);
+    save.onclick = () => { const {field, other, division, charge} = pick; act({action: 'arms', field, other, division, charge}, 'Recording your arms'); };
+    const box = h('details', {class: 'ioWArms'}, h('summary', {style: {minHeight: '44px', cursor: 'pointer', display: 'flex', alignItems: 'center'}, text: 'House arms' + (v.current.house ? ' of ' + houseTitle(v.current.house) : '')}),
+      h('div', {style: {display: 'flex', flexWrap: 'wrap', gap: '14px', alignItems: 'center'}}, cv, h('div', {class: 'ioWDetailActs', style: {display: 'grid', gap: '8px', justifyItems: 'start'}}, field.node, others.node, division.node, charge.node, save, note)));
+    box.open = armsOpen; box.ontoggle = () => { armsOpen = box.open; }; show(); return box;
+  }
 
   function slotCard(slotName) {
     const s = data.slots.find(x => x.slot === slotName);
@@ -430,7 +453,7 @@ export async function mountWardrobe(host, {
       h('div', {class: 'ioWDrawerHead'}, filters, toggleBtn),
       h('div', {class: 'ioWDrawerBody'}, rail, detail));
 
-    host.replaceChildren(h('div', {class: 'ioWardrobe'}, topBar, arena, drawer, h('p', {class: 'ioWStatus', 'aria-live': 'polite'})));
+    host.replaceChildren(h('div', {class: 'ioWardrobe'}, topBar, arena, armsPanel(), drawer, h('p', {class: 'ioWStatus', 'aria-live': 'polite'})));
   }
 
   await load();
