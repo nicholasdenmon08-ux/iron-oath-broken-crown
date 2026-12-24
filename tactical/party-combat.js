@@ -48,13 +48,13 @@ function makeFighter(w, id, side) {
 
 // Consensual PvP duel & anti-grief validation (adults >= 18 only; players must mutually consent).
 export function createPartyEncounter(w, {
-  id, mode = 'duel', // 'duel' (1v1) | 'party' (3v3 / 5v5)
+  id, mode = 'duel', // 'duel' (1v1) | 'party' (3v3 / 5v5) | 'company' (up to 10 a side, tactical/company-combat.js)
   sideA = [], sideB = [],
   stakeGold = 0, lethal = false,
   consent = {}, seed = 'party-combat-89',
 } = {}) {
   if (!sideA.length || !sideB.length) throw Error('Both sides require fighters');
-  const maxPerSide = mode === 'duel' ? 1 : 5;
+  const maxPerSide = {duel: 1, company: 10}[mode] ?? 5;
   if (sideA.length > maxPerSide || sideB.length > maxPerSide) throw Error(`Max ${maxPerSide} fighters per side for ${mode}`);
 
   const allIds = [...sideA, ...sideB];
@@ -112,7 +112,8 @@ function npcOrder(enc, f, allies, foes, taken) {
 export function resolveCombatRound(w, enc, orders = {}) {
   if (enc.status !== 'active') throw Error('Encounter already resolved');
   enc.round++;
-  const roundEvents = [];
+  const roundEvents = [], acts = enc.mode === 'company' ? [] : null; // acts: each blow as data, for a scene to play back
+  const act = (by, action, target, result, damage = 0, struck = target) => acts?.push({by: by.id, action, target: target?.id ?? null, result, damage, ...(struck ? {struck: struck.id, hp: struck.hp, status: struck.status} : {})});
   const activeOf = side => enc.fighters.filter(f => f.side === side && f.status === 'fighting');
 
   // Auto-select sensible NPC actions (including morale-based surrender/retreat when broken)
@@ -136,17 +137,18 @@ export function resolveCombatRound(w, enc, orders = {}) {
   for (const f of enc.fighters) {
     if (f.status !== 'fighting') continue;
     const o = chosen[f.id];
-    let act = o.action;
-    const cost = STAMINA_COST[act] ?? 0;
-    if (cost > 0 && f.stamina < cost) act = 'recover';
-    f.stamina = clamp(f.stamina - (STAMINA_COST[act] ?? 0), 0, f.maxStamina);
-    f.lastAction = act;
-    if (act === 'surrender') { f.status = 'surrendered'; roundEvents.push(`${f.name} yielded`); }
-    else if (act === 'retreat') { f.status = 'retreated'; roundEvents.push(`${f.name} retreated from the fight`); }
+    let move = o.action;
+    const cost = STAMINA_COST[move] ?? 0;
+    if (cost > 0 && f.stamina < cost) move = 'recover';
+    f.stamina = clamp(f.stamina - (STAMINA_COST[move] ?? 0), 0, f.maxStamina);
+    f.lastAction = move;
+    if (move === 'surrender') { f.status = 'surrendered'; roundEvents.push(`${f.name} yielded`); act(f, 'surrender', null, 'yielded'); }
+    else if (move === 'retreat') { f.status = 'retreated'; roundEvents.push(`${f.name} retreated from the fight`); act(f, 'retreat', null, 'withdrew'); }
+    else if (!['attack', 'heavy'].includes(f.lastAction)) act(f, f.lastAction, null, 'ready');
   }
 
   // Resolve attacks strictly server-side. In a party neither side always strikes first: each round rolls for initiative.
-  const order = enc.mode === 'party' ? enc.fighters.map(f => [roll(`${enc.seed}:${enc.round}:${f.id}:initiative`), f]).sort((a, b) => a[0] - b[0]).map(x => x[1]) : enc.fighters;
+  const order = enc.mode !== 'duel' ? enc.fighters.map(f => [roll(`${enc.seed}:${enc.round}:${f.id}:initiative`), f]).sort((a, b) => a[0] - b[0]).map(x => x[1]) : enc.fighters;
   for (const f of enc.fighters) f.lastTarget = null;
   for (const f of order) {
     if (f.status !== 'fighting' || !['attack', 'heavy'].includes(f.lastAction)) continue;
@@ -159,6 +161,7 @@ export function resolveCombatRound(w, enc, orders = {}) {
 
     if (t.lastAction === 'dodge' && r < 0.65) {
       roundEvents.push(`${t.name} dodged ${f.name}\u2019s ${f.weapon} strike`);
+      act(f, f.lastAction, t, 'dodged');
       continue;
     }
     if (t.lastAction === 'parry' && r < 0.55) {
@@ -167,6 +170,7 @@ export function resolveCombatRound(w, enc, orders = {}) {
       f.morale = clamp(f.morale - 8, 0, 100);
       roundEvents.push(`${t.name} parried ${f.name} and countered for ${counter}`);
       if (f.hp === 0) { f.status = 'down'; roundEvents.push(`${f.name} went down`); }
+      act(f, f.lastAction, t, 'parried', counter, f);
       continue;
     }
     const blockMit = t.lastAction === 'block' ? 0.45 : 1.0;
@@ -175,9 +179,10 @@ export function resolveCombatRound(w, enc, orders = {}) {
     t.morale = clamp(t.morale - Math.ceil(dmg * 0.6), 0, 100);
     roundEvents.push(`${f.name} struck ${t.name} (${f.lastAction}, -${dmg} hp)`);
     if (t.hp === 0) { t.status = 'down'; roundEvents.push(`${t.name} fell unable to continue`); }
+    act(f, f.lastAction, t, t.lastAction === 'block' ? 'blocked' : 'hit', dmg);
   }
 
-  enc.log.push({round: enc.round, events: roundEvents});
+  enc.log.push({round: enc.round, events: roundEvents, ...(acts ? {acts} : {})});
 
   // Check end condition & settle authoritative stakes, injuries & chronicle ONCE (zero duplicate rewards)
   const aLeft = activeOf(0).length, bLeft = activeOf(1).length;
