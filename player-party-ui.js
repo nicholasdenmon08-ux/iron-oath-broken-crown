@@ -50,6 +50,7 @@ export function peopleCard(party, {api, refresh}) {
 }
 export async function meet(id, {api, refresh}) {
   let v = await api('/player-party'); const find = () => v.people.find(p => p.id === id), p = find(); if (!p) return notice('They are no longer here.');
+  if (v.bout?.other === id && ['invited', 'active'].includes(v.bout.status)) { boutSeen = ''; return showBout(v.bout, {api, refresh}); }
   const out = h('p', {class: 'ioNote', role: 'status'}), body = h('div'), box = sheet({title: p.name, kicker: p.house ?? 'Player', body, actions: [{label: 'Close', close: true}]});
   const button = (label, run) => { const b = h('button', {type: 'button', class: 'ioBtn', text: label}); b.onclick = async () => { if (b.disabled) return; b.disabled = true; try { out.textContent = await run() ?? ''; } catch (e) { out.textContent = e.message; } if (b.isConnected) b.disabled = false; }; return b; };
   const give = async what => { const r = await api('/player-party', {action: 'give', other: id, ...what}); v = await api('/player-party'); paint(); refresh?.(); return 'You gave ' + p.name + ' ' + r.gave + '.'; };
@@ -70,7 +71,7 @@ let ring = null, boutSeen = ''; // the bout sheet on screen
 export function showBout(b, ctx) {
   if (!b || b.status === 'asked') { if (ring) { const r = ring; ring = null; r.close(); } boutSeen = ''; return; }
   if (b.status === 'over' && !ring) return; // it ended while this page was away: nothing to answer
-  const key = JSON.stringify(b); if (ring?.root.isConnected && key === boutSeen) return; boutSeen = key;
+  const key = JSON.stringify(b); if (key === boutSeen) return; boutSeen = key; // closed by hand: it stays closed until something changes, or until they are met again
   const send = body => async () => { try { await ctx.api('/player-party', body); } catch (e) { notice(e.message); } await checkParty(ctx); };
   const bar = (label, value) => h('label', {style: {display: 'flex', gap: '8px', alignItems: 'center'}}, h('span', {text: label + ' ' + value, style: {minWidth: '7.5em'}}), h('progress', {max: 100, value, style: {flex: '1', minWidth: '0'}}));
   const body = b.status === 'invited' ? consequence({notes: [b.name + ' challenges you to a friendly bout.', 'Nobody can die and nothing is wagered, but whoever goes down is wounded.']}) : h('div', {},

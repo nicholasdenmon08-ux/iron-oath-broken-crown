@@ -12,4 +12,4 @@ export const KNIGHT2D_RECORD = Object.freeze({manifest: Object.freeze({sha256: '
 })});
 
 // The layered 2D figures (character-art.js): the hash of each body's own list, which in turn pins every picture. Free CC0 source, baked by scripts/character-bake.
-export const CHARACTER_ART_PINS = Object.freeze({man: 'fc03db87350bc16202ebe2ef7955f5ae13f38f50f033fb682752d41a5e0c6b58', woman: '065a756192a3cae17217a38976e8437baef5d4722b7516143950dec76240e4fa'});
+export const CHARACTER_ART_PINS = Object.freeze({man: '1202b7489d05b4103510ab378793e0fdd661b861e71855e95c52a5694f66f363', woman: '8a3aa2c2d12b66fb499d493e04ae75361f83ae1baba516df429d11c1eefe8b5c'});
