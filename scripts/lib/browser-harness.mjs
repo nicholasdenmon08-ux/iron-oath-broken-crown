@@ -104,8 +104,16 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
 // Creates a fresh adult character through the real join form and dismisses the recovery-key sheet.
 export async function joinAsNewPlayer(h, name = 'Audit Rider') {
   await h.send('Page.navigate', {url: h.base + '/'}); await sleep(2500);
-  return h.run(`$q('#openWorld')?.click();await sleep(400);$q('#name').value=${JSON.stringify(name)};$q('#dynasty').value='Thornvale';$q('#homeland').value='region-1';$q('#enter').click();
+  const joined = await h.run(`$q('#openWorld')?.click();await sleep(400);$q('#name').value=${JSON.stringify(name)};$q('#dynasty').value='Thornvale';$q('#homeland').value='region-1';$q('#enter').click();
     for(let i=0;i<60&&!$q('.ioRail .ioDest, nav button');i++)await sleep(250);await sleep(1500);for(let i=0;i<20&&!$q('.ioRecoveryKey');i++)await sleep(200);
     [...$a('.ioKitSheet button')].find(b=>b.textContent==='I have saved it')?.click();await sleep(300);$a('button').filter(b=>b.textContent==='Acknowledge').forEach(b=>b.click());
     const s=await state();return {name:s.actor.name,day:s.day,region:s.region.name,gold:s.actor.gold};`);
+  // IO_TOKEN_STORAGE=local: as a returning player who ticked "Keep me signed in" and opened a new tab (sign-in in localStorage only).
+  if (process.env.IO_TOKEN_STORAGE === 'local') {
+    const moved = await h.run(`const t=sessionStorage.getItem('token')??localStorage.getItem('token');localStorage.setItem('token',t);sessionStorage.removeItem('token');return !!t;`); if (!moved) throw Error('no sign-in to keep');
+    await h.send('Page.navigate', {url: h.base + '/'}); await sleep(3500);
+    const kept = await h.run(`for(let i=0;i<60&&!$q('.ioRail .ioDest, nav button');i++)await sleep(250);return {name:(await state()).actor.name,only:!sessionStorage.getItem('token')&&!!localStorage.getItem('token')};`);
+    if (kept.name !== joined.name || !kept.only) throw Error('keep-signed-in mode did not hold: ' + JSON.stringify(kept)); console.log('  signed in through localStorage only:', kept.name);
+  }
+  return joined;
 }
