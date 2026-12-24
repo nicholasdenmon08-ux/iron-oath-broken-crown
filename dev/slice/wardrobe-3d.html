@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iron Oath — 3D Knight Wardrobe Preview (Dev Only, PROVISIONAL)</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0c131d;color:#ece4d2;font:13px/1.38 system-ui,-apple-system,sans-serif}
+.wLayout{display:grid;grid-template-columns:300px 1fr 300px;height:100vh;width:100vw}
+.wStage{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 42%, #24354c 0%, #0d1520 78%)}
+#view{width:100%;height:100%;display:block;touch-action:none}
+.wPanel{background:rgba(13,19,29,.96);border-right:1px solid #4e4228;padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.wPanel.right{border-right:0;border-left:1px solid #4e4228}
+.wHead{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid rgba(203,169,100,.35);padding-bottom:6px}
+.wHead h2{margin:0;color:#d8b468;font:700 15px Georgia,serif}
+.wChip{font-size:11px;padding:2px 7px;border-radius:4px;background:#262018;border:1px solid #7d6435;color:#efd9a4}
+.wChip.preview{background:#4a1d1f;border-color:#9e3c3c;color:#f7dedc}
+.wSlot{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 9px;border-radius:6px;background:rgba(24,33,47,.82);border:1px solid rgba(110,126,143,.35);cursor:pointer;text-align:left;color:inherit;width:100%}
+.wSlot:hover,.wSlot.sel{border-color:#d8b468;background:rgba(39,34,24,.9)}
+.wSlot small{display:block;font-size:11px;color:#9eb0c4}
+.wSlot .nomesh{color:#e69b7a;font-size:10.5px;font-weight:600}
+.wSlot .meshok{color:#89c496;font-size:10.5px;font-weight:600}
+.wCamBar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px;border-radius:8px;background:rgba(11,17,26,.86);border:1px solid #6a5832;backdrop-filter:blur(4px)}
+.wCamBar button,.wBtn{min-height:36px;padding:5px 10px;border-radius:6px;border:1px solid #6e7e8f;background:#182332;color:#ece4d2;font-weight:600;cursor:pointer;font-size:12px}
+.wCamBar button.active,.wCamBar button:hover,.wBtn:hover{border-color:#d8b468;background:#2b2419;color:#f4e3bd}
+.wTopOverlay{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+.wTopOverlay > *{pointer-events:auto}
+.wNote{padding:5px 10px;border-radius:6px;background:rgba(11,17,26,.82);border:1px solid rgba(203,169,100,.4);font-size:11.5px;color:#d6dce6}
+.wRow{display:flex;flex-wrap:wrap;gap:6px}
+.wField{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.wField select{min-height:34px;border-radius:6px;border:1px solid #596778;background:#16202e;color:#ece4d2;padding:4px 8px}
+.wUnmodeledBox{padding:8px 10px;border-radius:6px;background:rgba(74,29,31,.42);border:1px solid #8a4242;font-size:11.5px;color:#f3d2cf}
+@media (max-width:900px){
+  .wLayout{grid-template-columns:1fr;grid-template-rows:52vh 1fr;height:auto;min-height:100vh;overflow-y:auto}
+  html,body{overflow:auto}
+  .wPanel{border-right:0;border-top:1px solid #4e4228}
+  .wPanel.left{order:2}.wStage{order:1}.wPanel.right{order:3}
+}
+</style>
+</head>
+<body>
+<div class="wLayout">
+  <aside class="wPanel left">
+    <div class="wHead"><h2 id="charTitle">Knight Wardrobe</h2><span class="wChip" id="modeBadge">Equipped</span></div>
+    <div id="authMeta" style="font-size:11.5px;color:#a8b8ca">Checking authoritative /wardrobe…</div>
+    <div id="slotList" style="display:flex;flex-direction:column;gap:6px"></div>
+    <div id="unmodeledNotice" class="wUnmodeledBox" style="display:none"></div>
+  </aside>
+
+  <main class="wStage">
+    <canvas id="view" aria-label="Rotatable 3D knight wardrobe preview"></canvas>
+    <div class="wTopOverlay">
+      <div class="wNote" id="stageNote">Drag to rotate 360° · Scroll to zoom · Authoritative equipment preview</div>
+      <div class="wNote" id="perfNote"></div>
+    </div>
+    <div class="wCamBar">
+      <button type="button" data-cam="full" class="active">Full Body</button>
+      <button type="button" data-cam="closeup">Close-Up</button>
+      <button type="button" data-cam="arms">Weapon &amp; Shield</button>
+      <button type="button" data-cam="rear">Rear</button>
+      <button type="button" id="mountToggle">Mounted Preview</button>
+      <button type="button" id="spinToggle">Auto-Rotate</button>
+    </div>
+  </main>
+
+  <aside class="wPanel right">
+    <div class="wHead"><h2>Customize &amp; Inspect</h2><span class="wChip" id="goldChip">Fixture</span></div>
+    <div class="wField">
+      <label for="houseSel">House Heraldry Preview</label>
+      <select id="houseSel">
+        <option value="delmont">House Delmont (Argent &amp; Sable · Crescent)</option>
+        <option value="mccray">House McCray (Purpure &amp; Gold · Lion)</option>
+        <option value="halvar">House Halvar (Azure &amp; Silver · Eagle)</option>
+        <option value="stevenson">House Stevenson (Vert &amp; Bronze · Stag)</option>
+        <option value="humphreys">House Humphreys (Gules &amp; Gold · Lion)</option>
+        <option value="yamamah">Yamamah (Saffron &amp; Teal · Star)</option>
+      </select>
+    </div>
+    <div class="wField">
+      <label for="mainSel">Main Hand Weapon</label>
+      <select id="mainSel">
+        <option value="arming_sword">Arming sword (3D mesh)</option>
+        <option value="bearded_axe">Bearded axe (CC0 3D mesh)</option>
+        <option value="war_spear">War spear (No 3D mesh yet)</option>
+        <option value="pollaxe">Pollaxe (No 3D mesh yet)</option>
+        <option value="">None (Unarmed)</option>
+      </select>
+    </div>
+    <div class="wField">
+      <label for="offSel">Off Hand Shield</label>
+      <select id="offSel">
+        <option value="heater_shield">Heater shield (3D mesh)</option>
+        <option value="round_shield">Round shield (CC0 3D mesh)</option>
+        <option value="">None</option>
+      </select>
+    </div>
+    <div class="wField">
+      <label for="cloakSel">Surcoat / Cloak</label>
+      <select id="cloakSel">
+        <option value="heraldic_surcoat">Heraldic surcoat (3D skinned cloth)</option>
+        <option value="travel_cloak">Travelling cloak (No 3D mesh yet)</option>
+        <option value="">None (Bare Gothic Plate)</option>
+      </select>
+    </div>
+    <div class="wField">
+      <label for="headSel">Headgear</label>
+      <select id="headSel">
+        <option value="great_helm">Great helm (3D mesh)</option>
+        <option value="kettle_hat">Kettle hat (No 3D mesh yet)</option>
+        <option value="nasal_helm">Nasal helm (No 3D mesh yet)</option>
+        <option value="linen_coif">Linen coif (No 3D mesh yet)</option>
+      </select>
+    </div>
+    <div class="wRow">
+      <button type="button" class="wBtn" id="resetAuthBtn">Reset to Equipped</button>
+    </div>
+    <div style="font-size:11px;color:#93a4b8;line-height:1.45">
+      Preview controls inspect real 3D meshes without altering server state. When signed in, equipping owned items uses authoritative <code>POST /wardrobe</code>; unmodeled items display an explicit <b>No 3D mesh yet</b> notice rather than placeholder geometry.
+    </div>
+  </aside>
+</div>
+<script type="module" src="./wardrobe-3d.js"></script>
+</body>
+</html>

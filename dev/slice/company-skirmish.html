@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iron Oath — 10v10 Company Skirmish Replay (Dev Only, PROVISIONAL)</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0e1520;color:#e8e2d2;font:13px/1.35 system-ui,-apple-system,sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+.csHud{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 14px;padding:8px 14px;background:rgba(11,17,26,.88);border-bottom:1px solid #6b5a34;backdrop-filter:blur(4px)}
+.csSide{display:flex;align-items:center;gap:10px;padding:4px 10px;border-radius:6px;background:rgba(20,28,40,.85);border:1px solid rgba(203,169,100,.45)}
+.csSwatch{width:14px;height:14px;border-radius:3px;border:1px solid rgba(255,255,255,.4);flex:none}
+.csTitle{text-align:center}
+.csTitle strong{color:#d8b468;font:700 14px Georgia,serif;letter-spacing:.03em;display:block}
+.csTitle span{font-size:11.5px;color:#b8c4d2}
+.csLog{position:fixed;right:12px;top:66px;z-index:18;width:290px;max-width:calc(100vw - 24px);padding:8px 10px;border-radius:8px;background:rgba(11,17,26,.82);border:1px solid #596778;font-size:11.5px;line-height:1.4}
+.csLog h4{margin:0 0 4px;color:#d8b468;font:600 12px Georgia,serif;text-transform:uppercase;letter-spacing:.05em}
+.csControls{position:fixed;left:12px;right:12px;bottom:12px;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;background:rgba(11,17,26,.88);border:1px solid #6b5a34;backdrop-filter:blur(4px)}
+.csControls button{min-height:36px;padding:5px 11px;border-radius:6px;border:1px solid #6e7e8f;background:#182332;color:#e8e2d2;font-weight:600;cursor:pointer}
+.csControls button.active,.csControls button:hover{border-color:#d8b468;background:#262118;color:#f4e3bd}
+.csControls input[type=range]{flex:1;min-width:140px;accent-color:#d8b468}
+.csPerf{font-size:11px;color:#9eb0c4;margin-left:auto}
+@media (max-width:640px){.csLog{display:none}.csHud{padding:6px 8px}.csSide{font-size:11px;padding:3px 7px}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="10v10 Company Skirmish 3D Replay"></canvas>
+<header class="csHud">
+  <div class="csSide" id="side0Box"><span class="csSwatch" id="sw0"></span><div><b id="s0Name">Side 0</b><div id="s0Meta">10 fighting</div></div></div>
+  <div class="csTitle"><strong id="roundLabel">10v10 Skirmish · Loading…</strong><span id="orderLabel">Authoritative replay only (zero client damage math)</span></div>
+  <div class="csSide" id="side1Box"><span class="csSwatch" id="sw1"></span><div><b id="s1Name">Side 1</b><div id="s1Meta">10 fighting</div></div></div>
+</header>
+<aside class="csLog" id="actLog"><h4>Live Combat Log</h4><div id="logLines">Awaiting replay…</div></aside>
+<div class="csControls">
+  <button type="button" id="playBtn" class="active">Pause</button>
+  <button type="button" id="restartBtn">Restart</button>
+  <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Replay timeline">
+  <button type="button" data-cam="tactical" class="active">Tactical View</button>
+  <button type="button" data-cam="ground">Ground Cinematic</button>
+  <button type="button" data-cam="commanders">Commanders</button>
+  <button type="button" id="exportBtn">Export UE Timeline</button>
+  <span class="csPerf" id="perfLabel"></span>
+</div>
+<script type="module" src="./company-skirmish.js"></script>
+</body>
+</html>

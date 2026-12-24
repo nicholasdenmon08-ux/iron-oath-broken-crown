@@ -225,10 +225,17 @@ const HOUSE_CLOTH_DEFAULTS = Object.freeze({
 
 export function heraldryToClothStyle(look = null, id = '', name = '') {
   const h = look?.heraldry ?? null;
-  const hay = [h?.house, id, name].filter(Boolean).join(' ').toLowerCase();
+  const houseHint = String(h?.house ?? '').toLowerCase();
+  const hay = [houseHint, id, name].filter(Boolean).join(' ').toLowerCase();
   let houseKey = 'delmont';
-  for (const k of Object.keys(HOUSE_CLOTH_DEFAULTS)) {
-    if (hay.includes(k)) { houseKey = k; break; }
+  const keys = Object.keys(HOUSE_CLOTH_DEFAULTS);
+  const direct = houseHint && keys.find(k => houseHint.includes(k));
+  if (direct) {
+    houseKey = direct;
+  } else {
+    for (const k of keys) {
+      if (hay.includes(k)) { houseKey = k; break; }
+    }
   }
   if (houseKey === 'delmont' && hay && !hay.includes('delmont') && !hay.includes('westmark')) {
     // Deterministic distinct non-Delmont fallback when an unknown remote house has no explicit colours

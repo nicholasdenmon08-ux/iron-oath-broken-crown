@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iron Oath — Tactical Battlefield 3D Visualization (Dev Only, PROVISIONAL)</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0f1722;color:#ece5d5;font:13px/1.38 system-ui,-apple-system,sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+.tbHud{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 14px;padding:8px 14px;background:rgba(11,17,26,.88);border-bottom:1px solid #6b5a34;backdrop-filter:blur(4px)}
+.tbArmy{display:flex;align-items:center;gap:10px;padding:4px 10px;border-radius:6px;background:rgba(20,28,40,.85);border:1px solid rgba(203,169,100,.45)}
+.tbSwatch{width:14px;height:14px;border-radius:3px;border:1px solid rgba(255,255,255,.45)}
+.tbCenter{text-align:center}
+.tbCenter strong{display:block;color:#d8b468;font:700 14px Georgia,serif}
+.tbCenter span{font-size:11.5px;color:#b8c4d2}
+.tbLog{position:fixed;right:12px;top:66px;z-index:18;width:300px;max-width:calc(100vw - 24px);padding:8px 10px;border-radius:8px;background:rgba(11,17,26,.82);border:1px solid #596778;font-size:11.5px;line-height:1.4}
+.tbLog h4{margin:0 0 4px;color:#d8b468;font:600 12px Georgia,serif;text-transform:uppercase}
+.tbControls{position:fixed;left:12px;right:12px;bottom:12px;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;background:rgba(11,17,26,.88);border:1px solid #6b5a34;backdrop-filter:blur(4px)}
+.tbControls button{min-height:36px;padding:5px 11px;border-radius:6px;border:1px solid #6e7e8f;background:#182332;color:#ece5d5;font-weight:600;cursor:pointer}
+.tbControls button.active,.tbControls button:hover{border-color:#d8b468;background:#262118;color:#f4e3bd}
+.tbControls input[type=range]{flex:1;min-width:140px;accent-color:#d8b468}
+.tbPerf{font-size:11px;color:#9eb0c4;margin-left:auto}
+@media (max-width:640px){.tbLog{display:none}.tbHud{padding:6px 8px}.tbArmy{font-size:11px;padding:3px 7px}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Tactical battlefield 3D visualization"></canvas>
+<header class="tbHud">
+  <div class="tbArmy"><span class="tbSwatch" id="sw0"></span><div><b id="a0Name">House Delmont</b><div id="a0Meta">240 men</div></div></div>
+  <div class="tbCenter"><strong id="turnLabel">Battle of Delmont Field · Loading…</strong><span id="subLabel">18×12 grid @ 12m cells · Authoritative replay only</span></div>
+  <div class="tbArmy"><span class="tbSwatch" id="sw1"></span><div><b id="a1Name">House Harle</b><div id="a1Meta">235 men</div></div></div>
+</header>
+<aside class="tbLog"><h4>Battlefield Dispatches</h4><div id="evLines">Loading replay…</div></aside>
+<div class="tbControls">
+  <button type="button" id="playBtn" class="active">Pause</button>
+  <button type="button" id="restartBtn">Restart</button>
+  <input type="range" id="scrub" min="0" max="1300" value="0" aria-label="Battle turn timeline">
+  <button type="button" data-cam="overview" class="active">Tactical Map</button>
+  <button type="button" data-cam="frontline">Frontline</button>
+  <button type="button" data-cam="cavalry">Cavalry Charge</button>
+  <span class="tbPerf" id="perfLabel"></span>
+</div>
+<script type="module" src="./tactical-battle.js"></script>
+</body>
+</html>

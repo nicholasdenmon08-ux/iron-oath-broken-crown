@@ -1,0 +1,4277 @@
+{
+ "replayVersion": 1,
+ "kind": "battle",
+ "fixture": "delmont-field:plains",
+ "seed": "delmont-field-1",
+ "rules": {
+  "source": "tactical/engine.js",
+  "sha256": "9825fb4217012ba9e2720b27dbc47b7d22da1126c990c1f8fa685375777f844f"
+ },
+ "note": "Invented soldiers. Plays back only: a scene never calculates losses. figures is a suggested number of people to draw per formation, not a rule.",
+ "grid": {
+  "width": 18,
+  "height": 12,
+  "cellMetres": 12,
+  "axes": "x east, y south, origin at the corner of cell (0,0); a formation stands at ((x+0.5)*cellMetres, (y+0.5)*cellMetres)",
+  "terrain": [
+   "plain",
+   "plain",
+   "plain",
+   "hill",
+   "hill",
+   "hill",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "hill",
+   "hill",
+   "hill",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "hill",
+   "hill",
+   "hill",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "hill",
+   "hill",
+   "hill",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "hill",
+   "hill",
+   "hill",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "plain",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "plain",
+   "plain",
+   "plain",
+   "rough",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "plain",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "woods",
+   "woods"
+  ]
+ },
+ "weather": "clear",
+ "sides": [
+  {
+   "side": 0,
+   "house": "delmont",
+   "arms": {
+    "field": "argent",
+    "other": "sable",
+    "division": "fess",
+    "charge": "crescent",
+    "colours": {
+     "field": "#e8e4d8",
+     "other": "#23201d"
+    }
+   }
+  },
+  {
+   "side": 1,
+   "house": "harle",
+   "arms": {
+    "field": "gules",
+    "other": "or",
+    "division": "per-bend",
+    "charge": "boar",
+    "colours": {
+     "field": "#a3272a",
+     "other": "#d4a93a"
+    }
+   }
+  }
+ ],
+ "units": [
+  {
+   "id": "dl-guard",
+   "side": 0,
+   "name": "Delmont Household Guard",
+   "type": "cavalry",
+   "initial": 40,
+   "mounted": true,
+   "figures": 7,
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "great_helm",
+      "part": "greathelm",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "coat_of_plates",
+      "part": "plates",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "gauntlets",
+      "part": "glove",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "mail_chausses",
+      "part": "hose",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "cloak": {
+      "type": "heraldic_surcoat",
+      "part": "surcoat",
+      "mat": "linen",
+      "heraldic": true
+     },
+     "main": {
+      "type": "arming_sword",
+      "part": "sword",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "off": {
+      "type": "heater_shield",
+      "part": "heater",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "delmont",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   },
+   "commander": {
+    "id": "cmd-a",
+    "name": "Captain Edric Vane",
+    "leadership": 72,
+    "look": {
+     "figure": null,
+     "worn": {
+      "head": {
+       "type": "great_helm",
+       "part": "greathelm",
+       "mat": "steel",
+       "heraldic": false
+      },
+      "torso": {
+       "type": "coat_of_plates",
+       "part": "plates",
+       "mat": "steel",
+       "heraldic": false
+      },
+      "hands": {
+       "type": "gauntlets",
+       "part": "glove",
+       "mat": "steel",
+       "heraldic": false
+      },
+      "legs": {
+       "type": "mail_chausses",
+       "part": "hose",
+       "mat": "mail",
+       "heraldic": false
+      },
+      "feet": {
+       "type": "riding_boots",
+       "part": "boot",
+       "mat": "leather",
+       "heraldic": false
+      },
+      "cloak": {
+       "type": "heraldic_surcoat",
+       "part": "surcoat",
+       "mat": "linen",
+       "heraldic": true
+      },
+      "main": {
+       "type": "arming_sword",
+       "part": "sword",
+       "mat": "steel",
+       "heraldic": false
+      },
+      "off": {
+       "type": "heater_shield",
+       "part": "heater",
+       "mat": "wood",
+       "heraldic": true
+      }
+     },
+     "heraldry": {
+      "house": "delmont",
+      "field": "argent",
+      "other": "sable",
+      "division": "fess",
+      "charge": "crescent",
+      "colours": {
+       "field": "#e8e4d8",
+       "other": "#23201d"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "dl-foot",
+   "side": 0,
+   "name": "Delmont Men-at-Arms",
+   "type": "infantry",
+   "initial": 80,
+   "mounted": false,
+   "figures": 14,
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "nasal_helm",
+      "part": "nasal",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "mail_hauberk",
+      "part": "hauberk",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "wool_gloves",
+      "part": "glove",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "main": {
+      "type": "bearded_axe",
+      "part": "axe",
+      "mat": "iron",
+      "heraldic": false
+     }
+    },
+    "heraldry": {
+     "house": "delmont",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   },
+   "commander": null
+  },
+  {
+   "id": "dl-spear",
+   "side": 0,
+   "name": "Delmont Spearmen",
+   "type": "spearmen",
+   "initial": 70,
+   "mounted": false,
+   "figures": 12,
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "nasal_helm",
+      "part": "nasal",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "mail_hauberk",
+      "part": "hauberk",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "vambraces",
+      "part": "bracer",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "cloak": {
+      "type": "heraldic_surcoat",
+      "part": "surcoat",
+      "mat": "linen",
+      "heraldic": true
+     },
+     "main": {
+      "type": "war_spear",
+      "part": "spear",
+      "mat": "ash",
+      "heraldic": false
+     }
+    },
+    "heraldry": {
+     "house": "delmont",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   },
+   "commander": null
+  },
+  {
+   "id": "dl-bows",
+   "side": 0,
+   "name": "Delmont Archers",
+   "type": "archers",
+   "initial": 50,
+   "mounted": false,
+   "figures": 9,
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "kettle_hat",
+      "part": "kettle",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "padded_gambeson",
+      "part": "gambeson",
+      "mat": "quilted",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "leather_bracers",
+      "part": "bracer",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "wool_hose",
+      "part": "hose",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     }
+    },
+    "heraldry": {
+     "house": "delmont",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   },
+   "commander": null
+  },
+  {
+   "id": "rv-horse",
+   "side": 1,
+   "name": "Raider Horse",
+   "type": "lightCavalry",
+   "initial": 45,
+   "mounted": true,
+   "figures": 8,
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "nasal_helm",
+      "part": "nasal",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "mail_hauberk",
+      "part": "hauberk",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "vambraces",
+      "part": "bracer",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "cloak": {
+      "type": "heraldic_surcoat",
+      "part": "surcoat",
+      "mat": "linen",
+      "heraldic": true
+     },
+     "main": {
+      "type": "war_spear",
+      "part": "spear",
+      "mat": "ash",
+      "heraldic": false
+     }
+    },
+    "heraldry": {
+     "house": "harle",
+     "field": "gules",
+     "other": "or",
+     "division": "per-bend",
+     "charge": "boar",
+     "colours": {
+      "field": "#a3272a",
+      "other": "#d4a93a"
+     }
+    }
+   },
+   "commander": {
+    "id": "cmd-b",
+    "name": "Captain Osric Harle",
+    "leadership": 60,
+    "look": {
+     "figure": null,
+     "worn": {
+      "head": {
+       "type": "great_helm",
+       "part": "greathelm",
+       "mat": "steel",
+       "heraldic": false
+      },
+      "torso": {
+       "type": "coat_of_plates",
+       "part": "plates",
+       "mat": "steel",
+       "heraldic": false
+      },
+      "hands": {
+       "type": "gauntlets",
+       "part": "glove",
+       "mat": "steel",
+       "heraldic": false
+      },
+      "legs": {
+       "type": "mail_chausses",
+       "part": "hose",
+       "mat": "mail",
+       "heraldic": false
+      },
+      "feet": {
+       "type": "riding_boots",
+       "part": "boot",
+       "mat": "leather",
+       "heraldic": false
+      },
+      "cloak": {
+       "type": "heraldic_surcoat",
+       "part": "surcoat",
+       "mat": "linen",
+       "heraldic": true
+      },
+      "main": {
+       "type": "arming_sword",
+       "part": "sword",
+       "mat": "steel",
+       "heraldic": false
+      },
+      "off": {
+       "type": "heater_shield",
+       "part": "heater",
+       "mat": "wood",
+       "heraldic": true
+      }
+     },
+     "heraldry": {
+      "house": "harle",
+      "field": "gules",
+      "other": "or",
+      "division": "per-bend",
+      "charge": "boar",
+      "colours": {
+       "field": "#a3272a",
+       "other": "#d4a93a"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "rv-foot",
+   "side": 1,
+   "name": "Raider Foot",
+   "type": "levy",
+   "initial": 110,
+   "mounted": false,
+   "figures": 18,
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "kettle_hat",
+      "part": "kettle",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "padded_gambeson",
+      "part": "gambeson",
+      "mat": "quilted",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "leather_bracers",
+      "part": "bracer",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "main": {
+      "type": "arming_sword",
+      "part": "sword",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "off": {
+      "type": "round_shield",
+      "part": "round",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "harle",
+     "field": "gules",
+     "other": "or",
+     "division": "per-bend",
+     "charge": "boar",
+     "colours": {
+      "field": "#a3272a",
+      "other": "#d4a93a"
+     }
+    }
+   },
+   "commander": null
+  },
+  {
+   "id": "rv-xbow",
+   "side": 1,
+   "name": "Raider Crossbows",
+   "type": "crossbow",
+   "initial": 45,
+   "mounted": false,
+   "figures": 8,
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "kettle_hat",
+      "part": "kettle",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "padded_gambeson",
+      "part": "gambeson",
+      "mat": "quilted",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "leather_bracers",
+      "part": "bracer",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "wool_hose",
+      "part": "hose",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     }
+    },
+    "heraldry": {
+     "house": "harle",
+     "field": "gules",
+     "other": "or",
+     "division": "per-bend",
+     "charge": "boar",
+     "colours": {
+      "field": "#a3272a",
+      "other": "#d4a93a"
+     }
+    }
+   },
+   "commander": null
+  },
+  {
+   "id": "rv-guard",
+   "side": 1,
+   "name": "Raider Retinue",
+   "type": "guard",
+   "initial": 35,
+   "mounted": false,
+   "figures": 6,
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "great_helm",
+      "part": "greathelm",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "coat_of_plates",
+      "part": "plates",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "shoulders": {
+      "type": "steel_spaulders",
+      "part": "pauldron",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "gauntlets",
+      "part": "glove",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "main": {
+      "type": "pollaxe",
+      "part": "pollaxe",
+      "mat": "steel",
+      "heraldic": false
+     }
+    },
+    "heraldry": {
+     "house": "harle",
+     "field": "gules",
+     "other": "or",
+     "division": "per-bend",
+     "charge": "boar",
+     "colours": {
+      "field": "#a3272a",
+      "other": "#d4a93a"
+     }
+    }
+   },
+   "commander": null
+  }
+ ],
+ "start": {
+  "units": [
+   {
+    "id": "dl-guard",
+    "x": -1,
+    "y": -1,
+    "facing": [
+     1,
+     0
+    ],
+    "count": 40,
+    "fallen": 0,
+    "captured": 0,
+    "morale": 75,
+    "fatigue": 0,
+    "formation": "line",
+    "stance": "hold",
+    "ammo": 0,
+    "routed": false,
+    "withdrawn": false,
+    "reserve": true,
+    "offField": true
+   },
+   {
+    "id": "dl-foot",
+    "x": 2,
+    "y": 3,
+    "facing": [
+     1,
+     0
+    ],
+    "count": 80,
+    "fallen": 0,
+    "captured": 0,
+    "morale": 75,
+    "fatigue": 0,
+    "formation": "line",
+    "stance": "hold",
+    "ammo": 0,
+    "routed": false,
+    "withdrawn": false,
+    "reserve": false,
+    "offField": false
+   },
+   {
+    "id": "dl-spear",
+    "x": 2,
+    "y": 4,
+    "facing": [
+     1,
+     0
+    ],
+    "count": 70,
+    "fallen": 0,
+    "captured": 0,
+    "morale": 75,
+    "fatigue": 0,
+    "formation": "line",
+    "stance": "hold",
+    "ammo": 0,
+    "routed": false,
+    "withdrawn": false,
+    "reserve": false,
+    "offField": false
+   },
+   {
+    "id": "dl-bows",
+    "x": 3,
+    "y": 3,
+    "facing": [
+     1,
+     0
+    ],
+    "count": 50,
+    "fallen": 0,
+    "captured": 0,
+    "morale": 75,
+    "fatigue": 0,
+    "formation": "line",
+    "stance": "hold",
+    "ammo": 8,
+    "routed": false,
+    "withdrawn": false,
+    "reserve": false,
+    "offField": false
+   },
+   {
+    "id": "rv-horse",
+    "x": 16,
+    "y": 1,
+    "facing": [
+     -1,
+     0
+    ],
+    "count": 45,
+    "fallen": 0,
+    "captured": 0,
+    "morale": 75,
+    "fatigue": 0,
+    "formation": "line",
+    "stance": "hold",
+    "ammo": 0,
+    "routed": false,
+    "withdrawn": false,
+    "reserve": false,
+    "offField": false
+   },
+   {
+    "id": "rv-foot",
+    "x": -1,
+    "y": -1,
+    "facing": [
+     -1,
+     0
+    ],
+    "count": 110,
+    "fallen": 0,
+    "captured": 0,
+    "morale": 75,
+    "fatigue": 0,
+    "formation": "line",
+    "stance": "hold",
+    "ammo": 0,
+    "routed": false,
+    "withdrawn": false,
+    "reserve": true,
+    "offField": true
+   },
+   {
+    "id": "rv-xbow",
+    "x": 14,
+    "y": 4,
+    "facing": [
+     -1,
+     0
+    ],
+    "count": 45,
+    "fallen": 0,
+    "captured": 0,
+    "morale": 75,
+    "fatigue": 0,
+    "formation": "line",
+    "stance": "hold",
+    "ammo": 8,
+    "routed": false,
+    "withdrawn": false,
+    "reserve": false,
+    "offField": false
+   },
+   {
+    "id": "rv-guard",
+    "x": 15,
+    "y": 2,
+    "facing": [
+     -1,
+     0
+    ],
+    "count": 35,
+    "fallen": 0,
+    "captured": 0,
+    "morale": 75,
+    "fatigue": 0,
+    "formation": "line",
+    "stance": "hold",
+    "ammo": 0,
+    "routed": false,
+    "withdrawn": false,
+    "reserve": false,
+    "offField": false
+   }
+  ]
+ },
+ "turns": [
+  {
+   "turn": 1,
+   "orders": [
+    [
+     {
+      "unit": "dl-foot",
+      "kind": "hold"
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "move",
+      "x": 3,
+      "y": 4
+     },
+     {
+      "unit": "dl-bows",
+      "kind": "move",
+      "x": 4,
+      "y": 3
+     }
+    ],
+    [
+     {
+      "unit": "rv-horse",
+      "kind": "move",
+      "x": 12,
+      "y": 1
+     },
+     {
+      "unit": "rv-xbow",
+      "kind": "move",
+      "x": 13,
+      "y": 3
+     },
+     {
+      "unit": "rv-guard",
+      "kind": "move",
+      "x": 14,
+      "y": 2
+     }
+    ]
+   ],
+   "events": [],
+   "actions": [],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": -1,
+     "y": -1,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 40,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 0,
+     "formation": "line",
+     "stance": "hold",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": true,
+     "offField": true
+    },
+    {
+     "id": "dl-foot",
+     "x": 2,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 80,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 0,
+     "formation": "line",
+     "stance": "hold",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 3,
+     "y": 4,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 8,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 4,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 50,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 8,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 8,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 12,
+     "y": 1,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 78,
+     "fatigue": 8,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": -1,
+     "y": -1,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 110,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 0,
+     "formation": "line",
+     "stance": "hold",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": true,
+     "offField": true
+    },
+    {
+     "id": "rv-xbow",
+     "x": 13,
+     "y": 3,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 78,
+     "fatigue": 8,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 8,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 14,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 35,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 78,
+     "fatigue": 8,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "orders": [
+    [
+     {
+      "unit": "dl-foot",
+      "kind": "move",
+      "x": 3,
+      "y": 3
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "move",
+      "x": 4,
+      "y": 4
+     },
+     {
+      "unit": "dl-bows",
+      "kind": "move",
+      "x": 5,
+      "y": 3
+     }
+    ],
+    [
+     {
+      "unit": "rv-horse",
+      "kind": "move",
+      "x": 7,
+      "y": 1
+     },
+     {
+      "unit": "rv-xbow",
+      "kind": "move",
+      "x": 11,
+      "y": 3
+     },
+     {
+      "unit": "rv-guard",
+      "kind": "move",
+      "x": 12,
+      "y": 2
+     }
+    ]
+   ],
+   "events": [],
+   "actions": [],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": -1,
+     "y": -1,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 40,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 0,
+     "formation": "line",
+     "stance": "hold",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": true,
+     "offField": true
+    },
+    {
+     "id": "dl-foot",
+     "x": 3,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 80,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 8,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 4,
+     "y": 4,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 16,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 5,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 50,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 16,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 8,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 7,
+     "y": 1,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 81,
+     "fatigue": 16,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": -1,
+     "y": -1,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 110,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 0,
+     "formation": "line",
+     "stance": "hold",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": true,
+     "offField": true
+    },
+    {
+     "id": "rv-xbow",
+     "x": 11,
+     "y": 3,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 78,
+     "fatigue": 16,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 8,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 12,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 35,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 78,
+     "fatigue": 16,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  },
+  {
+   "turn": 3,
+   "orders": [
+    [
+     {
+      "unit": "dl-foot",
+      "kind": "move",
+      "x": 4,
+      "y": 3
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "move",
+      "x": 5,
+      "y": 4
+     },
+     {
+      "unit": "dl-bows",
+      "kind": "attack",
+      "target": "rv-horse"
+     }
+    ],
+    [
+     {
+      "unit": "rv-horse",
+      "kind": "form",
+      "formation": "wedge"
+     },
+     {
+      "unit": "rv-xbow",
+      "kind": "move",
+      "x": 9,
+      "y": 3
+     },
+     {
+      "unit": "rv-guard",
+      "kind": "move",
+      "x": 10,
+      "y": 2
+     }
+    ]
+   ],
+   "events": [
+    "Raider Horse formed a wedge",
+    "Delmont Archers loosed on Raider Horse",
+    "Raider Horse lost 8"
+   ],
+   "actions": [
+    {
+     "kind": "participation",
+     "commander": "cmd-b",
+     "formation": "rv-horse"
+    }
+   ],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": -1,
+     "y": -1,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 40,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 0,
+     "formation": "line",
+     "stance": "hold",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": true,
+     "offField": true
+    },
+    {
+     "id": "dl-foot",
+     "x": 4,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 80,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 16,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 5,
+     "y": 4,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 24,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 5,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 50,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 28,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 7,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 7,
+     "y": 1,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 37,
+     "fallen": 8,
+     "captured": 0,
+     "morale": 73,
+     "fatigue": 13,
+     "formation": "wedge",
+     "stance": "form",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": -1,
+     "y": -1,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 110,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 0,
+     "formation": "line",
+     "stance": "hold",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": true,
+     "offField": true
+    },
+    {
+     "id": "rv-xbow",
+     "x": 9,
+     "y": 3,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 78,
+     "fatigue": 24,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 8,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 10,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 35,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 78,
+     "fatigue": 24,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "orders": [
+    [
+     {
+      "unit": "dl-foot",
+      "kind": "move",
+      "x": 4,
+      "y": 2
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "move",
+      "x": 6,
+      "y": 3
+     },
+     {
+      "unit": "dl-bows",
+      "kind": "attack",
+      "target": "rv-horse"
+     },
+     {
+      "unit": "dl-guard",
+      "kind": "commit",
+      "x": 0,
+      "y": 0
+     }
+    ],
+    [
+     {
+      "unit": "rv-horse",
+      "kind": "move",
+      "x": 6,
+      "y": 3
+     },
+     {
+      "unit": "rv-xbow",
+      "kind": "attack",
+      "target": "dl-bows"
+     },
+     {
+      "unit": "rv-guard",
+      "kind": "move",
+      "x": 8,
+      "y": 2
+     },
+     {
+      "unit": "rv-foot",
+      "kind": "commit",
+      "x": 17,
+      "y": 0
+     }
+    ]
+   ],
+   "events": [
+    "Delmont Household Guard committed from reserve",
+    "Raider Foot committed from reserve",
+    "Raider Horse took the contested ground",
+    "Delmont Archers engaged Raider Horse",
+    "Raider Crossbows loosed on Delmont Archers",
+    "Delmont Archers lost 8",
+    "Raider Horse lost 7"
+   ],
+   "actions": [
+    {
+     "kind": "participation",
+     "commander": "cmd-b",
+     "formation": "rv-horse"
+    }
+   ],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": 0,
+     "y": 0,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 40,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 78,
+     "fatigue": 0,
+     "formation": "line",
+     "stance": "commit",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-foot",
+     "x": 4,
+     "y": 2,
+     "facing": [
+      0,
+      -1
+     ],
+     "count": 80,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 24,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 5,
+     "y": 4,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 24,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 5,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 42,
+     "fallen": 8,
+     "captured": 0,
+     "morale": 63,
+     "fatigue": 40,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 6,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 6,
+     "y": 3,
+     "facing": [
+      0,
+      1
+     ],
+     "count": 30,
+     "fallen": 15,
+     "captured": 0,
+     "morale": 65,
+     "fatigue": 21,
+     "formation": "wedge",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": 17,
+     "y": 0,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 110,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 0,
+     "formation": "line",
+     "stance": "commit",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-xbow",
+     "x": 9,
+     "y": 3,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 81,
+     "fatigue": 36,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 7,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 8,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 35,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 81,
+     "fatigue": 32,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  },
+  {
+   "turn": 5,
+   "orders": [
+    [
+     {
+      "unit": "dl-guard",
+      "kind": "move",
+      "x": 3,
+      "y": 0
+     },
+     {
+      "unit": "dl-foot",
+      "kind": "move",
+      "x": 5,
+      "y": 2
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "brace"
+     },
+     {
+      "unit": "dl-bows",
+      "kind": "attack",
+      "target": "rv-horse"
+     }
+    ],
+    [
+     {
+      "unit": "rv-horse",
+      "kind": "attack",
+      "target": "dl-bows"
+     },
+     {
+      "unit": "rv-foot",
+      "kind": "move",
+      "x": 15,
+      "y": 0
+     },
+     {
+      "unit": "rv-xbow",
+      "kind": "attack",
+      "target": "dl-bows"
+     },
+     {
+      "unit": "rv-guard",
+      "kind": "move",
+      "x": 6,
+      "y": 2
+     }
+    ]
+   ],
+   "events": [
+    "Delmont Archers engaged Raider Horse",
+    "Raider Horse engaged Delmont Archers",
+    "Raider Crossbows loosed on Delmont Archers",
+    "Delmont Archers lost 15",
+    "Raider Horse lost 4"
+   ],
+   "actions": [
+    {
+     "kind": "participation",
+     "commander": "cmd-b",
+     "formation": "rv-horse"
+    },
+    {
+     "kind": "participation",
+     "commander": "cmd-b",
+     "formation": "rv-horse"
+    }
+   ],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": 3,
+     "y": 0,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 40,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 81,
+     "fatigue": 8,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-foot",
+     "x": 5,
+     "y": 2,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 80,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 32,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 5,
+     "y": 4,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 19,
+     "formation": "line",
+     "stance": "brace",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 5,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 27,
+     "fallen": 23,
+     "captured": 0,
+     "morale": 36,
+     "fatigue": 52,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 5,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 6,
+     "y": 3,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 26,
+     "fallen": 19,
+     "captured": 0,
+     "morale": 60,
+     "fatigue": 33,
+     "formation": "wedge",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": 15,
+     "y": 0,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 110,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 8,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-xbow",
+     "x": 9,
+     "y": 3,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 84,
+     "fatigue": 48,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 6,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 6,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 35,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 84,
+     "fatigue": 40,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  },
+  {
+   "turn": 6,
+   "orders": [
+    [
+     {
+      "unit": "dl-guard",
+      "kind": "form",
+      "formation": "wedge"
+     },
+     {
+      "unit": "dl-foot",
+      "kind": "attack",
+      "target": "rv-guard"
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "brace"
+     },
+     {
+      "unit": "dl-bows",
+      "kind": "attack",
+      "target": "rv-horse"
+     }
+    ],
+    [
+     {
+      "unit": "rv-horse",
+      "kind": "attack",
+      "target": "dl-bows"
+     },
+     {
+      "unit": "rv-foot",
+      "kind": "move",
+      "x": 14,
+      "y": 0
+     },
+     {
+      "unit": "rv-xbow",
+      "kind": "attack",
+      "target": "dl-bows"
+     },
+     {
+      "unit": "rv-guard",
+      "kind": "attack",
+      "target": "dl-foot"
+     }
+    ]
+   ],
+   "events": [
+    "Delmont Household Guard formed a wedge",
+    "Delmont Men-at-Arms engaged Raider Retinue",
+    "Delmont Archers engaged Raider Horse",
+    "Raider Horse engaged Delmont Archers",
+    "Raider Crossbows loosed on Delmont Archers",
+    "Raider Retinue engaged Delmont Men-at-Arms",
+    "Delmont Men-at-Arms lost 4",
+    "Delmont Archers lost 14",
+    "Delmont Archers broke formation",
+    "Raider Horse lost 2",
+    "Raider Retinue lost 9"
+   ],
+   "actions": [
+    {
+     "kind": "participation",
+     "commander": "cmd-b",
+     "formation": "rv-horse"
+    },
+    {
+     "kind": "participation",
+     "commander": "cmd-b",
+     "formation": "rv-horse"
+    }
+   ],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": 3,
+     "y": 0,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 40,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 84,
+     "fatigue": 5,
+     "formation": "wedge",
+     "stance": "form",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-foot",
+     "x": 5,
+     "y": 2,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 76,
+     "fallen": 4,
+     "captured": 0,
+     "morale": 66,
+     "fatigue": 44,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 5,
+     "y": 4,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 70,
+     "fatigue": 14,
+     "formation": "line",
+     "stance": "brace",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 5,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 13,
+     "fallen": 37,
+     "captured": 0,
+     "morale": 0,
+     "fatigue": 64,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 4,
+     "routed": true,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 6,
+     "y": 3,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 24,
+     "fallen": 21,
+     "captured": 0,
+     "morale": 58,
+     "fatigue": 45,
+     "formation": "wedge",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": 14,
+     "y": 0,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 110,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 16,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-xbow",
+     "x": 9,
+     "y": 3,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 87,
+     "fatigue": 60,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 5,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 6,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 26,
+     "fallen": 9,
+     "captured": 0,
+     "morale": 72,
+     "fatigue": 52,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  },
+  {
+   "turn": 7,
+   "orders": [
+    [
+     {
+      "unit": "dl-guard",
+      "kind": "move",
+      "x": 5,
+      "y": 0
+     },
+     {
+      "unit": "dl-foot",
+      "kind": "attack",
+      "target": "rv-guard"
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "brace"
+     }
+    ],
+    [
+     {
+      "unit": "rv-horse",
+      "kind": "hold"
+     },
+     {
+      "unit": "rv-foot",
+      "kind": "move",
+      "x": 12,
+      "y": 0
+     },
+     {
+      "unit": "rv-xbow",
+      "kind": "move",
+      "x": 8,
+      "y": 2
+     },
+     {
+      "unit": "rv-guard",
+      "kind": "attack",
+      "target": "dl-foot"
+     }
+    ]
+   ],
+   "events": [
+    "Delmont Men-at-Arms engaged Raider Retinue",
+    "Raider Retinue engaged Delmont Men-at-Arms",
+    "Delmont Men-at-Arms lost 2",
+    "Raider Retinue lost 8",
+    "Delmont Archers: 1 taken prisoner as they fled"
+   ],
+   "actions": [],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": 5,
+     "y": 0,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 40,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 87,
+     "fatigue": 13,
+     "formation": "wedge",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-foot",
+     "x": 5,
+     "y": 2,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 74,
+     "fallen": 6,
+     "captured": 0,
+     "morale": 67,
+     "fatigue": 56,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 5,
+     "y": 4,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 70,
+     "fatigue": 9,
+     "formation": "line",
+     "stance": "brace",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 3,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 12,
+     "fallen": 37,
+     "captured": 1,
+     "morale": 0,
+     "fatigue": 64,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 4,
+     "routed": true,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 6,
+     "y": 3,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 24,
+     "fallen": 21,
+     "captured": 0,
+     "morale": 61,
+     "fatigue": 40,
+     "formation": "wedge",
+     "stance": "hold",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": 12,
+     "y": 0,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 110,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 24,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-xbow",
+     "x": 8,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 90,
+     "fatigue": 68,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 5,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 6,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 18,
+     "fallen": 17,
+     "captured": 0,
+     "morale": 57,
+     "fatigue": 64,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  },
+  {
+   "turn": 8,
+   "orders": [
+    [
+     {
+      "unit": "dl-guard",
+      "kind": "move",
+      "x": 6,
+      "y": 1
+     },
+     {
+      "unit": "dl-foot",
+      "kind": "attack",
+      "target": "rv-guard"
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "brace"
+     }
+    ],
+    [
+     {
+      "unit": "rv-horse",
+      "kind": "move",
+      "x": 5,
+      "y": 3
+     },
+     {
+      "unit": "rv-foot",
+      "kind": "move",
+      "x": 10,
+      "y": 0
+     },
+     {
+      "unit": "rv-xbow",
+      "kind": "attack",
+      "target": "dl-foot"
+     },
+     {
+      "unit": "rv-guard",
+      "kind": "attack",
+      "target": "dl-foot"
+     }
+    ]
+   ],
+   "events": [
+    "Delmont Men-at-Arms engaged Raider Retinue",
+    "Raider Crossbows loosed on Delmont Men-at-Arms",
+    "Raider Retinue engaged Delmont Men-at-Arms",
+    "Delmont Men-at-Arms lost 4",
+    "Raider Retinue lost 6"
+   ],
+   "actions": [],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": 6,
+     "y": 1,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 40,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 90,
+     "fatigue": 21,
+     "formation": "wedge",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-foot",
+     "x": 5,
+     "y": 2,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 70,
+     "fallen": 10,
+     "captured": 0,
+     "morale": 67,
+     "fatigue": 68,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 5,
+     "y": 4,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 70,
+     "fatigue": 4,
+     "formation": "line",
+     "stance": "brace",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 1,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 12,
+     "fallen": 37,
+     "captured": 1,
+     "morale": 0,
+     "fatigue": 64,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 4,
+     "routed": true,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 5,
+     "y": 3,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 24,
+     "fallen": 21,
+     "captured": 0,
+     "morale": 64,
+     "fatigue": 48,
+     "formation": "wedge",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": 10,
+     "y": 0,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 110,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 32,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-xbow",
+     "x": 8,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 90,
+     "fatigue": 80,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 4,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 6,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 12,
+     "fallen": 23,
+     "captured": 0,
+     "morale": 41,
+     "fatigue": 76,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  },
+  {
+   "turn": 9,
+   "orders": [
+    [
+     {
+      "unit": "dl-guard",
+      "kind": "attack",
+      "target": "rv-guard"
+     },
+     {
+      "unit": "dl-foot",
+      "kind": "attack",
+      "target": "rv-guard"
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "attack",
+      "target": "rv-horse"
+     }
+    ],
+    [
+     {
+      "unit": "rv-horse",
+      "kind": "attack",
+      "target": "dl-foot"
+     },
+     {
+      "unit": "rv-foot",
+      "kind": "move",
+      "x": 8,
+      "y": 0
+     },
+     {
+      "unit": "rv-xbow",
+      "kind": "attack",
+      "target": "dl-foot"
+     },
+     {
+      "unit": "rv-guard",
+      "kind": "attack",
+      "target": "dl-foot"
+     }
+    ]
+   ],
+   "events": [
+    "Delmont Household Guard engaged Raider Retinue",
+    "Delmont Men-at-Arms engaged Raider Retinue",
+    "Delmont Spearmen engaged Raider Horse",
+    "Raider Horse engaged Delmont Men-at-Arms",
+    "Raider Crossbows loosed on Delmont Men-at-Arms",
+    "Raider Retinue engaged Delmont Men-at-Arms",
+    "Delmont Men-at-Arms lost 7",
+    "Raider Horse lost 11",
+    "Raider Retinue lost 12"
+   ],
+   "actions": [
+    {
+     "kind": "participation",
+     "commander": "cmd-a",
+     "formation": "dl-guard"
+    },
+    {
+     "kind": "participation",
+     "commander": "cmd-b",
+     "formation": "rv-horse"
+    },
+    {
+     "kind": "participation",
+     "commander": "cmd-b",
+     "formation": "rv-horse"
+    }
+   ],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": 6,
+     "y": 1,
+     "facing": [
+      0,
+      1
+     ],
+     "count": 40,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 90,
+     "fatigue": 33,
+     "formation": "wedge",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-foot",
+     "x": 5,
+     "y": 2,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 63,
+     "fallen": 17,
+     "captured": 0,
+     "morale": 64,
+     "fatigue": 80,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 5,
+     "y": 4,
+     "facing": [
+      0,
+      -1
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 70,
+     "fatigue": 16,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 0,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 12,
+     "fallen": 37,
+     "captured": 1,
+     "morale": 0,
+     "fatigue": 64,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 4,
+     "routed": true,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 5,
+     "y": 3,
+     "facing": [
+      0,
+      -1
+     ],
+     "count": 13,
+     "fallen": 32,
+     "captured": 0,
+     "morale": 40,
+     "fatigue": 60,
+     "formation": "wedge",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": 8,
+     "y": 0,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 110,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 75,
+     "fatigue": 40,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-xbow",
+     "x": 8,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 90,
+     "fatigue": 92,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 3,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 6,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 0,
+     "fallen": 35,
+     "captured": 0,
+     "morale": 0,
+     "fatigue": 88,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  },
+  {
+   "turn": 10,
+   "orders": [
+    [
+     {
+      "unit": "dl-guard",
+      "kind": "move",
+      "x": 7,
+      "y": 0
+     },
+     {
+      "unit": "dl-foot",
+      "kind": "attack",
+      "target": "rv-horse"
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "attack",
+      "target": "rv-horse"
+     }
+    ],
+    [
+     {
+      "unit": "rv-horse",
+      "kind": "attack",
+      "target": "dl-foot"
+     },
+     {
+      "unit": "rv-foot",
+      "kind": "move",
+      "x": 6,
+      "y": 0
+     },
+     {
+      "unit": "rv-xbow",
+      "kind": "attack",
+      "target": "dl-foot"
+     }
+    ]
+   ],
+   "events": [
+    "Delmont Men-at-Arms engaged Raider Horse",
+    "Delmont Spearmen engaged Raider Horse",
+    "Raider Horse engaged Delmont Men-at-Arms",
+    "Raider Crossbows loosed on Delmont Men-at-Arms",
+    "Delmont Men-at-Arms lost 3",
+    "Raider Horse lost 13",
+    "Delmont Archers fled the field"
+   ],
+   "actions": [
+    {
+     "kind": "participation",
+     "commander": "cmd-b",
+     "formation": "rv-horse"
+    },
+    {
+     "kind": "participation",
+     "commander": "cmd-b",
+     "formation": "rv-horse"
+    },
+    {
+     "kind": "participation",
+     "commander": "cmd-b",
+     "formation": "rv-horse"
+    }
+   ],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": 7,
+     "y": 0,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 40,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 90,
+     "fatigue": 41,
+     "formation": "wedge",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-foot",
+     "x": 5,
+     "y": 2,
+     "facing": [
+      0,
+      1
+     ],
+     "count": 60,
+     "fallen": 20,
+     "captured": 0,
+     "morale": 60,
+     "fatigue": 92,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 5,
+     "y": 4,
+     "facing": [
+      0,
+      -1
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 70,
+     "fatigue": 28,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 0,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 12,
+     "fallen": 37,
+     "captured": 1,
+     "morale": 0,
+     "fatigue": 64,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 4,
+     "routed": true,
+     "withdrawn": true,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 5,
+     "y": 3,
+     "facing": [
+      0,
+      -1
+     ],
+     "count": 0,
+     "fallen": 45,
+     "captured": 0,
+     "morale": 0,
+     "fatigue": 72,
+     "formation": "wedge",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": 6,
+     "y": 0,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 110,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 68,
+     "fatigue": 48,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-xbow",
+     "x": 8,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 83,
+     "fatigue": 100,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 2,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 6,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 0,
+     "fallen": 35,
+     "captured": 0,
+     "morale": 0,
+     "fatigue": 88,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  },
+  {
+   "turn": 11,
+   "orders": [
+    [
+     {
+      "unit": "dl-guard",
+      "kind": "attack",
+      "target": "rv-foot"
+     },
+     {
+      "unit": "dl-foot",
+      "kind": "rest"
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "move",
+      "x": 6,
+      "y": 3
+     }
+    ],
+    [
+     {
+      "unit": "rv-foot",
+      "kind": "attack",
+      "target": "dl-guard"
+     },
+     {
+      "unit": "rv-xbow",
+      "kind": "attack",
+      "target": "dl-foot"
+     }
+    ]
+   ],
+   "events": [
+    "Delmont Household Guard engaged Raider Foot",
+    "Raider Foot engaged Delmont Household Guard",
+    "Raider Crossbows loosed on Delmont Men-at-Arms",
+    "Delmont Household Guard lost 12",
+    "Delmont Men-at-Arms lost 2",
+    "Raider Foot lost 15"
+   ],
+   "actions": [
+    {
+     "kind": "participation",
+     "commander": "cmd-a",
+     "formation": "dl-guard"
+    },
+    {
+     "kind": "participation",
+     "commander": "cmd-a",
+     "formation": "dl-guard"
+    }
+   ],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": 7,
+     "y": 0,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 28,
+     "fallen": 12,
+     "captured": 0,
+     "morale": 72,
+     "fatigue": 53,
+     "formation": "wedge",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-foot",
+     "x": 5,
+     "y": 2,
+     "facing": [
+      0,
+      1
+     ],
+     "count": 58,
+     "fallen": 22,
+     "captured": 0,
+     "morale": 56,
+     "fatigue": 74,
+     "formation": "line",
+     "stance": "rest",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 6,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 66,
+     "fatigue": 36,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 0,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 12,
+     "fallen": 37,
+     "captured": 1,
+     "morale": 0,
+     "fatigue": 64,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 4,
+     "routed": true,
+     "withdrawn": true,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 5,
+     "y": 3,
+     "facing": [
+      0,
+      -1
+     ],
+     "count": 0,
+     "fallen": 45,
+     "captured": 0,
+     "morale": 0,
+     "fatigue": 72,
+     "formation": "wedge",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": 6,
+     "y": 0,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 95,
+     "fallen": 15,
+     "captured": 0,
+     "morale": 50,
+     "fatigue": 60,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-xbow",
+     "x": 8,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 76,
+     "fatigue": 100,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 1,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 6,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 0,
+     "fallen": 35,
+     "captured": 0,
+     "morale": 0,
+     "fatigue": 88,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  },
+  {
+   "turn": 12,
+   "orders": [
+    [
+     {
+      "unit": "dl-guard",
+      "kind": "attack",
+      "target": "rv-foot"
+     },
+     {
+      "unit": "dl-foot",
+      "kind": "move",
+      "x": 6,
+      "y": 2
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "move",
+      "x": 6,
+      "y": 1
+     }
+    ],
+    [
+     {
+      "unit": "rv-foot",
+      "kind": "attack",
+      "target": "dl-guard"
+     },
+     {
+      "unit": "rv-xbow",
+      "kind": "attack",
+      "target": "dl-foot"
+     }
+    ]
+   ],
+   "events": [
+    "Delmont Household Guard engaged Raider Foot",
+    "Raider Foot engaged Delmont Household Guard",
+    "Raider Crossbows loosed on Delmont Men-at-Arms",
+    "Delmont Household Guard lost 9",
+    "Delmont Men-at-Arms lost 2",
+    "Raider Foot lost 6"
+   ],
+   "actions": [
+    {
+     "kind": "participation",
+     "commander": "cmd-a",
+     "formation": "dl-guard"
+    },
+    {
+     "kind": "participation",
+     "commander": "cmd-a",
+     "formation": "dl-guard"
+    }
+   ],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": 7,
+     "y": 0,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 19,
+     "fallen": 21,
+     "captured": 0,
+     "morale": 53,
+     "fatigue": 65,
+     "formation": "wedge",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-foot",
+     "x": 6,
+     "y": 2,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 56,
+     "fallen": 24,
+     "captured": 0,
+     "morale": 53,
+     "fatigue": 82,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 6,
+     "y": 1,
+     "facing": [
+      0,
+      -1
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 65,
+     "fatigue": 44,
+     "formation": "line",
+     "stance": "move",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 0,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 12,
+     "fallen": 37,
+     "captured": 1,
+     "morale": 0,
+     "fatigue": 64,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 4,
+     "routed": true,
+     "withdrawn": true,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 5,
+     "y": 3,
+     "facing": [
+      0,
+      -1
+     ],
+     "count": 0,
+     "fallen": 45,
+     "captured": 0,
+     "morale": 0,
+     "fatigue": 72,
+     "formation": "wedge",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": 6,
+     "y": 0,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 89,
+     "fallen": 21,
+     "captured": 0,
+     "morale": 38,
+     "fatigue": 72,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-xbow",
+     "x": 8,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 69,
+     "fatigue": 100,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 6,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 0,
+     "fallen": 35,
+     "captured": 0,
+     "morale": 0,
+     "fatigue": 88,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  },
+  {
+   "turn": 13,
+   "orders": [
+    [
+     {
+      "unit": "dl-guard",
+      "kind": "attack",
+      "target": "rv-foot"
+     },
+     {
+      "unit": "dl-foot",
+      "kind": "rest"
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "attack",
+      "target": "rv-foot"
+     }
+    ],
+    [
+     {
+      "unit": "rv-foot",
+      "kind": "attack",
+      "target": "dl-guard"
+     },
+     {
+      "unit": "rv-xbow",
+      "kind": "rest"
+     }
+    ]
+   ],
+   "events": [
+    "Delmont Household Guard engaged Raider Foot",
+    "Delmont Spearmen engaged Raider Foot",
+    "Raider Foot engaged Delmont Household Guard",
+    "Delmont Household Guard lost 6",
+    "Raider Foot lost 12",
+    "Raider Foot broke formation"
+   ],
+   "actions": [
+    {
+     "kind": "participation",
+     "commander": "cmd-a",
+     "formation": "dl-guard"
+    },
+    {
+     "kind": "participation",
+     "commander": "cmd-a",
+     "formation": "dl-guard"
+    }
+   ],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": 7,
+     "y": 0,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 13,
+     "fallen": 27,
+     "captured": 0,
+     "morale": 35,
+     "fatigue": 77,
+     "formation": "wedge",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-foot",
+     "x": 6,
+     "y": 2,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 56,
+     "fallen": 24,
+     "captured": 0,
+     "morale": 55,
+     "fatigue": 64,
+     "formation": "line",
+     "stance": "rest",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 6,
+     "y": 1,
+     "facing": [
+      0,
+      -1
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 64,
+     "fatigue": 56,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 0,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 12,
+     "fallen": 37,
+     "captured": 1,
+     "morale": 0,
+     "fatigue": 64,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 4,
+     "routed": true,
+     "withdrawn": true,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 5,
+     "y": 3,
+     "facing": [
+      0,
+      -1
+     ],
+     "count": 0,
+     "fallen": 45,
+     "captured": 0,
+     "morale": 0,
+     "fatigue": 72,
+     "formation": "wedge",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": 6,
+     "y": 0,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 77,
+     "fallen": 33,
+     "captured": 0,
+     "morale": 27,
+     "fatigue": 84,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": true,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-xbow",
+     "x": 8,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 61,
+     "fatigue": 82,
+     "formation": "line",
+     "stance": "rest",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 6,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 0,
+     "fallen": 35,
+     "captured": 0,
+     "morale": 0,
+     "fatigue": 88,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  },
+  {
+   "turn": 14,
+   "orders": [
+    [
+     {
+      "unit": "dl-guard",
+      "kind": "rest"
+     },
+     {
+      "unit": "dl-foot",
+      "kind": "move",
+      "x": 7,
+      "y": 2
+     },
+     {
+      "unit": "dl-spear",
+      "kind": "move",
+      "x": 8,
+      "y": 1
+     }
+    ],
+    [
+     {
+      "kind": "retreat"
+     }
+    ]
+   ],
+   "events": [
+    "Raider Foot: 12 taken prisoner covering the retreat",
+    "The second host sounded the retreat"
+   ],
+   "actions": [],
+   "units": [
+    {
+     "id": "dl-guard",
+     "x": 7,
+     "y": 0,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 13,
+     "fallen": 27,
+     "captured": 0,
+     "morale": 35,
+     "fatigue": 77,
+     "formation": "wedge",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-foot",
+     "x": 6,
+     "y": 2,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 56,
+     "fallen": 24,
+     "captured": 0,
+     "morale": 55,
+     "fatigue": 64,
+     "formation": "line",
+     "stance": "rest",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-spear",
+     "x": 6,
+     "y": 1,
+     "facing": [
+      0,
+      -1
+     ],
+     "count": 70,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 64,
+     "fatigue": 56,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "dl-bows",
+     "x": 0,
+     "y": 3,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 12,
+     "fallen": 37,
+     "captured": 1,
+     "morale": 0,
+     "fatigue": 64,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 4,
+     "routed": true,
+     "withdrawn": true,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-horse",
+     "x": 5,
+     "y": 3,
+     "facing": [
+      0,
+      -1
+     ],
+     "count": 0,
+     "fallen": 45,
+     "captured": 0,
+     "morale": 0,
+     "fatigue": 72,
+     "formation": "wedge",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-foot",
+     "x": 6,
+     "y": 0,
+     "facing": [
+      1,
+      0
+     ],
+     "count": 65,
+     "fallen": 33,
+     "captured": 12,
+     "morale": 27,
+     "fatigue": 84,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": true,
+     "withdrawn": true,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-xbow",
+     "x": 8,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 45,
+     "fallen": 0,
+     "captured": 0,
+     "morale": 61,
+     "fatigue": 82,
+     "formation": "line",
+     "stance": "rest",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": true,
+     "reserve": false,
+     "offField": false
+    },
+    {
+     "id": "rv-guard",
+     "x": 6,
+     "y": 2,
+     "facing": [
+      -1,
+      0
+     ],
+     "count": 0,
+     "fallen": 35,
+     "captured": 0,
+     "morale": 0,
+     "fatigue": 88,
+     "formation": "line",
+     "stance": "attack",
+     "ammo": 0,
+     "routed": false,
+     "withdrawn": false,
+     "reserve": false,
+     "offField": false
+    }
+   ]
+  }
+ ],
+ "outcome": {
+  "status": "resolved",
+  "winner": 0,
+  "outcome": "retreat",
+  "turns": 14,
+  "report": [
+   {
+    "side": 0,
+    "initial": 240,
+    "survivors": 151,
+    "fallen": 88,
+    "captured": 1,
+    "losses": 89
+   },
+   {
+    "side": 1,
+    "initial": 235,
+    "survivors": 110,
+    "fallen": 113,
+    "captured": 12,
+    "losses": 125
+   }
+  ]
+ }
+}

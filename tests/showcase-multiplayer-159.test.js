@@ -37,6 +37,11 @@ test('heraldryToClothStyle preserves House Delmont canon and distinguishes Lord 
   assert.equal(mccray.shape, 'lion');
   assert.notEqual(mccray.field, delmont.field);
   assert.notEqual(mccray.coatColor, delmont.coatColor);
+
+  // Explicit heraldry.house in dress() must override the peer's initial id/name hint
+  const reDressed = heraldryToClothStyle({heraldry: {house: 'humphreys', colours: {field: '#9c2b2e', other: '#d4a93a'}}}, 'mccray', 'Ser Aldric McCray');
+  assert.equal(reDressed.houseKey, 'humphreys');
+  assert.equal(reDressed.field, '#9c2b2e');
 });
 
 test('heraldryToClothStyle handles sparse remote looks without colliding with Delmont', () => {
