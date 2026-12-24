@@ -2007,7 +2007,7 @@ async function boot() {
     c.fillText(text, 256, 48, 444);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.SpriteMaterial({map: tex, transparent: true, opacity: 0.88, depthWrite: false, depthTest: false});
-    const sp = new THREE.Sprite(mat); sp.scale.set(2.05, 0.38, 1); sp.renderOrder = 20;
+    const sp = new THREE.Sprite(mat); sp.scale.set(1.52, 0.29, 1); sp.renderOrder = 20;
     return {sprite: sp, tex, mat};
   };
 
@@ -2095,14 +2095,19 @@ async function boot() {
             kRoot.updateMatrixWorld(true);
           }
           solveRiderMountedLegIK(kRoot, kBones, hRig, peer.mountBlend < 1 ? Math.max(0, Math.min(1, (peer.mountBlend * peer.mountBlend * (3 - 2 * peer.mountBlend) - 0.3) / 0.7)) : 1);
-          badge.sprite.position.set(kRoot.position.x, kRoot.position.y + 2.25, kRoot.position.z);
+          const hpM = new THREE.Vector3();
+          if (kBones?.head?.bone) { kBones.head.bone.getWorldPosition(hpM); badge.sprite.position.set(hpM.x, hpM.y + 0.42, hpM.z); }
+          else badge.sprite.position.set(kRoot.position.x, kRoot.position.y + 1.38, kRoot.position.z);
         } else {
           gear.setMountedGear(false);
           if (!peer.walking) applyKnightPose(THREE, kBones, 'relaxed');
           const pGround = !inExt ? 0 : (peer.z <= 0.6 && Math.abs(peer.x) <= 50 ? 0.02 : groundHeight(peer.x, peer.z) + 0.03);
           kRoot.position.set(peer.x, kGroundY + pGround, peer.z);
           kRoot.rotation.set(0, peer.yaw, 0);
-          badge.sprite.position.set(peer.x, kGroundY + pGround + 2.18, peer.z);
+          kRoot.updateMatrixWorld(true);
+          const hpF = new THREE.Vector3();
+          if (kBones?.head?.bone) { kBones.head.bone.getWorldPosition(hpF); badge.sprite.position.set(hpF.x, hpF.y + 0.42, hpF.z); }
+          else badge.sprite.position.set(peer.x, kGroundY + pGround + 2.08, peer.z);
         }
       },
       update(pose = {}) {
@@ -2131,7 +2136,8 @@ async function boot() {
           peer.initialized = true;
         } else {
           peer.tx = nx; peer.tz = nz; peer.tyaw = nyaw;
-          if (nextMounted !== peer.mounted) {
+          const targetMounted = peer.mountAnim ? (peer.mountAnim.dir > 0) : peer.mounted;
+          if (nextMounted !== targetMounted) {
             if (nextMounted) {
               peer.mounted = true; peer.mountAnim = {dir: 1, t: 0}; peer.mountBlend = 0;
             } else {

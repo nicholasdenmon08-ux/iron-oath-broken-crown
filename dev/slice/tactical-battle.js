@@ -55,7 +55,7 @@ async function boot() {
   const [guardGltf, soldierGltf, horseGltf, firGltf, boulderGltf, shieldGltf] = await Promise.all([
     loadModel('slice:g6-walk:g6_male_guard_heavy'),
     loadModel('slice:g6-walk:g6_male_soldier_medium'),
-    loadOpt('/dev/slice/benchmark-asset/delmont_horse_realistic.glb'),
+    loadModel('slice:quaternius-horse:quaternius_horse').then(g => g ?? loadOpt('/dev/slice/benchmark-asset/delmont_horse_realistic.glb')),
     loadOpt('/dev/slice/benchmark-asset/fir_sapling_lod1.glb'),
     loadOpt('/dev/slice/benchmark-asset/boulder_01_lod1.glb'),
     loadOpt('/dev/slice/delmont-prop/kite_shield_lod1400.glb'),
@@ -73,19 +73,21 @@ async function boot() {
   renderer.toneMappingExposure = 1.06;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x283b52);
-  scene.fog = new THREE.FogExp2(0x283b52, 0.0046);
+  scene.background = new THREE.Color(0x3a526e);
+  scene.fog = new THREE.FogExp2(0x3a526e, 0.0022);
   const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.2, 520);
 
   // Steel-blue cinematic battle sky & sun
-  scene.add(new THREE.HemisphereLight(0x9ab8dc, 0x2a3228, 1.08));
-  const sun = new THREE.DirectionalLight(0xeef3fa, 1.62);
+  scene.add(new THREE.HemisphereLight(0x9ab8dc, 0x2a3228, 1.15));
+  const sun = new THREE.DirectionalLight(0xeef3fa, 1.68);
   sun.position.set(W * 0.7, 85, H * 0.2); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.left = -120; sun.shadow.camera.right = 120; sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90;
   sun.shadow.camera.far = 260;
   scene.add(sun);
-  scene.add(new THREE.DirectionalLight(0x7ca2cc, 0.65)).position.set(-40, 45, H + 40);
+  const rimLight = new THREE.DirectionalLight(0x7ca2cc, 0.70);
+  rimLight.position.set(-40, 45, H + 40);
+  scene.add(rimLight);
 
   // Sculpted 18x12 battlefield terrain (plain, hill, rough, woods)
   const gGeo = new THREE.PlaneGeometry(W + 60, H + 60, 72, 48);
