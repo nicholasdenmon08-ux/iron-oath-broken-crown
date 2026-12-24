@@ -10,6 +10,7 @@
 import {encodePNG} from './atlas-live.js';
 import {paintAt} from './atlas-paint.js';
 import {elevation} from './atlas-terrain.js';
+import {demTilePNG, validDemTile, DEM_CACHE} from './atlas-dem.js';
 
 export const TILE_MIN = 6, TILE_MAX = 8, TILE_SIZE = 256;
 export const TILE_VERSION = 2; // 2: anti-aliased coast (lane #31 follow-up)
@@ -52,27 +53,35 @@ export function renderTilePNG(z, x, y) { return encodePNG(tilePixels(z, x, y), T
 // ---- server side: a worker thread and an LRU ------------------------------------------------------------
 const cache = new Map(), CACHE_MAX = 160, waiting = new Map();
 let worker = null, workerFailed = false, seq = 0;
-async function viaWorker(z, x, y) {
-  if (!worker && !workerFailed) {
-    try {
-      const {Worker} = await import('node:worker_threads');
-      worker = new Worker(new URL('./atlas-tile-worker.js', import.meta.url), {execArgv: []});
-      worker.unref();
-      worker.on('message', ({id, png, error}) => { const w = waiting.get(id); if (!w) return; waiting.delete(id); error ? w.reject(Error(error)) : w.resolve(Buffer.from(png)); });
-      worker.on('error', e => { workerFailed = true; worker = null; for (const w of waiting.values()) w.reject(e); waiting.clear(); });
-    } catch { workerFailed = true; }
-  }
-  if (!worker) return renderTilePNG(z, x, y); // no worker threads: render inline
+const DRAW = {picture: renderTilePNG, height: demTilePNG};
+export const drawTile = (kind, z, x, y) => DRAW[kind](z, x, y);
+// One worker, however many tiles are asked for at once: started on demand and remembered before anything is awaited.
+let starting = null;
+const startWorker = async () => {
+  try {
+    const {Worker} = await import('node:worker_threads'), w = new Worker(new URL('./atlas-tile-worker.js', import.meta.url), {execArgv: []});
+    w.on('message', ({id, png, error}) => { const a = waiting.get(id); if (!a) return; waiting.delete(id); if (!waiting.size) w.unref(); error ? a.reject(Error(error)) : a.resolve(Buffer.from(png)); }); // it holds the process open only while a tile is being drawn
+    w.on('error', e => { workerFailed = true; worker = null; for (const a of waiting.values()) a.reject(e); waiting.clear(); });
+    worker = w; tileWorkers.started++;
+  } catch { workerFailed = true; }
+};
+export const tileWorkers = {started: 0};
+async function viaWorker(kind, z, x, y) {
+  if (!worker && !workerFailed) await (starting ??= startWorker());
+  if (!worker) return drawTile(kind, z, x, y); // no worker threads: render inline
   const id = ++seq;
-  return new Promise((resolve, reject) => { waiting.set(id, {resolve, reject}); worker.postMessage({id, z, x, y}); });
+  return new Promise((resolve, reject) => { waiting.set(id, {resolve, reject}); worker.ref(); worker.postMessage({id, kind, z, x, y}); });
 }
 // PNG for a tile, or null when the tile is outside the atlas or the zoom range.
-export async function tilePNG(z, x, y) {
-  if (!validTile(z, x, y)) return null;
+export const tilePNG = async (z, x, y) => validTile(z, x, y) ? kept('picture', cache, CACHE_MAX, z, x, y) : null;
+// A height tile for the 3D ground, drawn on the same worker: at 50 ms or more each, a screenful drawn here held up every player's requests.
+const heights = new Map();
+export const heightTilePNG = async (z, x, y) => validDemTile(z, x, y) ? kept('height', heights, DEM_CACHE, z, x, y) : null;
+async function kept(kind, cache, max, z, x, y) {
   const key = z + '/' + x + '/' + y;
   let p = cache.get(key);
   if (p) { cache.delete(key); cache.set(key, p); return p; }
-  p = viaWorker(z, x, y);
-  cache.set(key, p); while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+  p = viaWorker(kind, z, x, y);
+  cache.set(key, p); while (cache.size > max) cache.delete(cache.keys().next().value);
   try { return await p; } catch (e) { cache.delete(key); throw e; }
 }
