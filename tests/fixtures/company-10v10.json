@@ -1,0 +1,6394 @@
+{
+ "replayVersion": 1,
+ "kind": "skirmish",
+ "fixture": "company-10v10",
+ "seed": "company-fixture-1",
+ "rules": {
+  "source": "tactical/party-combat.js",
+  "sha256": "df5cca1024d5141cf685709660db48ad64abf0b075c51ec479da422bdd3b57af"
+ },
+ "orderRules": {
+  "source": "tactical/company-combat.js",
+  "sha256": "5273fa44bc4c05dad7f2dc173c0775f1f418dd081b776d9b9e4ab65d5e3a3cf5"
+ },
+ "note": "Invented people. Plays back only: a scene never calculates damage.",
+ "orders": {
+  "free": "Fight as you see fit",
+  "press": "Press the attack",
+  "focus": "All on one foe",
+  "hold": "Hold the line",
+  "rest": "Fall back a step and recover",
+  "withdraw": "Leave the field"
+ },
+ "sides": [
+  {
+   "side": 0,
+   "name": "House Northwatch",
+   "commander": "north-1"
+  },
+  {
+   "side": 1,
+   "name": "House Southmere",
+   "commander": "south-1"
+  }
+ ],
+ "fighters": [
+  {
+   "id": "north-1",
+   "side": 0,
+   "place": 0,
+   "rank": "commander",
+   "name": "Ser Edric of Northwatch",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 25,
+   "weapon": "Arming sword",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "great_helm",
+      "part": "greathelm",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "coat_of_plates",
+      "part": "plates",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "shoulders": {
+      "type": "steel_spaulders",
+      "part": "pauldron",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "vambraces",
+      "part": "bracer",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "gauntlets",
+      "part": "glove",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "mail_chausses",
+      "part": "hose",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "cloak": {
+      "type": "heraldic_surcoat",
+      "part": "surcoat",
+      "mat": "linen",
+      "heraldic": true
+     },
+     "main": {
+      "type": "arming_sword",
+      "part": "sword",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "off": {
+      "type": "heater_shield",
+      "part": "heater",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "north",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   }
+  },
+  {
+   "id": "north-2",
+   "side": 0,
+   "place": 1,
+   "rank": "knight",
+   "name": "Oswin of Northwatch",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 24,
+   "weapon": "Arming sword",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "nasal_helm",
+      "part": "nasal",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "mail_hauberk",
+      "part": "hauberk",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "shoulders": {
+      "type": "steel_spaulders",
+      "part": "pauldron",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "mail_chausses",
+      "part": "hose",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "cloak": {
+      "type": "heraldic_surcoat",
+      "part": "surcoat",
+      "mat": "linen",
+      "heraldic": true
+     },
+     "main": {
+      "type": "arming_sword",
+      "part": "sword",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "off": {
+      "type": "heater_shield",
+      "part": "heater",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "north",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   }
+  },
+  {
+   "id": "north-3",
+   "side": 0,
+   "place": 2,
+   "rank": "knight",
+   "name": "Hale of Northwatch",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 24,
+   "weapon": "Arming sword",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "nasal_helm",
+      "part": "nasal",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "mail_hauberk",
+      "part": "hauberk",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "shoulders": {
+      "type": "steel_spaulders",
+      "part": "pauldron",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "mail_chausses",
+      "part": "hose",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "cloak": {
+      "type": "heraldic_surcoat",
+      "part": "surcoat",
+      "mat": "linen",
+      "heraldic": true
+     },
+     "main": {
+      "type": "arming_sword",
+      "part": "sword",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "off": {
+      "type": "heater_shield",
+      "part": "heater",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "north",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   }
+  },
+  {
+   "id": "north-4",
+   "side": 0,
+   "place": 3,
+   "rank": "poleaxe",
+   "name": "Corwin of Northwatch",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 20,
+   "weapon": "Pollaxe",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "great_helm",
+      "part": "greathelm",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "mail_hauberk",
+      "part": "hauberk",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "vambraces",
+      "part": "bracer",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "gauntlets",
+      "part": "glove",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "cloak": {
+      "type": "heraldic_surcoat",
+      "part": "surcoat",
+      "mat": "linen",
+      "heraldic": true
+     },
+     "main": {
+      "type": "pollaxe",
+      "part": "pollaxe",
+      "mat": "steel",
+      "heraldic": false
+     }
+    },
+    "heraldry": {
+     "house": "north",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   }
+  },
+  {
+   "id": "north-5",
+   "side": 0,
+   "place": 4,
+   "rank": "poleaxe",
+   "name": "Tobin of Northwatch",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 20,
+   "weapon": "Pollaxe",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "great_helm",
+      "part": "greathelm",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "mail_hauberk",
+      "part": "hauberk",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "vambraces",
+      "part": "bracer",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "gauntlets",
+      "part": "glove",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "cloak": {
+      "type": "heraldic_surcoat",
+      "part": "surcoat",
+      "mat": "linen",
+      "heraldic": true
+     },
+     "main": {
+      "type": "pollaxe",
+      "part": "pollaxe",
+      "mat": "steel",
+      "heraldic": false
+     }
+    },
+    "heraldry": {
+     "house": "north",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   }
+  },
+  {
+   "id": "north-6",
+   "side": 0,
+   "place": 5,
+   "rank": "axeman",
+   "name": "Garrick of Northwatch",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 11,
+   "weapon": "Bearded axe",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "kettle_hat",
+      "part": "kettle",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "padded_gambeson",
+      "part": "gambeson",
+      "mat": "quilted",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "leather_bracers",
+      "part": "bracer",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "wool_hose",
+      "part": "hose",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "main": {
+      "type": "bearded_axe",
+      "part": "axe",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "off": {
+      "type": "round_shield",
+      "part": "round",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "north",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   }
+  },
+  {
+   "id": "north-7",
+   "side": 0,
+   "place": 6,
+   "rank": "axeman",
+   "name": "Wulf of Northwatch",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 11,
+   "weapon": "Bearded axe",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "kettle_hat",
+      "part": "kettle",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "padded_gambeson",
+      "part": "gambeson",
+      "mat": "quilted",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "leather_bracers",
+      "part": "bracer",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "wool_hose",
+      "part": "hose",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "main": {
+      "type": "bearded_axe",
+      "part": "axe",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "off": {
+      "type": "round_shield",
+      "part": "round",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "north",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   }
+  },
+  {
+   "id": "north-8",
+   "side": 0,
+   "place": 7,
+   "rank": "spearman",
+   "name": "Perrin of Northwatch",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 10,
+   "weapon": "War spear",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "kettle_hat",
+      "part": "kettle",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "padded_gambeson",
+      "part": "gambeson",
+      "mat": "quilted",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "wool_gloves",
+      "part": "glove",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "wool_hose",
+      "part": "hose",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "main": {
+      "type": "war_spear",
+      "part": "spear",
+      "mat": "ash",
+      "heraldic": false
+     },
+     "off": {
+      "type": "round_shield",
+      "part": "round",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "north",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   }
+  },
+  {
+   "id": "north-9",
+   "side": 0,
+   "place": 8,
+   "rank": "spearman",
+   "name": "Aldous of Northwatch",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 10,
+   "weapon": "War spear",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "kettle_hat",
+      "part": "kettle",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "padded_gambeson",
+      "part": "gambeson",
+      "mat": "quilted",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "wool_gloves",
+      "part": "glove",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "wool_hose",
+      "part": "hose",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "main": {
+      "type": "war_spear",
+      "part": "spear",
+      "mat": "ash",
+      "heraldic": false
+     },
+     "off": {
+      "type": "round_shield",
+      "part": "round",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "north",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   }
+  },
+  {
+   "id": "north-10",
+   "side": 0,
+   "place": 9,
+   "rank": "spearman",
+   "name": "Bram of Northwatch",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 10,
+   "weapon": "War spear",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "kettle_hat",
+      "part": "kettle",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "padded_gambeson",
+      "part": "gambeson",
+      "mat": "quilted",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "wool_gloves",
+      "part": "glove",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "wool_hose",
+      "part": "hose",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "main": {
+      "type": "war_spear",
+      "part": "spear",
+      "mat": "ash",
+      "heraldic": false
+     },
+     "off": {
+      "type": "round_shield",
+      "part": "round",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "north",
+     "field": "argent",
+     "other": "sable",
+     "division": "fess",
+     "charge": "crescent",
+     "colours": {
+      "field": "#e8e4d8",
+      "other": "#23201d"
+     }
+    }
+   }
+  },
+  {
+   "id": "south-1",
+   "side": 1,
+   "place": 0,
+   "rank": "commander",
+   "name": "Ser Lucan of Southmere",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 25,
+   "weapon": "Arming sword",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "great_helm",
+      "part": "greathelm",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "coat_of_plates",
+      "part": "plates",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "shoulders": {
+      "type": "steel_spaulders",
+      "part": "pauldron",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "vambraces",
+      "part": "bracer",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "gauntlets",
+      "part": "glove",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "mail_chausses",
+      "part": "hose",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "cloak": {
+      "type": "heraldic_surcoat",
+      "part": "surcoat",
+      "mat": "linen",
+      "heraldic": true
+     },
+     "main": {
+      "type": "arming_sword",
+      "part": "sword",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "off": {
+      "type": "heater_shield",
+      "part": "heater",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "south",
+     "field": "azure",
+     "other": "or",
+     "division": "chevron",
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
+    }
+   }
+  },
+  {
+   "id": "south-2",
+   "side": 1,
+   "place": 1,
+   "rank": "knight",
+   "name": "Rafe of Southmere",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 24,
+   "weapon": "Arming sword",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "nasal_helm",
+      "part": "nasal",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "mail_hauberk",
+      "part": "hauberk",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "shoulders": {
+      "type": "steel_spaulders",
+      "part": "pauldron",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "mail_chausses",
+      "part": "hose",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "cloak": {
+      "type": "heraldic_surcoat",
+      "part": "surcoat",
+      "mat": "linen",
+      "heraldic": true
+     },
+     "main": {
+      "type": "arming_sword",
+      "part": "sword",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "off": {
+      "type": "heater_shield",
+      "part": "heater",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "south",
+     "field": "azure",
+     "other": "or",
+     "division": "chevron",
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
+    }
+   }
+  },
+  {
+   "id": "south-3",
+   "side": 1,
+   "place": 2,
+   "rank": "knight",
+   "name": "Joss of Southmere",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 24,
+   "weapon": "Arming sword",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "nasal_helm",
+      "part": "nasal",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "mail_hauberk",
+      "part": "hauberk",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "shoulders": {
+      "type": "steel_spaulders",
+      "part": "pauldron",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "mail_chausses",
+      "part": "hose",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "cloak": {
+      "type": "heraldic_surcoat",
+      "part": "surcoat",
+      "mat": "linen",
+      "heraldic": true
+     },
+     "main": {
+      "type": "arming_sword",
+      "part": "sword",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "off": {
+      "type": "heater_shield",
+      "part": "heater",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "south",
+     "field": "azure",
+     "other": "or",
+     "division": "chevron",
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
+    }
+   }
+  },
+  {
+   "id": "south-4",
+   "side": 1,
+   "place": 3,
+   "rank": "poleaxe",
+   "name": "Merrick of Southmere",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 20,
+   "weapon": "Pollaxe",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "great_helm",
+      "part": "greathelm",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "mail_hauberk",
+      "part": "hauberk",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "vambraces",
+      "part": "bracer",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "gauntlets",
+      "part": "glove",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "cloak": {
+      "type": "heraldic_surcoat",
+      "part": "surcoat",
+      "mat": "linen",
+      "heraldic": true
+     },
+     "main": {
+      "type": "pollaxe",
+      "part": "pollaxe",
+      "mat": "steel",
+      "heraldic": false
+     }
+    },
+    "heraldry": {
+     "house": "south",
+     "field": "azure",
+     "other": "or",
+     "division": "chevron",
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
+    }
+   }
+  },
+  {
+   "id": "south-5",
+   "side": 1,
+   "place": 4,
+   "rank": "poleaxe",
+   "name": "Dunstan of Southmere",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 20,
+   "weapon": "Pollaxe",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "great_helm",
+      "part": "greathelm",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "mail_hauberk",
+      "part": "hauberk",
+      "mat": "mail",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "vambraces",
+      "part": "bracer",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "gauntlets",
+      "part": "glove",
+      "mat": "steel",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "riding_boots",
+      "part": "boot",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "cloak": {
+      "type": "heraldic_surcoat",
+      "part": "surcoat",
+      "mat": "linen",
+      "heraldic": true
+     },
+     "main": {
+      "type": "pollaxe",
+      "part": "pollaxe",
+      "mat": "steel",
+      "heraldic": false
+     }
+    },
+    "heraldry": {
+     "house": "south",
+     "field": "azure",
+     "other": "or",
+     "division": "chevron",
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
+    }
+   }
+  },
+  {
+   "id": "south-6",
+   "side": 1,
+   "place": 5,
+   "rank": "axeman",
+   "name": "Piers of Southmere",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 11,
+   "weapon": "Bearded axe",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "kettle_hat",
+      "part": "kettle",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "padded_gambeson",
+      "part": "gambeson",
+      "mat": "quilted",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "leather_bracers",
+      "part": "bracer",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "wool_hose",
+      "part": "hose",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "main": {
+      "type": "bearded_axe",
+      "part": "axe",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "off": {
+      "type": "round_shield",
+      "part": "round",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "south",
+     "field": "azure",
+     "other": "or",
+     "division": "chevron",
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
+    }
+   }
+  },
+  {
+   "id": "south-7",
+   "side": 1,
+   "place": 6,
+   "rank": "axeman",
+   "name": "Colm of Southmere",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 11,
+   "weapon": "Bearded axe",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "kettle_hat",
+      "part": "kettle",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "padded_gambeson",
+      "part": "gambeson",
+      "mat": "quilted",
+      "heraldic": false
+     },
+     "arms": {
+      "type": "leather_bracers",
+      "part": "bracer",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "wool_hose",
+      "part": "hose",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "main": {
+      "type": "bearded_axe",
+      "part": "axe",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "off": {
+      "type": "round_shield",
+      "part": "round",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "south",
+     "field": "azure",
+     "other": "or",
+     "division": "chevron",
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
+    }
+   }
+  },
+  {
+   "id": "south-8",
+   "side": 1,
+   "place": 7,
+   "rank": "spearman",
+   "name": "Anselm of Southmere",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 10,
+   "weapon": "War spear",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "kettle_hat",
+      "part": "kettle",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "padded_gambeson",
+      "part": "gambeson",
+      "mat": "quilted",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "wool_gloves",
+      "part": "glove",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "wool_hose",
+      "part": "hose",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "main": {
+      "type": "war_spear",
+      "part": "spear",
+      "mat": "ash",
+      "heraldic": false
+     },
+     "off": {
+      "type": "round_shield",
+      "part": "round",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "south",
+     "field": "azure",
+     "other": "or",
+     "division": "chevron",
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
+    }
+   }
+  },
+  {
+   "id": "south-9",
+   "side": 1,
+   "place": 8,
+   "rank": "spearman",
+   "name": "Hob of Southmere",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 10,
+   "weapon": "War spear",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "kettle_hat",
+      "part": "kettle",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "padded_gambeson",
+      "part": "gambeson",
+      "mat": "quilted",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "wool_gloves",
+      "part": "glove",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "wool_hose",
+      "part": "hose",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "main": {
+      "type": "war_spear",
+      "part": "spear",
+      "mat": "ash",
+      "heraldic": false
+     },
+     "off": {
+      "type": "round_shield",
+      "part": "round",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "south",
+     "field": "azure",
+     "other": "or",
+     "division": "chevron",
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
+    }
+   }
+  },
+  {
+   "id": "south-10",
+   "side": 1,
+   "place": 9,
+   "rank": "spearman",
+   "name": "Wystan of Southmere",
+   "hp": 100,
+   "stamina": 100,
+   "morale": 85,
+   "protection": 10,
+   "weapon": "War spear",
+   "look": {
+    "figure": null,
+    "worn": {
+     "head": {
+      "type": "kettle_hat",
+      "part": "kettle",
+      "mat": "iron",
+      "heraldic": false
+     },
+     "torso": {
+      "type": "padded_gambeson",
+      "part": "gambeson",
+      "mat": "quilted",
+      "heraldic": false
+     },
+     "hands": {
+      "type": "wool_gloves",
+      "part": "glove",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "legs": {
+      "type": "wool_hose",
+      "part": "hose",
+      "mat": "wool",
+      "heraldic": false
+     },
+     "feet": {
+      "type": "turnshoes",
+      "part": "shoe",
+      "mat": "leather",
+      "heraldic": false
+     },
+     "main": {
+      "type": "war_spear",
+      "part": "spear",
+      "mat": "ash",
+      "heraldic": false
+     },
+     "off": {
+      "type": "round_shield",
+      "part": "round",
+      "mat": "wood",
+      "heraldic": true
+     }
+    },
+    "heraldry": {
+     "house": "south",
+     "field": "azure",
+     "other": "or",
+     "division": "chevron",
+     "charge": "star",
+     "colours": {
+      "field": "#2b4f8c",
+      "other": "#d4a93a"
+     }
+    }
+   }
+  }
+ ],
+ "rounds": [
+  {
+   "round": 1,
+   "orders": [
+    {
+     "order": "hold"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "north-1",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-2",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-3",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-4",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-5",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-6",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-7",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-8",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-9",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-10",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-4",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-10",
+     "action": "attack",
+     "target": "north-7",
+     "result": "blocked",
+     "damage": 10,
+     "struck": "north-7",
+     "hp": 90,
+     "status": "fighting"
+    },
+    {
+     "by": "south-3",
+     "action": "attack",
+     "target": "north-10",
+     "result": "blocked",
+     "damage": 9,
+     "struck": "north-10",
+     "hp": 91,
+     "status": "fighting"
+    },
+    {
+     "by": "south-2",
+     "action": "attack",
+     "target": "north-4",
+     "result": "blocked",
+     "damage": 8,
+     "struck": "north-4",
+     "hp": 92,
+     "status": "fighting"
+    },
+    {
+     "by": "south-8",
+     "action": "attack",
+     "target": "north-2",
+     "result": "blocked",
+     "damage": 7,
+     "struck": "north-2",
+     "hp": 93,
+     "status": "fighting"
+    },
+    {
+     "by": "south-9",
+     "action": "attack",
+     "target": "north-5",
+     "result": "blocked",
+     "damage": 7,
+     "struck": "north-5",
+     "hp": 93,
+     "status": "fighting"
+    },
+    {
+     "by": "south-7",
+     "action": "heavy",
+     "target": "north-3",
+     "result": "blocked",
+     "damage": 11,
+     "struck": "north-3",
+     "hp": 89,
+     "status": "fighting"
+    },
+    {
+     "by": "south-1",
+     "action": "attack",
+     "target": "north-8",
+     "result": "blocked",
+     "damage": 10,
+     "struck": "north-8",
+     "hp": 90,
+     "status": "fighting"
+    },
+    {
+     "by": "south-6",
+     "action": "attack",
+     "target": "north-9",
+     "result": "blocked",
+     "damage": 9,
+     "struck": "north-9",
+     "hp": 91,
+     "status": "fighting"
+    },
+    {
+     "by": "south-5",
+     "action": "attack",
+     "target": "north-6",
+     "result": "blocked",
+     "damage": 12,
+     "struck": "north-6",
+     "hp": 88,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 100,
+     "stamina": 92,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "north-2",
+     "hp": 93,
+     "stamina": 92,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-3",
+     "hp": 89,
+     "stamina": 92,
+     "morale": 78,
+     "status": "fighting"
+    },
+    {
+     "id": "north-4",
+     "hp": 92,
+     "stamina": 92,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 93,
+     "stamina": 92,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-6",
+     "hp": 88,
+     "stamina": 92,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "north-7",
+     "hp": 90,
+     "stamina": 92,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 90,
+     "stamina": 92,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 92,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 91,
+     "stamina": 92,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "south-1",
+     "hp": 100,
+     "stamina": 86,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-2",
+     "hp": 100,
+     "stamina": 86,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 100,
+     "stamina": 86,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 100,
+     "stamina": 92,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-5",
+     "hp": 100,
+     "stamina": 86,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-6",
+     "hp": 100,
+     "stamina": 86,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-7",
+     "hp": 100,
+     "stamina": 74,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-8",
+     "hp": 100,
+     "stamina": 86,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 100,
+     "stamina": 86,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-10",
+     "hp": 100,
+     "stamina": 86,
+     "morale": 85,
+     "status": "fighting"
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "orders": [
+    {
+     "order": "hold"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "north-2",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-3",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-4",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-5",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-6",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-7",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-8",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-9",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-10",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-2",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-3",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-7",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-1",
+     "action": "heavy",
+     "target": "north-8",
+     "result": "hit",
+     "damage": 35,
+     "struck": "north-8",
+     "hp": 55,
+     "status": "fighting"
+    },
+    {
+     "by": "south-9",
+     "action": "attack",
+     "target": "north-5",
+     "result": "hit",
+     "damage": 19,
+     "struck": "north-5",
+     "hp": 74,
+     "status": "fighting"
+    },
+    {
+     "by": "south-4",
+     "action": "attack",
+     "target": "north-9",
+     "result": "parried",
+     "damage": 8,
+     "struck": "south-4",
+     "hp": 92,
+     "status": "fighting"
+    },
+    {
+     "by": "north-1",
+     "action": "attack",
+     "target": "south-1",
+     "result": "hit",
+     "damage": 17,
+     "struck": "south-1",
+     "hp": 83,
+     "status": "fighting"
+    },
+    {
+     "by": "south-8",
+     "action": "attack",
+     "target": "north-10",
+     "result": "parried",
+     "damage": 8,
+     "struck": "south-8",
+     "hp": 92,
+     "status": "fighting"
+    },
+    {
+     "by": "south-5",
+     "action": "attack",
+     "target": "north-6",
+     "result": "hit",
+     "damage": 27,
+     "struck": "north-6",
+     "hp": 61,
+     "status": "fighting"
+    },
+    {
+     "by": "south-10",
+     "action": "attack",
+     "target": "north-3",
+     "result": "parried",
+     "damage": 9,
+     "struck": "south-10",
+     "hp": 91,
+     "status": "fighting"
+    },
+    {
+     "by": "south-6",
+     "action": "attack",
+     "target": "north-7",
+     "result": "parried",
+     "damage": 9,
+     "struck": "south-6",
+     "hp": 91,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 100,
+     "stamina": 78,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "north-2",
+     "hp": 93,
+     "stamina": 80,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-3",
+     "hp": 89,
+     "stamina": 80,
+     "morale": 78,
+     "status": "fighting"
+    },
+    {
+     "id": "north-4",
+     "hp": 92,
+     "stamina": 80,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 74,
+     "stamina": 80,
+     "morale": 68,
+     "status": "fighting"
+    },
+    {
+     "id": "north-6",
+     "hp": 61,
+     "stamina": 80,
+     "morale": 60,
+     "status": "fighting"
+    },
+    {
+     "id": "north-7",
+     "hp": 90,
+     "stamina": 80,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 55,
+     "stamina": 80,
+     "morale": 58,
+     "status": "fighting"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 80,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 91,
+     "stamina": 80,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "south-1",
+     "hp": 83,
+     "stamina": 60,
+     "morale": 74,
+     "status": "fighting"
+    },
+    {
+     "id": "south-2",
+     "hp": 100,
+     "stamina": 78,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 100,
+     "stamina": 78,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 92,
+     "stamina": 78,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-5",
+     "hp": 100,
+     "stamina": 72,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-6",
+     "hp": 91,
+     "stamina": 72,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-7",
+     "hp": 100,
+     "stamina": 66,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-8",
+     "hp": 92,
+     "stamina": 72,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 100,
+     "stamina": 72,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-10",
+     "hp": 91,
+     "stamina": 72,
+     "morale": 77,
+     "status": "fighting"
+    }
+   ]
+  },
+  {
+   "round": 3,
+   "orders": [
+    {
+     "order": "hold"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "north-3",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-5",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-6",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-7",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-8",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-9",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-10",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-6",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-1",
+     "action": "attack",
+     "target": "south-1",
+     "result": "hit",
+     "damage": 18,
+     "struck": "south-1",
+     "hp": 65,
+     "status": "fighting"
+    },
+    {
+     "by": "south-9",
+     "action": "attack",
+     "target": "north-5",
+     "result": "parried",
+     "damage": 10,
+     "struck": "south-9",
+     "hp": 90,
+     "status": "fighting"
+    },
+    {
+     "by": "south-7",
+     "action": "attack",
+     "target": "north-7",
+     "result": "parried",
+     "damage": 9,
+     "struck": "south-7",
+     "hp": 91,
+     "status": "fighting"
+    },
+    {
+     "by": "south-3",
+     "action": "attack",
+     "target": "north-6",
+     "result": "hit",
+     "damage": 24,
+     "struck": "north-6",
+     "hp": 37,
+     "status": "fighting"
+    },
+    {
+     "by": "north-2",
+     "action": "attack",
+     "target": "south-10",
+     "result": "hit",
+     "damage": 22,
+     "struck": "south-10",
+     "hp": 69,
+     "status": "fighting"
+    },
+    {
+     "by": "south-5",
+     "action": "attack",
+     "target": "north-5",
+     "result": "hit",
+     "damage": 21,
+     "struck": "north-5",
+     "hp": 53,
+     "status": "fighting"
+    },
+    {
+     "by": "north-4",
+     "action": "attack",
+     "target": "south-6",
+     "result": "blocked",
+     "damage": 10,
+     "struck": "south-6",
+     "hp": 81,
+     "status": "fighting"
+    },
+    {
+     "by": "south-8",
+     "action": "heavy",
+     "target": "north-10",
+     "result": "hit",
+     "damage": 29,
+     "struck": "north-10",
+     "hp": 62,
+     "status": "fighting"
+    },
+    {
+     "by": "south-1",
+     "action": "heavy",
+     "target": "north-8",
+     "result": "parried",
+     "damage": 8,
+     "struck": "south-1",
+     "hp": 57,
+     "status": "fighting"
+    },
+    {
+     "by": "south-4",
+     "action": "heavy",
+     "target": "north-8",
+     "result": "parried",
+     "damage": 8,
+     "struck": "south-4",
+     "hp": 84,
+     "status": "fighting"
+    },
+    {
+     "by": "south-2",
+     "action": "attack",
+     "target": "north-6",
+     "result": "parried",
+     "damage": 9,
+     "struck": "south-2",
+     "hp": 91,
+     "status": "fighting"
+    },
+    {
+     "by": "south-10",
+     "action": "attack",
+     "target": "north-3",
+     "result": "parried",
+     "damage": 9,
+     "struck": "south-10",
+     "hp": 60,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 100,
+     "stamina": 64,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "north-2",
+     "hp": 93,
+     "stamina": 66,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-3",
+     "hp": 89,
+     "stamina": 68,
+     "morale": 78,
+     "status": "fighting"
+    },
+    {
+     "id": "north-4",
+     "hp": 92,
+     "stamina": 66,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 53,
+     "stamina": 68,
+     "morale": 55,
+     "status": "fighting"
+    },
+    {
+     "id": "north-6",
+     "hp": 37,
+     "stamina": 68,
+     "morale": 45,
+     "status": "fighting"
+    },
+    {
+     "id": "north-7",
+     "hp": 90,
+     "stamina": 68,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 55,
+     "stamina": 68,
+     "morale": 58,
+     "status": "fighting"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 68,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 62,
+     "stamina": 68,
+     "morale": 61,
+     "status": "fighting"
+    },
+    {
+     "id": "south-1",
+     "hp": 57,
+     "stamina": 34,
+     "morale": 55,
+     "status": "fighting"
+    },
+    {
+     "id": "south-2",
+     "hp": 91,
+     "stamina": 64,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 100,
+     "stamina": 64,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 84,
+     "stamina": 52,
+     "morale": 69,
+     "status": "fighting"
+    },
+    {
+     "id": "south-5",
+     "hp": 100,
+     "stamina": 58,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "south-6",
+     "hp": 81,
+     "stamina": 64,
+     "morale": 71,
+     "status": "fighting"
+    },
+    {
+     "id": "south-7",
+     "hp": 91,
+     "stamina": 52,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-8",
+     "hp": 92,
+     "stamina": 46,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 90,
+     "stamina": 58,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-10",
+     "hp": 60,
+     "stamina": 58,
+     "morale": 55,
+     "status": "fighting"
+    }
+   ]
+  },
+  {
+   "round": 4,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "south-6",
+     "action": "parry",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-7",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-8",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-10",
+     "action": "attack",
+     "target": "north-8",
+     "result": "hit",
+     "damage": 21,
+     "struck": "north-8",
+     "hp": 34,
+     "status": "fighting"
+    },
+    {
+     "by": "south-1",
+     "action": "attack",
+     "target": "north-6",
+     "result": "hit",
+     "damage": 25,
+     "struck": "north-6",
+     "hp": 12,
+     "status": "fighting"
+    },
+    {
+     "by": "north-7",
+     "action": "attack",
+     "target": "south-7",
+     "result": "blocked",
+     "damage": 10,
+     "struck": "south-7",
+     "hp": 81,
+     "status": "fighting"
+    },
+    {
+     "by": "north-5",
+     "action": "attack",
+     "target": "south-9",
+     "result": "hit",
+     "damage": 25,
+     "struck": "south-9",
+     "hp": 65,
+     "status": "fighting"
+    },
+    {
+     "by": "north-4",
+     "action": "attack",
+     "target": "south-4",
+     "result": "hit",
+     "damage": 19,
+     "struck": "south-4",
+     "hp": 65,
+     "status": "fighting"
+    },
+    {
+     "by": "south-2",
+     "action": "attack",
+     "target": "north-6",
+     "result": "hit",
+     "damage": 22,
+     "struck": "north-6",
+     "hp": 0,
+     "status": "down"
+    },
+    {
+     "by": "north-3",
+     "action": "attack",
+     "target": "south-6",
+     "result": "hit",
+     "damage": 24,
+     "struck": "south-6",
+     "hp": 57,
+     "status": "fighting"
+    },
+    {
+     "by": "south-3",
+     "action": "attack",
+     "target": "north-8",
+     "result": "hit",
+     "damage": 19,
+     "struck": "north-8",
+     "hp": 15,
+     "status": "fighting"
+    },
+    {
+     "by": "north-1",
+     "action": "attack",
+     "target": "south-1",
+     "result": "hit",
+     "damage": 15,
+     "struck": "south-1",
+     "hp": 42,
+     "status": "fighting"
+    },
+    {
+     "by": "south-9",
+     "action": "attack",
+     "target": "north-5",
+     "result": "hit",
+     "damage": 18,
+     "struck": "north-5",
+     "hp": 35,
+     "status": "fighting"
+    },
+    {
+     "by": "south-5",
+     "action": "attack",
+     "target": "north-10",
+     "result": "hit",
+     "damage": 23,
+     "struck": "north-10",
+     "hp": 39,
+     "status": "fighting"
+    },
+    {
+     "by": "north-8",
+     "action": "attack",
+     "target": "south-8",
+     "result": "blocked",
+     "damage": 10,
+     "struck": "south-8",
+     "hp": 82,
+     "status": "fighting"
+    },
+    {
+     "by": "south-4",
+     "action": "attack",
+     "target": "north-5",
+     "result": "hit",
+     "damage": 19,
+     "struck": "north-5",
+     "hp": 16,
+     "status": "fighting"
+    },
+    {
+     "by": "north-2",
+     "action": "attack",
+     "target": "south-10",
+     "result": "hit",
+     "damage": 25,
+     "struck": "south-10",
+     "hp": 35,
+     "status": "fighting"
+    },
+    {
+     "by": "north-10",
+     "action": "attack",
+     "target": "south-5",
+     "result": "hit",
+     "damage": 18,
+     "struck": "south-5",
+     "hp": 82,
+     "status": "fighting"
+    },
+    {
+     "by": "north-9",
+     "action": "attack",
+     "target": "south-3",
+     "result": "hit",
+     "damage": 16,
+     "struck": "south-3",
+     "hp": 84,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 100,
+     "stamina": 50,
+     "morale": 85,
+     "status": "fighting"
+    },
+    {
+     "id": "north-2",
+     "hp": 93,
+     "stamina": 52,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-3",
+     "hp": 89,
+     "stamina": 54,
+     "morale": 78,
+     "status": "fighting"
+    },
+    {
+     "id": "north-4",
+     "hp": 92,
+     "stamina": 52,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 54,
+     "morale": 32,
+     "status": "fighting"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 90,
+     "stamina": 54,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "fighting"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 54,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 39,
+     "stamina": 54,
+     "morale": 47,
+     "status": "fighting"
+    },
+    {
+     "id": "south-1",
+     "hp": 42,
+     "stamina": 20,
+     "morale": 46,
+     "status": "fighting"
+    },
+    {
+     "id": "south-2",
+     "hp": 91,
+     "stamina": 50,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 84,
+     "stamina": 50,
+     "morale": 75,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 65,
+     "stamina": 38,
+     "morale": 57,
+     "status": "fighting"
+    },
+    {
+     "id": "south-5",
+     "hp": 82,
+     "stamina": 44,
+     "morale": 74,
+     "status": "fighting"
+    },
+    {
+     "id": "south-6",
+     "hp": 57,
+     "stamina": 52,
+     "morale": 56,
+     "status": "fighting"
+    },
+    {
+     "id": "south-7",
+     "hp": 81,
+     "stamina": 44,
+     "morale": 71,
+     "status": "fighting"
+    },
+    {
+     "id": "south-8",
+     "hp": 82,
+     "stamina": 38,
+     "morale": 71,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 65,
+     "stamina": 44,
+     "morale": 62,
+     "status": "fighting"
+    },
+    {
+     "id": "south-10",
+     "hp": 35,
+     "stamina": 44,
+     "morale": 40,
+     "status": "fighting"
+    }
+   ]
+  },
+  {
+   "round": 5,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "north-5",
+     "action": "retreat",
+     "target": null,
+     "result": "withdrew",
+     "damage": 0
+    },
+    {
+     "by": "north-8",
+     "action": "surrender",
+     "target": null,
+     "result": "yielded",
+     "damage": 0
+    },
+    {
+     "by": "south-2",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-7",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-2",
+     "action": "attack",
+     "target": "south-1",
+     "result": "hit",
+     "damage": 15,
+     "struck": "south-1",
+     "hp": 27,
+     "status": "fighting"
+    },
+    {
+     "by": "south-3",
+     "action": "attack",
+     "target": "north-1",
+     "result": "hit",
+     "damage": 16,
+     "struck": "north-1",
+     "hp": 84,
+     "status": "fighting"
+    },
+    {
+     "by": "north-3",
+     "action": "attack",
+     "target": "south-6",
+     "result": "hit",
+     "damage": 22,
+     "struck": "south-6",
+     "hp": 35,
+     "status": "fighting"
+    },
+    {
+     "by": "north-7",
+     "action": "attack",
+     "target": "south-9",
+     "result": "hit",
+     "damage": 19,
+     "struck": "south-9",
+     "hp": 46,
+     "status": "fighting"
+    },
+    {
+     "by": "north-4",
+     "action": "attack",
+     "target": "south-4",
+     "result": "hit",
+     "damage": 18,
+     "struck": "south-4",
+     "hp": 47,
+     "status": "fighting"
+    },
+    {
+     "by": "south-6",
+     "action": "attack",
+     "target": "north-1",
+     "result": "hit",
+     "damage": 15,
+     "struck": "north-1",
+     "hp": 69,
+     "status": "fighting"
+    },
+    {
+     "by": "south-1",
+     "action": "attack",
+     "target": "north-1",
+     "result": "hit",
+     "damage": 19,
+     "struck": "north-1",
+     "hp": 50,
+     "status": "fighting"
+    },
+    {
+     "by": "north-9",
+     "action": "attack",
+     "target": "south-7",
+     "result": "blocked",
+     "damage": 8,
+     "struck": "south-7",
+     "hp": 73,
+     "status": "fighting"
+    },
+    {
+     "by": "south-8",
+     "action": "attack",
+     "target": "north-1",
+     "result": "hit",
+     "damage": 14,
+     "struck": "north-1",
+     "hp": 36,
+     "status": "fighting"
+    },
+    {
+     "by": "south-5",
+     "action": "attack",
+     "target": "north-10",
+     "result": "hit",
+     "damage": 26,
+     "struck": "north-10",
+     "hp": 13,
+     "status": "fighting"
+    },
+    {
+     "by": "north-1",
+     "action": "attack",
+     "target": "south-10",
+     "result": "hit",
+     "damage": 24,
+     "struck": "south-10",
+     "hp": 11,
+     "status": "fighting"
+    },
+    {
+     "by": "south-4",
+     "action": "attack",
+     "target": "north-1",
+     "result": "hit",
+     "damage": 18,
+     "struck": "north-1",
+     "hp": 18,
+     "status": "fighting"
+    },
+    {
+     "by": "north-10",
+     "action": "attack",
+     "target": "south-5",
+     "result": "hit",
+     "damage": 17,
+     "struck": "south-5",
+     "hp": 65,
+     "status": "fighting"
+    },
+    {
+     "by": "south-10",
+     "action": "attack",
+     "target": "north-1",
+     "result": "hit",
+     "damage": 15,
+     "struck": "north-1",
+     "hp": 3,
+     "status": "fighting"
+    },
+    {
+     "by": "south-9",
+     "action": "attack",
+     "target": "north-1",
+     "result": "hit",
+     "damage": 15,
+     "struck": "north-1",
+     "hp": 0,
+     "status": "down"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 93,
+     "stamina": 38,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-3",
+     "hp": 89,
+     "stamina": 40,
+     "morale": 78,
+     "status": "fighting"
+    },
+    {
+     "id": "north-4",
+     "hp": 92,
+     "stamina": 38,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 90,
+     "stamina": 40,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 40,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "fighting"
+    },
+    {
+     "id": "south-1",
+     "hp": 27,
+     "stamina": 6,
+     "morale": 37,
+     "status": "fighting"
+    },
+    {
+     "id": "south-2",
+     "hp": 91,
+     "stamina": 42,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 84,
+     "stamina": 36,
+     "morale": 75,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 47,
+     "stamina": 24,
+     "morale": 46,
+     "status": "fighting"
+    },
+    {
+     "id": "south-5",
+     "hp": 65,
+     "stamina": 30,
+     "morale": 63,
+     "status": "fighting"
+    },
+    {
+     "id": "south-6",
+     "hp": 35,
+     "stamina": 38,
+     "morale": 42,
+     "status": "fighting"
+    },
+    {
+     "id": "south-7",
+     "hp": 73,
+     "stamina": 36,
+     "morale": 66,
+     "status": "fighting"
+    },
+    {
+     "id": "south-8",
+     "hp": 82,
+     "stamina": 24,
+     "morale": 71,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 46,
+     "stamina": 30,
+     "morale": 50,
+     "status": "fighting"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "fighting"
+    }
+   ]
+  },
+  {
+   "round": 6,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "north-10",
+     "action": "surrender",
+     "target": null,
+     "result": "yielded",
+     "damage": 0
+    },
+    {
+     "by": "south-1",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-3",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-6",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-7",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-8",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-10",
+     "action": "surrender",
+     "target": null,
+     "result": "yielded",
+     "damage": 0
+    },
+    {
+     "by": "north-2",
+     "action": "attack",
+     "target": "south-1",
+     "result": "hit",
+     "damage": 15,
+     "struck": "south-1",
+     "hp": 12,
+     "status": "fighting"
+    },
+    {
+     "by": "south-9",
+     "action": "attack",
+     "target": "north-2",
+     "result": "hit",
+     "damage": 13,
+     "struck": "north-2",
+     "hp": 80,
+     "status": "fighting"
+    },
+    {
+     "by": "north-3",
+     "action": "attack",
+     "target": "south-1",
+     "result": "hit",
+     "damage": 17,
+     "struck": "south-1",
+     "hp": 0,
+     "status": "down"
+    },
+    {
+     "by": "north-9",
+     "action": "attack",
+     "target": "south-4",
+     "result": "hit",
+     "damage": 15,
+     "struck": "south-4",
+     "hp": 32,
+     "status": "fighting"
+    },
+    {
+     "by": "north-7",
+     "action": "attack",
+     "target": "south-9",
+     "result": "hit",
+     "damage": 23,
+     "struck": "south-9",
+     "hp": 23,
+     "status": "fighting"
+    },
+    {
+     "by": "north-4",
+     "action": "attack",
+     "target": "south-6",
+     "result": "blocked",
+     "damage": 11,
+     "struck": "south-6",
+     "hp": 24,
+     "status": "fighting"
+    },
+    {
+     "by": "south-2",
+     "action": "attack",
+     "target": "north-2",
+     "result": "hit",
+     "damage": 18,
+     "struck": "north-2",
+     "hp": 62,
+     "status": "fighting"
+    },
+    {
+     "by": "south-4",
+     "action": "attack",
+     "target": "north-2",
+     "result": "hit",
+     "damage": 21,
+     "struck": "north-2",
+     "hp": 41,
+     "status": "fighting"
+    },
+    {
+     "by": "south-5",
+     "action": "attack",
+     "target": "north-2",
+     "result": "hit",
+     "damage": 20,
+     "struck": "north-2",
+     "hp": 21,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 21,
+     "stamina": 24,
+     "morale": 36,
+     "status": "fighting"
+    },
+    {
+     "id": "north-3",
+     "hp": 89,
+     "stamina": 26,
+     "morale": 78,
+     "status": "fighting"
+    },
+    {
+     "id": "north-4",
+     "hp": 92,
+     "stamina": 24,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 90,
+     "stamina": 26,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 26,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 91,
+     "stamina": 28,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 84,
+     "stamina": 64,
+     "morale": 75,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 32,
+     "stamina": 10,
+     "morale": 37,
+     "status": "fighting"
+    },
+    {
+     "id": "south-5",
+     "hp": 65,
+     "stamina": 16,
+     "morale": 63,
+     "status": "fighting"
+    },
+    {
+     "id": "south-6",
+     "hp": 24,
+     "stamina": 30,
+     "morale": 35,
+     "status": "fighting"
+    },
+    {
+     "id": "south-7",
+     "hp": 73,
+     "stamina": 28,
+     "morale": 66,
+     "status": "fighting"
+    },
+    {
+     "id": "south-8",
+     "hp": 82,
+     "stamina": 52,
+     "morale": 71,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 23,
+     "stamina": 16,
+     "morale": 36,
+     "status": "fighting"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  },
+  {
+   "round": 7,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "south-2",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-3",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-4",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-5",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-6",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-7",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-9",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-2",
+     "action": "attack",
+     "target": "south-9",
+     "result": "hit",
+     "damage": 20,
+     "struck": "south-9",
+     "hp": 3,
+     "status": "fighting"
+    },
+    {
+     "by": "north-7",
+     "action": "attack",
+     "target": "south-5",
+     "result": "hit",
+     "damage": 17,
+     "struck": "south-5",
+     "hp": 48,
+     "status": "fighting"
+    },
+    {
+     "by": "north-4",
+     "action": "attack",
+     "target": "south-4",
+     "result": "hit",
+     "damage": 19,
+     "struck": "south-4",
+     "hp": 13,
+     "status": "fighting"
+    },
+    {
+     "by": "south-8",
+     "action": "attack",
+     "target": "north-2",
+     "result": "hit",
+     "damage": 15,
+     "struck": "north-2",
+     "hp": 6,
+     "status": "fighting"
+    },
+    {
+     "by": "north-9",
+     "action": "attack",
+     "target": "south-7",
+     "result": "hit",
+     "damage": 20,
+     "struck": "south-7",
+     "hp": 53,
+     "status": "fighting"
+    },
+    {
+     "by": "north-3",
+     "action": "attack",
+     "target": "south-6",
+     "result": "blocked",
+     "damage": 11,
+     "struck": "south-6",
+     "hp": 13,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 6,
+     "stamina": 10,
+     "morale": 27,
+     "status": "fighting"
+    },
+    {
+     "id": "north-3",
+     "hp": 89,
+     "stamina": 12,
+     "morale": 78,
+     "status": "fighting"
+    },
+    {
+     "id": "north-4",
+     "hp": 92,
+     "stamina": 10,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 90,
+     "stamina": 12,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 12,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 91,
+     "stamina": 56,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 84,
+     "stamina": 56,
+     "morale": 75,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 13,
+     "stamina": 38,
+     "morale": 25,
+     "status": "fighting"
+    },
+    {
+     "id": "south-5",
+     "hp": 48,
+     "stamina": 44,
+     "morale": 52,
+     "status": "fighting"
+    },
+    {
+     "id": "south-6",
+     "hp": 13,
+     "stamina": 22,
+     "morale": 28,
+     "status": "fighting"
+    },
+    {
+     "id": "south-7",
+     "hp": 53,
+     "stamina": 56,
+     "morale": 54,
+     "status": "fighting"
+    },
+    {
+     "id": "south-8",
+     "hp": 82,
+     "stamina": 38,
+     "morale": 71,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 3,
+     "stamina": 44,
+     "morale": 24,
+     "status": "fighting"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  },
+  {
+   "round": 8,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "north-2",
+     "action": "surrender",
+     "target": null,
+     "result": "yielded",
+     "damage": 0
+    },
+    {
+     "by": "north-3",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-4",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-7",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-9",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-3",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-4",
+     "action": "surrender",
+     "target": null,
+     "result": "yielded",
+     "damage": 0
+    },
+    {
+     "by": "south-5",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-6",
+     "action": "surrender",
+     "target": null,
+     "result": "yielded",
+     "damage": 0
+    },
+    {
+     "by": "south-8",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-9",
+     "action": "surrender",
+     "target": null,
+     "result": "yielded",
+     "damage": 0
+    },
+    {
+     "by": "south-2",
+     "action": "attack",
+     "target": "north-3",
+     "result": "hit",
+     "damage": 18,
+     "struck": "north-3",
+     "hp": 71,
+     "status": "fighting"
+    },
+    {
+     "by": "south-7",
+     "action": "attack",
+     "target": "north-3",
+     "result": "hit",
+     "damage": 16,
+     "struck": "north-3",
+     "hp": 55,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 6,
+     "stamina": 10,
+     "morale": 27,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-3",
+     "hp": 55,
+     "stamina": 40,
+     "morale": 57,
+     "status": "fighting"
+    },
+    {
+     "id": "north-4",
+     "hp": 92,
+     "stamina": 38,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 90,
+     "stamina": 40,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 40,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 91,
+     "stamina": 42,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 84,
+     "stamina": 48,
+     "morale": 75,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 13,
+     "stamina": 38,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-5",
+     "hp": 48,
+     "stamina": 36,
+     "morale": 52,
+     "status": "fighting"
+    },
+    {
+     "id": "south-6",
+     "hp": 13,
+     "stamina": 22,
+     "morale": 28,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-7",
+     "hp": 53,
+     "stamina": 42,
+     "morale": 54,
+     "status": "fighting"
+    },
+    {
+     "id": "south-8",
+     "hp": 82,
+     "stamina": 66,
+     "morale": 71,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 3,
+     "stamina": 44,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  },
+  {
+   "round": 9,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "south-3",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-5",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-9",
+     "action": "attack",
+     "target": "south-3",
+     "result": "blocked",
+     "damage": 7,
+     "struck": "south-3",
+     "hp": 77,
+     "status": "fighting"
+    },
+    {
+     "by": "north-4",
+     "action": "attack",
+     "target": "south-7",
+     "result": "hit",
+     "damage": 28,
+     "struck": "south-7",
+     "hp": 25,
+     "status": "fighting"
+    },
+    {
+     "by": "south-7",
+     "action": "attack",
+     "target": "north-3",
+     "result": "hit",
+     "damage": 16,
+     "struck": "north-3",
+     "hp": 39,
+     "status": "fighting"
+    },
+    {
+     "by": "south-2",
+     "action": "attack",
+     "target": "north-3",
+     "result": "hit",
+     "damage": 17,
+     "struck": "north-3",
+     "hp": 22,
+     "status": "fighting"
+    },
+    {
+     "by": "south-8",
+     "action": "attack",
+     "target": "north-7",
+     "result": "hit",
+     "damage": 21,
+     "struck": "north-7",
+     "hp": 69,
+     "status": "fighting"
+    },
+    {
+     "by": "north-7",
+     "action": "attack",
+     "target": "south-8",
+     "result": "hit",
+     "damage": 19,
+     "struck": "south-8",
+     "hp": 63,
+     "status": "fighting"
+    },
+    {
+     "by": "north-3",
+     "action": "attack",
+     "target": "south-5",
+     "result": "hit",
+     "damage": 18,
+     "struck": "south-5",
+     "hp": 30,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 6,
+     "stamina": 10,
+     "morale": 27,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-3",
+     "hp": 22,
+     "stamina": 26,
+     "morale": 36,
+     "status": "fighting"
+    },
+    {
+     "id": "north-4",
+     "hp": 92,
+     "stamina": 24,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 69,
+     "stamina": 26,
+     "morale": 66,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 26,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 91,
+     "stamina": 28,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 77,
+     "stamina": 40,
+     "morale": 70,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 13,
+     "stamina": 38,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-5",
+     "hp": 30,
+     "stamina": 64,
+     "morale": 41,
+     "status": "fighting"
+    },
+    {
+     "id": "south-6",
+     "hp": 13,
+     "stamina": 22,
+     "morale": 28,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-7",
+     "hp": 25,
+     "stamina": 28,
+     "morale": 37,
+     "status": "fighting"
+    },
+    {
+     "id": "south-8",
+     "hp": 63,
+     "stamina": 52,
+     "morale": 59,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 3,
+     "stamina": 44,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  },
+  {
+   "round": 10,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "south-2",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-3",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-8",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-5",
+     "action": "attack",
+     "target": "north-3",
+     "result": "hit",
+     "damage": 18,
+     "struck": "north-3",
+     "hp": 4,
+     "status": "fighting"
+    },
+    {
+     "by": "north-3",
+     "action": "attack",
+     "target": "south-7",
+     "result": "hit",
+     "damage": 20,
+     "struck": "south-7",
+     "hp": 5,
+     "status": "fighting"
+    },
+    {
+     "by": "south-7",
+     "action": "attack",
+     "target": "north-3",
+     "result": "hit",
+     "damage": 15,
+     "struck": "north-3",
+     "hp": 0,
+     "status": "down"
+    },
+    {
+     "by": "north-7",
+     "action": "attack",
+     "target": "south-8",
+     "result": "blocked",
+     "damage": 11,
+     "struck": "south-8",
+     "hp": 52,
+     "status": "fighting"
+    },
+    {
+     "by": "north-4",
+     "action": "attack",
+     "target": "south-5",
+     "result": "hit",
+     "damage": 19,
+     "struck": "south-5",
+     "hp": 11,
+     "status": "fighting"
+    },
+    {
+     "by": "north-9",
+     "action": "attack",
+     "target": "south-3",
+     "result": "blocked",
+     "damage": 7,
+     "struck": "south-3",
+     "hp": 70,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 6,
+     "stamina": 10,
+     "morale": 27,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-3",
+     "hp": 0,
+     "stamina": 12,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-4",
+     "hp": 92,
+     "stamina": 10,
+     "morale": 80,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 69,
+     "stamina": 12,
+     "morale": 66,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 12,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 91,
+     "stamina": 56,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 70,
+     "stamina": 32,
+     "morale": 65,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 13,
+     "stamina": 38,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-5",
+     "hp": 11,
+     "stamina": 50,
+     "morale": 29,
+     "status": "fighting"
+    },
+    {
+     "id": "south-6",
+     "hp": 13,
+     "stamina": 22,
+     "morale": 28,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-7",
+     "hp": 5,
+     "stamina": 14,
+     "morale": 25,
+     "status": "fighting"
+    },
+    {
+     "id": "south-8",
+     "hp": 52,
+     "stamina": 44,
+     "morale": 52,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 3,
+     "stamina": 44,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  },
+  {
+   "round": 11,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "north-4",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-7",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-9",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-2",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-3",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-5",
+     "action": "surrender",
+     "target": null,
+     "result": "yielded",
+     "damage": 0
+    },
+    {
+     "by": "south-7",
+     "action": "surrender",
+     "target": null,
+     "result": "yielded",
+     "damage": 0
+    },
+    {
+     "by": "south-8",
+     "action": "attack",
+     "target": "north-4",
+     "result": "hit",
+     "damage": 16,
+     "struck": "north-4",
+     "hp": 76,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 6,
+     "stamina": 10,
+     "morale": 27,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-3",
+     "hp": 0,
+     "stamina": 12,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-4",
+     "hp": 76,
+     "stamina": 38,
+     "morale": 70,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 69,
+     "stamina": 40,
+     "morale": 66,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 40,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 91,
+     "stamina": 48,
+     "morale": 77,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 70,
+     "stamina": 24,
+     "morale": 65,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 13,
+     "stamina": 38,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-5",
+     "hp": 11,
+     "stamina": 50,
+     "morale": 29,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-6",
+     "hp": 13,
+     "stamina": 22,
+     "morale": 28,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-7",
+     "hp": 5,
+     "stamina": 14,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-8",
+     "hp": 52,
+     "stamina": 30,
+     "morale": 52,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 3,
+     "stamina": 44,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  },
+  {
+   "round": 12,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "south-3",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-8",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-7",
+     "action": "attack",
+     "target": "south-3",
+     "result": "hit",
+     "damage": 18,
+     "struck": "south-3",
+     "hp": 52,
+     "status": "fighting"
+    },
+    {
+     "by": "north-9",
+     "action": "attack",
+     "target": "south-2",
+     "result": "hit",
+     "damage": 15,
+     "struck": "south-2",
+     "hp": 76,
+     "status": "fighting"
+    },
+    {
+     "by": "south-2",
+     "action": "attack",
+     "target": "north-7",
+     "result": "hit",
+     "damage": 20,
+     "struck": "north-7",
+     "hp": 49,
+     "status": "fighting"
+    },
+    {
+     "by": "north-4",
+     "action": "attack",
+     "target": "south-8",
+     "result": "hit",
+     "damage": 23,
+     "struck": "south-8",
+     "hp": 29,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 6,
+     "stamina": 10,
+     "morale": 27,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-3",
+     "hp": 0,
+     "stamina": 12,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-4",
+     "hp": 76,
+     "stamina": 24,
+     "morale": 70,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 49,
+     "stamina": 26,
+     "morale": 54,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 26,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 76,
+     "stamina": 34,
+     "morale": 68,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 52,
+     "stamina": 52,
+     "morale": 54,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 13,
+     "stamina": 38,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-5",
+     "hp": 11,
+     "stamina": 50,
+     "morale": 29,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-6",
+     "hp": 13,
+     "stamina": 22,
+     "morale": 28,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-7",
+     "hp": 5,
+     "stamina": 14,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-8",
+     "hp": 29,
+     "stamina": 58,
+     "morale": 38,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 3,
+     "stamina": 44,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  },
+  {
+   "round": 13,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "south-2",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-3",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-8",
+     "action": "dodge",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-9",
+     "action": "attack",
+     "target": "south-2",
+     "result": "blocked",
+     "damage": 6,
+     "struck": "south-2",
+     "hp": 70,
+     "status": "fighting"
+    },
+    {
+     "by": "north-4",
+     "action": "attack",
+     "target": "south-8",
+     "result": "dodged",
+     "damage": 0,
+     "struck": "south-8",
+     "hp": 29,
+     "status": "fighting"
+    },
+    {
+     "by": "north-7",
+     "action": "attack",
+     "target": "south-3",
+     "result": "blocked",
+     "damage": 7,
+     "struck": "south-3",
+     "hp": 45,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 6,
+     "stamina": 10,
+     "morale": 27,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-3",
+     "hp": 0,
+     "stamina": 12,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-4",
+     "hp": 76,
+     "stamina": 10,
+     "morale": 70,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 49,
+     "stamina": 12,
+     "morale": 54,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 12,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 70,
+     "stamina": 26,
+     "morale": 64,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 45,
+     "stamina": 44,
+     "morale": 49,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 13,
+     "stamina": 38,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-5",
+     "hp": 11,
+     "stamina": 50,
+     "morale": 29,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-6",
+     "hp": 13,
+     "stamina": 22,
+     "morale": 28,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-7",
+     "hp": 5,
+     "stamina": 14,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-8",
+     "hp": 29,
+     "stamina": 40,
+     "morale": 38,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 3,
+     "stamina": 44,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  },
+  {
+   "round": 14,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "north-4",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-7",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-9",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-8",
+     "action": "dodge",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-3",
+     "action": "attack",
+     "target": "north-4",
+     "result": "hit",
+     "damage": 16,
+     "struck": "north-4",
+     "hp": 60,
+     "status": "fighting"
+    },
+    {
+     "by": "south-2",
+     "action": "attack",
+     "target": "north-7",
+     "result": "hit",
+     "damage": 22,
+     "struck": "north-7",
+     "hp": 27,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 6,
+     "stamina": 10,
+     "morale": 27,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-3",
+     "hp": 0,
+     "stamina": 12,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-4",
+     "hp": 60,
+     "stamina": 38,
+     "morale": 60,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 27,
+     "stamina": 40,
+     "morale": 40,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 40,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 70,
+     "stamina": 12,
+     "morale": 64,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 45,
+     "stamina": 30,
+     "morale": 49,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 13,
+     "stamina": 38,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-5",
+     "hp": 11,
+     "stamina": 50,
+     "morale": 29,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-6",
+     "hp": 13,
+     "stamina": 22,
+     "morale": 28,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-7",
+     "hp": 5,
+     "stamina": 14,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-8",
+     "hp": 29,
+     "stamina": 22,
+     "morale": 38,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 3,
+     "stamina": 44,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  },
+  {
+   "round": 15,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "south-2",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-3",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-8",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-4",
+     "action": "attack",
+     "target": "south-8",
+     "result": "hit",
+     "damage": 23,
+     "struck": "south-8",
+     "hp": 6,
+     "status": "fighting"
+    },
+    {
+     "by": "north-9",
+     "action": "attack",
+     "target": "south-2",
+     "result": "hit",
+     "damage": 14,
+     "struck": "south-2",
+     "hp": 56,
+     "status": "fighting"
+    },
+    {
+     "by": "north-7",
+     "action": "attack",
+     "target": "south-3",
+     "result": "hit",
+     "damage": 17,
+     "struck": "south-3",
+     "hp": 28,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 6,
+     "stamina": 10,
+     "morale": 27,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-3",
+     "hp": 0,
+     "stamina": 12,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-4",
+     "hp": 60,
+     "stamina": 24,
+     "morale": 60,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 27,
+     "stamina": 26,
+     "morale": 40,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 26,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 56,
+     "stamina": 40,
+     "morale": 55,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 28,
+     "stamina": 58,
+     "morale": 38,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 13,
+     "stamina": 38,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-5",
+     "hp": 11,
+     "stamina": 50,
+     "morale": 29,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-6",
+     "hp": 13,
+     "stamina": 22,
+     "morale": 28,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-7",
+     "hp": 5,
+     "stamina": 14,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-8",
+     "hp": 6,
+     "stamina": 50,
+     "morale": 24,
+     "status": "fighting"
+    },
+    {
+     "id": "south-9",
+     "hp": 3,
+     "stamina": 44,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  },
+  {
+   "round": 16,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "south-2",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-3",
+     "action": "dodge",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-8",
+     "action": "surrender",
+     "target": null,
+     "result": "yielded",
+     "damage": 0
+    },
+    {
+     "by": "north-7",
+     "action": "attack",
+     "target": "south-3",
+     "result": "dodged",
+     "damage": 0,
+     "struck": "south-3",
+     "hp": 28,
+     "status": "fighting"
+    },
+    {
+     "by": "north-9",
+     "action": "attack",
+     "target": "south-2",
+     "result": "blocked",
+     "damage": 7,
+     "struck": "south-2",
+     "hp": 49,
+     "status": "fighting"
+    },
+    {
+     "by": "north-4",
+     "action": "attack",
+     "target": "south-2",
+     "result": "blocked",
+     "damage": 9,
+     "struck": "south-2",
+     "hp": 40,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 6,
+     "stamina": 10,
+     "morale": 27,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-3",
+     "hp": 0,
+     "stamina": 12,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-4",
+     "hp": 60,
+     "stamina": 10,
+     "morale": 60,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 27,
+     "stamina": 12,
+     "morale": 40,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 12,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 40,
+     "stamina": 32,
+     "morale": 44,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 28,
+     "stamina": 40,
+     "morale": 38,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 13,
+     "stamina": 38,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-5",
+     "hp": 11,
+     "stamina": 50,
+     "morale": 29,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-6",
+     "hp": 13,
+     "stamina": 22,
+     "morale": 28,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-7",
+     "hp": 5,
+     "stamina": 14,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-8",
+     "hp": 6,
+     "stamina": 50,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-9",
+     "hp": 3,
+     "stamina": 44,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  },
+  {
+   "round": 17,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "north-4",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-7",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-9",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-2",
+     "action": "block",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-3",
+     "action": "attack",
+     "target": "north-7",
+     "result": "hit",
+     "damage": 25,
+     "struck": "north-7",
+     "hp": 2,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 6,
+     "stamina": 10,
+     "morale": 27,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-3",
+     "hp": 0,
+     "stamina": 12,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-4",
+     "hp": 60,
+     "stamina": 38,
+     "morale": 60,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 2,
+     "stamina": 40,
+     "morale": 25,
+     "status": "fighting"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 40,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 40,
+     "stamina": 24,
+     "morale": 44,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 28,
+     "stamina": 26,
+     "morale": 38,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 13,
+     "stamina": 38,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-5",
+     "hp": 11,
+     "stamina": 50,
+     "morale": 29,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-6",
+     "hp": 13,
+     "stamina": 22,
+     "morale": 28,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-7",
+     "hp": 5,
+     "stamina": 14,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-8",
+     "hp": 6,
+     "stamina": 50,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-9",
+     "hp": 3,
+     "stamina": 44,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  },
+  {
+   "round": 18,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "north-7",
+     "action": "surrender",
+     "target": null,
+     "result": "yielded",
+     "damage": 0
+    },
+    {
+     "by": "south-2",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-3",
+     "action": "recover",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "north-4",
+     "action": "attack",
+     "target": "south-3",
+     "result": "hit",
+     "damage": 17,
+     "struck": "south-3",
+     "hp": 11,
+     "status": "fighting"
+    },
+    {
+     "by": "north-9",
+     "action": "attack",
+     "target": "south-2",
+     "result": "hit",
+     "damage": 16,
+     "struck": "south-2",
+     "hp": 24,
+     "status": "fighting"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 6,
+     "stamina": 10,
+     "morale": 27,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-3",
+     "hp": 0,
+     "stamina": 12,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-4",
+     "hp": 60,
+     "stamina": 24,
+     "morale": 60,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 2,
+     "stamina": 40,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 26,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 24,
+     "stamina": 52,
+     "morale": 34,
+     "status": "fighting"
+    },
+    {
+     "id": "south-3",
+     "hp": 11,
+     "stamina": 54,
+     "morale": 27,
+     "status": "fighting"
+    },
+    {
+     "id": "south-4",
+     "hp": 13,
+     "stamina": 38,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-5",
+     "hp": 11,
+     "stamina": 50,
+     "morale": 29,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-6",
+     "hp": 13,
+     "stamina": 22,
+     "morale": 28,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-7",
+     "hp": 5,
+     "stamina": 14,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-8",
+     "hp": 6,
+     "stamina": 50,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-9",
+     "hp": 3,
+     "stamina": 44,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  },
+  {
+   "round": 19,
+   "orders": [
+    {
+     "order": "press"
+    },
+    {
+     "order": "free"
+    }
+   ],
+   "acts": [
+    {
+     "by": "south-2",
+     "action": "dodge",
+     "target": null,
+     "result": "ready",
+     "damage": 0
+    },
+    {
+     "by": "south-3",
+     "action": "surrender",
+     "target": null,
+     "result": "yielded",
+     "damage": 0
+    },
+    {
+     "by": "north-9",
+     "action": "attack",
+     "target": "south-2",
+     "result": "hit",
+     "damage": 16,
+     "struck": "south-2",
+     "hp": 8,
+     "status": "fighting"
+    },
+    {
+     "by": "north-4",
+     "action": "attack",
+     "target": "south-2",
+     "result": "hit",
+     "damage": 21,
+     "struck": "south-2",
+     "hp": 0,
+     "status": "down"
+    }
+   ],
+   "after": [
+    {
+     "id": "north-1",
+     "hp": 0,
+     "stamina": 36,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-2",
+     "hp": 6,
+     "stamina": 10,
+     "morale": 27,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-3",
+     "hp": 0,
+     "stamina": 12,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-4",
+     "hp": 60,
+     "stamina": 10,
+     "morale": 60,
+     "status": "fighting"
+    },
+    {
+     "id": "north-5",
+     "hp": 16,
+     "stamina": 44,
+     "morale": 32,
+     "status": "retreated"
+    },
+    {
+     "id": "north-6",
+     "hp": 0,
+     "stamina": 54,
+     "morale": 16,
+     "status": "down"
+    },
+    {
+     "id": "north-7",
+     "hp": 2,
+     "stamina": 40,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-8",
+     "hp": 15,
+     "stamina": 54,
+     "morale": 33,
+     "status": "surrendered"
+    },
+    {
+     "id": "north-9",
+     "hp": 91,
+     "stamina": 12,
+     "morale": 79,
+     "status": "fighting"
+    },
+    {
+     "id": "north-10",
+     "hp": 13,
+     "stamina": 40,
+     "morale": 31,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-1",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 17,
+     "status": "down"
+    },
+    {
+     "id": "south-2",
+     "hp": 0,
+     "stamina": 34,
+     "morale": 11,
+     "status": "down"
+    },
+    {
+     "id": "south-3",
+     "hp": 11,
+     "stamina": 54,
+     "morale": 27,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-4",
+     "hp": 13,
+     "stamina": 38,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-5",
+     "hp": 11,
+     "stamina": 50,
+     "morale": 29,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-6",
+     "hp": 13,
+     "stamina": 22,
+     "morale": 28,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-7",
+     "hp": 5,
+     "stamina": 14,
+     "morale": 25,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-8",
+     "hp": 6,
+     "stamina": 50,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-9",
+     "hp": 3,
+     "stamina": 44,
+     "morale": 24,
+     "status": "surrendered"
+    },
+    {
+     "id": "south-10",
+     "hp": 11,
+     "stamina": 30,
+     "morale": 25,
+     "status": "surrendered"
+    }
+   ]
+  }
+ ],
+ "outcome": {
+  "status": "resolved",
+  "winner": 0,
+  "rounds": 19,
+  "fighters": [
+   {
+    "id": "north-1",
+    "status": "down",
+    "hp": 0,
+    "health": 88,
+    "alive": true
+   },
+   {
+    "id": "north-2",
+    "status": "surrendered",
+    "hp": 6,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "north-3",
+    "status": "down",
+    "hp": 0,
+    "health": 88,
+    "alive": true
+   },
+   {
+    "id": "north-4",
+    "status": "fighting",
+    "hp": 60,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "north-5",
+    "status": "retreated",
+    "hp": 16,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "north-6",
+    "status": "down",
+    "hp": 0,
+    "health": 88,
+    "alive": true
+   },
+   {
+    "id": "north-7",
+    "status": "surrendered",
+    "hp": 2,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "north-8",
+    "status": "surrendered",
+    "hp": 15,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "north-9",
+    "status": "fighting",
+    "hp": 91,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "north-10",
+    "status": "surrendered",
+    "hp": 13,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "south-1",
+    "status": "down",
+    "hp": 0,
+    "health": 88,
+    "alive": true
+   },
+   {
+    "id": "south-2",
+    "status": "down",
+    "hp": 0,
+    "health": 88,
+    "alive": true
+   },
+   {
+    "id": "south-3",
+    "status": "surrendered",
+    "hp": 11,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "south-4",
+    "status": "surrendered",
+    "hp": 13,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "south-5",
+    "status": "surrendered",
+    "hp": 11,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "south-6",
+    "status": "surrendered",
+    "hp": 13,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "south-7",
+    "status": "surrendered",
+    "hp": 5,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "south-8",
+    "status": "surrendered",
+    "hp": 6,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "south-9",
+    "status": "surrendered",
+    "hp": 3,
+    "health": 100,
+    "alive": true
+   },
+   {
+    "id": "south-10",
+    "status": "surrendered",
+    "hp": 11,
+    "health": 100,
+    "alive": true
+   }
+  ]
+ }
+}

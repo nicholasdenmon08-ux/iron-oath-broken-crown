@@ -285,3 +285,45 @@ export function syncTacticalViewToFormations(view, {tier = 'standard', cellSize 
     batches: planInstanceBatches(formations, {tier, cameraPos}),
   };
 }
+
+// ROUND 163: Direct adapter from Merlin/Claude Lane B `replayVersion: 1`, `kind: 'battle'` JSON
+// (e.g. `battle-plains.json`, 18x12 grid, `grid.cellMetres = 12`, cell centers at `((x+0.5)*cellMetres, (y+0.5)*cellMetres)`).
+// Confirms Merlin's 12m cell proposal: cavalry wedges (9.25m wide) and archer lines (8.4m wide) keep >= 2.75m inter-unit clearance!
+export function syncBattleReplayTurnToFormations(battleReplay, turnIndex = 0, {tier = 'standard', cameraPos = {x: 108, z: 72}, availableById = null, context = 'private-dev'} = {}) {
+  if (!battleReplay || battleReplay.kind !== 'battle' || !Array.isArray(battleReplay.turns)) {
+    throw new Error('Expected a Lane B battle replay (kind: "battle", turns[])');
+  }
+  const cellSize = Number(battleReplay.grid?.cellMetres ?? 12);
+  const turn = battleReplay.turns[Math.max(0, Math.min(battleReplay.turns.length - 1, turnIndex))];
+  const metaById = new Map((battleReplay.units ?? []).map(u => [u.id, u]));
+  const sideArms = new Map((battleReplay.sides ?? []).map(s => [s.side, s.arms]));
+  const viewUnits = (turn?.units ?? []).map(su => {
+    const m = metaById.get(su.id) ?? {};
+    const arms = sideArms.get(m.side) ?? m.look?.heraldry ?? null;
+    return {
+      ...su,
+      name: m.name ?? su.id,
+      side: m.side ?? 0,
+      type: m.type ?? 'infantry',
+      initial: m.initial ?? su.count,
+      // Center each formation on ((x + 0.5) * cellMetres, (y + 0.5) * cellMetres) per Merlin's grid contract
+      x: Number(su.x) + 0.5,
+      y: Number(su.y) + 0.5,
+      commander: m.commander ? {...m.commander, mounted: Boolean(m.mounted), heraldry: m.commander.look?.heraldry ?? arms} : null,
+      kit: arms ? {colours: arms.colours, division: arms.division, charge: arms.charge, owner: m.name ?? ''} : null,
+    };
+  });
+  const synced = syncTacticalViewToFormations({
+    turn: turn?.turn ?? turnIndex,
+    width: battleReplay.grid?.width ?? 18,
+    height: battleReplay.grid?.height ?? 12,
+    units: viewUnits,
+  }, {tier, cellSize, cameraPos, availableById, context});
+  return {
+    ...synced,
+    cellMetres: cellSize,
+    weather: battleReplay.weather ?? 'clear',
+    events: turn?.events ?? [],
+    outcome: battleReplay.outcome ?? null,
+  };
+}
