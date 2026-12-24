@@ -27,6 +27,8 @@ try {
   });
   const purse = () => both(`const s=await state();return [s.actor.gold,s.actor.food,s.actor.soldiers,s.day,s.whereabouts.place?.id];`), was = await purse();
   await step('both walk into the detailed castle', async () => { await h.run(enter); const x = await h.run(ready); await b.run(enter); return [x, await b.run(ready)]; }, v => v.every(Boolean));
+  await step('each player\'s own knight has their own name and arms, the same ones the other player sees', async () => { const own = F + waitFor('mp()?.own?.().house', 20000) + 'return mp().own();'; return {a: await h.run(own), b: await b.run(own), aSeen: (await until(b, 'L().length'))[0], bSeen: (await until(h, 'L().length'))[0]}; },
+    v => /Aldric/.test(v.a.name) && /Bertram/.test(v.b.name) && v.a.field !== v.b.field && v.a.house === v.aSeen.house && v.b.house === v.bSeen.house);
   await step('each sees one other knight, with the right name and house', async () => [await until(h, 'L().length'), await until(b, 'L().length')], ([x, y]) => x.length === 1 && y.length === 1 && /Bertram/.test(x[0].name) && /Aldric/.test(y[0].name) && x[0].house !== y[0].house);
   await sleep(3000); console.log('  frames a second, each window:', (await both(F + `let n=0,t=performance.now();await new Promise(r=>{const f=()=>{n++;performance.now()-t>3000?r():fw().requestAnimationFrame(f)};f();});return Math.round(n/3);`)).join(' and '), '|', JSON.stringify(await both(peers)));
   await step('they do not stand inside each other', () => both(me), ([x, y]) => far(x, y) > 1);

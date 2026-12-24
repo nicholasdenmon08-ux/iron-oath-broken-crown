@@ -13,8 +13,8 @@ export function poseAt(seen, at) { // seen: positions in time order; earlier one
   return {zone: b.zone, x, z, yaw, mounted: b.mounted, pace, horse: b.mounted ? [x, z, yaw] : b.horse};
 }
 
-export function startLive({send, me, join, onSlot = null, onBack = null, onNote = null, now = () => performance.now(), wait = setTimeout, unwait = clearTimeout}) {
-  const peers = new Map(), looks = new Map(); let alive = true, timer = null, slot = null, failures = 0, last = '', movedAt = 0, note = '';
+export function startLive({send, me, join, onSlot = null, onBack = null, onMine = null, onNote = null, now = () => performance.now(), wait = setTimeout, unwait = clearTimeout}) {
+  const peers = new Map(), looks = new Map(); let alive = true, timer = null, slot = null, mineRev = null, failures = 0, last = '', movedAt = 0, note = '';
   const say = text => { if (text !== note) { note = text; onNote?.(text); } };
   const drop = id => { const p = peers.get(id); if (!p) return; peers.delete(id); p.body?.remove(); };
   async function meet(o) {
@@ -24,6 +24,7 @@ export function startLive({send, me, join, onSlot = null, onBack = null, onNote 
   }
   function hear(r) {
     if (slot === null && Number.isInteger(r.slot)) { slot = r.slot; if (slot) onSlot?.(slot); } else if (r.back) onBack?.(r.back);
+    if (r.mine && r.mine !== mineRev) { mineRev = r.mine; onMine?.(); } // your own arms or gear changed: the scene re-dresses your figure too
     const t = now(), here = new Set();
     for (const {look, ...o} of r.others ?? []) { if (look) looks.set(o.rev, look); here.add(o.id); if (!peers.has(o.id)) meet(o); const p = peers.get(o.id); if (p.rev !== o.rev && looks.has(o.rev)) { p.rev = o.rev; p.look = looks.get(o.rev); p.body?.dress?.(p.look); } p.seen.push({...o, t: t - Math.min(500, o.age)}); if (p.seen.length > 12) p.seen.shift(); }
     for (const id of [...peers.keys()]) if (!here.has(id)) drop(id);

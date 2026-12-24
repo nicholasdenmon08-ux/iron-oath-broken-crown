@@ -42,7 +42,7 @@ export function createLiveCastle({now = () => Date.now()} = {}) {
     me.name = name; if (!me.look || t - me.lookAt > 1000) { me.look = look(); me.lookAt = t; me.rev = revOf(me.look); } room.set(id, me);
     const known = Array.isArray(body.looks) ? body.looks.slice(0, 24) : []; // what they wear is sent once, and again only when it changes
     const others = [...room].filter(([k]) => k !== id && !hidden(k)).map(([k, v]) => ({id: k, name: v.name, slot: v.slot, age: t - v.at, ...v.p, rev: v.rev, ...(known.includes(v.rev) ? {} : {look: v.look})}));
-    return {slot: me.slot, ...(refused ? {back: me.p} : {}), others};
+    return {slot: me.slot, mine: me.rev, ...(refused ? {back: me.p} : {}), others};
   }
   return {exchange, leave, size: (place, scene = 'basic') => rooms.get(place + '|' + scene)?.size ?? 0};
 }

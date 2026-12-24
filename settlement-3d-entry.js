@@ -326,7 +326,7 @@ export async function mountSettlement3d(stage, {placeId, state, exploration, api
     let hyaw = 0, face = yaw, pace = 0;
 
     // Other players here: a knight, their horse and a name over their head.
-    const {startLive} = await import('./live-peers.js?v=2');
+    const {startLive} = await import('./live-peers.js?v=3');
     const dolls = import('./paperdoll.js?v=4').catch(() => null);
     const nameplate = text => {
       const c = document.createElement('canvas'); c.width = 512; c.height = 96; const g = c.getContext('2d'); g.font = '600 44px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';

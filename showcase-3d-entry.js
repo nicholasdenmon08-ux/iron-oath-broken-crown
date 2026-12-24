@@ -25,11 +25,11 @@ export function buildShowcaseDocument({html, js, adapter, appearance, makeUrl, o
 export async function connectPlayers(frame, {send, alive = () => true, onNote = null, start = null, wait = ms => new Promise(r => setTimeout(r, ms)), tries = 240, raf = globalThis.requestAnimationFrame}) {
   let mp = null; for (let i = 0; i < tries && alive(); i++) { mp = frame.contentWindow?.__showcaseMultiplayer; if (mp?.join && mp?.me) break; mp = null; await wait(500); }
   if (!mp || !alive()) return null;
-  start ??= (await import('./live-peers.js?v=2')).startLive;
+  start ??= (await import('./live-peers.js?v=3')).startLive;
   const live = start({send, onNote, me: () => ({scene: 'showcase', ...mp.me()}),
     join: async (id, name, look) => { const p = await mp.join(id, name, look ?? {}); return {update: q => p.update({...q, speed: q.pace}), dress: l => p.dress?.(l ?? {}), remove: () => p.remove()}; },
     onSlot: n => { const at = mp.me(); if (at.zone === 'exterior' && !at.mounted) mp.place?.({x: at.x + n * 1.8, z: at.z, yaw: at.yaw}); }, // two arrivals do not stand inside each other
-    onBack: b => { if (b.zone === mp.me().zone) mp.place?.(b); }});
+    onBack: b => { if (b.zone === mp.me().zone) mp.place?.(b); }, onMine: () => mp.redress?.()});
   const loop = () => { if (!alive()) return; live.draw(); raf(loop); }; raf(loop);
   return live;
 }

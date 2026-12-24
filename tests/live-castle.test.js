@@ -8,7 +8,7 @@ const at = (x, z, more = {}) => ({scene: 'basic', zone: 'exterior', x, z, yaw: 0
 const rig = () => { let t = 1000; const c = createLiveCastle({now: () => t}); return {c, wait: ms => { t += ms; }, go: (id, body, o = {}) => c.exchange({place: 'castle', id, name: id.toUpperCase(), body, still: () => true, ...o})}; };
 
 test('each player gets the other: name, place, facing, on foot or mounted', () => {
-  const {go, wait} = rig(); assert.deepEqual(go('a', at(0, 30)), {slot: 0, others: []}); const b = go('b', at(2, 30)); assert.equal(b.slot, 1); assert.equal(b.others[0].name, 'A');
+  const {go, wait} = rig(); { const {mine, ...first} = go('a', at(0, 30)); assert.deepEqual(first, {slot: 0, others: []}); assert.match(mine, /^[0-9a-f]{12}$/); } const b = go('b', at(2, 30)); assert.equal(b.slot, 1); assert.equal(b.others[0].name, 'A');
   wait(100); const seen = go('a', at(0.5, 30, {mounted: true, horse: [0.5, 30, 1]})).others[0]; assert.deepEqual([seen.id, seen.x, seen.z, seen.mounted], ['b', 2, 30, false]); assert.equal(go('b', at(2, 30)).others[0].mounted, true);
 });
 test('nobody can leap across the castle', () => { const {go, wait} = rig(); go('a', at(0, 30)); wait(100); const r = go('a', at(0, -10)); assert.equal(r.back.z, 30); for (let i = 1; i <= 10; i++) { wait(110); assert.equal(go('a', at(0, 30 - i * 0.95)).back, undefined, 'a galloping horse is allowed'); } });
@@ -43,4 +43,15 @@ test('the detailed castle shows the others through its hook: joined with their d
   assert.equal(given.me().scene, 'showcase'); const p = await given.join('m', 'Lord McCray', {figure: 'man'}); p.update({x: 3, pace: 2}); p.dress({figure: 'woman'}); p.remove(); given.onSlot(1); given.onBack({zone: 'hall', x: 9}); given.onBack({zone: 'exterior', x: 9});
   assert.deepEqual(log, [['join', 'm', 'Lord McCray', 'man'], ['at', 3, 2], ['dress', 'woman'], ['gone'], ['place', 1.8], ['place', 9]]);
   assert.equal(await connectPlayers({contentWindow: {}}, {send: null, tries: 2, wait: async () => {}}), null, 'a scene without the hook shows nobody else');
+});
+test('a player is told when their own arms or gear change, once per change, so their own knight is dressed again too', async () => {
+  const {startLive} = await import('../live-peers.js'), replies = [{slot: 0, mine: 'a', others: []}, {slot: 0, mine: 'a', others: []}, {slot: 0, mine: 'b', others: []}, {slot: 0, others: []}], did = []; let turn = null;
+  const live = startLive({send: async m => m.leave ? {} : replies.shift(), me: () => ({x: 0}), join: async () => null, onMine: () => did.push('dress'), now: () => 0, wait: f => { turn = f; return 1; }, unwait: () => {}});
+  for (let i = 0; i < 4; i++) { await new Promise(r => setTimeout(r, 5)); if (i < 3) await turn(); } live.stop(); assert.deepEqual(did, ['dress', 'dress']);
+});
+test('the detailed castle dresses the player\'s own knight from what the server sends, not always as House Delmont', async () => {
+  const {readFileSync} = await import('node:fs'), s = readFileSync(new URL('../dev/slice/delmont-showcase.js', import.meta.url), 'utf8'), {heraldryToClothStyle} = await import('../dev/slice/character-appearance.js');
+  assert.ok(!s.includes('st?.me')); assert.match(s, /own = wd\?\.appearance/); const at = s.indexOf('dressPlayer = () => {'), body = s.slice(at, s.indexOf('dressPlayer();', at));
+  for (const x of ['playerTabard?.recolor', 'playerGear?.tintShield', 'setGearVisibility', 'applyHorseHeraldry(playerHorseRig']) assert.ok(body.includes(x), x);
+  const mccray = heraldryToClothStyle({heraldry: {house: 'McCray', field: 'azure', other: 'or', charge: 'star', division: 'chevron', colours: {field: '#234', other: '#dc4'}}}, 'mccray', 'Ser Aldric McCray'); assert.equal(mccray.houseKey, 'mccray'); assert.equal(mccray.field, '#234'); assert.equal(mccray.shape, 'star');
 });

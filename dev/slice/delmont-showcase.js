@@ -39,7 +39,7 @@ let yawOffset = 0, pitch = 0.22, zoomDelta = 0;
 const player = {x: 0, z: 22.0, yaw: Math.PI};
 const horse = {x: -2.4, z: 21.0, yaw: Math.PI};
 const keys = {w: false, s: false, a: false, d: false, shift: false, walk: false};
-const authState = {signedIn: false, playerName: 'Ser Rowan of Delmont', actor: null, settlement: null, wardrobe: null, living: adaptLivingScene({hour: 14})};
+const authState = {signedIn: false, playerName: 'Ser Rowan of Delmont', actor: null, look: null, settlement: null, wardrobe: null, living: adaptLivingScene({hour: 14})};
 
 function toast(msg) { const el = $('statusToast'); if (el) el.textContent = msg; }
 
@@ -96,21 +96,25 @@ function groundHeight(x, z) {
   return terrainHeight(x, z);
 }
 
+// Your own knight wears your house's arms, your gear and your horse's colours, by the same rule that dresses the other players. Until the
+// scene is built this is null; the scene then dresses whoever signed in.
+let dressPlayer = null, ownStyle = null;
 async function fetchAuthContext() {
   const chip = $('authChip');
   if (!token) { if (chip) chip.textContent = 'Guest preview (read-only)'; return; }
   const hdr = {headers: {Authorization: 'Bearer ' + token}};
   const get = async url => { try { const r = await fetch(url, hdr); return r.ok ? await r.json() : null; } catch { return null; } };
-  const [st, wd, sm] = await Promise.all([get('/state'), get('/wardrobe'), get('/settlement?place=region-5-p0-c0-f0-fort')]);
+  const [st, wd, sm] = await Promise.all([get('/state'), get('/wardrobe'), get('/settlement?place=region-5-p0-c0-f0-fort')]), own = wd?.appearance ?? null;
   authState.signedIn = !!st;
-  authState.actor = st?.me ?? null;
-  if (st?.me?.name) authState.playerName = st.me.name;
+  authState.actor = own ? {id: own.id, name: own.name, house: own.heraldry?.house, gold: wd.gold} : null; authState.look = own;
+  if (own?.name) authState.playerName = own.name;
+  dressPlayer?.();
   authState.wardrobe = wd; authState.settlement = sm;
   authState.living = adaptLivingScene({settlement: sm, hour: 14});
   if (chip) {
     const app = resolveCharacterAppearance({actor: authState.actor, wardrobe: wd, mounted});
     const pop = sm?.population ?? sm?.settlement?.population ?? authState.living?.here?.population;
-    chip.textContent = st ? `${authState.playerName} · ${app.houseKey.toUpperCase()}${app.equipped.count ? ` · ${app.equipped.count} worn` : ''}${pop ? ` · pop ${pop}` : ''}` : 'Preview (fixture)';
+    chip.textContent = st ? `${authState.playerName} · ${String(own?.heraldry?.house ?? app.houseKey).toUpperCase()}${app.equipped.count ? ` · ${app.equipped.count} worn` : ''}${pop ? ` · pop ${pop}` : ''}` : 'Preview (fixture)';
   }
 }
 
@@ -2268,6 +2272,13 @@ async function boot() {
     }
   };
 
+  dressPlayer = () => {
+    const look = authState.look; if (!look) return;
+    ownStyle = heraldryToClothStyle(look, look.id ?? '', authState.playerName);
+    playerTabard?.recolor?.(ownStyle); playerGear?.tintShield?.(ownStyle); playerGear?.setGearVisibility?.(computeRemoteGearVisibility(look.worn));
+    applyHorseHeraldry(playerHorseRig, ownStyle);
+  };
+  dressPlayer();
   globalThis.__showcaseMultiplayer = {
     me: () => ({zone: activeZone, x: player.x, z: player.z, yaw: player.yaw, mounted, horse: [horse.x, horse.z, horse.yaw]}),
     place: p => {
@@ -2281,6 +2292,8 @@ async function boot() {
     },
     join: (id, name, look = {}) => spawnRemotePeer(id, name, look),
     reconcilePending: () => reconcilePendingPeers(),
+    redress: () => fetchAuthContext(),
+    own: () => ({name: authState.playerName, house: ownStyle?.houseKey ?? null, field: ownStyle?.field ?? null, band: ownStyle?.band ?? null, shape: ownStyle?.shape ?? null}),
     list: () => [
       ...[...remotePeers.values()].map(p => ({id: p.id, name: p.name, ready: true, zone: p.zone, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(2), mounted: p.mounted, gait: p.gaitMode, speed: +p.speed.toFixed(2), house: p.style.houseKey})),
       ...[...pendingPeers.values()].filter(p => !p.removed).map(p => ({id: p.id, name: p.name, ready: false, zone: p.lastPose?.zone ?? 'exterior', x: +(p.lastPose?.x ?? 0), z: +(p.lastPose?.z ?? 0), yaw: +(p.lastPose?.yaw ?? 0), mounted: !!p.lastPose?.mounted, gait: 'pending', speed: 0, house: 'pending'})),
