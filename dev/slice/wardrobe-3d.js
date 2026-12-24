@@ -307,12 +307,39 @@ async function boot() {
     $('modeBadge').className = 'wChip' + (state.previewDirty ? ' preview' : '');
 
     const list = $('slotList'); list.replaceChildren();
+    const postWardrobe = async body => {
+      if (!token) return;
+      const r = await fetch('/wardrobe', {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + token}, body: JSON.stringify(body)});
+      if (!r.ok) { const e = await r.json().catch(() => ({})); $('stageNote').textContent = 'Wardrobe refused: ' + (e.error || ('HTTP ' + r.status)); return; }
+      const fresh = await fetch('/wardrobe', {headers: {Authorization: 'Bearer ' + token}}).then(x => x.ok ? x.json() : null);
+      if (fresh) {
+        authData = fresh;
+        state.worn = structuredClone(fresh.appearance?.worn ?? {});
+        if (fresh.appearance?.heraldry) state.heraldry = structuredClone(fresh.appearance.heraldry);
+        state.previewDirty = false;
+        $('stageNote').textContent = 'Equipment updated via authoritative /wardrobe';
+        applyVisualState();
+      }
+    };
     for (const [slot, label] of SLOT_ORDER) {
       const it = state.worn[slot] ?? null;
       const info = it ? item3dStatus(it.type) : null;
       const row = document.createElement('div'); row.className = 'wSlot';
       row.innerHTML = `<div><b>${label}</b><small>${it ? (it.name ?? it.type) : 'Empty'}</small></div>` +
         (it ? `<span class="${info.status === 'modeled' ? 'meshok' : 'nomesh'}">${info.status === 'modeled' ? '3D Mesh' : 'No 3D mesh yet'}</span>` : '<small>—</small>');
+      // When signed in and inspecting authoritative equipped state, clicking an equipped slot removes it via POST /wardrobe;
+      // clicking an empty slot equips the first owned item for that slot via POST /wardrobe!
+      if (authData && !state.previewDirty) {
+        row.title = it ? `Remove ${it.name} (POST /wardrobe)` : `Equip owned item in ${label} slot (POST /wardrobe)`;
+        row.onclick = () => {
+          if (it) postWardrobe({action: 'remove', slot});
+          else {
+            const ownedForSlot = (authData.owned ?? []).find(o => o.slot === slot && !o.worn);
+            if (ownedForSlot) postWardrobe({action: 'wear', item: ownedForSlot.id});
+            else $('stageNote').textContent = `No unworn owned item for ${label} (buy at settlement market).`;
+          }
+        };
+      }
       list.append(row);
     }
 

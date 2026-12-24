@@ -127,6 +127,7 @@ const FILES = Object.freeze({
   '/dev/slice/wardrobe-3d.js': ['dev/slice/wardrobe-3d.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/wardrobe-3d-catalog.js': ['dev/slice/wardrobe-3d-catalog.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/kingdom-scene-themes.js': ['dev/slice/kingdom-scene-themes.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/settlement-walk-interactions.js': ['dev/slice/settlement-walk-interactions.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/royal-council-ui.js': ['dev/slice/royal-council-ui.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/tactical-audio.js': ['dev/slice/tactical-audio.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/tactical-audio-manifest.json': ['dev/slice/tactical-audio-manifest.json', 'application/json; charset=utf-8'],
