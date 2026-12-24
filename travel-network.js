@@ -46,6 +46,9 @@ export function transport(w) {
   perWorld.set(w, {places: g.places, t: cache});
   return cache;
 }
+// The server builds the network before it takes connections: built on demand, the first journey after a restart held everyone's requests
+// for 2 to 6 seconds. Test servers (RUN_CLOCK=no) skip it, to start quickly, unless WARM_ROADS=yes.
+export function warmRoads(w, env = process.env) { if ((env.WARM_ROADS ?? env.RUN_CLOCK) === 'no' || !w?.geography?.places) return false; transport(w); return true; }
 // The atlas GeoJSON, made from the same build the planner uses.
 export function atlasPayload(w) { const t = transport(w); return t.payload ??= atlasNetwork(null, t.built); }
 // The split atlas delivery: main (highways, roads, sea, water) and per-cell local tracks and trails.
