@@ -3,14 +3,15 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const W = 200, H = 350, PPM = 172, FOOT = 334, VIEWS = [['front', 0], ['3q', 45], ['side', 90]], ROWS = ['idle-front', 'idle-3q', 'idle-side', 'walk-front', 'walk-3q', 'walk-side'], COLS = 6;
+const M = 110, WW = W + 2 * M; // drawn with a margin, so a long weapon is not cut at the frame's edge; a box may then start left of the frame (negative x)
 const load = u => new Promise((r, j) => new GLTFLoader().load(u, r, undefined, j));
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 window.bake = async ({sex, hair, head}) => {
   const P = `human_${sex}_`, kit = await load('/kit.glb'), walkKit = await load('/walk.glb'), root = kit.scene, scene = new THREE.Scene(), turn = new THREE.Group(); scene.add(turn); turn.add(root);
   scene.add(new THREE.HemisphereLight(0xfff4e0, 0x5a5048, 1.5)); const key = new THREE.DirectionalLight(0xfff0d8, 2.3); key.position.set(-2, 4, 5); scene.add(key); const rim = new THREE.DirectionalLight(0xbcd0ff, .7); rim.position.set(3, 3, -4); scene.add(rim);
-  const renderer = new THREE.WebGLRenderer({alpha: true, antialias: true, preserveDrawingBuffer: true}); renderer.setPixelRatio(1); renderer.setSize(W * 2, H * 2); renderer.localClippingEnabled = true; renderer.setClearColor(0, 0);
-  const cam = new THREE.OrthographicCamera(-W / 2 / PPM, W / 2 / PPM, FOOT / PPM, (FOOT - H) / PPM, .1, 20); cam.position.set(0, .35, 6); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+  const renderer = new THREE.WebGLRenderer({alpha: true, antialias: true, preserveDrawingBuffer: true}); renderer.setPixelRatio(1); renderer.setSize(WW * 2, H * 2); renderer.localClippingEnabled = true; renderer.setClearColor(0, 0);
+  const cam = new THREE.OrthographicCamera(-WW / 2 / PPM, WW / 2 / PPM, FOOT / PPM, (FOOT - H) / PPM, .1, 20); cam.position.set(0, .35, 6); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
   const all = {}; root.traverse(o => { if (o.isMesh || o.isSkinnedMesh) { all[o.name] ??= o; o.frustumCulled = false; o.visible = false; } });
   const bone = n => root.getObjectByName(n), mesh = n => { const m = all[n]; if (!m) throw Error('no mesh ' + n + ' in ' + Object.keys(all).join(' ')); return m; };
   const mixer = new THREE.AnimationMixer(root), clip = (g, n) => mixer.clipAction(g.animations.find(a => a.name === P + n)), idle = clip(kit, 'idle'), walk = clip(walkKit, 'walk'), span = walk.getClip().duration;
@@ -37,15 +38,22 @@ window.bake = async ({sex, hair, head}) => {
   const skin = ['light_boots_2', 'hands_default', hair, head].map(n => mesh(P + n)), clothes = [mesh(P + 'light_armor_2')];
   if (sex === 'female') { const wool = mat('#75583a'); clothes.push(recolour('light_armor_2', '#75583a', {above: hip - .02, puff: .02, map: false}), on('pelvis', new THREE.CylinderGeometry(.145, .2, .34, 26, 1, true), wool, at('pelvis').x, hip - .1, at('pelvis').z, [0, 0, 0], [1.04, 1, .86])); } // a loose wool tunic to mid-thigh
   const base = [...clothes, ...skin];
+  // a linen cap that leaves the face open: crown, sides and nape, and a band under the chin
+  const coif = () => { const m = mat('#efe6cf'), R = r * 1.1, sy = Math.max(1, hs.y / 2 / R * 1.04), open = .98, at3 = [hc.x, hc.y + .006, hc.z - .004], sc = [1, sy, 1]; return [on('head', new THREE.SphereGeometry(R, 36, 12, 0, Math.PI * 2, 0, Math.PI * .3), m, ...at3, [0, 0, 0], sc),
+    on('head', new THREE.SphereGeometry(R, 36, 16, Math.PI / 2 + open, Math.PI * 2 - 2 * open, Math.PI * .28, Math.PI * .5), m, ...at3, [0, 0, 0], sc), on('head', new THREE.TorusGeometry(R * .9, .007, 8, 40), m, hc.x, hc.y + .002, hc.z + r * .12, [0, 0, 0], [1, sy * 1.06, 1])]; };
+  // a conical open helm with a brow band and a bar down the nose
+  const nasal = () => [on('head', lathe([[0, .185], [r * .22, .165], [r * .62, .11], [r * .94, .045], [r * 1.08, -.01], [r * 1.09, -.035]]), STEEL, hc.x, top - .045, hc.z), on('head', new THREE.TorusGeometry(r * 1.09, .009, 8, 36), IRON, hc.x, top - .078, hc.z, [Math.PI / 2, 0, 0]), on('head', new THREE.BoxGeometry(.024, .1, .012), IRON, hc.x, top - .122, hc.z + r * 1.12)];
+  const MAIL = mat('#a9b0b8', .55, .5), skirtOf = (m, a, b, len) => on('pelvis', new THREE.CylinderGeometry(a, b, len, 28, 1, true), m, at('pelvis').x, hip + .07 - len / 2, at('pelvis').z, [0, 0, 0], [1.04, 1, .88]);
+  const over = m => sex === 'female' ? [skirtOf(m, .15, .222, .37)] : []; // hers is worn over a longer tunic: the armour's own skirt covers it
   const layers = {
-    'head:coif': {slot: 'head', part: 'coif', z: 40, show: [recolour('medium_helmet', '#efe6cf', {map: false})]},
+    'head:coif': {slot: 'head', part: 'coif', z: 40, show: coif(), hide: [...clothes, ...['light_boots_2', 'hands_default', head].map(n => mesh(P + n))]},
     'head:kettle': {slot: 'head', part: 'kettle', z: 40, show: [on('head', lathe([...cap, [r * 1.62, -.075], [r * 1.64, -.085], [r * 1.05, -.05]]), IRON, hc.x, top - .035, hc.z)]},
-    'head:nasal': {slot: 'head', part: 'nasal', z: 40, show: [mesh(P + 'heavy_helmet')]},
+    'head:nasal': {slot: 'head', part: 'nasal', z: 40, show: nasal()},
     'head:greathelm': {slot: 'head', part: 'greathelm', z: 40, show: [on('head', lathe([[0, .15], [r * .9, .14], [r * 1.12, .1], [r * 1.18, -.05], [r * 1.1, -.2]]), STEEL, hc.x, hc.y + .015, hc.z), on('head', new THREE.BoxGeometry(r * 1.9, .014, .02), mat('#14110e'), hc.x, hc.y + .035, hc.z + r * 1.13), on('head', new THREE.BoxGeometry(.018, .22, .02), GOLD, hc.x, hc.y - .05, hc.z + r * 1.16), ...[-1, 1].flatMap(s => [0, 1, 2].map(i => on('head', new THREE.SphereGeometry(.007, 6, 6), mat('#14110e'), hc.x + s * (.035 + (i % 2) * .02), hc.y - .05 - i * .028, hc.z + r * 1.1)))]},
     'torso:tunic': {slot: 'torso', part: 'tunic', z: 20, show: [recolour('light_armor_2', '#8fa3c4', {above: hip - .02, puff: sex === 'female' ? .024 : .004, map: sex !== 'female'})]},
-    'torso:gambeson': {slot: 'torso', part: 'gambeson', z: 20, show: [recolour('medium_armor', '#e9dcc0')]},
-    'torso:hauberk': {slot: 'torso', part: 'hauberk', z: 20, show: [recolour('medium_armor', '#a9b0b8', {map: false, metal: .55, rough: .5})], mail: true},
-    'torso:plates': {slot: 'torso', part: 'plates', z: 20, show: [mesh(P + 'heavy_armor')]},
+    'torso:gambeson': {slot: 'torso', part: 'gambeson', z: 20, show: [recolour('medium_armor', '#e9dcc0'), ...over(mat('#474b2c'))]},
+    'torso:hauberk': {slot: 'torso', part: 'hauberk', z: 20, show: [recolour('light_armor_2', '#a9b0b8', {above: hip - .02, puff: sex === 'female' ? .03 : .014, map: false, metal: .55, rough: .5}), skirtOf(MAIL, .17, .235, .33)], mail: true},
+    'torso:plates': {slot: 'torso', part: 'plates', z: 20, show: [mesh(P + 'heavy_armor'), ...over(mat('#9c988f', .35, .55))]},
     'shoulders:pauldron:leather': {slot: 'shoulders', part: 'pauldron', z: 26, show: pads(LEATHER)}, 'shoulders:pauldron:steel': {slot: 'shoulders', part: 'pauldron', z: 26, show: pads(STEEL)},
     'arms:bracer:leather': {slot: 'arms', part: 'bracer', z: 24, show: [recolour('medium_gloves', '#c98f5e', {map: true})]}, 'arms:bracer:steel': {slot: 'arms', part: 'bracer', z: 24, show: [mesh(P + 'heavy_gloves')]},
     'hands:glove:wool': {slot: 'hands', part: 'glove', z: 23, show: [recolour('hands_default', '#6b5a48', {map: false, puff: .004})]}, 'hands:glove:steel': {slot: 'hands', part: 'glove', z: 25, show: [recolour('hands_default', '#aab2ba', {map: false, puff: .007, metal: .55, rough: .42})]},
@@ -66,19 +74,19 @@ window.bake = async ({sex, hair, head}) => {
     layers['off:round'].show = make(new THREE.CylinderGeometry(.27, .27, .022, 36).rotateX(Math.PI / 2), new THREE.TorusGeometry(.27, .012, 8, 40));
   }
   const mailTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 6; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 6, 6); g.strokeStyle = '#777'; g.beginPath(); g.arc(1.5, 1.5, 1.3, 0, 7); g.moveTo(5.8, 4.5); g.arc(4.5, 4.5, 1.3, 0, 7); g.stroke(); return c; })();
-  const unseen = new THREE.MeshBasicMaterial({colorWrite: false}), cell = document.createElement('canvas'); cell.width = W; cell.height = H; const cc = cell.getContext('2d', {willReadFrequently: true});
+  const unseen = new THREE.MeshBasicMaterial({colorWrite: false}), cell = document.createElement('canvas'); cell.width = WW; cell.height = H; const cc = cell.getContext('2d', {willReadFrequently: true});
   const wides = o => { const w = o.material?.userData?.wide; if (w == null) return; const q = turn.rotation.y, a = V(Math.cos(q), 0, -Math.sin(q)), keep = o.material.clippingPlanes.filter(p => !p.side); const p1 = new THREE.Plane(a.clone().negate(), w), p2 = new THREE.Plane(a, w); p1.side = p2.side = true; o.material.clippingPlanes = [...keep, p1, p2]; };
   const render = (show, hide) => { const was = new Map(); for (const o of hide) { was.set(o, o.material); o.material = unseen; o.visible = true; o.renderOrder = -1; } for (const o of show) { wides(o); o.visible = true; o.renderOrder = 1; }
-    renderer.clear(); renderer.render(scene, cam); cc.clearRect(0, 0, W, H); cc.imageSmoothingQuality = 'high'; cc.drawImage(renderer.domElement, 0, 0, W, H); for (const o of [...show, ...hide]) o.visible = false; for (const [o, m] of was) o.material = m; };
-  const boundsOf = d => { let x0 = W, y0 = H, x1 = -1, y1 = -1; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 12) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? null : [x0, y0, x1 - x0 + 1, y1 - y0 + 1]; };
-  const sheet = (show, hide, {mail = false, arms = false} = {}) => { const full = document.createElement('canvas'); full.width = W * COLS; full.height = H * ROWS.length; const g = full.getContext('2d'), boxes = {}; let u = null;
+    renderer.clear(); renderer.render(scene, cam); cc.clearRect(0, 0, WW, H); cc.imageSmoothingQuality = 'high'; cc.drawImage(renderer.domElement, 0, 0, WW, H); for (const o of [...show, ...hide]) o.visible = false; for (const [o, m] of was) o.material = m; };
+  const boundsOf = d => { let x0 = WW, y0 = H, x1 = -1, y1 = -1; for (let y = 0; y < H; y++) for (let x = 0; x < WW; x++) if (d[(y * WW + x) * 4 + 3] > 12) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? null : [x0, y0, x1 - x0 + 1, y1 - y0 + 1]; };
+  const sheet = (show, hide, {mail = false, arms = false} = {}) => { const full = document.createElement('canvas'); full.width = WW * COLS; full.height = H * ROWS.length; const g = full.getContext('2d'), boxes = {}; let u = null;
     for (let row = 0; row < ROWS.length; row++) for (let col = 0; col < (row < 3 ? 1 : COLS); col++) { pose(row, col); render(show, hide);
-      if (mail) { cc.globalCompositeOperation = 'source-atop'; cc.globalAlpha = .55; cc.globalCompositeOperation = 'multiply'; const keep = cc.getImageData(0, 0, W, H); cc.fillStyle = cc.createPattern(mailTex, 'repeat'); cc.fillRect(0, 0, W, H); const now = cc.getImageData(0, 0, W, H); for (let i = 3; i < now.data.length; i += 4) now.data[i] = keep.data[i]; cc.putImageData(now, 0, 0); cc.globalAlpha = 1; cc.globalCompositeOperation = 'source-over'; }
-      const b = boundsOf(cc.getImageData(0, 0, W, H).data); if (b) { if (arms) boxes[row + ',' + col] = b; u = u ? [Math.min(u[0], b[0]), Math.min(u[1], b[1]), Math.max(u[2], b[0] + b[2]), Math.max(u[3], b[1] + b[3])] : [b[0], b[1], b[0] + b[2], b[1] + b[3]]; } g.drawImage(cell, col * W, row * H); }
+      if (mail) { cc.globalCompositeOperation = 'source-atop'; cc.globalAlpha = .55; cc.globalCompositeOperation = 'multiply'; const keep = cc.getImageData(0, 0, WW, H); cc.fillStyle = cc.createPattern(mailTex, 'repeat'); cc.fillRect(0, 0, WW, H); const now = cc.getImageData(0, 0, WW, H); for (let i = 3; i < now.data.length; i += 4) now.data[i] = keep.data[i]; cc.putImageData(now, 0, 0); cc.globalAlpha = 1; cc.globalCompositeOperation = 'source-over'; }
+      const b = boundsOf(cc.getImageData(0, 0, WW, H).data); if (b) { if (arms) boxes[row + ',' + col] = [b[0] - M, ...b.slice(1)]; u = u ? [Math.min(u[0], b[0]), Math.min(u[1], b[1]), Math.max(u[2], b[0] + b[2]), Math.max(u[3], b[1] + b[3])] : [b[0], b[1], b[0] + b[2], b[1] + b[3]]; } g.drawImage(cell, col * WW, row * H); }
     if (!u) return null; const box = [u[0], u[1], u[2] - u[0], u[3] - u[1]], out = document.createElement('canvas'); out.width = box[2] * COLS; out.height = box[3] * ROWS.length; const o = out.getContext('2d');
-    for (let row = 0; row < ROWS.length; row++) for (let col = 0; col < COLS; col++) o.drawImage(full, col * W + box[0], row * H + box[1], box[2], box[3], col * box[2], row * box[3], box[2], box[3]); return {png: out.toDataURL('image/webp', .9).split(',')[1], box, ...(arms ? {arms: boxes} : {})}; };
+    for (let row = 0; row < ROWS.length; row++) for (let col = 0; col < COLS; col++) o.drawImage(full, col * WW + box[0], row * H + box[1], box[2], box[3], col * box[2], row * box[3], box[2], box[3]); return {png: out.toDataURL('image/webp', .9).split(',')[1], box: [box[0] - M, ...box.slice(1)], ...(arms ? {arms: boxes} : {})}; };
   const out = {spec: {frame: [W, H], pxPerM: PPM, footY: FOOT, rows: ROWS, walkFrames: COLS}, base: sheet(base, []), layers: {}, empty: []}, limbs = base;
-  for (const [k, l] of Object.entries(layers)) { const hide = l.slot === 'head' ? clothes : l.slot === 'torso' && l.part !== 'tunic' ? skin : limbs, // armour covers the clothes under it
+  for (const [k, l] of Object.entries(layers)) { const hide = l.hide ?? (l.slot === 'head' ? clothes : l.slot === 'torso' && l.part !== 'tunic' ? skin : limbs), // the face hides the inside of an open cap; // armour covers the clothes under it
       s = sheet(l.show, hide, l); if (!s) out.empty.push(k); else out.layers[k] = {slot: l.slot, part: l.part, z: l.z, transparent: true, ...s}; }
   return out;
 };
