@@ -30,7 +30,7 @@ async function connect() {
   es.addEventListener('hello', () => { live.connected = true; live.failures = 0; auth()?.pollNotices?.(); });
   es.addEventListener('notice', () => auth()?.pollNotices?.());
   es.addEventListener('clock', e => { try { window.dispatchEvent(new CustomEvent('io:clock', {detail: JSON.parse(e.data)})); } catch {} });
-  es.addEventListener('party', e => { const a = auth(); if (a) import('./player-party-ui.js?v=2').then(m => m.heard(e.data, a)).catch(() => {}); });
+  es.addEventListener('party', e => { const a = auth(); if (a) import('./player-party-ui.js?v=3').then(m => m.heard(e.data, a)).catch(() => {}); });
   es.addEventListener('signedout', () => { es.close(); live.connected = false; });
   es.addEventListener('shutdown', () => { es.close(); live.connected = false; retry(); });
   // The ticket is single-use, so EventSource's own reconnect cannot succeed: close and fetch a fresh ticket.

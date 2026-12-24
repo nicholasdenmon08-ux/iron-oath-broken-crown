@@ -280,12 +280,12 @@ async function createInstance(host, ctx) {
       peek.setAttribute('aria-expanded', String(root.classList.contains('ioTownPeek')));
       peek.onclick = () => { const on = root.classList.toggle('ioTownPeek'); peek.textContent = on ? 'Hide the view of ' + view.place.name : 'Look at ' + view.place.name + ' from afar'; peek.setAttribute('aria-expanded', String(on)); window.dispatchEvent(new Event('resize')); };
       head.append(peek);
-      if (t?.reachable && t.direct) { const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '') + (t.weatherSlowed ? ', slowed by weather' : '') + ') …'}); b.onclick = () => import('/travel-ui.js?v=8').then(m => m.confirmTravel({to: view.place.id, name: view.place.name, api, done: async () => { await load(); ctx.onChanged?.(); }})); head.append(b); }
+      if (t?.reachable && t.direct) { const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '') + (t.weatherSlowed ? ', slowed by weather' : '') + ') …'}); b.onclick = () => import('/travel-ui.js?v=9').then(m => m.confirmTravel({to: view.place.id, name: view.place.name, api, done: async () => { await load(); ctx.onChanged?.(); }})); head.append(b); }
       else if (t?.reachable) head.append(el('p', {className: 'ioNote', textContent: 'About ' + days(t.days) + ' away over ' + t.hops + ' borders. The road leads through ' + t.via + ' first.'}));
       else if (t?.reason) head.append(el('p', {className: 'ioNote', textContent: t.reason}));
     }
     if (!travelling && v.present && !insideView && ex?.party?.officers.length) head.append(partyCard(ex.party));
-    if (v.present && !travelling && !insideView) { const spot = el('div'); head.append(spot); Promise.all([import('./player-party-ui.js?v=2'), api('/player-party')]).then(([m, p]) => { const card = m.peopleCard(p, {api}); if (card) spot.replaceWith(card); else spot.remove(); }).catch(() => spot.remove()); }
+    if (v.present && !travelling && !insideView) { const spot = el('div'); head.append(spot); Promise.all([import('./player-party-ui.js?v=3'), api('/player-party')]).then(([m, p]) => { const card = m.peopleCard(p, {api}); if (card) spot.replaceWith(card); else spot.remove(); }).catch(() => spot.remove()); }
     if (ex?.lodging?.briefing) head.append(briefingCard(ex.lodging.briefing));
     if ((travelling || v.present && !insideView) && ex?.lodging && (ex.lodging.stay || ex.lodging.options.length)) head.append(lodgingCard(ex.lodging));
     if (!insideView && view.stewardship?.length) head.append(stewardshipCard(view.stewardship));
@@ -386,7 +386,7 @@ async function createInstance(host, ctx) {
     } else {
       note.textContent = 'The guest house: the community feeds and shelters travellers and pilgrims for an offering.' + (hosp?.nearestTavern ? ' The nearest tavern is ' + hosp.nearestTavern.name + ' in ' + hosp.nearestTavern.town + ', about ' + hosp.nearestTavern.days + (hosp.nearestTavern.days === 1 ? ' day' : ' days') + ' away.' : '');
       if (here) { actionButton(panel, 'Take a meal (2 gold offering)', () => api('/venue', {action: 'meal'})); actionButton(panel, 'Take a bed for the night (3 gold offering)', () => api('/venue', {action: 'lodging'})); }
-      if (hosp?.nearestTavern) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + hosp.nearestTavern.town + ' …', onclick: () => import('/travel-ui.js?v=8').then(m => m.confirmTravel({to: hosp.nearestTavern.townId, name: hosp.nearestTavern.town, api, done: async () => { await load(); ctx.onChanged?.(); }}))}));
+      if (hosp?.nearestTavern) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + hosp.nearestTavern.town + ' …', onclick: () => import('/travel-ui.js?v=9').then(m => m.confirmTravel({to: hosp.nearestTavern.townId, name: hosp.nearestTavern.town, api, done: async () => { await load(); ctx.onChanged?.(); }}))}));
     }
     if (!here && !v.present) panel.append(el('p', {className: 'ioNote', textContent: 'Travel here to use the community’s hospitality.'}));
   }

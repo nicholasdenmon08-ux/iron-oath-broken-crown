@@ -7,6 +7,7 @@ import {displayName} from './npc-identity.js';
 import {inTacticalBattle} from './tactical/encounter.js';
 import {relationshipAction} from './relationships.js';
 import {playerBout, playerBoutView, boutBlock} from './player-bout.js';
+import {missionAction, missionInviteView} from './player-mission.js';
 import {houseTitle} from './house-name.js';
 import {houseOf} from './appearance.js';
 import {migrateItems} from './possessions.js';
@@ -84,12 +85,13 @@ export function partyTravelView(w, id) {
     const mode = paceOf(w, [id, i.from], i.to), plan = travelPlan(w, id, i.to, {mode}), camp = !plan.ok && a.soldiers > 0 ? travelPlan(w, id, i.to, {mode, garrison: true}) : null, best = camp?.ok ? camp : plan;
     invite = {from: name(i.from), to: place(i.to), days: best.route?.days ?? null, food: best.route?.food ?? null, toll: best.route?.toll ?? 0, mode, garrison: !!camp?.ok, soldiers: a.soldiers ?? 0, why: pairBlock(w, id, i.from) ?? (best.ok ? null : best.why)};
   }
-  return {people, phrases: people.length ? PHRASES : null, bout: playerBoutView(w, id), purse: people.length ? {gold: a.gold ?? 0, food: a.food ?? 0, items: spare(a)} : null, invite, asked: s ? {name: name(s[0]), to: place(s[1].to)} : null, with: withId ? name(withId) : null};
+  return {people, phrases: people.length ? PHRASES : null, bout: playerBoutView(w, id), mission: missionInviteView(w, id, pairBlock), purse: people.length ? {gold: a.gold ?? 0, food: a.food ?? 0, items: spare(a)} : null, invite, asked: s ? {name: name(s[0]), to: place(s[1].to)} : null, with: withId ? name(withId) : null};
 }
 export function partyAction(w, id, body, secret = '') {
   switch (body?.action) {
     case 'say': return say(w, id, body);
     case 'give': return give(w, id, body);
+    case 'mission-ask': case 'mission-answer': case 'mission-leave': return missionAction(w, id, body, {secret, pairBlock});
     case 'bout-ask': case 'bout-answer': case 'bout-order': case 'bout-end': return playerBout(w, id, body, {secret, pairBlock});
     case 'ask': return {...askTravel(w, id, body), tell: body.other};
     case 'withdraw': { const s = sentBy(w, id); return {...withdrawTravel(w, id), tell: s?.[0]}; }

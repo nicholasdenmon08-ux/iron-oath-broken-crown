@@ -801,7 +801,13 @@ function missionHelp(ctx, section) {
       art.querySelector('h3')?.after(c);
     }
     const sel = art.querySelector('select'), troops = art.querySelector('input[type=number]');
+    if (m.assignment?.joint?.length) { const n = document.createElement('p'); n.className = 'ioNote ioJoint'; const mine = m.outcome?.shares?.[s.actor.id]; n.textContent = m.status === 'active' ? 'You are on this mission with another player. It ends about day ' + m.assignment.due + '.' : 'You took this on with another player.' + (mine != null ? ' Your share: ' + mine + ' gold.' : ''); art.querySelector('h3')?.after(n); }
     if (!sel || !troops) return;
+    if (!m.authority) for (const p of (s.party?.people ?? []).slice(0, 4)) {
+      const ask = document.createElement('button'), told = document.createElement('p'); told.className = 'ioNote'; told.setAttribute('role', 'status'); ask.type = 'button'; ask.className = 'ioAskMission'; ask.textContent = 'Ask ' + p.name + ' to join you';
+      ask.onclick = async () => { if (ask.disabled) return; ask.disabled = true; try { await ctx.rawApi('/player-party', {action: 'mission-ask', other: p.id, missionId: m.id, approach: sel.value, soldiers: Number(troops.value)}); told.textContent = 'You asked ' + p.name + '. The mission begins if they agree today.'; } catch (e) { told.textContent = e.message; ask.disabled = false; } };
+      art.append(ask, told);
+    }
     const options = [...sel.options].map(o => o.value);
     if (!(s.actor.soldiers > 0)) { const solo = options.find(o => !TROOP_APPROACHES.includes(o)); if (solo) sel.value = solo; }
     for (const o of sel.options) if (TROOP_APPROACHES.includes(o.value)) o.textContent = o.value + ' (needs soldiers)';
@@ -957,7 +963,7 @@ function mountTown(ctx, section, force = false, note = null) {
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     host.querySelector('.io3dNote')?.remove();
     if (note) host.querySelector('h3')?.after(Object.assign(document.createElement('p'), {className: 'ioNote io3dNote', role: 'status', textContent: note}));
-    townModule ??= await import('./settlement-client.js?v=75'); if (mine !== choice) return;
+    townModule ??= await import('./settlement-client.js?v=76'); if (mine !== choice) return;
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
     if (mine === choice) await sync3d(ctx, host, render);
   };
@@ -995,7 +1001,7 @@ function mountDefaultAtlas(ctx, section) {
   const status = document.createElement('p'); status.className = 'ioNote'; status.textContent = 'Loading the world atlas…'; holder.append(status);
   const start = async () => {
     try {
-      atlasModule ??= await import('/atlas-client.js?v=0.40.83');
+      atlasModule ??= await import('/atlas-client.js?v=0.40.84');
       await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, refresh: ctx.refresh, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place, !!a.explore); else if (a.open === 'page' && a.page) ctx.navigate(a.page); else if (a.open === 'military') { window.dispatchEvent(new CustomEvent('io:military-encounter', {detail: {opponent: a.opponent ?? null, region: a.region ?? null, from: 'atlas'}})); ctx.navigate('Military'); } }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
       status.remove();
     } catch (e) {
@@ -1346,7 +1352,7 @@ export function enhance(ctx) {
     p.className = 'ioEmpty';
   }
   whereAmI(ctx, s);
-  if (s.party?.invite || ['invited', 'active'].includes(s.party?.bout?.status)) import('./player-party-ui.js?v=2').then(m => m.checkParty({api: ctx.rawApi, refresh: ctx.refresh, view: s.party.invite ? s.party : null})).catch(() => {});
+  if (s.party?.invite || s.party?.mission || ['invited', 'active'].includes(s.party?.bout?.status)) import('./player-party-ui.js?v=3').then(m => m.checkParty({api: ctx.rawApi, refresh: ctx.refresh, view: s.party.invite ? s.party : null})).catch(() => {});
   mountDefaultAtlas(wrapped, sectionOf(main, 'Map'));
   atlasRerouteNotice(wrapped, sectionOf(main, 'Map'));
   mountWardrobePage(wrapped, sectionOf(main, 'Health & gear'));

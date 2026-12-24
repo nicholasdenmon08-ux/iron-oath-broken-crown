@@ -24,7 +24,7 @@ export async function checkParty({api, refresh, view = null}) {
     const {box, name} = asking; asking = null;
     if (v.with) box.close(); else if (box.root.isConnected) { box.setBody(consequence({notes: [name + ' is not coming this time. You have not set out.']})); box.setActions([{label: 'Close', close: true}]); }
   }
-  if (!i) showBout(v.bout, {api, refresh});
+  if (!i) { showBout(v.bout, {api, refresh}); if (!v.bout || v.bout.status === 'over') showMission(v.mission, {api, refresh}); }
   if (!i) { if (open) { open.box.close(); open = null; } if (!view && v.with) { document.dispatchEvent(new CustomEvent('io:set-out')); await refresh?.(); } return v; }
   const key = i.from + '|' + i.to; if (open?.key === key) return v; open?.box.close();
   const answer = async (accept, garrison) => {
@@ -81,4 +81,14 @@ export function showBout(b, ctx) {
   const actions = b.status === 'invited' ? [{label: 'Decline', run: send({action: 'bout-answer', accept: false})}, {label: 'Accept', primary: true, run: send({action: 'bout-answer', accept: true})}]
     : b.status === 'over' ? [{label: 'Close', close: true}] : [...(b.chosen ? [] : b.actions.map(a => ({label: ORDER[a], run: send({action: 'bout-order', order: a, round: b.round})}))), {label: 'Call it off', run: send({action: 'bout-end'})}];
   if (ring?.root.isConnected) { ring.setBody(body); ring.setActions(actions); } else ring = sheet({title: 'Bout with ' + b.name, kicker: 'Friendly bout', body, actions, onClose: () => { ring = null; }});
+}
+
+let work = null; // the mission another player asks you to share
+export function showMission(m, ctx) {
+  const key = m ? JSON.stringify(m) : ''; if (work?.key === key || !m && !work) return; work?.box?.close(); if (!m) { work = null; return; }
+  const n = h('input', {type: 'number', min: 0, max: m.have, value: 0, 'aria-label': 'Soldiers you send', style: {width: '6em'}});
+  const answer = accept => async () => { try { await ctx.api('/player-party', {action: 'mission-answer', accept, ...(accept ? {soldiers: Number(n.value)} : {})}); } catch (e) { box.setBody(consequence({why: e.message})); box.setActions([{label: 'Close', close: true}]); return; } box.close(); await ctx.refresh?.(); };
+  const box = sheet({title: m.title, kicker: m.from + ' asks for your help', body: h('div', {}, consequence({why: m.why, notes: [m.text, m.from + ' leads' + (m.theirs ? ' with ' + plural(m.theirs, 'soldier') : '') + '. The plan: ' + m.approach + '. It takes ' + plural(m.days, 'day') + ', and neither of you can travel until it ends.', 'You share the gold equally: up to ' + m.gold + ' each. ' + m.from + ' pays the costs.'].filter(Boolean)}),
+    m.have && !m.why ? row(h('span', {text: 'Soldiers you send (you have ' + m.have + ')'}), n) : null), actions: [{label: 'Not now', run: answer(false)}, ...(m.why ? [] : [{label: 'Join the mission', primary: true, run: answer(true)}])]});
+  work = {key, box};
 }
