@@ -23,7 +23,8 @@ const LOD_BASE = PREVIEW ? PV + 'lod/' : '/dev/slice/polyhaven-lod/';
 const PROP_BASE = PREVIEW ? PV + 'prop/' : '/dev/slice/delmont-prop/';
 const MODEL_LIST_URL = PREVIEW ? '/preview/delmont-3d/showcase-models' : '/dev/slice/models';
 const PILOT10_URL = PREVIEW ? PV + 'pilot10/castle-delmont-pilot10.glb' : '/dev/slice/pilot10/model';
-const token = localStorage.getItem('io.token') || localStorage.getItem('token') || localStorage.getItem('ironToken') || '';
+// The game keeps the sign-in for this tab in sessionStorage, and in localStorage only after "Keep me signed in": same order as mobile.html.
+const token = sessionStorage.getItem('token') || localStorage.getItem('io.token') || localStorage.getItem('token') || localStorage.getItem('ironToken') || '';
 
 const MOODS = [
   {id: 'night', label: 'Night Steel-Blue', zenith: 0x0b1526, horizon: 0x2d4462, fog: 0x1a2d44, fogDensity: 0.0078, sun: 0x99bde6, sunInt: 1.28, sunPos: [-24, 32, 18], hemiSky: 0x5c80ad, hemiGround: 0x1a212b, hemiInt: 1.02, rim: 0x7aa8da, rimInt: 0.92, fireMult: 1.48, exp: 1.12},
