@@ -273,11 +273,12 @@ function solveLegIK(hip, knee, foot, target, pole) {
   aimBone(knee, foot, A.clone().addScaledVector(dir, d));
 }
 
-function makeClothTextures() {
+function makeClothTextures(o = {}) {
+  const F = o.field ?? '#e3dccb', BND = o.band ?? '#1b1c20', CH = o.charge ?? '#c7a14d', RING = o.ring ?? '#8f7030', TRIM = o.trim ?? '#6d2226';
   const W = 512, H = 1024;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
-  c.fillStyle = '#e3dccb'; c.fillRect(0, 0, W, H);
+  c.fillStyle = F; c.fillRect(0, 0, W, H);
   for (let y = 0; y < H; y += 2) { c.fillStyle = `rgba(96,80,52,${0.035 + ((y * 37) % 7) * 0.006})`; c.fillRect(0, y, W, 1); }
   for (let x = 0; x < W; x += 2) { c.fillStyle = `rgba(255,250,236,${0.03 + ((x * 29) % 5) * 0.008})`; c.fillRect(x, 0, 1, H); }
   for (let i = 0; i < 36; i++) {
@@ -286,17 +287,19 @@ function makeClothTextures() {
     g.addColorStop(0, 'rgba(110,92,62,0.07)'); g.addColorStop(1, 'rgba(110,92,62,0)');
     c.fillStyle = g; c.fillRect(gx - r, gy - r, r * 2, r * 2);
   }
-  c.fillStyle = '#1b1c20'; c.fillRect(0, H * 0.58, W, H * 0.13);
-  c.strokeStyle = '#c7a14d'; c.lineWidth = 3; c.setLineDash([9, 5]);
+  c.fillStyle = BND; c.fillRect(0, H * 0.58, W, H * 0.13);
+  c.strokeStyle = CH; c.lineWidth = 3; c.setLineDash([9, 5]);
   for (const fy of [H * 0.58 - 8, H * 0.71 + 8]) { c.beginPath(); c.moveTo(0, fy); c.lineTo(W, fy); c.stroke(); }
   const cx = W * 0.5, cy = H * 0.215, r = 72;
-  c.setLineDash([]); c.fillStyle = '#c7a14d'; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#e3dccb'; c.beginPath(); c.arc(cx + r * 0.40, cy - r * 0.10, r * 0.84, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = '#8f7030'; c.lineWidth = 2; c.setLineDash([5, 4]); c.beginPath(); c.arc(cx, cy, r + 9, 0, Math.PI * 2); c.stroke();
-  c.strokeStyle = '#c7a14d'; c.lineWidth = 3; c.setLineDash([9, 5]);
+  c.setLineDash([]); c.fillStyle = CH;
+  if (o.shape === 'star') { c.beginPath(); for (let k = 0; k < 16; k++) { const rr = k % 2 ? r * 0.46 : r * 1.05, a = k * Math.PI / 8 - Math.PI / 2; c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } c.closePath(); c.fill(); }
+  else { c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+    c.fillStyle = F; c.beginPath(); c.arc(cx + r * 0.40, cy - r * 0.10, r * 0.84, 0, Math.PI * 2); c.fill(); }
+  c.strokeStyle = RING; c.lineWidth = 2; c.setLineDash([5, 4]); c.beginPath(); c.arc(cx, cy, r + 9, 0, Math.PI * 2); c.stroke();
+  c.strokeStyle = CH; c.lineWidth = 3; c.setLineDash([9, 5]);
   for (const bx of [16, W - 16]) { c.beginPath(); c.moveTo(bx, 0); c.lineTo(bx, H * 0.965); c.stroke(); }
-  c.setLineDash([]); c.fillStyle = '#6d2226'; c.fillRect(0, H * 0.965, W, H * 0.035);
-  c.strokeStyle = '#c7a14d'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, H * 0.962); c.lineTo(W, H * 0.962); c.stroke();
+  c.setLineDash([]); c.fillStyle = TRIM; c.fillRect(0, H * 0.965, W, H * 0.035);
+  c.strokeStyle = CH; c.lineWidth = 2; c.beginPath(); c.moveTo(0, H * 0.962); c.lineTo(W, H * 0.962); c.stroke();
   const map = new T3.CanvasTexture(cv); map.colorSpace = T3.SRGBColorSpace; map.anisotropy = 4;
   const bv = document.createElement('canvas'); bv.width = 256; bv.height = 512;
   const b = bv.getContext('2d'); b.fillStyle = '#808080'; b.fillRect(0, 0, 256, 512);
