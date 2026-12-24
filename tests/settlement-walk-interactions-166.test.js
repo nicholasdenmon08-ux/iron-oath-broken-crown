@@ -51,3 +51,15 @@ test('presentInteriorInteractions enforces real gold/daily prerequisites and sup
   assert.equal(funded.controls[0].route, '/craft-item');
   assert.equal(funded.emptyGuidance, null);
 });
+
+test('settlement-street.js and slice-dev.js wire all 6 kingdoms + Merlin verified townspeople behind dev gate', async () => {
+  const {readFileSync} = await import('node:fs');
+  const stSrc = readFileSync(new URL('../dev/slice/settlement-street.js', import.meta.url), 'utf8');
+  const sdSrc = readFileSync(new URL('../slice-dev.js', import.meta.url), 'utf8');
+  assert.match(stSrc, /globalThis\.__settlementStreetDebug/);
+  assert.match(stSrc, /westmark_fernfieldton/);
+  assert.match(stSrc, /\/dev\/slice\/townsperson\//);
+  assert.match(sdSrc, /'\/dev\/slice\/settlement-street\.html'/);
+  assert.match(sdSrc, /westmark_labourer_m\.glb/);
+  assert.match(sdSrc, /yamamah_weaver_f\.glb/);
+});

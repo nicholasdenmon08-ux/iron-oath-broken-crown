@@ -128,6 +128,8 @@ const FILES = Object.freeze({
   '/dev/slice/wardrobe-3d-catalog.js': ['dev/slice/wardrobe-3d-catalog.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/kingdom-scene-themes.js': ['dev/slice/kingdom-scene-themes.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/settlement-walk-interactions.js': ['dev/slice/settlement-walk-interactions.js', 'text/javascript; charset=utf-8'],
+  '/dev/slice/settlement-street.html': ['dev/slice/settlement-street.html', 'text/html; charset=utf-8'],
+  '/dev/slice/settlement-street.js': ['dev/slice/settlement-street.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/royal-council-ui.js': ['dev/slice/royal-council-ui.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/tactical-audio.js': ['dev/slice/tactical-audio.js', 'text/javascript; charset=utf-8'],
   '/dev/slice/tactical-audio-manifest.json': ['dev/slice/tactical-audio-manifest.json', 'application/json; charset=utf-8'],
@@ -199,6 +201,19 @@ export function sliceRoute(req, res, {env = process.env, json}) {
     ]);
     const dir = env.BENCHMARK_DELMONT_DIR ?? '';
     if (!ALLOWED.has(file) || !isAbsolute(dir)) { json(res, 404, {error: 'Not found'}); return true; }
+    const target = resolve(dir, file);
+    if (!target.startsWith(resolve(dir) + sep) || !existsSync(target)) { json(res, 404, {error: 'Not found'}); return true; }
+    const bytes = readFileSync(target);
+    res.writeHead(200, {...head, 'Content-Type': 'model/gltf-binary', 'Content-Length': bytes.length}); res.end(bytes); return true;
+  }
+  if (path.startsWith('/dev/slice/townsperson/')) {
+    const file = decodeURIComponent(path.slice('/dev/slice/townsperson/'.length));
+    const ALLOWED_TP = new Set([
+      'ashford_farmer_f.glb', 'ashford_farmer_m.glb', 'dunmere_scout_m.glb', 'northreach_hunter_f.glb',
+      'valewood_forester_m.glb', 'valewood_ranger_f.glb', 'westmark_labourer_m.glb', 'yamamah_weaver_f.glb',
+    ]);
+    const dir = env.TOWNSPEOPLE_DIR ?? '';
+    if (!ALLOWED_TP.has(file) || !isAbsolute(dir)) { json(res, 404, {error: 'Not found'}); return true; }
     const target = resolve(dir, file);
     if (!target.startsWith(resolve(dir) + sep) || !existsSync(target)) { json(res, 404, {error: 'Not found'}); return true; }
     const bytes = readFileSync(target);
