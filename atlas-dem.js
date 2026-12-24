@@ -42,13 +42,14 @@ export function demTilePixels(z, x, y, size = DEM_SIZE) {
   }
   return px;
 }
-const cache = new Map(), CACHE_MAX = 240;
+export const DEM_CACHE = 240;
+const cache = new Map();
 export function demTilePNG(z, x, y) {
   if (!validDemTile(z, x, y)) return null;
   const key = z + '/' + x + '/' + y;
   let png = cache.get(key);
   if (png) { cache.delete(key); cache.set(key, png); return png; }
   png = encodePNG(demTilePixels(z, x, y), DEM_SIZE, DEM_SIZE);
-  cache.set(key, png); if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+  cache.set(key, png); if (cache.size > DEM_CACHE) cache.delete(cache.keys().next().value);
   return png;
 }
