@@ -199,3 +199,97 @@ export function applyAppearanceToRig(rootObject, appearance) {
   });
   return {tinted};
 }
+
+// --- ROUND 159: REMOTE RIDER & MULTIPLAYER HERALDRY / GAIT / GEAR HELPERS ---
+// Converts Clive's server publicLook ({figure, worn, heraldry: {house, field, other, division, charge, colours}})
+// into cloth/caparison styling for the 3D showcase knight & warhorse, preserving House Delmont canon
+// (argent & sable, fess & crescent — never crosses) while clearly distinguishing Lord McCray & all six houses.
+export const TINCTURE_HEX = Object.freeze({
+  or: '#d4a93a',
+  argent: '#e3dccb',
+  gules: '#9c2b2e',
+  azure: '#2b4f8c',
+  vert: '#2f6b3a',
+  sable: '#1b1c20',
+  purpure: '#5e3570',
+});
+
+const HOUSE_CLOTH_DEFAULTS = Object.freeze({
+  delmont:   {field: '#e3dccb', band: '#1b1c20', charge: '#c7a14d', ring: '#8f7030', trim: '#6d2226', division: 'fess',     shape: 'crescent', coatColor: '#5c3824'},
+  mccray:    {field: '#5e3570', band: '#d8b468', charge: '#e8d294', ring: '#9c4038', trim: '#82282a', division: 'chevron',  shape: 'star',     coatColor: '#252329'},
+  halvar:    {field: '#2b4f8c', band: '#cfd8e0', charge: '#e3dccb', ring: '#5c7f9e', trim: '#1d2838', division: 'per-pale', shape: 'eagle',    coatColor: '#3a3c42'},
+  stevenson: {field: '#2f6b3a', band: '#b89452', charge: '#d4a93a', ring: '#6f4a2e', trim: '#3b2616', division: 'per-bend', shape: 'stag',     coatColor: '#4c3422'},
+  humphreys: {field: '#9c2b2e', band: '#d4a93a', charge: '#e8d294', ring: '#5c1a1c', trim: '#23201d', division: 'quarterly',shape: 'lion',     coatColor: '#693c20'},
+  yamamah:   {field: '#c98e2b', band: '#1d7e8a', charge: '#f0e2be', ring: '#7a2e22', trim: '#6e281d', division: 'per-fess', shape: 'star',     coatColor: '#a68d70'},
+});
+
+export function heraldryToClothStyle(look = null, id = '', name = '') {
+  const h = look?.heraldry ?? null;
+  const hay = [h?.house, id, name].filter(Boolean).join(' ').toLowerCase();
+  let houseKey = 'delmont';
+  for (const k of Object.keys(HOUSE_CLOTH_DEFAULTS)) {
+    if (hay.includes(k)) { houseKey = k; break; }
+  }
+  if (houseKey === 'delmont' && hay && !hay.includes('delmont') && !hay.includes('westmark')) {
+    // Deterministic distinct non-Delmont fallback when an unknown remote house has no explicit colours
+    let acc = 0; for (const ch of hay) acc = (acc * 31 + ch.charCodeAt(0)) >>> 0;
+    const alt = ['mccray', 'halvar', 'stevenson', 'humphreys', 'yamamah'];
+    houseKey = alt[acc % alt.length];
+  }
+  const base = HOUSE_CLOTH_DEFAULTS[houseKey] ?? HOUSE_CLOTH_DEFAULTS.delmont;
+  const rawField = h?.colours?.field ?? (h?.field ? TINCTURE_HEX[h.field] : null);
+  const rawOther = h?.colours?.other ?? (h?.other ? TINCTURE_HEX[h.other] : null);
+  const field = rawField || base.field;
+  const band = rawOther && rawOther !== field ? rawOther : base.band;
+  const division = h?.division && h.division !== 'cross' ? h.division : (houseKey === 'delmont' ? 'fess' : (h?.division ?? base.division));
+  // Preserve Delmont canon: never render a cross on House Delmont; use crescent.
+  const shape = houseKey === 'delmont' && (!h?.charge || h.charge === 'cross')
+    ? 'crescent'
+    : (h?.charge && h.charge !== 'none' ? h.charge : base.shape);
+  const charge = rawOther && rawOther !== field ? rawOther : base.charge;
+  return {
+    houseKey,
+    field,
+    band,
+    charge,
+    ring: base.ring,
+    trim: base.trim,
+    division: houseKey === 'delmont' && !h?.division ? 'fess' : division,
+    shape,
+    coatColor: base.coatColor,
+  };
+}
+
+// Derive horse gait mode & foot walk clip speed from authoritative movement pace (m/s).
+export function classifyRemoteGait(speed = 0, mounted = false) {
+  const s = Math.max(0, Number(speed) || 0);
+  if (!mounted) {
+    if (s < 0.25) return {mode: 'idle', walkScale: 0};
+    return {mode: s >= 4.8 ? 'run' : 'walk', walkScale: Math.max(0.55, Math.min(2.1, s / 3.4))};
+  }
+  if (s < 0.35) return {mode: 'idle', walkScale: 0};
+  if (s < 4.4)  return {mode: 'walk', walkScale: Math.max(0.65, Math.min(1.45, s / 2.6))};
+  if (s < 8.6)  return {mode: 'trot', walkScale: Math.max(0.8, Math.min(1.35, s / 7.2))};
+  return {mode: 'gallop', walkScale: Math.max(0.9, Math.min(1.4, s / 10.5))};
+}
+
+// Resolve visible weapon/shield/helm toggles from publicLook.worn.
+// When `worn` is omitted (e.g. minimal fixture), defaults to armed knight; when `worn` is provided
+// as an object with explicit keys (or empty `{}` from a stripped character), respects what is equipped.
+export function computeRemoteGearVisibility(worn = null) {
+  if (!worn || typeof worn !== 'object') {
+    return {showMain: true, mainPart: 'sword', showOff: true, offPart: 'heater', showHelm: true, hasWornRecord: false};
+  }
+  const hasAny = Object.keys(worn).length > 0;
+  if (!hasAny) {
+    return {showMain: true, mainPart: 'sword', showOff: true, offPart: 'heater', showHelm: true, hasWornRecord: false};
+  }
+  return {
+    showMain: Boolean(worn.main),
+    mainPart: worn.main?.part ?? 'sword',
+    showOff: Boolean(worn.off),
+    offPart: worn.off?.part ?? 'heater',
+    showHelm: Boolean(worn.head),
+    hasWornRecord: true,
+  };
+}

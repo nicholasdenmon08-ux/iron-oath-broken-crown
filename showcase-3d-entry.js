@@ -54,5 +54,5 @@ export async function mountShowcase3d(stage, {token = '', onClose = null, send =
   if (send) connectPlayers(frame, {send, alive: () => alive, onNote: text => { note.textContent = text || 'Provisional 3D preview: Castle Delmont.'; }}).then(l => { live = l; if (!alive) l?.stop(); }).catch(e => console.warn('other players are not shown:', e?.message));
   const destroy = () => { if (!alive) return; alive = false; live?.stop(); wrap.remove(); for (const u of urls) URL.revokeObjectURL?.(u); };
   back.onclick = () => { destroy(); onClose?.(); };
-  return {destroy, frame};
+  return {destroy, frame, get multiplayer() { return frame.contentWindow?.__showcaseMultiplayer ?? null; }};
 }
