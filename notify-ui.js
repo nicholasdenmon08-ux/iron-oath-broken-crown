@@ -20,6 +20,7 @@ export function startLive() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !live.connected) { clearTimeout(live.timer); connect(); } });
   return live;
 }
+const party = f => { if (auth()) import('./player-party-ui.js?v=3').then(f).catch(() => {}); };
 async function connect() {
   clearTimeout(live.timer);
   live.source?.close(); live.source = null; live.connected = false;
@@ -27,10 +28,10 @@ async function connect() {
   try { ticket = (await auth().api('/events/ticket', {})).ticket; } catch { return retry(); }
   const es = new EventSource('/events?ticket=' + encodeURIComponent(ticket));
   live.source = es;
-  es.addEventListener('hello', () => { live.connected = true; live.failures = 0; auth()?.pollNotices?.(); });
+  es.addEventListener('hello', () => { live.connected = true; live.failures = 0; auth()?.pollNotices?.(); party(m => m.checkParty(auth())); }); // whatever another player asked while this page was cut off
   es.addEventListener('notice', () => auth()?.pollNotices?.());
   es.addEventListener('clock', e => { try { window.dispatchEvent(new CustomEvent('io:clock', {detail: JSON.parse(e.data)})); } catch {} });
-  es.addEventListener('party', e => { const a = auth(); if (a) import('./player-party-ui.js?v=3').then(m => m.heard(e.data, a)).catch(() => {}); });
+  es.addEventListener('party', e => party(m => m.heard(e.data, auth())));
   es.addEventListener('signedout', () => { es.close(); live.connected = false; });
   es.addEventListener('shutdown', () => { es.close(); live.connected = false; retry(); });
   // The ticket is single-use, so EventSource's own reconnect cannot succeed: close and fetch a fresh ticket.
