@@ -95,7 +95,7 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
   const close = async () => {
     for (const x of [ws, ...others]) try { x.close(); } catch {}
     reap(); await sleep(300);
-    rmSync(dir, {recursive: true, force: true}); rmSync(profile, {recursive: true, force: true});
+    rmSync(dir, {recursive: true, force: true}); rmSync(profile, {recursive: true, force: true, maxRetries: 8, retryDelay: 250});
     return serverErr;
   };
   return {base, send, evaluate, run, shot, film, cut, advance, listeners, close, log, restart, worldFile, more};

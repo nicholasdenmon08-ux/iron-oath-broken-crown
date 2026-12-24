@@ -2280,7 +2280,7 @@ async function boot() {
   };
   dressPlayer();
   globalThis.__showcaseMultiplayer = {
-    me: () => ({zone: activeZone, x: player.x, z: player.z, yaw: player.yaw, mounted, horse: [horse.x, horse.z, horse.yaw]}),
+    me: () => ({zone: activeZone, x: player.x, z: player.z, yaw: player.yaw, mounted: mounted && !(mountAnim?.dir < 0), /* others see you begin to dismount, not only the end of it */ horse: [horse.x, horse.z, horse.yaw]}),
     place: p => {
       if (!p) return;
       if (p.zone && ZONE_GROUPS[p.zone] && p.zone !== activeZone) showZone(p.zone);
