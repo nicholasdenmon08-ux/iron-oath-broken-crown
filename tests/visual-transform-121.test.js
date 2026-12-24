@@ -80,7 +80,7 @@ test('121 living scene adapter: labels isolated fixture honestly and honors sche
 });
 
 test('121 personal combat FX: maps 1v1/2v2/3v3/5v5 authoritative events without inventing damage', () => {
-  assert.deepEqual([...SUPPORTED_DUEL_FORMATS], ['1v1', '2v2', '3v3', '5v5']);
+  assert.deepEqual([...SUPPORTED_DUEL_FORMATS], ['1v1', '2v2', '3v3', '5v5', '10v10', 'company']); // the last two are for company replays (test 160)
   const events = [
     {kind: 'attack', actorId: 'delmont', targetId: 'foe', delta: null},
     {kind: 'parry', actorId: 'foe', targetId: 'delmont'},
