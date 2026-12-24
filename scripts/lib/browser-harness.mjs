@@ -28,7 +28,7 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
   let serverErr = '';
   const startServer = async () => {
     const child = spawn(process.execPath, ['server.js'], {cwd: root, stdio: ['ignore', 'ignore', 'pipe'],
-      env: {...process.env, PORT: String(port), HOST: '127.0.0.1', WORLD_SECRET: 'audit-world-secret-0123456789abcd', OPERATOR_SECRET: operator, ALPHA_QA_CLOCK: 'yes', WORLD_FILE: worldFile, WORLD_DB: '', NPC_COUNT: String(npcs), RUN_CLOCK: 'no', ALPHA_INVITE_ONLY: 'no'}});
+      env: {...process.env, PORT: String(port), HOST: '127.0.0.1', WORLD_SECRET: 'audit-world-secret-0123456789abcd', OPERATOR_SECRET: operator, ALPHA_QA_CLOCK: 'yes', WORLD_FILE: worldFile, WORLD_DB: '', NPC_COUNT: String(npcs), RUN_CLOCK: 'no', WARM_ROADS: 'yes', ALPHA_INVITE_ONLY: 'no'}});
     child.stderr.on('data', c => { serverErr = (serverErr + c).slice(-4000); });
     for (let i = 0; i < 300; i++) { try { if ((await fetch(base)).ok) break; } catch {} await sleep(100); }
     return child;

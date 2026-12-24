@@ -692,11 +692,15 @@ export function personActions(person, place, s) {
   return [];
 }
 
+// How many map pictures may be asked for at once. A browser opens only six connections to an HTTP/1.1 server, and new tiles are painted one
+// after another, so a full queue of tiles would make every order wait for the map (measured: 10 s). HTTP/2 and later have no such limit.
+export const tileRequests = protocol => /^h[23]/.test(protocol ?? '') ? 16 : 3;
 async function loadMapLibre() {
   if (window.maplibregl) return window.maplibregl;
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/vendor/maplibre-gl.css'; document.head.append(css);
   await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = '/vendor/maplibre-gl-csp.js'; s.onload = resolve; s.onerror = () => reject(Error('MapLibre unavailable')); document.head.append(s); });
   window.maplibregl.setWorkerUrl('/vendor/maplibre-gl-csp-worker.js');
+  window.maplibregl.setMaxParallelImageRequests?.(tileRequests(performance.getEntriesByType?.('navigation')[0]?.nextHopProtocol));
   return window.maplibregl;
 }
 function webglAvailable() {
