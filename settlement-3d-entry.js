@@ -327,15 +327,20 @@ export async function mountSettlement3d(stage, {placeId, state, exploration, api
 
     // Other players here: a knight, their horse and a name over their head.
     const {startLive} = await import('./live-peers.js?v=2');
+    const dolls = import('./paperdoll.js?v=4').catch(() => null);
     const nameplate = text => {
       const c = document.createElement('canvas'); c.width = 512; c.height = 96; const g = c.getContext('2d'); g.font = '600 44px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       const wide = Math.min(500, g.measureText(text).width + 40); g.fillStyle = 'rgba(18,14,11,.72)'; g.fillRect(256 - wide / 2, 10, wide, 76); g.fillStyle = '#f3e7cc'; g.fillText(text, 256, 50, 480);
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), depthTest: false, transparent: true})); s.scale.set(3.2, 0.6, 1); s.renderOrder = 9; return s;
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), depthTest: false, transparent: true})); s.scale.set(3.2, 0.6, 1); s.renderOrder = 9;
+      s.userData.arms = async look => { const m = await dolls; if (!m || !look?.heraldry) return; g.clearRect(0, 0, 512, 96); const w2 = Math.min(500, wide + 80), left = 256 - w2 / 2; g.fillStyle = 'rgba(18,14,11,.72)'; g.fillRect(left, 10, w2, 76); m.drawArms(g, look.heraldry, left + 14, 16, 54, 64); g.fillStyle = '#f3e7cc'; g.fillText(text, 256 + 36, 50, 400); s.material.map.needsUpdate = true; };
+      return s;
     };
-    const joinPeer = async (id, name) => {
+    const joinPeer = async (id, name, look) => {
       const plate = nameplate(name), man = await spawn('slice:g6-walk:g6_male_loadout', 1.0), steed = await spawn('slice:quaternius-horse:quaternius_horse', 0.65, true), parts = [plate, man?.mesh, steed?.mesh].filter(Boolean);
       for (const o of parts) { o.visible = false; scene.add(o); }
+      plate.userData.arms(look);
       return {
+        dress: l => plate.userData.arms(l),
         update(p) {
           const show = p.zone === zone, [sx, sz, sy] = p.horse; plate.visible = show; plate.position.set(p.x, p.mounted ? 3.1 : 2.4, p.z);
           if (man) { man.mesh.visible = show; man.mesh.position.set(p.x, p.mounted ? SADDLE : 0, p.z); man.mesh.rotation.y = p.yaw; man.gait(p.mounted ? 0 : p.pace); if (p.mounted && show) sit(man, p.yaw); }

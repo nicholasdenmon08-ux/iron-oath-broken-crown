@@ -31,3 +31,16 @@ test('on a real server: two allowed players at the castle see each other move; o
     assert.ok(!readFileSync(file, 'utf8').includes('"horse":['), 'positions are never written to the save');
   } finally { await s.stop(); }
 });
+
+test('what someone wears is sent once, and again only when it changes', () => {
+  const {c} = rig(); let worn = 'helm'; const go = (id, looks) => c.exchange({place: 'castle', id, name: id, body: at(0, 30, {looks}), still: () => true, look: () => ({worn: id === 'a' ? worn : 'x'})});
+  go('a'); const first = go('b').others[0]; assert.deepEqual(first.look, {worn: 'helm'}); assert.equal(go('b', [first.rev]).others[0].look, undefined); assert.ok(go('b', ['wrong']).others[0].look);
+});
+test('the detailed castle shows the others through its hook: joined with their dress, moved, dressed again, and gone when you leave', async () => {
+  const {connectPlayers} = await import('../showcase-3d-entry.js'), log = []; let given = null, on = true;
+  const mp = {me: () => ({zone: 'exterior', x: 0, z: 22, yaw: 0, mounted: false, horse: [0, 0, 0]}), place: p => log.push(['place', p.x]), join: (id, name, look) => { log.push(['join', id, name, look.figure]); return {update: p => log.push(['at', p.x, p.speed]), dress: l => log.push(['dress', l.figure]), remove: () => log.push(['gone'])}; }};
+  await connectPlayers({contentWindow: {__showcaseMultiplayer: mp}}, {send: async () => ({}), alive: () => on, start: o => { given = o; return {draw() {}, stop() {}}; }, raf: () => {}});
+  assert.equal(given.me().scene, 'showcase'); const p = await given.join('m', 'Lord McCray', {figure: 'man'}); p.update({x: 3, pace: 2}); p.dress({figure: 'woman'}); p.remove(); given.onSlot(1); given.onBack({zone: 'hall', x: 9}); given.onBack({zone: 'exterior', x: 9});
+  assert.deepEqual(log, [['join', 'm', 'Lord McCray', 'man'], ['at', 3, 2], ['dress', 'woman'], ['gone'], ['place', 1.8], ['place', 9]]);
+  assert.equal(await connectPlayers({contentWindow: {}}, {send: null, tries: 2, wait: async () => {}}), null, 'a scene without the hook shows nobody else');
+});

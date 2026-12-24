@@ -20,7 +20,21 @@ export function buildShowcaseDocument({html, js, adapter, appearance, makeUrl, o
   return {doc, urls: [adapterUrl, appearanceUrl, mainUrl]};
 }
 
-export async function mountShowcase3d(stage, {token = '', onClose = null, fetchImpl = globalThis.fetch, doc = globalThis.document, makeBlobUrl = null} = {}) {
+// The other players standing in this castle. The scene draws them (its __showcaseMultiplayer hook, agreed with Gravity in mailbox
+// #8014652023); who is there and where they stand is the server's. A scene without the hook simply shows nobody else.
+export async function connectPlayers(frame, {send, alive = () => true, onNote = null, start = null, wait = ms => new Promise(r => setTimeout(r, ms)), tries = 240, raf = globalThis.requestAnimationFrame}) {
+  let mp = null; for (let i = 0; i < tries && alive(); i++) { mp = frame.contentWindow?.__showcaseMultiplayer; if (mp?.join && mp?.me) break; mp = null; await wait(500); }
+  if (!mp || !alive()) return null;
+  start ??= (await import('./live-peers.js?v=2')).startLive;
+  const live = start({send, onNote, me: () => ({scene: 'showcase', ...mp.me()}),
+    join: async (id, name, look) => { const p = await mp.join(id, name, look ?? {}); return {update: q => p.update({...q, speed: q.pace}), dress: l => p.dress?.(l ?? {}), remove: () => p.remove()}; },
+    onSlot: n => { const at = mp.me(); if (at.zone === 'exterior' && !at.mounted) mp.place?.({x: at.x + n * 1.8, z: at.z, yaw: at.yaw}); }, // two arrivals do not stand inside each other
+    onBack: b => { if (b.zone === mp.me().zone) mp.place?.(b); }});
+  const loop = () => { if (!alive()) return; live.draw(); raf(loop); }; raf(loop);
+  return live;
+}
+
+export async function mountShowcase3d(stage, {token = '', onClose = null, send = null, fetchImpl = globalThis.fetch, doc = globalThis.document, makeBlobUrl = null} = {}) {
   const headers = token ? {Authorization: 'Bearer ' + token} : {};
   const get = async path => { const r = await fetchImpl(BASE + path, {headers}); if (!r.ok) throw Error('Castle preview unavailable (HTTP ' + r.status + ')'); return r.text(); };
   const cfg = await fetchImpl(BASE + 'config', {headers});
@@ -36,8 +50,9 @@ export async function mountShowcase3d(stage, {token = '', onClose = null, fetchI
   bar.append(note, back);
   const frame = doc.createElement('iframe'); frame.title = 'Castle Delmont (provisional 3D preview)'; frame.srcdoc = built.doc; frame.allow = 'autoplay'; frame.style.cssText = 'width:100%;height:80vh;border:0;border-radius:8px;background:#0d1420';
   wrap.append(bar, frame); stage.replaceChildren(wrap);
-  let alive = true;
-  const destroy = () => { if (!alive) return; alive = false; wrap.remove(); for (const u of urls) URL.revokeObjectURL?.(u); };
+  let alive = true, live = null;
+  if (send) connectPlayers(frame, {send, alive: () => alive, onNote: text => { note.textContent = text || 'Provisional 3D preview: Castle Delmont.'; }}).then(l => { live = l; if (!alive) l?.stop(); }).catch(e => console.warn('other players are not shown:', e?.message));
+  const destroy = () => { if (!alive) return; alive = false; live?.stop(); wrap.remove(); for (const u of urls) URL.revokeObjectURL?.(u); };
   back.onclick = () => { destroy(); onClose?.(); };
   return {destroy, frame};
 }
