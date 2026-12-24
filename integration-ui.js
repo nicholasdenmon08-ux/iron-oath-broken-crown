@@ -858,7 +858,7 @@ async function sync3d(ctx, host, render) {
     if (turn !== choice) return;
     if (hasShowcase) {
       try {
-        const sm = await import('./showcase-3d-entry.js?v=2'); if (turn !== choice) return;
+        const sm = await import('./showcase-3d-entry.js?v=3'); if (turn !== choice) return;
         const shown3d = await sm.mountShowcase3d(stage, {token: tk, send: body => ctx.rawApi('/live/castle', body), onClose: () => { active3d = null; back(null); }});
         if (turn !== choice) { shown3d.destroy(); return; }
         active3d = shown3d; return;
