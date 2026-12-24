@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Two signed-in players in two browsers: one asks, the other agrees, they travel together, and each sees the other move in the castle.
-//   node scripts/two-player-journey.mjs --assets DIR [--width 390 --height 844] [--shots DIR] [--gpu]
+//   node scripts/two-player-journey.mjs --assets DIR [--width 390 --height 844] [--shots DIR] [--film DIR] [--gpu]
 import {mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {startHarness, joinAsNewPlayer, sleep} from './lib/browser-harness.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const width = Number(arg('width', 1440)), height = Number(arg('height', 1000)), shots = arg('shots', null), assets = arg('assets', null), size = width < 700 ? 'phone' : 'desktop'; if (shots) mkdirSync(shots, {recursive: true});
+const width = Number(arg('width', 1440)), height = Number(arg('height', 1000)), shots = arg('shots', null), assets = arg('assets', null), reelDir = arg('film', null), size = width < 700 ? 'phone' : 'desktop'; if (shots) mkdirSync(shots, {recursive: true});
 if (!assets) { console.error('--assets DIR is required'); process.exit(2); }
 Object.assign(process.env, {IRON_OATH_PREVIEW_3D: '1', PREVIEW_3D_ACTORS: 'nobody-yet', PREVIEW_3D_ACCOUNTS: '', PREVIEW_3D_ASSET_DIR: assets});
 const h = await startHarness({root: new URL('..', import.meta.url).pathname, width, height, gpu: process.argv.includes('--gpu')}), b = await h.more(), steps = [];
@@ -22,7 +22,7 @@ try {
   await h.restart(w => { const ids = []; w.exploration ??= {}; w.exploration.locations ??= {}; for (const a of Object.values(w.actors)) if (/^(Aldric North|Bertram South)/.test(a.name)) { ids.push(a.id); Object.assign(a, {regionId: 'region-5', food: 200, gold: 200}); w.exploration.locations[a.id] = START; } process.env.PREVIEW_3D_ACTORS = ids.join(','); });
   await sleep(1500); await both('await refresh();return 1;'); console.log('  frames a second, each window:', (await both(`let n=0,t=performance.now();await new Promise(r=>{const f=()=>{n++;performance.now()-t>2000?r():requestAnimationFrame(f)};f();});return Math.round(n/2);`)).join(' and '));
   await step('the journey sheet offers to ask the other player, and nobody has moved yet', () => h.run(`const t0=performance.now(),m=await import('/travel-ui.js?v=8');m.confirmTravel({to:${JSON.stringify(CASTLE)},name:'Castle Delmont',api,done:refresh});${waitFor("[...$a('.ioSheetFoot button')].some(x=>/^Ask Bertram/.test(x.textContent))", 40000)}return [...$a('.ioSheetFoot button')].map(x=>x.textContent).concat($q('.ioSheetTitle')?.parentNode.parentNode.textContent.slice(0,300),Math.round(performance.now()-t0));`), v => { console.log('  sheet ready after', v.at(-1), 'ms'); return v.some(x => /^Ask Bertram South.* to come$/.test(x)); });
-  await shot('1-ask');
+  await shot('1-ask'); if (reelDir) await Promise.all([h.film(join(reelDir, size + '-A')), b.film(join(reelDir, size + '-B'))]);
   await step('no: the asker is told, and nobody has moved', async () => { await h.run(press('Ask Bertram')); await b.run(`${waitFor("$q('.ioSheetTitle')&&/Travel with Aldric/.test($q('.ioSheetTitle').textContent)", 10000)}` + press('Not now')); return h.run(`${waitFor("/is not coming/.test($q('.ioSheetTitle')?.parentNode.parentNode.textContent)", 10000)}const s=await state();return {t:$q('.ioSheetTitle')?.parentNode.parentNode.textContent,at:s.whereabouts.state};`); }, v => /Bertram South.* is not coming this time/.test(v.t) && v.at === 'here');
   await h.run(press('Close')); await h.run(`const m=await import('/travel-ui.js?v=8');m.confirmTravel({to:${JSON.stringify(CASTLE)},name:'Castle Delmont',api,done:refresh});${waitFor("[...$a('.ioSheetFoot button')].some(x=>/^Ask Bertram/.test(x.textContent))")}`);
   await step('the other player is asked at once, without refreshing', async () => { await h.run(press('Ask Bertram')); return b.run(`${waitFor("$q('.ioSheetTitle')&&/Travel with Aldric/.test($q('.ioSheetTitle').textContent)", 10000)}const s=await state();return {t:$q('.ioSheetTitle')?.textContent,body:$q('.ioSheet')?.textContent.slice(0,400),at:s.whereabouts.state};`); }, v => /Travel with Aldric North/.test(v.t) && v.at === 'here');
@@ -31,6 +31,19 @@ try {
   await step('the asking sheet closes by itself once they agree', () => h.run(`return $a('.ioSheetTitle').length;`), v => v === 0);
   await h.advance(4); await both('await refresh();return 1;');
   await step('both arrive at the castle', () => both(`return (await state()).whereabouts.place?.id;`), v => v.every(x => x === CASTLE));
+  const click = (text, sel = 'button') => `const btn=[...$a('${sel}')].find(x=>x.offsetParent&&x.textContent.startsWith(${JSON.stringify(text)}));if(!btn)throw Error('no button '+${JSON.stringify(text)});btn.click();`, noted = re => waitFor(`${re}.test($q('.ioMeetNote')?.textContent??'')`) + `return $q('.ioMeetNote')?.textContent??null;`;
+  await both(`await refresh();await page('Daily life');return 1;`);
+  await step('each is offered the other to meet', () => both(`${waitFor("$q('.ioMeetCard')")}return $q('.ioMeetCard')?.textContent??null;`), ([x, y]) => /Bertram/.test(x) && /Aldric/.test(y));
+  await h.run(click('Meet Bertram') + waitFor(`[...$a('.ioSheetBody button')].some(x=>x.textContent==='Follow me.')`) + 'return 1;'); await shot('2b-meet');
+  await step('what one says is heard by the other at once', async () => { await h.run(click('Follow me.') + 'return 1;'); return b.run(noted('/Follow me/')); }, v => /Aldric.*Follow me/.test(v));
+  const stores = () => both(`const s=await state();return [s.actor.gold,s.actor.food];`);
+  await step('a gift of food leaves one store and reaches the other', async () => { const was = await stores(); await h.run(click('Give food') + 'await sleep(1500);return 1;'); const now = await stores(); return [was[0][1] - now[0][1], now[1][1] - was[1][1]]; }, ([out, into]) => out === 10 && into === 10);
+  await step('a challenge waits for the other to agree, then both fight round by round to an end', async () => {
+    await h.run(click('Challenge Bertram') + 'return 1;'); await b.run(waitFor(`[...$a('.ioSheetFoot button')].some(x=>x.textContent==='Accept')`)); await shot('2c-challenged'); await b.run(press('Accept') + 'return 1;');
+    const ready = waitFor(`[...$a('.ioSheetFoot button')].some(x=>x.textContent==='Attack'||x.textContent==='Close')`); let r = 0;
+    for (; r < 20; r++) { await both(ready + 'return 1;'); if (r === 1) await shot('2d-bout'); if (await h.run(`return (await state()).party.bout.status;`) === 'over') break; await h.run(press('Attack') + 'return 1;'); await b.run(press('Attack') + 'return 1;'); await sleep(500); }
+    return both(`const s=await state();return {r:s.party.bout.result,alive:s.actor.health>0};`); }, ([x, y]) => x.alive && y.alive && [x.r, y.r].sort().join() === 'lost,won');
+  await step('after both reload the page, the gift and the bout are still as they were', async () => { const was = await stores(); await Promise.all([h, b].map(w => w.send('Page.reload', {}))); await sleep(4000); return [was, await stores()]; }, ([x, y]) => JSON.stringify(x) === JSON.stringify(y));
   const purse = await both(`const s=await state();return [s.actor.gold,s.actor.food,s.actor.soldiers,s.day];`);
   await step('each walks into the castle and sees the other by name', async () => { await h.run(enter); await b.run(enter); await sleep(2500); return both(peer); }, ([x, y]) => x.length === 1 && y.length === 1 && /Bertram/.test(x[0].name) && /Aldric/.test(y[0].name) && x[0].at && y[0].at);
   await shot('3-together');
@@ -39,6 +52,7 @@ try {
   const toHorse = `const at=()=>$q('.io3dShell').dataset.at.split(' ');const hx=${'HX'},hz=24.5;for(let i=0;i<40;i++){const [,x,z]=at().map(Number),dx=hx-x,dz=hz-z;if(Math.hypot(dx,dz)<2.5)break;const code=Math.abs(dx)>Math.abs(dz)?(dx>0?'KeyD':'KeyA'):(dz>0?'KeyS':'KeyW');${hold('XX', 400).replaceAll("'XX'", 'code')}await sleep(60);}dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}));await sleep(500);return at()[3];`;
   await step('both mount and ride, and each sees the other riding', async () => { const up = [await h.run(toHorse.replace('HX', '-3.2')), await b.run(toHorse.replace('HX', '-6.2'))]; const go = both(hold('KeyD', 1500) + 'return 1;'); await sleep(1000); const seen = await both(peer); await shot('4-riding'); await go; return {up, seen}; }, v => v.up.every(x => x === 'mounted') && v.seen.every(x => / mounted /.test(x[0]?.at) && Number(x[0].at.split(' ')[4]) > 2));
   await step('one leaves: they vanish for the other, and return when they come back', async () => { await b.run(`[...$a('.io3dShell button')].find(x=>x.textContent==='2D Settlement View').click();return 1;`); await sleep(1500); const gone = await h.run(peer); await b.run(enter); await sleep(2500); return {gone, back: await h.run(peer)}; }, v => v.gone.length === 0 && v.back.length === 1);
+  if (reelDir) await Promise.all([h.cut(), b.cut()]);
   await step('a lost page is dropped after a few seconds', async () => { await b.send('Page.navigate', {url: 'about:blank'}); await sleep(8000); return h.run(peer); }, v => v.length === 0);
   await step('walking and riding together cost nothing and changed nothing', async () => { await b.send('Page.navigate', {url: h.base + '/'}); await sleep(3500); return both(`const s=await state();return [s.actor.gold,s.actor.food,s.actor.soldiers,s.day];`); }, v => JSON.stringify(v) === JSON.stringify(purse));
   await step('no page errors', async () => [...h.log, ...b.log].filter(l => /^exception/.test(l) && !/Failed to fetch/.test(l)), v => v.length === 0);

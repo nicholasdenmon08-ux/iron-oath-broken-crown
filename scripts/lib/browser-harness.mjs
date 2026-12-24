@@ -3,7 +3,7 @@
 // Chrome driven over the DevTools protocol. Never points at production: the server is always a child process on
 // 127.0.0.1 with its own world file, and both children are killed on exit.
 import {spawn} from 'node:child_process';
-import {mkdtempSync, writeFileSync, existsSync, rmSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, writeFileSync, existsSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import net from 'node:net';
@@ -43,13 +43,14 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
   // One signed-in page. more() opens another player's page in the same browser, with its own sign-in and storage.
   const connect = async url => {
   const ws = new WebSocket(url); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-  let seq = 0; const pending = new Map(), log = [];
+  let seq = 0, reel = null; const pending = new Map(), log = [];
   const send = (method, params = {}) => new Promise((r, j) => { const id = ++seq; pending.set(id, {r, j}); ws.send(JSON.stringify({id, method, params})); });
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.id && pending.has(m.id)) { const {r, j} = pending.get(m.id); pending.delete(m.id); m.error ? j(Error(m.error.message)) : r(m.result); return; }
     // native dialogs are dismissed (never confirmed) so a probe cannot commit to anything by accident
     if (m.method === 'Page.javascriptDialogOpening') { log.push('dialog: ' + m.params.message.slice(0, 80)); send('Page.handleJavaScriptDialog', {accept: false}).catch(() => {}); }
+    if (m.method === 'Page.screencastFrame') { send('Page.screencastFrameAck', {sessionId: m.params.sessionId}).catch(() => {}); if (reel) { const f = join(reel.dir, String(reel.frames.length).padStart(6, '0') + '.jpg'); writeFileSync(f, Buffer.from(m.params.data, 'base64')); reel.frames.push([f, Date.now()]); } }
     if (m.method === 'Runtime.exceptionThrown') log.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 300));
   };
   await send('Runtime.enable'); await send('Page.enable'); await send('DOM.enable');
@@ -62,9 +63,12 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
   };
   const run = code => evaluate(`(async()=>{${PRELUDE}${code}})()`);
   const shot = async file => { const r = await send('Page.captureScreenshot', {format: 'png'}); writeFileSync(file, Buffer.from(r.data, 'base64')); return file; };
-  return {ws, send, evaluate, run, shot, log};
+  // film(dir) records the page until cut(), which writes an ffmpeg concat list (each frame with how long it was on screen).
+  const film = async dir => { mkdirSync(dir, {recursive: true}); reel = {dir, frames: []}; await send('Page.startScreencast', {format: 'jpeg', quality: 60, maxWidth: 960, maxHeight: 960}); };
+  const cut = async () => { if (!reel) return null; await send('Page.stopScreencast').catch(() => {}); const {dir, frames} = reel, end = Date.now(), list = join(dir, 'list.txt'); reel = null; writeFileSync(list, frames.map(([f, t], i) => `file '${f}'\nduration ${(((frames[i + 1]?.[1] ?? end) - t) / 1000).toFixed(3)}`).join('\n') + '\n'); return list; };
+  return {ws, send, evaluate, run, shot, log, film, cut};
   };
-  const {ws, send, evaluate, run, shot, log} = await connect(target.webSocketDebuggerUrl), others = [];
+  const {ws, send, evaluate, run, shot, log, film, cut} = await connect(target.webSocketDebuggerUrl), others = [];
   const more = async () => {
     const v = await (await fetch(`http://127.0.0.1:${cport}/json/version`)).json(), b = new WebSocket(v.webSocketDebuggerUrl); await new Promise((r, j) => { b.onopen = r; b.onerror = j; }); others.push(b);
     let n = 0; const ask = (method, params) => new Promise((r, j) => { const id = ++n; b.addEventListener('message', function f(e) { const m = JSON.parse(e.data); if (m.id !== id) return; b.removeEventListener('message', f); m.error ? j(Error(m.error.message)) : r(m.result); }); b.send(JSON.stringify({id, method, params})); });
@@ -94,7 +98,7 @@ export async function startHarness({root, width = 390, height = 844, chrome: chr
     rmSync(dir, {recursive: true, force: true}); rmSync(profile, {recursive: true, force: true});
     return serverErr;
   };
-  return {base, send, evaluate, run, shot, advance, listeners, close, log, restart, worldFile, more};
+  return {base, send, evaluate, run, shot, film, cut, advance, listeners, close, log, restart, worldFile, more};
 }
 
 // Creates a fresh adult character through the real join form and dismisses the recovery-key sheet.
