@@ -9,6 +9,7 @@
 // knight-2d.js (and its /gameplay-core/knight-core.js import) is served only when the knight flag is on, so it is imported
 // dynamically, only after the status probe says the flag is on: with the flags off this module has no such dependency.
 
+import {signedFetch} from './signed-fetch.js';
 export const FIG = {on: false, ok: false, kit: null, why: 'flag off', ready: null, mod: null};
 // Same rule as knight-2d.js isKnightLook: plate, or mail with a helm.
 export const isKnightLook = ap => { const w = ap?.worn ?? {}, t = w.torso; return !!t && (t.part === 'plates' || (t.mat === 'mail' && ['greathelm', 'kettle', 'nasal'].includes(w.head?.part))); };
@@ -40,7 +41,7 @@ export function figureKind(p, {look = null, portrait = null} = {}) {
   if (isKnightPerson(p, look)) return FIG.ok && FIG.kit && FIG.mod ? 'knight' : 'marker';
   return portrait ? 'portrait' : 'marker';
 }
-export async function initFigureArt({fetcher = globalThis.fetch, doc = globalThis.document, loader = null} = {}) {
+export async function initFigureArt({fetcher = signedFetch, doc = globalThis.document, loader = null} = {}) {
   if (FIG.ready) return FIG.ready;
   return FIG.ready = (async () => {
     try {

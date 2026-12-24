@@ -7,8 +7,8 @@
 //   - Opening, closing, or previewing NEVER pauses the game clock or mutates server state.
 //   - Uses optional shell.saveView() / shell.restoreView() hooks (window.IronShell) when provided.
 import {h, stateBox, ensureStyles} from './ui-kit.js';
-import {drawFigure, isKnightLook, loadKnight2DFromBase, loadBaseCharacterFromBase, K2D, B2D} from './paperdoll.js';
-import {mountWardrobe} from './wardrobe-ui.js?v=5';
+import {drawFigure, isKnightLook, loadKnight2DFromBase, loadBaseCharacterFromBase, K2D, bodyKit, figureReady} from './paperdoll.js';
+import {mountWardrobe} from './wardrobe-ui.js?v=6';
 import {houseName} from './house-name.js';
 
 export const SLOT_ICONS = {
@@ -107,7 +107,7 @@ export function mountWardrobeFlyout(host, {
   let data = null;
   let loading = false;
   let activeKit = knightKit ?? (K2D.ok ? K2D.kit : null);
-  let activeBaseKit = baseKit ?? (B2D.ok ? B2D.kit : null);
+  let activeBaseKit = baseKit;
   let portraitImg = null;
   let backdrop = null;
   let fullCtrl = null;
@@ -140,7 +140,7 @@ export function mountWardrobeFlyout(host, {
     loading = true;
     try {
       await ensureAssets();
-      data = await call('/wardrobe');
+      data = await call('/wardrobe'); await figureReady(data.appearance);
     } finally {
       loading = false;
     }
@@ -167,8 +167,8 @@ export function mountWardrobeFlyout(host, {
     const ap = data.appearance ?? {};
     const figCv = h('canvas', {width: 168, height: 208, role: 'img', 'aria-label': ap.name ?? 'Character'});
     const fctx = figCv.getContext('2d');
-    const useK = !!activeKit && isKnightLook(ap);
-    const useB = !useK && !!activeBaseKit;
+    const own = !activeBaseKit && !!bodyKit(ap), useK = !!activeKit && isKnightLook(ap) && !own;
+    const useB = own || !useK && !!activeBaseKit;
     drawFigure(fctx, ap, {anim: 'idle', t: 0, x: 84, y: (useK || useB) ? 196 : 170, scale: (useK || useB) ? 1.72 : 1.28, view: '3q', knightKit: activeKit, baseKit: activeBaseKit, portrait: portraitImg, allowTestOnlyProps});
 
     const house = houseName(ap.heraldry?.house) ?? '';

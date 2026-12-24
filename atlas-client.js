@@ -1082,12 +1082,12 @@ export async function mountAtlas(ctx) {
     return {label: a.label, note: a.note, confirm: a.confirm, primary: !!a.travel || !!a.primary, run: async () => {
       if (typeof a.run === 'function') return a.run();
       if (a.open) { ctxRef.open?.(a); return; }
-      if (a.travel) { const m = await import('/travel-ui.js?v=7'); return m.confirmTravel({...a.travel, api: ctxRef.api, done: async () => { if (!globalThis.ioTrackEnd) notify(a.label.replace('…', '') + ' — on the way.'); await ctxRef.refresh?.(); }}); }
+      if (a.travel) { const m = await import('/travel-ui.js?v=8'); return m.confirmTravel({...a.travel, api: ctxRef.api, done: async () => { if (!globalThis.ioTrackEnd) notify(a.label.replace('…', '') + ' — on the way.'); await ctxRef.refresh?.(); }}); }
       await ctxRef.act(a.path, a.body); if (!globalThis.ioTrackEnd) notify(a.label + ' — done.'); // #21: the host reports the server's result in place
     }};
   }
   async function openInspector(kind, id, title, actions) {
-    const m = await import('/inspect-ui.js?v=12');
+    const m = await import('/inspect-ui.js?v=13');
     return m.inspectSheet({kind, id, statusOf: kind === 'place' ? v => { const at = (live?.people ?? []).filter(p => p.place === v.place.id && !p.own); return {route: routeStatus(v), here: hereLine({people: at.length ? at : (v.figures ?? [])}), hereLabel: at.length ? 'Here now' : 'Known here'}; } : null, api: ctxRef.api, fallbackTitle: title, actions: actions.map(sheetAction), onDone: async () => { await ctxRef.refresh?.(); }});
   }
   async function openPopup(lngLat, title, lines, actions, kicker = '') {

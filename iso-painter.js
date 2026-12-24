@@ -3,7 +3,7 @@
 // Every function returns a transparent canvas plus anchors, so an approved Merlin asset with the same
 // manifest key can replace it without code changes (see asset-manifest.js).
 import {rng} from './settlement-art.js?v=3';
-import {professionIds} from './figure-art.js?v=2'; // lane #63: one professions contract (object map / array / string)
+import {professionIds} from './figure-art.js?v=3'; // lane #63: one professions contract (object map / array / string)
 export {professionIds};
 import {HW, HH, ZU} from './iso-layout.js?v=5';
 

@@ -6,6 +6,7 @@
 // a cross is refused and the cloth stays neutral; Delmont is argent, a fess sable, a crescent). Only EQUIPPED slots draw
 // (knight-core visualLayers). When the sprites cannot be loaded the figure is a neutral non-knight marker, never the
 // old placeholder knight.
+import {signedFetch} from './signed-fetch.js';
 import {tabardPlan, visualLayers, NEUTRAL_FIGURE} from './gameplay-core/knight-core.js';
 
 // Which paper-doll looks are a KNIGHT (an armoured noble or soldier): plate, or mail with a helm.
@@ -34,7 +35,7 @@ const cv = (w, h, doc = globalThis.document) => Object.assign(doc.createElement(
 const hex = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('');
 // {ok: true, kit} | {ok: false, why}: manifest + five sheets, each checked against the manifest's sha256 (the server
 // already serves only bytes that match its pinned record).
-export async function loadKnight2D({fetcher = globalThis.fetch, doc = globalThis.document} = {}) {
+export async function loadKnight2D({fetcher = signedFetch, doc = globalThis.document} = {}) {
   try {
     const mr = await fetcher('/knight/2d/knight-sprites.json', {credentials: 'same-origin'}); if (!mr.ok) return {ok: false, why: 'manifest not served (' + mr.status + ')'};
     const man = await mr.json(), [fw, fh] = man.spec.frame, sheets = {};

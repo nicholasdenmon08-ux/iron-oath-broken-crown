@@ -2,7 +2,7 @@
 // with engine lighting, shadows, weather and seasons. Gameplay is unchanged: the same walk graph, doors,
 // selections and server calls as before (settlement-client.js supplies select/goTo handlers).
 import {rng} from './settlement-art.js?v=3';
-import {ROLE, professionIds, canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=7';
+import {ROLE, professionIds, canvas, shade, paintBuilding, paintStall, paintWell, paintWallRun, paintTree, paintFigure, paintBoat, paintTent} from './iso-painter.js?v=8';
 import {HW, HH, ZU} from './iso-layout.js?v=5';
 import {dressingFor} from './wall-dressing.js?v=3';
 import {frameFor, returnCell, bearsArms} from './town-selection.js?v=2';

@@ -41,11 +41,13 @@ export function knight2dAsset(name, env = process.env, {read = read0} = {}) {
 // every pinned file present and matching
 export const knight2dReady = (env = process.env, o) => !!knight2dAsset('knight-sprites.json', env, o) && Object.keys(KNIGHT2D_RECORD.files).every(f => knight2dAsset(f, env, o));
 // true when the request was answered
-export function knight2dRoute(req, res, {json, env = process.env}) {
+// signedIn: the pictures are private, so before the session is known (false) they are left for the caller to refuse.
+export function knight2dRoute(req, res, {json, env = process.env, signedIn = false}) {
   const path = (req.url ?? '').split('?')[0], status = path === '/knight/2d/status.json', m = /^\/knight\/2d\/([a-z-]+\.(?:png|json))$/.exec(path);
   const core = path === '/gameplay-core/knight-core.js';
   const any = knight2dEnabled(env) || noStickFiguresEnabled(env);
   if (!m && !status && !(core && any)) return false;
+  if (m && !status && !signedIn) return false;
   if (req.method !== 'GET') { json(res, 405, {error: 'Method not allowed'}); return true; }
   if (core) { res.writeHead(200, {'Content-Type': 'text/javascript; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache'}); res.end(readFileSync(new URL('./gameplay-core/knight-core.js', import.meta.url))); return true; }
   if (status) { if (!any) { json(res, 404, {error: 'Not found'}); return true; } // both killed: indistinguishable from no route

@@ -23,16 +23,16 @@ test('rc-58 flag: default ON when unset; =0 (or off/false/no) is the kill switch
 });
 test('kill switches: both flags =0 = every route 404 (indistinguishable from no route); knight=0 alone is overridden by no-stick (#54 implies it)', () => {
   const env = {IRON_OATH_APPROVED_KNIGHT_2D: '0', IRON_OATH_NO_STICK_FIGURES: '0', APPROVED_KNIGHT_2D_DIR: SPRITES};
-  for (const url of ['/knight/2d/status.json', '/knight/2d/body.png', '/knight/2d/knight-sprites.json', '/knight/2d/sword.png']) { const r = res(); assert.equal(knight2dRoute({url, method: 'GET'}, r, {json, env}), true); assert.equal(r.code, 404, url); }
-  assert.equal(knight2dRoute({url: '/state', method: 'GET'}, res(), {json, env: {}}), false);
-  assert.equal(knight2dRoute({url: '/gameplay-core/knight-core.js', method: 'GET'}, res(), {json, env}), false, 'killed: knight-core is not served');
-  const c = res(); assert.equal(knight2dRoute({url: '/gameplay-core/knight-core.js', method: 'GET'}, c, {json, env: {}}), true); assert.equal(c.code, 200);
-  const p = res(); knight2dRoute({url: '/knight/2d/body.png', method: 'POST'}, p, {json, env: {}}); assert.equal(p.code, 405);
+  for (const url of ['/knight/2d/status.json', '/knight/2d/body.png', '/knight/2d/knight-sprites.json', '/knight/2d/sword.png']) { const r = res(); assert.equal(knight2dRoute({url, method: 'GET'}, r, {json, env, signedIn: true}), true); assert.equal(r.code, 404, url); }
+  assert.equal(knight2dRoute({url: '/state', method: 'GET'}, res(), {json, env: {}, signedIn: true}), false);
+  assert.equal(knight2dRoute({url: '/gameplay-core/knight-core.js', method: 'GET'}, res(), {json, env, signedIn: true}), false, 'killed: knight-core is not served');
+  const c = res(); assert.equal(knight2dRoute({url: '/gameplay-core/knight-core.js', method: 'GET'}, c, {json, env: {}, signedIn: true}), true); assert.equal(c.code, 200);
+  const p = res(); knight2dRoute({url: '/knight/2d/body.png', method: 'POST'}, p, {json, env: {}, signedIn: true}); assert.equal(p.code, 405);
 });
 test('default ON but no sprite bytes (live today): enabled:false so paperdoll loads nothing; no-stick-figures still on', () => {
   const env = {APPROVED_KNIGHT_2D_DIR: mkdtempSync(join(tmpdir(), 'k2d-empty-'))};
-  const r = res(); knight2dRoute({url: '/knight/2d/status.json', method: 'GET'}, r, {json, env}); assert.equal(r.code, 200); assert.deepEqual(JSON.parse(r.body), {enabled: false, ok: false, noStickFigures: true});
-  const b = res(); knight2dRoute({url: '/knight/2d/body.png', method: 'GET'}, b, {json, env}); assert.equal(b.code, 404);
+  const r = res(); knight2dRoute({url: '/knight/2d/status.json', method: 'GET'}, r, {json, env, signedIn: true}); assert.equal(r.code, 200); assert.deepEqual(JSON.parse(r.body), {enabled: false, ok: false, noStickFigures: true});
+  const b = res(); knight2dRoute({url: '/knight/2d/body.png', method: 'GET'}, b, {json, env, signedIn: true}); assert.equal(b.code, 404);
   assert.equal(knight2dReady(env), false);
   assert.ok(KNIGHT2D_DEFAULT_DIR.endsWith('/assets/knight-2d/'), 'repo-relative default dir');
 });
@@ -49,9 +49,9 @@ test('sha pins: five sheets + manifest; a tampered, missing or traversing file i
 });
 test('the real baked sprites (when present on this machine) match their pins and are served', {skip: !existsSync(join(SPRITES, 'body.png'))}, () => {
   for (const [f, r] of Object.entries(KNIGHT2D_RECORD.files)) assert.equal(createHash('sha256').update(readFileSync(join(SPRITES, f))).digest('hex'), r.sha256, f);
-  const env = {APPROVED_KNIGHT_2D_DIR: SPRITES}, r = res(); knight2dRoute({url: '/knight/2d/status.json', method: 'GET'}, r, {json, env});
+  const env = {APPROVED_KNIGHT_2D_DIR: SPRITES}, r = res(); knight2dRoute({url: '/knight/2d/status.json', method: 'GET'}, r, {json, env, signedIn: true});
   assert.equal(r.code, 200); assert.deepEqual(JSON.parse(r.body), {enabled: true, ok: true, noStickFigures: true});
-  const b = res(); knight2dRoute({url: '/knight/2d/body.png', method: 'GET'}, b, {json, env}); assert.equal(b.code, 200); assert.equal(b.body.length, KNIGHT2D_RECORD.files['body.png'].bytes);
+  const b = res(); knight2dRoute({url: '/knight/2d/body.png', method: 'GET'}, b, {json, env, signedIn: true}); assert.equal(b.code, 200); assert.equal(b.body.length, KNIGHT2D_RECORD.files['body.png'].bytes);
 });
 test('the sprite bytes are not committed to this public repo', () => {
   for (const f of ['body.png', 'body-mask.png', 'sword.png', 'shield.png', 'shield-mask.png', 'knight-sprites.json']) assert.equal(existsSync(join(KNIGHT2D_DEFAULT_DIR, f)), false, f);

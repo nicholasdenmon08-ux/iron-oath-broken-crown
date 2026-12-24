@@ -5,18 +5,18 @@
 // GET /settlement, /exploration and /state; every action is an existing route. The DOM list beside the
 // canvas mirrors the scene for keyboards and screen readers, and is the whole UI if WebGL fails.
 import {TILE, refitIfCollapsed, refitToStage, drawProblem, createGame, loadPhaser, loadSheets, cameraRig, walker, weather, chimneySmoke, hearthFire, metrics} from './game-engine.js?v=11';
-import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=5';
+import {SHEETS, settlementMap, interiorMap, walkPath, frameFor, tintFor, ITEM_ICONS} from './settlement-map.js?v=6';
 import {portraitSVG as portraitSVG0, describePerson, rng} from './settlement-art.js?v=3';
 import {isoLayout} from './iso-layout.js?v=5';
 import {mountRerouteBanner} from './reroute-banner.js?v=1';
 import {roadStopCard} from './road-encounter-card.js?v=2';
-import {buildIsoTown, prepaintTown} from './iso-town.js?v=25';
+import {buildIsoTown, prepaintTown} from './iso-town.js?v=26';
 import {entryFor, roleOf, bearsArms, shieldSvg} from './town-selection.js?v=2';
 import {BAKED_MANIFEST, BAKED_KINGDOMS, validateBakedManifest, bakedNeeds, bakedUrl, bakedTextureKey, bakedShadowKey, bakedShadowUrl, bakedGround, bakedGroundKey, bakedGroundUrl, bakedTiles, bakedTileKey, bakedTileUrl, TILE_KINDS, bakedLightSet, bakedLightView} from './baked-kit.js?v=4';
 import {styleFor} from './regional-styles.js?v=2';
-import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=3';
-import {paintFigure, ROLE} from './iso-painter.js?v=7';
-import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, roleLabel, markerHTML, markerDataURL, professionIds} from './figure-art.js?v=2'; // lane #54: no stick figures (flag-gated)
+import {paintRoom, assignSpots, figureHeightAt, ROOM_KINDS} from './interior-art.js?v=4';
+import {paintFigure, ROLE} from './iso-painter.js?v=8';
+import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, roleLabel, markerHTML, markerDataURL, professionIds} from './figure-art.js?v=3'; // lane #54: no stick figures (flag-gated)
 
 let instance = null, PH = null, refreshing = null;
 // Painted art outlives a settlement's scene: revisiting (or returning to the previous place) only re-uploads it.
@@ -177,9 +177,9 @@ async function createInstance(host, ctx) {
 
   async function load() {
     self.loadedAt = performance.now();
-    if (!knightProbed) { knightProbed = true; try { if ((await fetch('/knight/2d/status.json', {credentials: 'same-origin'})).ok) { const pd = await import('/paperdoll.js?v=3'); if (pd.K2D?.ok) knightPd = pd; } } catch {} } // lane #46 / rc-58: killed or no sprites = a 404, nothing changes
+    if (!knightProbed) { knightProbed = true; try { if ((await fetch('/knight/2d/status.json', {credentials: 'same-origin'})).ok) { const pd = await import('/paperdoll.js?v=4'); if (pd.K2D?.ok) knightPd = pd; } } catch {} } // lane #46 / rc-58: killed or no sprites = a 404, nothing changes
     view = await api('/settlement?place=' + encodeURIComponent(self.placeId)); ex = view.exploration ?? {}; // one request: the route includes your journey, encounter and company
-    if (view.viewer.present && !myLook) try { const [ap, pd] = await Promise.all([api('/appearance'), import('/paperdoll.js?v=3')]); myLook = {ap, pd}; } catch (e) { console.warn('appearance unavailable', e); } // once per visit; the wardrobe announces changes
+    if (view.viewer.present && !myLook) try { const [ap, pd] = await Promise.all([api('/appearance'), import('/paperdoll.js?v=4')]); await pd.figureReady?.(ap); myLook = {ap, pd}; } catch (e) { console.warn('appearance unavailable', e); } // once per visit; the wardrobe announces changes
     await initFigureArt().catch(() => {}); // lane #54
     venue = view.establishments.find(e => e.id === view.viewer.venue && VENUES.includes(e.type)) ?? null;
     map = settlementMap(view);
@@ -188,7 +188,7 @@ async function createInstance(host, ctx) {
     if (venue || !view.viewer.present) inside = null;
     insideView = null;
     if (inside) try { insideView = await api('/settlement-interior?place=' + encodeURIComponent(view.place.id) + '&building=' + encodeURIComponent(inside.id)); } catch (e) { inside = null; console.warn('interior', e.message); }
-    if (insideView && PAINTED.has(insideView.building.kind)) { await lookUp(insideView.occupants.slice(0, 12).map(o => o.id)); if (!myLook?.pd && ![...looks.values()].some(x => x?.pd)) try { const pd = await import('/paperdoll.js?v=3'); looks.set('__pd', {pd, ap: null}); } catch {} } // figures through the appearance contract (paperdoll.js)
+    if (insideView && PAINTED.has(insideView.building.kind)) { await lookUp(insideView.occupants.slice(0, 12).map(o => o.id)); if (!myLook?.pd && ![...looks.values()].some(x => x?.pd)) try { const pd = await import('/paperdoll.js?v=4'); looks.set('__pd', {pd, ap: null}); } catch {} } // figures through the appearance contract (paperdoll.js)
     if (FIG.on) await prefetchPortraits([...(insideView?.occupants ?? []).map(o => o.id), ...view.people.filter(p => p.present).slice(0, 40).map(p => p.id)]); // lane #54: approved portraits only
     libView = venue?.type === 'library' ? await api('/library?place=' + encodeURIComponent(venue.id)).catch(() => null) : null; // the Grand Library's seat has three rooms
     room = venue ? interiorMap(venue.type, venue.id, {grand: !!libView?.grand}) : inside ? interiorMap(inside.kind, view.place.id + ':' + inside.id) : null;
@@ -223,8 +223,8 @@ async function createInstance(host, ctx) {
   const looks = new Map();
   async function lookUp(ids) {
     const need = ids.filter(id => !looks.has(id)); if (!need.length) return;
-    let pd = myLook?.pd; try { pd ??= await import('/paperdoll.js?v=3'); } catch { pd = null; }
-    await Promise.all(need.map(id => api('/appearance?id=' + encodeURIComponent(id)).then(ap => looks.set(id, pd && ap ? {ap, pd} : null)).catch(() => looks.set(id, null))));
+    let pd = myLook?.pd; try { pd ??= await import('/paperdoll.js?v=4'); } catch { pd = null; }
+    await Promise.all(need.map(id => api('/appearance?id=' + encodeURIComponent(id)).then(async ap => { if (ap) await pd?.figureReady?.(ap); looks.set(id, pd && ap ? {ap, pd} : null); }).catch(() => looks.set(id, null))));
   }
   const portraitOf = new Map(); // lane #54: id -> loaded approved portrait (null when none is approved)
   const prefetchPortraits = ids => Promise.all([...new Set(ids)].filter(id => !portraitOf.has(id)).map(id => approvedPortrait(id).then(im => portraitOf.set(id, im)).catch(() => portraitOf.set(id, null))));
@@ -280,11 +280,12 @@ async function createInstance(host, ctx) {
       peek.setAttribute('aria-expanded', String(root.classList.contains('ioTownPeek')));
       peek.onclick = () => { const on = root.classList.toggle('ioTownPeek'); peek.textContent = on ? 'Hide the view of ' + view.place.name : 'Look at ' + view.place.name + ' from afar'; peek.setAttribute('aria-expanded', String(on)); window.dispatchEvent(new Event('resize')); };
       head.append(peek);
-      if (t?.reachable && t.direct) { const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '') + (t.weatherSlowed ? ', slowed by weather' : '') + ') …'}); b.onclick = () => import('/travel-ui.js?v=7').then(m => m.confirmTravel({to: view.place.id, name: view.place.name, api, done: async () => { await load(); ctx.onChanged?.(); }})); head.append(b); }
+      if (t?.reachable && t.direct) { const b = el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + view.place.name + ' (about ' + days(t.days) + ', ' + t.food + ' food' + (t.toll ? ', ' + t.toll + ' gold toll' : '') + (t.weatherSlowed ? ', slowed by weather' : '') + ') …'}); b.onclick = () => import('/travel-ui.js?v=8').then(m => m.confirmTravel({to: view.place.id, name: view.place.name, api, done: async () => { await load(); ctx.onChanged?.(); }})); head.append(b); }
       else if (t?.reachable) head.append(el('p', {className: 'ioNote', textContent: 'About ' + days(t.days) + ' away over ' + t.hops + ' borders. The road leads through ' + t.via + ' first.'}));
       else if (t?.reason) head.append(el('p', {className: 'ioNote', textContent: t.reason}));
     }
     if (!travelling && v.present && !insideView && ex?.party?.officers.length) head.append(partyCard(ex.party));
+    if (v.present && !travelling && !insideView) { const spot = el('div'); head.append(spot); Promise.all([import('./player-party-ui.js?v=2'), api('/player-party')]).then(([m, p]) => { const card = m.peopleCard(p, {api}); if (card) spot.replaceWith(card); else spot.remove(); }).catch(() => spot.remove()); }
     if (ex?.lodging?.briefing) head.append(briefingCard(ex.lodging.briefing));
     if ((travelling || v.present && !insideView) && ex?.lodging && (ex.lodging.stay || ex.lodging.options.length)) head.append(lodgingCard(ex.lodging));
     if (!insideView && view.stewardship?.length) head.append(stewardshipCard(view.stewardship));
@@ -385,7 +386,7 @@ async function createInstance(host, ctx) {
     } else {
       note.textContent = 'The guest house: the community feeds and shelters travellers and pilgrims for an offering.' + (hosp?.nearestTavern ? ' The nearest tavern is ' + hosp.nearestTavern.name + ' in ' + hosp.nearestTavern.town + ', about ' + hosp.nearestTavern.days + (hosp.nearestTavern.days === 1 ? ' day' : ' days') + ' away.' : '');
       if (here) { actionButton(panel, 'Take a meal (2 gold offering)', () => api('/venue', {action: 'meal'})); actionButton(panel, 'Take a bed for the night (3 gold offering)', () => api('/venue', {action: 'lodging'})); }
-      if (hosp?.nearestTavern) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + hosp.nearestTavern.town + ' …', onclick: () => import('/travel-ui.js?v=7').then(m => m.confirmTravel({to: hosp.nearestTavern.townId, name: hosp.nearestTavern.town, api, done: async () => { await load(); ctx.onChanged?.(); }}))}));
+      if (hosp?.nearestTavern) panel.append(el('button', {type: 'button', className: 'ioTownAct', textContent: 'Travel to ' + hosp.nearestTavern.town + ' …', onclick: () => import('/travel-ui.js?v=8').then(m => m.confirmTravel({to: hosp.nearestTavern.townId, name: hosp.nearestTavern.town, api, done: async () => { await load(); ctx.onChanged?.(); }}))}));
     }
     if (!here && !v.present) panel.append(el('p', {className: 'ioNote', textContent: 'Travel here to use the community’s hospitality.'}));
   }

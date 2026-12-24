@@ -320,7 +320,7 @@ function renderAccount() {
   const linked = h('div', null, list); let linkedLoaded = false;
   d.addEventListener('toggle', () => {
     if (!d.open || linkedLoaded) return; linkedLoaded = true;
-    import('/account-ui.js?v=3').then(async m => {
+    import('/account-ui.js?v=4').then(async m => {
       const chars = await m.linkedCharacters(), mine = chars.find(c => c.current)?.accountId;
       for (const c of chars.filter(c => c.accountId !== mine)) {
         const b = h('button', null, linked); b.type = 'button'; b.textContent = c.name + (c.alive ? '' : ' (deceased)'); b.disabled = !c.alive;
@@ -330,8 +330,8 @@ function renderAccount() {
   });
   h('hr', null, list);
   item('Account settings', () => { d.open = false; go('Account'); });
-  item('Notifications', () => { d.open = false; import('/account-ui.js?v=3').then(m => m.openNotifications()).catch(e => import('/ui-kit.js').then(k => k.askConfirm(e.message, {title: 'Unavailable', confirmLabel: 'OK'}))); });
-  item('Sign-in & security', () => { d.open = false; import('/account-ui.js?v=3').then(m => m.openSettings()).catch(e => import('/ui-kit.js').then(k => k.askConfirm(e.message, {title: 'Unavailable', confirmLabel: 'OK'}))); });
+  item('Notifications', () => { d.open = false; import('/account-ui.js?v=4').then(m => m.openNotifications()).catch(e => import('/ui-kit.js').then(k => k.askConfirm(e.message, {title: 'Unavailable', confirmLabel: 'OK'}))); });
+  item('Sign-in & security', () => { d.open = false; import('/account-ui.js?v=4').then(m => m.openSettings()).catch(e => import('/ui-kit.js').then(k => k.askConfirm(e.message, {title: 'Unavailable', confirmLabel: 'OK'}))); });
   // The original sound controls (with their listeners) live in one persistent box that is re-attached, never rebuilt.
   if (!nav.soundBox) { nav.soundBox = h('details', null, null); h('summary', null, nav.soundBox).textContent = 'Sound & music'; const sbox = h('div', 'ioSound', nav.soundBox);
     for (const el of [$('ambience'), $('environment'), $('musicChoice')?.closest('label'), $('musicVolume')?.closest('label')]) if (el) sbox.append(el); }
@@ -611,7 +611,7 @@ async function maybeMountFlyout(ctx) {
     if (!flags.mapFlyout) return;
     const slot = document.createElement('div'); slot.dataset.flyoutSlot = '1';
     mountFlyout(slot, {anchor: 'auto'});
-    const m = await import('/wardrobe-flyout.js?v=3');
+    const m = await import('/wardrobe-flyout.js?v=4');
     window.__ioFlyout = m.mountWardrobeFlyout(slot, {api: ctx.api, shell: window.IronShell});
   } catch (e) { console.warn('Map flyout unavailable', e); }
 }

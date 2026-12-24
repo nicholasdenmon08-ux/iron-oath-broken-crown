@@ -11,7 +11,7 @@ import {hiddenHeirs} from './heir-privacy.js';
 import {displayName} from './npc-identity.js';
 import {society, refuse, isMinor, isCaptive, isPlayer, isAutonomousNpc, adjustTrust, moveGold, kin} from './society-common.js';
 
-export const FRIEND_TRUST = 55, INTRODUCER_TRUST = 50, GIFT_MAX = 1000, REQUEST_DAYS = 14;
+export const FRIEND_TRUST = 55, INTRODUCER_TRUST = 50, GIFT_MAX = 1000, REQUEST_DAYS = 14, FOOD_MAX = 100;
 const bond = (a, other) => a?.relationships?.[other]?.bond ?? null;
 function setBond(a, other, value, day) {
   a.relationships ??= {};
@@ -100,7 +100,7 @@ function gift(w, id, body) {
   const [a, b] = pair(w, id, body.other);
   if (isMinor(w, a) && !kin(w, a, b) || isMinor(w, b) && !kin(w, a, b)) refuse('minor', 'Gifts involving minors are only possible within the family');
   if (bond(b, id) === 'rival') refuse('rival', `${displayName(w, b)} will not accept gifts from a rival`);
-  const s = society(w).relationships, k = id + '>' + b.id;
+  const s = society(w).relationships, k = id + '>' + b.id + (body.food !== undefined ? ':food' : ''); // bread is given besides the day's one present
   if (s.gifts[k] === w.day) refuse('rested', `You have already given ${displayName(w, b)} a gift today`);
   let worth;
   if (body.gold !== undefined) {
@@ -119,7 +119,11 @@ function gift(w, id, body) {
     item.history = [...(item.history ?? []), {owner: b.id, event: 'gift', from: id, day: w.day}].slice(-30);
     b.items[body.item] = item; b.inventory ??= {}; b.inventory[item.type] = (b.inventory[item.type] ?? 0) + 1;
     worth = 10 + Math.floor((item.quality ?? 50) / 5);
-  } else refuse('gift', 'Choose gold or an item to give');
+  } else if (body.food !== undefined) {
+    if (!Number.isSafeInteger(body.food) || body.food < 1 || body.food > FOOD_MAX) refuse('amount', `Gifts of food must be 1 to ${FOOD_MAX}`);
+    if ((a.food ?? 0) < body.food) refuse('funds', 'You do not have that much food');
+    a.food -= body.food; b.food = (b.food ?? 0) + body.food; worth = body.food;
+  } else refuse('gift', 'Choose gold, food or an item to give');
   s.gifts[k] = w.day;
   if (Object.keys(s.gifts).length > 20000) for (const [x, d] of Object.entries(s.gifts)) if (d < w.day) delete s.gifts[x];
   const gain = Math.min(10, 1 + Math.floor(worth / 10));

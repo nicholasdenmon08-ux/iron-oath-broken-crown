@@ -833,7 +833,7 @@ let active3d = null, shown = null;
 function leave3d() { const a = active3d; active3d = null; document.getElementById('io3dReturnPill')?.remove(); a?.destroy?.(); }
 async function sync3d(ctx, host, render) {
   if (!ctx.s?.preview3d) return;
-  const mine = choice, entry = await import('./settlement-3d-entry.js?v=4'); if (mine !== choice) return;
+  const mine = choice, entry = await import('./settlement-3d-entry.js?v=5'); if (mine !== choice) return;
   const at = ctx.s.whereabouts, there = at?.state === 'here' && !!at.place && entry.isSupported3dSettlement(at.place.id);
   if (active3d) { if (!there || at.place.id !== shown) await render(shown, {note: 'You have left the castle, so the walk has ended.'}); return; }
   host.querySelector('.io3dEnter')?.remove();
@@ -957,7 +957,7 @@ function mountTown(ctx, section, force = false, note = null) {
     let stage = host.querySelector('.ioTownMount'); if (!stage) { stage = document.createElement('div'); stage.className = 'ioTownMount'; host.append(stage); }
     host.querySelector('.io3dNote')?.remove();
     if (note) host.querySelector('h3')?.after(Object.assign(document.createElement('p'), {className: 'ioNote io3dNote', role: 'status', textContent: note}));
-    townModule ??= await import('./settlement-client.js?v=74'); if (mine !== choice) return;
+    townModule ??= await import('./settlement-client.js?v=75'); if (mine !== choice) return;
     await townModule.mountSettlement(stage, {placeId, api: ctx.rawApi, state: ctx.s, navigate: ctx.navigate, onChanged: () => ctx.refresh()});
     if (mine === choice) await sync3d(ctx, host, render);
   };
@@ -995,7 +995,7 @@ function mountDefaultAtlas(ctx, section) {
   const status = document.createElement('p'); status.className = 'ioNote'; status.textContent = 'Loading the world atlas…'; holder.append(status);
   const start = async () => {
     try {
-      atlasModule ??= await import('/atlas-client.js?v=0.40.82');
+      atlasModule ??= await import('/atlas-client.js?v=0.40.83');
       await atlasModule.mountAtlas({container: holder, state: ctx.s, api: ctx.rawApi, refresh: ctx.refresh, act: async (path, body) => { await ctx.rawApi(path, body); await ctx.refresh(); }, open: a => { if (a.open === 'settlement') openSettlement(ctx, a.place, !!a.explore); else if (a.open === 'page' && a.page) ctx.navigate(a.page); else if (a.open === 'military') { window.dispatchEvent(new CustomEvent('io:military-encounter', {detail: {opponent: a.opponent ?? null, region: a.region ?? null, from: 'atlas'}})); ctx.navigate('Military'); } }, notify: m => { const st = document.getElementById('status'); if (st) st.textContent = m; }});
       status.remove();
     } catch (e) {
@@ -1019,7 +1019,7 @@ function mountWardrobePage(ctx, section) {
   if (!section) return;
   const host = document.createElement('div'); host.className = 'ioWardrobeHost';
   section.querySelector('.pageHero')?.after(host) ?? section.prepend(host);
-  const start = () => import('/wardrobe-ui.js?v=5').then(m => m.mountWardrobe(host, {api: ctx.rawApi})).catch(e => { host.textContent = 'The wardrobe could not load (' + e.message + ').'; });
+  const start = () => import('/wardrobe-ui.js?v=6').then(m => m.mountWardrobe(host, {api: ctx.rawApi})).catch(e => { host.textContent = 'The wardrobe could not load (' + e.message + ').'; });
   setTimeout(() => {
     if (!section.isConnected) return;
     if (!section.hidden) { start(); return; }
@@ -1346,7 +1346,7 @@ export function enhance(ctx) {
     p.className = 'ioEmpty';
   }
   whereAmI(ctx, s);
-  if (s.party?.invite) import('./player-party-ui.js?v=1').then(m => m.checkParty({api: ctx.rawApi, refresh: ctx.refresh, view: s.party})).catch(() => {});
+  if (s.party?.invite || ['invited', 'active'].includes(s.party?.bout?.status)) import('./player-party-ui.js?v=2').then(m => m.checkParty({api: ctx.rawApi, refresh: ctx.refresh, view: s.party})).catch(() => {});
   mountDefaultAtlas(wrapped, sectionOf(main, 'Map'));
   atlasRerouteNotice(wrapped, sectionOf(main, 'Map'));
   mountWardrobePage(wrapped, sectionOf(main, 'Health & gear'));

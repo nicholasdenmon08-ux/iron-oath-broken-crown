@@ -3,7 +3,7 @@
 // (assets/kenney/tiny-town.png and tiny-dungeon.png, 16 px tiles, 12 columns). The Phaser client renders
 // these layers; tests check them in Node. Nothing here invents people or places.
 import {WORLD, layoutSettlement, rng} from './settlement-art.js?v=3';
-import {professionIds} from './figure-art.js?v=2'; // lane #63: the player's own actor carries an object map
+import {professionIds} from './figure-art.js?v=3'; // lane #63: the player's own actor carries an object map
 
 export const TILE = 16;
 export const COLS = Math.floor(WORLD.width / TILE), ROWS = Math.floor(WORLD.height / TILE);

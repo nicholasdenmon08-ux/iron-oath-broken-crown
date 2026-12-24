@@ -4,7 +4,7 @@
 // Desktop: field beside an orders panel. Phone: field above a scrolling orders panel.
 import {h, sheet, choiceCards, chip, consequence, stateBox, askConfirm, ensureStyles} from './ui-kit.js';
 import {createGame, cameraRig} from './game-engine.js?v=11';
-import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, drawMarkerChip} from './figure-art.js?v=2'; // lane #54: no stick figures (flag-gated)
+import {FIG, initFigureArt, drawFigureArt, bakeFigureStrip, approvedPortrait, drawMarkerChip} from './figure-art.js?v=3'; // lane #54: no stick figures (flag-gated)
 
 const T = 48; // world pixels per battlefield cell
 const GROUND = {plain: 0x8f9a5a, hill: 0xa39a66, woods: 0x4d6b3a, rough: 0x8d8466, river: 0x4d7f99, ford: 0x7fa3ad, marsh: 0x6f7d55, water: 0x3e6f8f, bridge: 0x4d7f99, wall: 0x8f8a80, tower: 0x7c776e, gate: 0x8f8a80, breach: 0x8d8466};
@@ -15,7 +15,7 @@ const TIER_BODY = {poor: 0x7a5a3a, motley: 0x8a6d4a, standard: null, good: 0x9aa
 const TYPE_LABEL = {levy: 'Levies', infantry: 'Foot', spearmen: 'Spears', archers: 'Archers', cavalry: 'Knights', lightCavalry: 'Light horse', crossbow: 'Crossbows', guard: 'Guard', engineer: 'Engineers'};
 const FORM_LABEL = {line: 'Line', shieldwall: 'Shield wall', wedge: 'Wedge', loose: 'Loose order'};
 const RANK_MARKS = {unproven: 0, distinguished: 1, renowned: 2, heroic: 3, legendary: 4};
-let dollP = null; const doll = () => dollP ??= import('/paperdoll.js?v=3');
+let dollP = null; const doll = () => dollP ??= import('/paperdoll.js?v=4');
 const ropes = new Set();
 const hex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? parseInt(c.slice(1), 16) : null;
 const shade = (c, f) => { const ch = s => Math.max(0, Math.min(255, Math.round(((c >> s) & 255) * (1 + f)))); return (ch(16) << 16) | (ch(8) << 8) | ch(0); };

@@ -1,10 +1,12 @@
 // Where players are standing inside a walkable castle, second by second. Held in memory only: never saved, never part of the world, and
 // it decides nothing (no items, no fights, no doors). Each exchange sends your own position and returns the others' in the same castle.
+import {createHash} from 'node:crypto';
 const HALL = {x: 30, z0: -30, z1: 30};
 // The two walkable scenes have different ground plans, so a position means something only within its own scene.
 const SCENES = {basic: {exterior: {x: 22.5, z0: -15.5, z1: 36.5}, tavern: {x: 22.5, z0: -5.7, z1: 6.7}}, showcase: {exterior: {x: 140, z0: -140, z1: 140}, hall: HALL, armory: HALL, stables: HALL}};
 export const TOP_SPEED = 11.5, STALE_MS = 6000, MAX_ROOM = 12;
 const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+const revOf = look => createHash('sha256').update(JSON.stringify(look)).digest('hex').slice(0, 12);
 const r2 = v => Math.round(v * 100) / 100;
 
 export function readPosition(b) {
@@ -21,7 +23,7 @@ export function createLiveCastle({now = () => Date.now()} = {}) {
   function leave(id, except = null) { for (const [place, room] of rooms) if (place !== except) { room.delete(id); if (!room.size) rooms.delete(place); } }
   // still(id): may that player still be here? Asked every time, so someone who left or lost access disappears at once.
   // hidden(id): these two have blocked each other, so neither is shown to the other.
-  function exchange({place: town, id, name, body, still, hidden = () => false}) {
+  function exchange({place: town, id, name, body, still, hidden = () => false, look = () => null}) {
     if (body?.leave === true) { leave(id); return {others: []}; }
     const p = readPosition(body); if (!p) throw Error('Invalid position');
     const place = town + '|' + p.scene; leave(id, place); const room = roomOf(place), t = now();
@@ -37,8 +39,9 @@ export function createLiveCastle({now = () => Date.now()} = {}) {
       const reach = Math.min(8, me.reach + TOP_SPEED * 1.15 * (t - me.at) / 1000), far = p.zone === me.p.zone ? Math.hypot(p.x - me.p.x, p.z - me.p.z) : 0;
       if (far > reach) { refused = true; me = {...me, at: t, reach}; } else me = {...me, p, at: t, reach: reach - far};
     }
-    me.name = name; room.set(id, me);
-    const others = [...room].filter(([k]) => k !== id && !hidden(k)).map(([k, v]) => ({id: k, name: v.name, slot: v.slot, age: t - v.at, ...v.p}));
+    me.name = name; if (!me.look || t - me.lookAt > 1000) { me.look = look(); me.lookAt = t; me.rev = revOf(me.look); } room.set(id, me);
+    const known = Array.isArray(body.looks) ? body.looks.slice(0, 24) : []; // what they wear is sent once, and again only when it changes
+    const others = [...room].filter(([k]) => k !== id && !hidden(k)).map(([k, v]) => ({id: k, name: v.name, slot: v.slot, age: t - v.at, ...v.p, rev: v.rev, ...(known.includes(v.rev) ? {} : {look: v.look})}));
     return {slot: me.slot, ...(refused ? {back: me.p} : {}), others};
   }
   return {exchange, leave, size: (place, scene = 'basic') => rooms.get(place + '|' + scene)?.size ?? 0};

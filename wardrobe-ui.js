@@ -12,6 +12,8 @@ import {
   loadBaseCharacterFromBase,
   K2D,
   B2D,
+  bodyKit,
+  figureReady,
 } from './paperdoll.js';
 
 const css = `
@@ -202,7 +204,7 @@ export async function mountWardrobe(host, {
   };
 
   let activeKit = knightKit ?? (K2D.ok ? K2D.kit : null);
-  let activeBaseKit = baseKit ?? (B2D.ok ? B2D.kit : null);
+  let activeBaseKit = baseKit;
   let portraitImg = null;
   let data, view = '3q', filter = 'all', selected = null, preview = null;
   let drawerCollapsed = typeof matchMedia === 'function' && matchMedia('(max-width: 899px)').matches;
@@ -232,8 +234,8 @@ export async function mountWardrobe(host, {
     const ap = preview ?? data?.appearance;
     if (!ap) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const useKnight = !!activeKit && isKnightLook(ap);
-    const useBase = !useKnight && !!activeBaseKit;
+    const own = !activeBaseKit && !!bodyKit(ap), useKnight = !!activeKit && isKnightLook(ap) && !own;
+    const useBase = own || !useKnight && !!activeBaseKit;
     lastDrawn = drawFigure(ctx, ap, {
       anim: 'idle', t: 0,
       x: canvas.width / 2,
@@ -259,7 +261,7 @@ export async function mountWardrobe(host, {
 
   async function load() {
     try { data = await call('/wardrobe'); } catch (e) { host.replaceChildren(stateBox('error', e.message, load)); return; }
-    preview = null; selected = null; draft = null; render();
+    preview = null; selected = null; draft = null; await figureReady(data.appearance); render();
   }
 
   let busy = false; // one order at a time: a double click must never buy twice
@@ -296,6 +298,8 @@ export async function mountWardrobe(host, {
     }
   }
   host.addEventListener('keydown', onKeyDown);
+  const redraw = () => { if (!host.isConnected && host.childElementCount) return document.removeEventListener('io:figure-ready', redraw); if (data && lastDrawn.kind === 'approved-base-character') paintStage(); };
+  document.addEventListener('io:figure-ready', redraw);
 
   // The house's shield: the server's list of what may be chosen, a live picture, one button.
   let armsOpen = false, draft = null;
@@ -303,7 +307,7 @@ export async function mountWardrobe(host, {
     const v = data.arms; if (!v) return null;
     const pick = draft ?? (draft = {...v.current}), names = {or: 'Gold', argent: 'Silver', gules: 'Red', azure: 'Blue', vert: 'Green', sable: 'Black', purpure: 'Purple',
       plain: 'Plain', 'per-pale': 'Split down the middle', 'per-fess': 'Split across', 'per-bend': 'Split corner to corner', quarterly: 'Quarters', chevron: 'Chevron', fess: 'Band across', pale: 'Band down', saltire: 'Diagonal cross',
-      none: 'No emblem', star: 'Star', crescent: 'Crescent', tower: 'Tower', key: 'Key', rose: 'Rose'}, name = k => names[k] ?? k;
+      none: 'No emblem', lion: 'Lion', eagle: 'Eagle', boar: 'Boar', stag: 'Stag', star: 'Star', crescent: 'Crescent', tower: 'Tower', key: 'Key', rose: 'Rose'}, name = k => names[k] ?? k;
     const cv = h('canvas', {width: 120, height: 150, role: 'img'}), note = h('p', {class: 'ioNote', role: 'status'}), save = h('button', {type: 'button', class: 'ioBtn primary', text: 'Take these arms'});
     const all = Object.keys(v.tinctures), partner = f => all.filter(k => v.metals.includes(k) !== v.metals.includes(f));
     const list = (label, key, options) => { const s = h('select', {'aria-label': label, style: {minHeight: '44px'}}); const fill = () => { const o = options(); if (!o.includes(pick[key])) s.append(h('option', {value: pick[key], text: name(pick[key])})); for (const k of o) s.append(h('option', {value: k, text: name(k)})); s.value = pick[key]; };
@@ -365,7 +369,8 @@ export async function mountWardrobe(host, {
           h('span', {}, 'Gold ', h('b', {text: String(data.gold)})))),
       badge);
 
-    const viewBtns = (spriteMode || (isKnight && heroKnightUrl && activeKit))
+    const figured = lastDrawn.kind === 'approved-base-character' && !!bodyKit(ap);
+    const viewBtns = (spriteMode || figured || (isKnight && heroKnightUrl && activeKit))
       ? h('div', {class: 'ioWViews', role: 'group', 'aria-label': 'Viewing angle'}, VIEW_OPTS.map(([k, label]) =>
           h('button', {type: 'button', class: view === k ? 'on' : '', 'aria-pressed': String(view === k), onclick: () => { view = k; render(); }, text: label})))
       : null;
@@ -374,7 +379,10 @@ export async function mountWardrobe(host, {
       ? h('button', {type: 'button', class: 'ioBtn', onclick: () => { preview = null; selected = null; render(); }, text: 'Clear preview'})
       : null;
 
-    const subNote = isKnight && (useHeroImg || spriteMode)
+    const bodyBtns = figured && Object.keys(B2D.kits).length > 1 ? h('div', {class: 'ioWViews', role: 'group', 'aria-label': 'Figure'}, [['man', 'Man'], ['woman', 'Woman']].map(([k, label]) =>
+      h('button', {type: 'button', class: ap.figure === k ? 'on' : '', 'aria-pressed': String(ap.figure === k), onclick: () => { if (ap.figure !== k) act({action: 'figure', figure: k}, 'Changing figure'); }, text: label}))) : null;
+    const subNote = figured ? (ap.heraldry?.house ? houseTitle(ap.heraldry.house) : '') + (lastDrawn.unlayeredEquipped?.length ? ' · not pictured: ' + lastDrawn.unlayeredEquipped.map(k => ap.worn[k]?.name).join(', ') : '')
+      : isKnight && (useHeroImg || spriteMode)
       ? (ap.heraldry?.house ? `House ${houseName(ap.heraldry.house)}` : 'Armoured appearance')
       : lastDrawn.kind === 'approved-base-character'
         ? (lastDrawn.drawnLayers?.length ? `Base attire · ${lastDrawn.drawnLayers.length} layered` : 'Base attire')
@@ -393,7 +401,7 @@ export async function mountWardrobe(host, {
     const rightCol = h('div', {class: 'ioWCol'}, RIGHT_SLOTS.map(slotCard).filter(Boolean));
     const center = h('div', {class: 'ioWCenter', 'data-art-kind': lastDrawn.kind},
       h('div', {class: 'ioWHeroWrap'}, heroNode),
-      h('div', {class: 'ioWCenterBar'}, viewBtns, clearBtn, realmBadge, h('span', {class: 'ioWSubNote', text: subNote})));
+      h('div', {class: 'ioWCenterBar'}, viewBtns, bodyBtns, clearBtn, realmBadge, h('span', {class: 'ioWSubNote', text: subNote})));
     center.addEventListener('dragover', e => e.preventDefault());
     center.addEventListener('drop', e => { e.preventDefault(); const id = e.dataTransfer.getData('text/item'); if (id) act({action: 'wear', item: id}, 'Equipping'); });
 
@@ -457,5 +465,5 @@ export async function mountWardrobe(host, {
   }
 
   await load();
-  return {reload: load, destroy: () => { host.removeEventListener('keydown', onKeyDown); }};
+  return {reload: load, destroy: () => { document.removeEventListener('io:figure-ready', redraw); host.removeEventListener('keydown', onKeyDown); }};
 }

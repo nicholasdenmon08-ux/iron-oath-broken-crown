@@ -9,6 +9,8 @@ import {WARDROBE, SLOTS} from './apparel.js';
 import {notable} from './tactical/heirlooms.js';
 
 export const APPEARANCE_VERSION = 1;
+export const FIGURES = ['man', 'woman'];
+export function chooseFigure(w, id, figure) { const a = w.actors[id]; if (!a?.alive || !FIGURES.includes(figure)) throw Error('Choose a figure from the list'); a.figure = figure; return {figure}; }
 export const TINCTURES = {or: '#d4a93a', argent: '#e8e4d8', gules: '#a3272a', azure: '#2b4f8c', vert: '#2f6b3a', sable: '#23201d', purpure: '#5e3570'};
 export const METALS = ['or', 'argent'], COLOURS = ['gules', 'azure', 'vert', 'sable', 'purpure'];
 export const DIVISIONS = ['plain', 'per-pale', 'per-fess', 'per-bend', 'quarterly', 'chevron', 'fess', 'pale', 'saltire', 'cross'];
@@ -57,7 +59,7 @@ export function appearanceOf(w, actorId) {
   { const item = a.items?.[a.equipment?.combat], c = CRAFTED_LOOK[item?.type];
     if (c && !worn[c.slot] && (item.durability ?? 100) > 0) worn[c.slot] = {item: item.id, type: item.type, name: c.name, part: c.part, mat: c.mat, heraldic: !!c.heraldic, hands: 1, worn: (item.durability ?? 100) < 35, storied: notable(item)}; }
   return {
-    version: APPEARANCE_VERSION, id: actorId, name: a.name,
+    version: APPEARANCE_VERSION, id: actorId, name: a.name, figure: FIGURES.includes(a.figure) ? a.figure : a.kind === 'player' ? 'man' : null, // players choose; nobody else's is guessed
     identity: {skin: p.skin, hair: p.hair, hairStyle: p.hairStyle, beard: (age >= 17 ? p.beard : -1), eyes: p.eyes, face: p.face, jaw: p.jaw, nose: p.nose, brow: p.brow},
     body: {age, stage: age < 13 ? 'child' : age < 18 ? 'youth' : age < 55 ? 'adult' : 'elder', build: ['slight', 'average', 'sturdy', 'broad'][h % 4], height: .94 + ((h >>> 4) % 13) / 100,
       stoop: age >= 65 ? Math.min(.08, (age - 65) / 250) : 0, scars: (a.scars ?? []).slice(0, 4)},
@@ -65,6 +67,12 @@ export function appearanceOf(w, actorId) {
     heraldry: heraldryOf(w, a), worn,
     mounted: !!worn.mount,
   };
+}
+
+// What anyone standing with this character sees: figure, dress and arms, without item ids or anything else.
+export function publicLook(w, id) {
+  const a = appearanceOf(w, id); if (!a) return null; const {house, field, other, division, charge, colours} = a.heraldry;
+  return {figure: a.figure, worn: Object.fromEntries(Object.entries(a.worn).map(([slot, x]) => [slot, {type: x.type, part: x.part, mat: x.mat, heraldic: x.heraldic}])), heraldry: {house, field, other, division, charge, colours}};
 }
 
 // Who may see whose appearance: yourself; otherwise living adults in your own kingdom who are not concealed
